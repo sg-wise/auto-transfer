@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+	<include resource="org/springframework/boot/logging/logback/defaults.xml" />
+	<include resource="org/springframework/boot/logging/logback/console-appender.xml" />
+	<root level="INFO">
+		<appender-ref ref="CONSOLE"/>
+	</root>
+	<springProperty name="springApp" source="spring.application.name"/>
+	<springProfile name="production,staging">
+		<springProperty name="loggingFile" source="logging.file"/>
+		<appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+			<file>${loggingFile}</file>
+			<rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+				<fileNamePattern>${loggingFile}.%d</fileNamePattern>
+				<maxHistory>365</maxHistory>
+				<cleanHistoryOnStart>true</cleanHistoryOnStart>
+			</rollingPolicy>
+			<encoder>
+				<pattern>%d %level [%logger{0}][%thread][${springApp},%X{X-B3-TraceId:-},%X{X-B3-SpanId:-},%X{X-Span-Export:-}] - %m%n</pattern>
+			</encoder>
+		</appender>
+		<springProperty name="accessToken" source="rollbar.accessToken"/>
+		<springProperty name="environment" source="rollbar.environment"/>
+		<appender name="ROLLBAR" class="com.tapstream.rollbar.RollbarAppender">
+			<apiKey>${accessToken}</apiKey>
+			<environment>${environment}</environment>
+			<filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+				<level>ERROR</level>
+			</filter>
+		</appender>
+		<root level="INFO">
+			<appender-ref ref="FILE"/>
+			<appender-ref ref="ROLLBAR"/>
+		</root>
+	</springProfile>
+	<springProfile name="production">
+		<springProperty name="syslogHost" source="logging.syslog.host"/>
+		<springProperty name="syslogPort" source="logging.syslog.port"/>
+		<appender name="SYSLOG" class="ch.qos.logback.classic.net.SyslogAppender">
+			<syslogHost>${syslogHost}</syslogHost>
+			<port>${syslogPort}</port>
+			<facility>USER</facility>
+			<suffixPattern>auto-payout:%d %level [%logger{0}][%thread][${springApp},%X{X-B3-TraceId:-},%X{X-B3-SpanId:-},%X{X-Span-Export:-}] - %m%n</suffixPattern>
+			<stackTracePattern>auto-payout:%d	</stackTracePattern>
+		</appender>
+		<root level="INFO">
+			<appender-ref ref="SYSLOG"/>
+		</root>
+	</springProfile>
+</configuration>

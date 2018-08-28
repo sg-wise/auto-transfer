@@ -1,0 +1,18 @@
+endpoints:
+  enabled: false
+  health:
+    enabled: true
+    sensitive: true
+
+health.config.enabled: false
+
+eureka:
+  client:
+    healthcheck.enabled: true
+
+ribbon:
+  eureka:
+    enabled: true
+  NFLoadBalancerPingInterval: 5
+  NFLoadBalancerMaxTotalPingTime: 2
+  ServerListRefreshInterval: 30000

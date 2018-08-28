@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="GradleLocalSettings">
+    <option name="projectSyncType">
+      <map>
+        <entry key="$PROJECT_DIR$/../account-details-service" value="PREVIEW" />
+        <entry key="$PROJECT_DIR$/../auto-payout" value="PREVIEW" />
+        <entry key="$PROJECT_DIR$" value="PREVIEW" />
+        <entry key="$PROJECT_DIR$/../automatic-payout" value="PREVIEW" />
+        <entry key="$PROJECT_DIR$/../balance" value="PREVIEW" />
+        <entry key="$PROJECT_DIR$/../linking-service" value="PREVIEW" />
+        <entry key="$PROJECT_DIR$/../payout-service" value="PREVIEW" />
+        <entry key="$PROJECT_DIR$/../regional-data-replicator" value="PREVIEW" />
+      </map>
+    </option>
+  </component>
+  <component name="ProjectFrameBounds">
+    <option name="x" value="14" />
+    <option name="y" value="23" />
+    <option name="width" value="1665" />
+    <option name="height" value="958" />
+  </component>
+  <component name="PropertiesComponent">
+    <property name="RequestMappingsPanelOrder0" value="0" />
+    <property name="RequestMappingsPanelOrder1" value="1" />
+    <property name="RequestMappingsPanelWidth0" value="75" />
+    <property name="RequestMappingsPanelWidth1" value="75" />
+    <property name="SearchEverywhereHistoryKey" value="Auto&#9;PSI&#9;JAVA://com.transferwise.AutoPayoutApplicationTests&#10;Autop&#9;RUN_CONFIGURATION&#9;AutoPayoutApplication&#10;Au&#9;RUN_CONFIGURATION&#9;AutoPayoutApplication" />
+    <property name="WebServerToolWindowFactoryState" value="false" />
+    <property name="aspect.path.notification.shown" value="true" />
+    <property name="com.android.tools.idea.instantapp.provision.ProvisionBeforeRunTaskProvider.myTimeStamp" value="1535440862051" />
+    <property name="nodejs_interpreter_path.stuck_in_default_project" value="undefined stuck path" />
+    <property name="nodejs_npm_path_reset_for_default_project" value="true" />
+  </component>
+  <component name="RunManager">
+    <configuration name="AutoPayoutApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+      <module name="auto-payout_main" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="com.transferwise.AutoTransferApplication" />
+      <option name="ALTERNATIVE_JRE_PATH" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+  </component>
+  <component name="VcsContentAnnotationSettings">
+    <option name="myLimit" value="2678400000" />
+  </component>
+  <component name="masterDetails">
+    <states>
+      <state key="ProjectJDKs.UI">
+        <settings>
+          <last-edited>1.8</last-edited>
+          <splitter-proportions>
+            <option name="proportions">
+              <list>
+                <option value="0.2" />
+              </list>
+            </option>
+          </splitter-proportions>
+        </settings>
+      </state>
+    </states>
+  </component>
+</project>

@@ -1,0 +1,168 @@
+buildscript {
+	ext {
+		artifactoryUser = System.getenv("ARTIFACTORY_USER") ?: artifactoryUser
+		artifactoryPassword = System.getenv("ARTIFACTORY_PASSWORD") ?: artifactoryPassword
+
+		springBootVersion = '2.0.3.RELEASE'
+		springCloudVersion = 'Finchley.RELEASE'
+
+		lombokVersion = '1.16.20'
+
+		// TW Services
+		balanceApiVersion = '3.5.2'
+		profileClientVersion = '5.8.0'
+
+		// TW Boot Modules
+		twRollbarVersion = '1.11'
+		twOAuthRetryVersion = '2.0.0'
+		twSecurityVersion = '1.8'
+		twLoadBalancerVersion = '1.15'
+		twGracefulShutdownVersion = '2.16'
+
+		// Metrics
+		newRelicVersion = '3.48.0'
+
+		// Tests
+		spockVersion = '1.1-groovy-2.4'
+		twTestVersion = '0.24'
+		embeddedMySqlVersion = '2.1.4'
+	}
+	repositories {
+		mavenCentral()
+		maven { url "https://repo.spring.io/snapshot" }
+		maven { url "https://repo.spring.io/milestone" }
+		maven { url "https://plugins.gradle.org/m2/" }
+		maven { url "http://artifacts.transferwise.com/artifactory/plugins-release" }
+	}
+	dependencies {
+		classpath("org.springframework.boot:spring-boot-gradle-plugin:${springBootVersion}")
+	}
+}
+
+plugins {
+	id 'net.researchgate.release' version '2.4.0'
+}
+
+apply plugin: 'java'
+apply plugin: 'groovy'
+apply plugin: 'idea'
+apply plugin: 'org.springframework.boot'
+apply plugin: 'io.spring.dependency-management'
+apply from: 'http://artifacts.transferwise.com/artifactory/ivy-release-local/com/transferwise/gradle-scripts/1.0.3/serviceUpload.gradle'
+
+group = 'com.transferwise'
+
+sourceCompatibility = 1.8
+targetCompatibility = 1.8
+
+repositories {
+	mavenLocal()
+	maven { url "https://repo.spring.io/snapshot" }
+	maven { url "https://repo.spring.io/milestone" }
+	maven { url "https://packages.confluent.io/maven" }
+	maven { url "http://artifacts.transferwise.com/artifactory/libs-release" }
+	mavenCentral()
+}
+
+tasks.withType(JavaCompile) {
+	options.incremental = true
+}
+
+dependencies {
+	compile('org.springframework.boot:spring-boot-starter-actuator')
+	compile('org.springframework.cloud:spring-cloud-starter-config')
+
+	compile('mysql:mysql-connector-java')
+	compile('com.zaxxer:HikariCP')
+
+	// Spring Cloud Stream for Kafka
+	compile('org.springframework.cloud:spring-cloud-stream')
+	compile('org.springframework.cloud:spring-cloud-starter-stream-kafka')
+
+	// Service discovery
+	compile('org.springframework.cloud:spring-cloud-starter-netflix-eureka-client')
+	compile('org.springframework.cloud:spring-cloud-starter-openfeign')
+
+	// Security
+	compile('org.springframework.boot:spring-boot-starter-security')
+	compile('org.springframework.cloud:spring-cloud-starter-security') {
+		exclude module: "log4j"
+		exclude module: "logback-classic"
+	}
+	compile('org.springframework.security.oauth:spring-security-oauth2')
+	compile('org.springframework.security:spring-security-jwt')
+
+	// TW Services
+	compile("com.transferwise:balance-api:${balanceApiVersion}")
+	compile("com.transferwise:profile-client:${profileClientVersion}")
+
+	// TW Boot Modules
+	compile("com.transferwise.boot:tw-rollbar:${twRollbarVersion}")
+	compile("com.transferwise.boot:tw-security:${twSecurityVersion}")
+	compile("com.transferwise.common:tw-feign-oauth-retry:${twOAuthRetryVersion}")
+	compile("com.transferwise.boot:tw-load-balancer:${twLoadBalancerVersion}")
+	compile("com.transferwise.boot:tw-graceful-shutdown:${twGracefulShutdownVersion}")
+
+	// Caching
+	compile('org.springframework.boot:spring-boot-starter-cache')
+	compile("com.github.ben-manes.caffeine:caffeine")
+
+	// Clean and Sane Coding
+	compileOnly("org.projectlombok:lombok:${lombokVersion}")
+
+	// Metrics
+	compile("com.newrelic.agent.java:newrelic-api:${newRelicVersion}")
+
+	// Tests
+	testCompile('org.springframework.boot:spring-boot-starter-test')
+	testCompile("org.spockframework:spock-core:${spockVersion}")
+	testCompile("org.spockframework:spock-spring:${spockVersion}")
+
+	// Embedded Kafka, Zookeeper and Mysql
+	testCompile("com.transferwise:tw-test:${twTestVersion}")
+	testCompile("com.transferwise.embedded:wix-embedded-mysql:${embeddedMySqlVersion}")
+}
+
+dependencyManagement {
+	imports {
+		mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
+	}
+}
+
+bootJar {
+	doFirst {
+		manifest {
+			attributes('Implementation-Title': baseName, 'Implementation-Version': project.version, 'Implementation-Timestamp': new Date(), 'Spring-Boot-Version': springBootVersion)
+		}
+	}
+}
+
+release {
+	failOnUnversionedFiles = false
+	tagPrefix = project.name
+
+	preTagCommitMessage = "[ci skip] pre tag commit: "
+	tagCommitMessage = "[ci skip] creating tag: "
+	newVersionCommitMessage = "[ci skip] new version commit: "
+}
+
+publish.dependsOn assemble
+afterReleaseBuild.dependsOn publish
+
+task wrapper(type: Wrapper) {
+	gradleVersion = '4.8.1'
+}
+
+test {
+	systemProperties['spring.profiles.active'] = 'development'
+	// Enable overrides from command line
+	// e.g. -Dspring.profiles.active=mysql
+	systemProperties.putAll(System.properties)
+}
+
+bootRun {
+	systemProperties['spring.profiles.active'] = 'development'
+	// Enable overrides from command line
+	// e.g. -Dspring.profiles.active=staging
+	systemProperties.putAll(System.properties)
+}

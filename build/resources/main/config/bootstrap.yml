@@ -1,0 +1,74 @@
+# logging config should go here due to https://github.com/spring-cloud/spring-cloud-commons/issues/107
+# Disable Eureka and Cloud Config by default, enable in staging and production
+spring:
+  application:
+    name: auto-payout
+  cloud:
+    config:
+      enabled: false
+      discovery:
+        enabled: false
+
+logging:
+  file: /opt/app/service/logs/${spring.application.name}.log
+  syslog:
+    port: 514
+
+rollbar:
+  accessToken:
+  environment: development
+  profiles: production,staging
+
+eureka:
+  client:
+    enabled: false
+
+server:
+  tomcat:
+    background-processor-delay: 1
+    accesslog:
+      enabled: true
+      directory: /opt/app/service/logs
+---
+spring:
+  profiles: production
+  cloud:
+    config:
+      enabled: true
+      discovery:
+        enabled: true
+        service-id: configserver
+
+eureka:
+  client:
+    serviceUrl.defaultZone: http://eureka1.tw.ee:12345/eureka/,http://eureka2.tw.ee:12345/eureka/
+    enabled: true
+encrypt.keyStore:
+  location: file:///opt/app/service/conf/config-keys.jks
+  password: letmein
+  alias: ${spring.application.name}
+
+logging.syslog.host: logs.tw.ee
+
+rollbar.environment: production
+server.tomcat.accesslog:
+  directory: /opt/app/service/logs
+  pattern: '%h %l %u %t "%r" %s %b "%{X-Forwarded-For}i" %D'
+---
+spring:
+  profiles: staging
+  cloud:
+    config:
+      enabled: true
+      discovery:
+        enabled: true
+        service-id: configserver
+eureka:
+  client:
+    serviceUrl.defaultZone: http://test-eureka1.tw.ee:12345/eureka/,http://test-eureka2.tw.ee:12345/eureka/
+    enabled: true
+
+logging.syslog.host: logs.transferwise.com
+
+rollbar.environment: staging
+server.tomcat.accesslog.directory: /opt/app/service/logs
