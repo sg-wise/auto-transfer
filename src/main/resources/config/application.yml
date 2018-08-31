@@ -1,3 +1,52 @@
+spring:
+  cache:
+    caffeine.spec: initialCapacity=500,maximumSize=10000,expireAfterAccess=600s
+    cache-names: profile
+
+  cloud:
+    stream:
+      bindings:
+        balanceDeposit:
+          destination: balance.transactionStep.deposit
+          group: ${kafka.consumer.group}
+          contentType: ${kafka.consumer.contentType}
+          consumer:
+            headerMode: ${kafka.consumer.headerMode}
+            autoCommitOffset: ${kafka.consumer.autoCommitOffset}
+        ProfileAddressChangeEvent:
+          destination: profile.address.changed
+          group: ${kafka.consumer.group}
+          contentType: ${kafka.consumer.contentType}
+          consumer:
+            headerMode: ${kafka.consumer.headerMode}
+            autoCommitOffset: ${kafka.consumer.autoCommitOffset}
+
+        binder:
+          configuration.auto.offset.reset: latest
+          autoCreateTopics: false
+          brokers: ${kafka.servers}
+
+  kafka:
+    bootstrap-servers: ${kafka.servers}
+    producer:
+      acks: 'all'
+      retries: 1
+      batch-size: 163840
+      max-request-size: 10485760
+      max-in-flight-requests-per-connection: 50
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      groupId: inr-gateway
+      client-id: ${tw-tasks.clientIdFromHostname}
+      maxPollRecords: 10
+      autoOffsetReset: earliest
+      enableAutoCommit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+  jooq:
+    sqlDialect: POSTGRES
+
 endpoints:
   enabled: false
   health:
@@ -16,3 +65,33 @@ ribbon:
   NFLoadBalancerPingInterval: 5
   NFLoadBalancerMaxTotalPingTime: 2
   ServerListRefreshInterval: 30000
+
+kafka:
+  consumer:
+    contentType: application/json
+    headerMode: raw
+    group: auto-transfer
+    autoCommitOffset: false
+
+tw-tasks:
+  group-id: auto-transfer
+  client-id: ${tw-tasks.clientIdFromHostname}
+  stuck-tasks-polling-interval: PT5M
+  waiting-tasks-polling-interval-ms: PT10s
+  db-type: POSTGRES
+  zookeeper-connect-string: ${zookeeper.connect-string}
+  topic-replication-factor: 1
+  max-node-count: 1
+  trigger-same-task-in-all-nodes: false
+  allow-durations-config: true
+
+embedded:
+  zookeeper:
+    enabled: true
+  kafka:
+    enabled: true
+    zookeeper-connect-string: localhost:${embedded.zookeeper.port}
+  mysql:
+    enabled: false
+  postgres:
+    enabled: false

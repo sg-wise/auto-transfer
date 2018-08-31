@@ -113,6 +113,11 @@ dependencies {
 	// Metrics
 	compile("com.newrelic.agent.java:newrelic-api:${newRelicVersion}")
 
+	//tw task
+	//tw-task
+	compile('com.transferwise:tw-tasks-executor:0.101')
+	compile 'com.transferwise:tw-task-scheduler:0.25'
+
 	// Tests
 	testCompile('org.springframework.boot:spring-boot-starter-test')
 	testCompile("org.spockframework:spock-core:${spockVersion}")
@@ -120,8 +125,7 @@ dependencies {
 
 	// Embedded Kafka, Zookeeper and Mysql
 	testCompile("com.transferwise:tw-test:${twTestVersion}")
-	testCompile("com.transferwise.embedded:wix-embedded-mysql:${embeddedMySqlVersion}")
-}
+	testCompile 'org.testcontainers:postgresql:1.8.1'}
 
 dependencyManagement {
 	imports {

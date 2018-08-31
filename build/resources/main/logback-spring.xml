@@ -40,8 +40,8 @@
 			<syslogHost>${syslogHost}</syslogHost>
 			<port>${syslogPort}</port>
 			<facility>USER</facility>
-			<suffixPattern>auto-payout:%d %level [%logger{0}][%thread][${springApp},%X{X-B3-TraceId:-},%X{X-B3-SpanId:-},%X{X-Span-Export:-}] - %m%n</suffixPattern>
-			<stackTracePattern>auto-payout:%d	</stackTracePattern>
+			<suffixPattern>auto-transfer:%d %level [%logger{0}][%thread][${springApp},%X{X-B3-TraceId:-},%X{X-B3-SpanId:-},%X{X-Span-Export:-}] - %m%n</suffixPattern>
+			<stackTracePattern>auto-transfer:%d	</stackTracePattern>
 		</appender>
 		<root level="INFO">
 			<appender-ref ref="SYSLOG"/>

@@ -2,7 +2,7 @@
 # Disable Eureka and Cloud Config by default, enable in staging and production
 spring:
   application:
-    name: auto-payout
+    name: auto-transfer
   cloud:
     config:
       enabled: false
