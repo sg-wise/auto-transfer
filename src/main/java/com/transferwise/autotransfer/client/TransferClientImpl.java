@@ -34,16 +34,17 @@ class TransferClientImpl implements TransferClient {
 	private CreateTransferCommand createTransferCommand(DepositEvent event) {
 
 		return CreateTransferCommand.builder()
-				.feeAmount(0D) // TODO: Find out about this fee
+				.feeAmount(0D) // TODO: Find out about this fee - probably not needed for balance
 				.invoiceValue(event.getAmount().getValue().doubleValue())
 				.sourceValue(event.getAmount().getValue().doubleValue())
 				.sourceCurrency(event.getAmount().getCurrency().getCode())
-				.targetCurrency("") // default recipient currency TODO:
+				.targetCurrency("") // default recipient currency TODO: or recipient address country
 				.fixTypeTarget(false)
 				.profileId(event.getProfileId())
 				//	.userId()
 				.targetRecipientId(0L) // default recipient id TODO
 				//	.paymentReference()
+
 				.attributes(Collections.singletonList(TransferAttributeDto
 						.builder()
 						.type(TransferAttributeType.TRANSFER_TYPE.name())
