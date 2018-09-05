@@ -30,7 +30,6 @@ spring:
     bootstrap-servers: ${kafka.servers}
     producer:
       acks: 'all'
-      retries: 1
       batch-size: 163840
       max-request-size: 10485760
       max-in-flight-requests-per-connection: 50
@@ -85,6 +84,10 @@ tw-tasks:
   trigger-same-task-in-all-nodes: false
   allow-durations-config: true
 
+transfer.url: http://transfer.envoy.tw.ee:10101
+accountDetails:
+  discoveryUrl: http://account-details
+
 embedded:
   zookeeper:
     enabled: true
@@ -95,3 +98,31 @@ embedded:
     enabled: false
   postgres:
     enabled: false
+
+feign:
+  okhttp.enabled: true
+  hystrix.enabled: true
+
+account-details:
+  ribbon:
+    eureka.enabled: true
+    NIWSServerListClassName: com.netflix.niws.loadbalancer.DiscoveryEnabledNIWSServerList
+    NFLoadBalancerPingClassName: com.netflix.niws.loadbalancer.NIWSDiscoveryPing
+    NFLoadBalancerRuleClassName: com.netflix.loadbalancer.AvailabilityFilteringRule
+    ServerListRefreshInterval: 1000
+    OkToRetryOnAllOperations: true
+    MaxAutoRetries: 1
+    MaxAutoRetriesNextServer: 3
+    DeploymentContextBasedVipAddresses: account-details
+
+balance:
+  ribbon:
+    eureka.enabled: true
+    NIWSServerListClassName: com.netflix.niws.loadbalancer.DiscoveryEnabledNIWSServerList
+    NFLoadBalancerPingClassName: com.netflix.niws.loadbalancer.NIWSDiscoveryPing
+    NFLoadBalancerRuleClassName: com.netflix.loadbalancer.AvailabilityFilteringRule
+    ServerListRefreshInterval: 1000
+    OkToRetryOnAllOperations: true
+    MaxAutoRetries: 1
+    MaxAutoRetriesNextServer: 3
+    DeploymentContextBasedVipAddresses: balance

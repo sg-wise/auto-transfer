@@ -25,7 +25,6 @@ buildscript {
 		// Tests
 		spockVersion = '1.1-groovy-2.4'
 		twTestVersion = '0.24'
-		embeddedMySqlVersion = '2.1.4'
 	}
 	repositories {
 		mavenCentral()
@@ -71,6 +70,9 @@ tasks.withType(JavaCompile) {
 dependencies {
 	compile('org.springframework.boot:spring-boot-starter-actuator')
 	compile('org.springframework.cloud:spring-cloud-starter-config')
+	compile ("org.springframework.boot:spring-boot-starter-jdbc") {
+		exclude module: "tomcat-jdbc" // exclude it to use HikariCP
+	}
 
 	compile('mysql:mysql-connector-java')
 	compile('com.zaxxer:HikariCP')
@@ -82,6 +84,7 @@ dependencies {
 	// Service discovery
 	compile('org.springframework.cloud:spring-cloud-starter-netflix-eureka-client')
 	compile('org.springframework.cloud:spring-cloud-starter-openfeign')
+	compile group: 'org.springframework.cloud', name: 'spring-cloud-netflix-core', version: '1.0.3.RELEASE'
 
 	// Security
 	compile('org.springframework.boot:spring-boot-starter-security')
@@ -95,6 +98,12 @@ dependencies {
 	// TW Services
 	compile("com.transferwise:balance-api:${balanceApiVersion}")
 	compile("com.transferwise:profile-client:${profileClientVersion}")
+	compile "com.transferwise:transfer-service-interface:2.4.37"
+	compile(group: 'com.transferwise', name: 'account-details-interface', version: '0.0.458')
+
+	compile "io.github.openfeign:feign-core:$feignVersion"
+	compile "io.github.openfeign:feign-jackson:$feignVersion"
+	compile "io.github.openfeign.opentracing:feign-opentracing:0.1.0"
 
 	// TW Boot Modules
 	compile("com.transferwise.boot:tw-rollbar:${twRollbarVersion}")
@@ -118,14 +127,21 @@ dependencies {
 	compile('com.transferwise:tw-tasks-executor:0.101')
 	compile 'com.transferwise:tw-task-scheduler:0.25'
 
+
+	compile "org.flywaydb:flyway-core:5.1.4"
+
 	// Tests
 	testCompile('org.springframework.boot:spring-boot-starter-test')
 	testCompile("org.spockframework:spock-core:${spockVersion}")
 	testCompile("org.spockframework:spock-spring:${spockVersion}")
+	testCompile 'org.awaitility:awaitility:3.1.2'
 
 	// Embedded Kafka, Zookeeper and Mysql
 	testCompile("com.transferwise:tw-test:${twTestVersion}")
 	testCompile 'org.testcontainers:postgresql:1.8.1'}
+
+
+
 
 dependencyManagement {
 	imports {
@@ -143,7 +159,7 @@ bootJar {
 
 release {
 	failOnUnversionedFiles = false
-	tagPrefix = project.name
+	tagTemplate = 'autotransfer-$version'
 
 	preTagCommitMessage = "[ci skip] pre tag commit: "
 	tagCommitMessage = "[ci skip] creating tag: "

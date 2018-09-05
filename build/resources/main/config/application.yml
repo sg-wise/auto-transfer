@@ -94,4 +94,4 @@ embedded:
   mysql:
     enabled: false
   postgres:
-    enabled: false 
+    enabled: false
