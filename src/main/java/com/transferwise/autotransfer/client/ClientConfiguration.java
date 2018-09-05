@@ -27,7 +27,7 @@ import java.util.Arrays;
 @Configuration
 @RibbonClients({
 		@RibbonClient(name = "balance", configuration = RibbonClientConfiguration.class),
-		@RibbonClient(name = "account-details", configuration = RibbonClientConfiguration.class)
+		@RibbonClient(name = "account-details", configuration = RibbonClientConfiguration.class),
 		@RibbonClient(name = "payin-service", configuration = RibbonClientConfiguration.class)
 })
 public class ClientConfiguration
