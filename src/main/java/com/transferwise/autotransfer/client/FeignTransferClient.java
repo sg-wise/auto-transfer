@@ -7,11 +7,9 @@ import feign.Param;
 import feign.RequestLine;
 import org.springframework.cloud.netflix.feign.FeignClient;
 
-
 import java.util.UUID;
 
-
-@FeignClient(value = "transfer", configuration = ClientConfiguration.class, url = "${transfer.url}")
+@FeignClient(value = "transfer", configuration = FeignClientConfiguration.class, url = "${transfer.url}")
 @Headers({
 		"Content-Type: application/json",
 		"Accept: application/json",

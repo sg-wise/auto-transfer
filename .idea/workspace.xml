@@ -2,7 +2,30 @@
 <project version="4">
   <component name="ChangeListManager">
     <list default="true" id="f4e06381-bbc2-46d3-b8c2-2bfd42f372d5" name="Default Changelist" comment="">
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientErrorDecoder.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientErrorException.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientSecurityConfiguration.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignClientConfiguration.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/TransferClientImpl.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gradle/4.8.1/fileContent/annotation-processors.bin" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/4.8.1/fileContent/annotation-processors.bin" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gradle/4.8.1/fileContent/fileContent.lock" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/4.8.1/fileContent/fileContent.lock" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gradle/4.8.1/fileHashes/fileHashes.bin" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/4.8.1/fileHashes/fileHashes.bin" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gradle/4.8.1/fileHashes/fileHashes.lock" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/4.8.1/fileHashes/fileHashes.lock" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gradle/4.8.1/fileHashes/resourceHashesCache.bin" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/4.8.1/fileHashes/resourceHashesCache.bin" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gradle/4.8.1/taskHistory/taskHistory.bin" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/4.8.1/taskHistory/taskHistory.bin" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gradle/4.8.1/taskHistory/taskHistory.lock" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/4.8.1/taskHistory/taskHistory.lock" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gradle/buildOutputCleanup/buildOutputCleanup.lock" beforeDir="false" afterPath="$PROJECT_DIR$/.gradle/buildOutputCleanup/buildOutputCleanup.lock" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build.gradle" beforeDir="false" afterPath="$PROJECT_DIR$/build.gradle" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/java/main/com/transferwise/AutoTransferApplication.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/java/main/com/transferwise/autotransfer/service/messaging/BalanceDepositConsumer.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/java/main/com/transferwise/autotransfer/service/messaging/BalanceServiceChannels.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/java/main/com/transferwise/autotransfer/service/messaging/ProfileAddressChangedConsumer.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/build/classes/java/main/com/transferwise/autotransfer/service/messaging/ProfileServiceChannels.class" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientConfiguration.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientConfiguration.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignTransferClient.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignTransferClient.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/TransferClient.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/TransferClient.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/resources/config/application.yml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/config/application.yml" afterDir="false" />
     </list>
     <ignored path="$PROJECT_DIR$/out/" />
     <ignored path="$PROJECT_DIR$/.gradle/" />
@@ -38,40 +61,40 @@
       </usages-collector>
       <usages-collector id="statistics.file.extensions.open">
         <counts>
-          <entry key="class" value="8" />
-          <entry key="gradle" value="4" />
-          <entry key="groovy" value="4" />
+          <entry key="class" value="9" />
+          <entry key="gradle" value="5" />
+          <entry key="groovy" value="6" />
           <entry key="iml" value="1" />
-          <entry key="java" value="37" />
+          <entry key="java" value="51" />
           <entry key="properties" value="3" />
-          <entry key="yml" value="4" />
+          <entry key="yml" value="5" />
         </counts>
       </usages-collector>
       <usages-collector id="statistics.file.types.open">
         <counts>
-          <entry key="CLASS" value="8" />
-          <entry key="Groovy" value="8" />
+          <entry key="CLASS" value="9" />
+          <entry key="Groovy" value="11" />
           <entry key="IDEA_MODULE" value="1" />
-          <entry key="JAVA" value="37" />
+          <entry key="JAVA" value="51" />
           <entry key="Properties" value="3" />
-          <entry key="YAML" value="4" />
+          <entry key="YAML" value="5" />
         </counts>
       </usages-collector>
       <usages-collector id="statistics.file.extensions.edit">
         <counts>
-          <entry key="gradle" value="86" />
+          <entry key="gradle" value="109" />
           <entry key="groovy" value="63" />
-          <entry key="java" value="1556" />
+          <entry key="java" value="1742" />
           <entry key="properties" value="1" />
-          <entry key="yml" value="123" />
+          <entry key="yml" value="125" />
         </counts>
       </usages-collector>
       <usages-collector id="statistics.file.types.edit">
         <counts>
-          <entry key="Groovy" value="149" />
-          <entry key="JAVA" value="1556" />
+          <entry key="Groovy" value="172" />
+          <entry key="JAVA" value="1742" />
           <entry key="Properties" value="1" />
-          <entry key="YAML" value="123" />
+          <entry key="YAML" value="125" />
         </counts>
       </usages-collector>
     </session>
@@ -79,63 +102,151 @@
   <component name="FileEditorManager">
     <leaf>
       <file pinned="false" current-in-tab="false">
-        <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/TransferClient.java">
+        <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientConfiguration.java">
           <provider selected="true" editor-type-id="text-editor">
-            <state relative-caret-position="-126">
-              <caret line="16" column="23" lean-forward="true" selection-start-line="16" selection-start-column="23" selection-end-line="16" selection-end-column="23" />
+            <state relative-caret-position="179">
+              <caret line="49" column="69" selection-start-line="49" selection-start-column="69" selection-end-line="49" selection-end-column="69" />
               <folding>
                 <element signature="imports" expanded="true" />
-                <element signature="e#782#783#0" expanded="true" />
-                <element signature="e#811#812#0" expanded="true" />
-                <element signature="e#916#1027#1" expanded="true" />
-                <element signature="e#1285#1302#0" expanded="true" />
-                <element signature="e#1285#1313#0" expanded="true" />
-                <element signature="e#1347#1364#0" expanded="true" />
-                <element signature="e#1347#1375#0" expanded="true" />
-                <element signature="e#1412#1429#0" expanded="true" />
-                <element signature="e#1412#1443#0" expanded="true" />
-                <element signature="e#1412#1453#0" expanded="true" />
-                <element signature="e#1551#1571#0" expanded="true" />
-                <element signature="e#1570#1774#0" expanded="true" />
-                <element signature="e#1570#1774#0" expanded="true" />
+                <element signature="e#2634#2635#0" expanded="true" />
+                <element signature="e#2687#2688#0" expanded="true" />
+                <element signature="e#4210#4245#0" expanded="true" />
+                <element signature="e#4210#4245#0" expanded="true" />
               </folding>
             </state>
           </provider>
         </entry>
       </file>
       <file pinned="false" current-in-tab="false">
-        <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/PaymentHandler.java">
+        <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/AutoTransferApplication.java">
           <provider selected="true" editor-type-id="text-editor">
-            <state relative-caret-position="210">
-              <caret line="14" column="55" selection-start-line="14" selection-start-column="38" selection-end-line="14" selection-end-column="55" />
+            <state relative-caret-position="120">
+              <caret line="8" column="13" selection-start-line="8" selection-start-column="13" selection-end-line="8" selection-end-column="13" />
               <folding>
                 <element signature="imports" expanded="true" />
-                <element signature="e#486#487#0" expanded="true" />
-                <element signature="e#525#526#0" expanded="true" />
+                <element signature="e#342#433#1" expanded="true" />
+              </folding>
+            </state>
+          </provider>
+        </entry>
+      </file>
+      <file pinned="false" current-in-tab="false">
+        <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignClientConfiguration.java">
+          <provider selected="true" editor-type-id="text-editor">
+            <state relative-caret-position="226">
+              <caret line="24" column="5" selection-start-line="24" selection-start-column="5" selection-end-line="24" selection-end-column="5" />
+              <folding>
+                <element signature="imports" expanded="true" />
+                <element signature="e#903#904#0" expanded="true" />
+                <element signature="e#945#946#0" expanded="true" />
+                <element signature="e#984#985#0" expanded="true" />
+                <element signature="e#1015#1016#0" expanded="true" />
+                <element signature="e#1128#1175#0" expanded="true" />
+                <element signature="e#1188#1189#0" expanded="true" />
+                <element signature="e#1226#1227#0" expanded="true" />
+              </folding>
+            </state>
+          </provider>
+        </entry>
+      </file>
+      <file pinned="false" current-in-tab="false">
+        <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientSecurityConfiguration.java">
+          <provider selected="true" editor-type-id="text-editor">
+            <state relative-caret-position="208">
+              <caret line="24" column="55" selection-start-line="24" selection-start-column="55" selection-end-line="24" selection-end-column="55" />
+              <folding>
+                <element signature="imports" expanded="true" />
+                <element signature="e#707#790#1" expanded="true" />
+                <element signature="e#793#818#0" expanded="true" />
+                <element signature="e#793#818#0" expanded="true" />
+                <element signature="e#822#887#0" expanded="true" />
+                <element signature="e#849#886#0" expanded="true" />
+                <element signature="e#822#887#0" expanded="true" />
+                <element signature="e#891#950#0" expanded="true" />
+                <element signature="e#912#949#0" expanded="true" />
+                <element signature="e#891#950#0" expanded="true" />
+                <element signature="e#954#1021#0" expanded="true" />
+                <element signature="e#979#1020#0" expanded="true" />
+                <element signature="e#954#1021#0" expanded="true" />
+                <element signature="e#1025#1068#0" expanded="true" />
+                <element signature="e#1025#1068#0" expanded="true" />
+                <element signature="e#1072#1111#0" expanded="true" />
+                <element signature="e#1072#1111#0" expanded="true" />
+                <element signature="e#1115#1182#0" expanded="true" />
+                <element signature="e#1115#1182#0" expanded="true" />
+                <element signature="e#1329#1433#1" expanded="true" />
+                <element signature="e#1436#1514#0" expanded="true" />
+                <element signature="e#1473#1513#0" expanded="true" />
+                <element signature="e#1436#1514#0" expanded="true" />
               </folding>
             </state>
           </provider>
         </entry>
       </file>
       <file pinned="false" current-in-tab="true">
-        <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientConfiguration.java">
+        <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/TransferClientImpl.java">
           <provider selected="true" editor-type-id="text-editor">
-            <state relative-caret-position="266">
-              <caret line="37" column="64" lean-forward="true" selection-start-line="37" selection-start-column="64" selection-end-line="37" selection-end-column="64" />
+            <state relative-caret-position="300">
+              <caret line="20" column="26" selection-start-line="20" selection-start-column="26" selection-end-line="20" selection-end-column="26" />
               <folding>
                 <element signature="imports" expanded="true" />
-                <element signature="e#4176#4211#0" expanded="true" />
-                <element signature="e#4176#4211#0" expanded="true" />
+                <element signature="e#883#884#0" expanded="true" />
+                <element signature="e#910#911#0" expanded="true" />
+                <element signature="e#914#949#1" expanded="true" />
+                <element signature="e#913#1009#1" expanded="true" />
+                <element signature="e#1202#1219#0" expanded="true" />
+                <element signature="e#1202#1230#0" expanded="true" />
+                <element signature="e#1263#1280#0" expanded="true" />
+                <element signature="e#1263#1291#0" expanded="true" />
+                <element signature="e#1327#1344#0" expanded="true" />
+                <element signature="e#1327#1358#0" expanded="true" />
+                <element signature="e#1327#1368#0" expanded="true" />
+                <element signature="e#1471#1491#0" expanded="true" />
+                <element signature="e#1655#1859#0" expanded="true" />
+                <element signature="e#1655#1859#0" expanded="true" />
               </folding>
             </state>
           </provider>
         </entry>
       </file>
       <file pinned="false" current-in-tab="false">
-        <entry file="file://$PROJECT_DIR$/src/test/java/com/transferwise/autotransfer/messaging/EmbeddedDatasourceConfiguration.java">
+        <entry file="file://$PROJECT_DIR$/src/test/java/com/transferwise/autotransfer/messaging/BaseMessagingIntegrationTest.groovy">
           <provider selected="true" editor-type-id="text-editor">
-            <state relative-caret-position="255">
-              <caret line="17" column="44" selection-start-line="17" selection-start-column="13" selection-end-line="17" selection-end-column="44" />
+            <state relative-caret-position="512">
+              <caret line="36" column="25" lean-forward="true" selection-start-line="36" selection-start-column="25" selection-end-line="36" selection-end-column="25" />
+              <folding>
+                <element signature="e#50#88#0" expanded="true" />
+              </folding>
+            </state>
+          </provider>
+        </entry>
+      </file>
+      <file pinned="false" current-in-tab="false">
+        <entry file="file://$PROJECT_DIR$/src/test/java/com/transferwise/autotransfer/messaging/DepositEventIntegrationTest.groovy">
+          <provider selected="true" editor-type-id="text-editor">
+            <state relative-caret-position="75">
+              <caret line="19" column="49" selection-start-line="19" selection-start-column="49" selection-end-line="19" selection-end-column="49" />
+            </state>
+          </provider>
+        </entry>
+      </file>
+      <file pinned="false" current-in-tab="false">
+        <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/TransferClient.java">
+          <provider selected="true" editor-type-id="text-editor">
+            <state relative-caret-position="165">
+              <caret line="11" column="44" selection-start-line="11" selection-start-column="44" selection-end-line="11" selection-end-column="44" />
+              <folding>
+                <element signature="imports" expanded="true" />
+              </folding>
+            </state>
+          </provider>
+        </entry>
+      </file>
+      <file pinned="false" current-in-tab="false">
+        <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignTransferClient.java">
+          <provider selected="true" editor-type-id="text-editor">
+            <state relative-caret-position="180">
+              <caret line="12" column="10" selection-start-line="12" selection-start-column="10" selection-end-line="12" selection-end-column="10" />
               <folding>
                 <element signature="imports" expanded="true" />
               </folding>
@@ -146,59 +257,8 @@
       <file pinned="false" current-in-tab="false">
         <entry file="file://$PROJECT_DIR$/build.gradle">
           <provider selected="true" editor-type-id="text-editor">
-            <state relative-caret-position="226">
-              <caret line="103" lean-forward="true" selection-start-line="103" selection-end-line="103" />
-            </state>
-          </provider>
-        </entry>
-      </file>
-      <file pinned="false" current-in-tab="false">
-        <entry file="file://$PROJECT_DIR$/gradle.properties">
-          <provider selected="true" editor-type-id="text-editor">
-            <state relative-caret-position="45">
-              <caret line="3" selection-start-line="3" selection-end-line="3" />
-            </state>
-          </provider>
-        </entry>
-      </file>
-      <file pinned="false" current-in-tab="false">
-        <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignTransferClient.java">
-          <provider selected="true" editor-type-id="text-editor">
-            <state relative-caret-position="195">
-              <caret line="13" column="57" lean-forward="true" selection-start-line="13" selection-start-column="57" selection-end-line="13" selection-end-column="57" />
-              <folding>
-                <element signature="imports" expanded="true" />
-              </folding>
-            </state>
-          </provider>
-        </entry>
-      </file>
-      <file pinned="false" current-in-tab="false">
-        <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ProfileClient.java">
-          <provider selected="true" editor-type-id="text-editor">
-            <state relative-caret-position="75">
-              <caret line="5" selection-start-line="5" selection-end-line="5" />
-            </state>
-          </provider>
-        </entry>
-      </file>
-      <file pinned="false" current-in-tab="false">
-        <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/AccountDetailsClient.java">
-          <provider selected="true" editor-type-id="text-editor">
-            <state relative-caret-position="144">
-              <caret line="18" selection-start-line="18" selection-end-line="23" selection-end-column="5" />
-              <folding>
-                <element signature="imports" expanded="true" />
-              </folding>
-            </state>
-          </provider>
-        </entry>
-      </file>
-      <file pinned="false" current-in-tab="false">
-        <entry file="file://$PROJECT_DIR$/src/main/resources/config/application.yml">
-          <provider selected="true" editor-type-id="text-editor">
-            <state relative-caret-position="174">
-              <caret line="122" column="83" lean-forward="true" selection-start-line="122" selection-start-column="83" selection-end-line="122" selection-end-column="83" />
+            <state relative-caret-position="-1174">
+              <caret line="115" selection-start-line="115" selection-end-line="115" />
             </state>
           </provider>
         </entry>
@@ -214,11 +274,6 @@
   </component>
   <component name="FindInProjectRecents">
     <findStrings>
-      <find>tw-ta</find>
-      <find>balance</find>
-      <find>tw</find>
-      <find>tw-tas</find>
-      <find>PostgresJooqTaskDao</find>
       <find>task</find>
       <find>balance.transactionStep.deposit</find>
       <find>post</find>
@@ -226,7 +281,6 @@
       <find>tagPrefix</find>
       <find>includeProjectNameInTag</find>
       <find>boot</find>
-      <find>lombo</find>
       <find>embedded</find>
       <find>embed</find>
       <find>feign</find>
@@ -239,6 +293,17 @@
       <find>inr</find>
       <find>account-details</find>
       <find>replic</find>
+      <find>ErrorDecoder</find>
+      <find>lombo</find>
+      <find>bouncerOauth2Properties</find>
+      <find>spri</find>
+      <find>netflix-</find>
+      <find>oAuth2JwtResourceDetails</find>
+      <find>transfer.url</find>
+      <find>mave</find>
+      <find>maven</find>
+      <find>twRollbarVersion</find>
+      <find>lombokVersion</find>
     </findStrings>
   </component>
   <component name="Git.Settings">
@@ -311,13 +376,9 @@
                 <option name="name" value="unSnapshotVersion" />
               </ExternalTaskPojo>
               <ExternalTaskPojo>
+                <option name="description" value="Generates Gradle wrapper files." />
                 <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
                 <option name="name" value="wrapper" />
-              </ExternalTaskPojo>
-              <ExternalTaskPojo>
-                <option name="description" value="Assembles an executable jar archive containing the main classes and their dependencies." />
-                <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
-                <option name="name" value="bootJar" />
               </ExternalTaskPojo>
               <ExternalTaskPojo>
                 <option name="description" value="Assembles a jar archive containing the main classes." />
@@ -335,14 +396,9 @@
                 <option name="name" value="generateMetadataFileForMavenJavaPublication" />
               </ExternalTaskPojo>
               <ExternalTaskPojo>
-                <option name="description" value="Commits any changes made by the Release plugin - eg. If the unSnapshotVersion tas was executed" />
+                <option name="description" value="Commits any changes made by the Release plugin - eg. If the unSnapshotVersion task was executed" />
                 <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
                 <option name="name" value="preTagCommit" />
-              </ExternalTaskPojo>
-              <ExternalTaskPojo>
-                <option name="description" value="Compiles the main Groovy source." />
-                <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
-                <option name="name" value="compileGroovy" />
               </ExternalTaskPojo>
               <ExternalTaskPojo>
                 <option name="description" value="Processes main resources." />
@@ -370,14 +426,14 @@
                 <option name="name" value="dependencyManagement" />
               </ExternalTaskPojo>
               <ExternalTaskPojo>
+                <option name="description" value="Repackage existing JAR and WAR archives so that they can be executed from the command line using 'java -jar'" />
+                <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
+                <option name="name" value="bootRepackage" />
+              </ExternalTaskPojo>
+              <ExternalTaskPojo>
                 <option name="description" value="Compiles main Java source." />
                 <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
                 <option name="name" value="compileJava" />
-              </ExternalTaskPojo>
-              <ExternalTaskPojo>
-                <option name="description" value="Generates Groovydoc API documentation for the main source code." />
-                <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
-                <option name="name" value="groovydoc" />
               </ExternalTaskPojo>
               <ExternalTaskPojo>
                 <option name="description" value="Runs all checks." />
@@ -398,6 +454,11 @@
                 <option name="description" value="Processes test resources." />
                 <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
                 <option name="name" value="processTestResources" />
+              </ExternalTaskPojo>
+              <ExternalTaskPojo>
+                <option name="description" value="Installs the 'archives' artifacts into the local Maven repository." />
+                <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
+                <option name="name" value="install" />
               </ExternalTaskPojo>
               <ExternalTaskPojo>
                 <option name="description" value="Assembles and tests this project and all projects it depends on." />
@@ -460,11 +521,6 @@
                 <option name="name" value="checkCommitNeeded" />
               </ExternalTaskPojo>
               <ExternalTaskPojo>
-                <option name="description" value="Compiles the test Groovy source." />
-                <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
-                <option name="name" value="compileTestGroovy" />
-              </ExternalTaskPojo>
-              <ExternalTaskPojo>
                 <option name="description" value="Generates the Maven POM file for publication 'mavenJava'." />
                 <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
                 <option name="name" value="generatePomFileForMavenJavaPublication" />
@@ -485,7 +541,7 @@
                 <option name="name" value="beforeReleaseBuild" />
               </ExternalTaskPojo>
               <ExternalTaskPojo>
-                <option name="description" value="Runs this project as a Spring Boot application." />
+                <option name="description" value="Run the project with support for auto-detecting main class and reloading static resources" />
                 <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
                 <option name="name" value="bootRun" />
               </ExternalTaskPojo>
@@ -535,6 +591,10 @@
                 <option name="name" value="build" />
               </ExternalTaskPojo>
               <ExternalTaskPojo>
+                <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
+                <option name="name" value="findMainClass" />
+              </ExternalTaskPojo>
+              <ExternalTaskPojo>
                 <option name="description" value="Publishes all publications produced by this project." />
                 <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
                 <option name="name" value="publish" />
@@ -543,6 +603,11 @@
                 <option name="description" value="Publishes all Maven publications produced by this project to the local Maven cache." />
                 <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
                 <option name="name" value="publishToMavenLocal" />
+              </ExternalTaskPojo>
+              <ExternalTaskPojo>
+                <option name="description" value="Uploads all artifacts belonging to configuration ':archives'" />
+                <option name="linkedExternalProjectPath" value="$PROJECT_DIR$" />
+                <option name="name" value="uploadArchives" />
               </ExternalTaskPojo>
               <ExternalTaskPojo>
                 <option name="description" value="Displays the properties of root project 'auto-transfer'." />
@@ -557,9 +622,9 @@
     <option name="modificationStamps">
       <map>
         <entry key="$USER_HOME$/.gradle/gradle.properties" value="2265009845" />
-        <entry key="$PROJECT_DIR$" value="9212199275000" />
+        <entry key="$PROJECT_DIR$" value="9212277171000" />
         <entry key="$PROJECT_DIR$/.gradle" value="0" />
-        <entry key="$PROJECT_DIR$/build.gradle" value="252956115" />
+        <entry key="$PROJECT_DIR$/build.gradle" value="659420818" />
         <entry key="$PROJECT_DIR$/gradle.properties" value="2092166180" />
         <entry key="$PROJECT_DIR$/gradle/wrapper/gradle-wrapper.properties" value="2077093676" />
         <entry key="$PROJECT_DIR$/settings.gradle" value="432651176" />
@@ -577,20 +642,18 @@
                       <ExternalModuleBuildClasspathPojo>
                         <option name="entries">
                           <list>
-                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.springframework.boot/spring-boot-gradle-plugin/2.0.3.RELEASE/3d37f03f22a82bf2255d9d94b0e66df4f7a12b59/spring-boot-gradle-plugin-2.0.3.RELEASE-sources.jar" />
-                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/net.researchgate/gradle-release/2.4.0/a267d4a8a8f2597e7f22d234f90d285a2660e39/gradle-release-2.4.0-sources.jar" />
-                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.springframework.boot/spring-boot-loader-tools/2.0.3.RELEASE/e71f594828551517334c56c68b26b7a477885ad7/spring-boot-loader-tools-2.0.3.RELEASE-sources.jar" />
+                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.springframework.boot/spring-boot-gradle-plugin/1.5.14.RELEASE/faee4ec4b7fd3e1d919c1cce82d456196334e5a8/spring-boot-gradle-plugin-1.5.14.RELEASE-sources.jar" />
+                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/net.researchgate/gradle-release/2.6.0/77900f74c518c853cdbf86082de944d404132d57/gradle-release-2.6.0-sources.jar" />
+                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.springframework.boot/spring-boot-loader-tools/1.5.14.RELEASE/52c77a14eca73d6e2a94ef5630c4a3c122f4003b/spring-boot-loader-tools-1.5.14.RELEASE-sources.jar" />
                             <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/io.spring.gradle/dependency-management-plugin/1.0.5.RELEASE/e9f2761e13da4228793ee5fcaa983889e68c4c61/dependency-management-plugin-1.0.5.RELEASE-sources.jar" />
-                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.springframework/spring-core/5.0.7.RELEASE/8569ed2541916982f4c11ef90ca9c1ed5ba1b142/spring-core-5.0.7.RELEASE-sources.jar" />
-                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.apache.commons/commons-compress/1.14/43a23e357fa7b187c261520914c0b001ea1a62a2/commons-compress-1.14-sources.jar" />
-                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.springframework/spring-jcl/5.0.7.RELEASE/85c993272752ea7229cf44aa07c278a22b92420e/spring-jcl-5.0.7.RELEASE-sources.jar" />
-                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.springframework.boot/spring-boot-gradle-plugin/2.0.3.RELEASE/27c8cd6132784dd83e8c84ad14b603a08ed317e2/spring-boot-gradle-plugin-2.0.3.RELEASE.jar" />
-                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/net.researchgate/gradle-release/2.4.0/1d59ee7da18ae97ec76027f08b7c502652b22224/gradle-release-2.4.0.jar" />
-                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.springframework.boot/spring-boot-loader-tools/2.0.3.RELEASE/25d1d37146bce7cc585425f635601a2ba00c0200/spring-boot-loader-tools-2.0.3.RELEASE.jar" />
+                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.springframework/spring-core/4.3.18.RELEASE/6ce871ab6fbcc92da74aaa53861a33828b20e346/spring-core-4.3.18.RELEASE-sources.jar" />
+                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/commons-logging/commons-logging/1.2/ecf26c7507d67782a3bbd148d170b31dfad001aa/commons-logging-1.2-sources.jar" />
+                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.springframework.boot/spring-boot-gradle-plugin/1.5.14.RELEASE/ee8d9e82b1417c0f070e26117a1f9049745fa875/spring-boot-gradle-plugin-1.5.14.RELEASE.jar" />
+                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/net.researchgate/gradle-release/2.6.0/e4fe54da9a6814172ed4acacfbf2f53460cda91a/gradle-release-2.6.0.jar" />
+                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.springframework.boot/spring-boot-loader-tools/1.5.14.RELEASE/6e19c58be52f21bf1cfc2a0d83bd02cd1f0b0a4e/spring-boot-loader-tools-1.5.14.RELEASE.jar" />
                             <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/io.spring.gradle/dependency-management-plugin/1.0.5.RELEASE/3589987a66349bdc10b18c6c4a5463ffd084c908/dependency-management-plugin-1.0.5.RELEASE.jar" />
-                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.springframework/spring-core/5.0.7.RELEASE/54b731178d81e66eca9623df772ff32718208137/spring-core-5.0.7.RELEASE.jar" />
-                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.apache.commons/commons-compress/1.14/7b18320d668ab080758bf5383d6d8fcf750babce/commons-compress-1.14.jar" />
-                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.springframework/spring-jcl/5.0.7.RELEASE/699016ddf454c2c167d9f84ae5777eccadf54728/spring-jcl-5.0.7.RELEASE.jar" />
+                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.springframework/spring-core/4.3.18.RELEASE/4acbce682c3dfe38181d57b7e0792e2cc21e4f77/spring-core-4.3.18.RELEASE.jar" />
+                            <option value="$USER_HOME$/.gradle/caches/modules-2/files-2.1/commons-logging/commons-logging/1.2/4bfc12adfe4842bf07b657f0369c4cb522955686/commons-logging-1.2.jar" />
                           </list>
                         </option>
                         <option name="path" value="$PROJECT_DIR$" />
@@ -787,17 +850,22 @@
         <option value="$PROJECT_DIR$/gradle.properties" />
         <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/service/messaging/ApplicationConfiguration.java" />
         <option value="$PROJECT_DIR$/src/test/java/com/transferwise/autotransfer/messaging/BaseMessagingIntegrationTest.groovy" />
-        <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/infrastructure/Cache.java" />
         <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/config/ClientConfiguration.java" />
         <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/config/ClientConfiguration.java" />
-        <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignTransferClient.java" />
-        <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/TransferClient.java" />
         <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ProfileClient.java" />
         <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/AccountDetailsClient.java" />
-        <option value="$PROJECT_DIR$/build.gradle" />
         <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/PaymentHandler.java" />
+        <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/infrastructure/Cache.java" />
         <option value="$PROJECT_DIR$/src/main/resources/config/application.yml" />
+        <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientSecurityConfiguration.java" />
+        <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientErrorDecoder.java" />
+        <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientErrorException.java" />
+        <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/TransferClient.java" />
         <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientConfiguration.java" />
+        <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignClientConfiguration.java" />
+        <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignTransferClient.java" />
+        <option value="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/TransferClientImpl.java" />
+        <option value="$PROJECT_DIR$/build.gradle" />
       </list>
     </option>
   </component>
@@ -869,16 +937,6 @@
               <item name="transferwise" type="462c0819:PsiDirectoryNode" />
               <item name="autotransfer" type="462c0819:PsiDirectoryNode" />
               <item name="client" type="462c0819:PsiDirectoryNode" />
-            </path>
-            <path>
-              <item name="auto-transfer" type="b2602c69:ProjectViewProjectNode" />
-              <item name="auto-transfer" type="8a07ba80:GradleTreeStructureProvider$GradleModuleDirectoryNode" />
-              <item name="src" type="462c0819:PsiDirectoryNode" />
-              <item name="main" type="8a07ba80:GradleTreeStructureProvider$GradleModuleDirectoryNode" />
-              <item name="java" type="462c0819:PsiDirectoryNode" />
-              <item name="transferwise" type="462c0819:PsiDirectoryNode" />
-              <item name="autotransfer" type="462c0819:PsiDirectoryNode" />
-              <item name="infrastructure" type="462c0819:PsiDirectoryNode" />
             </path>
             <path>
               <item name="auto-transfer" type="b2602c69:ProjectViewProjectNode" />
@@ -961,6 +1019,7 @@
     <property name="RequestMappingsPanelOrder1" value="1" />
     <property name="RequestMappingsPanelWidth0" value="75" />
     <property name="RequestMappingsPanelWidth1" value="75" />
+    <property name="SearchEverywhereHistoryKey" value="appl&#9;FILE&#9;file:///Users/smrithi.ravi/work/auto-transfer/src/main/resources/config/application.yml&#10;feign&#9;FILE&#9;file:///Users/smrithi.ravi/work/auto-transfer/src/main/java/com/transferwise/autotransfer/client/FeignTransferClient.java" />
     <property name="WebServerToolWindowFactoryState" value="false" />
     <property name="aspect.path.notification.shown" value="true" />
     <property name="nodejs_interpreter_path.stuck_in_default_project" value="undefined stuck path" />
@@ -979,7 +1038,7 @@
       </list>
     </option>
   </component>
-  <component name="RunManager" selected="Gradle.auto-transfer">
+  <component name="RunManager" selected="Gradle.DepositEventIntegrationTest">
     <configuration name="DepositEventIntegrationTest" type="GradleRunConfiguration" factoryName="Gradle" temporary="true">
       <ExternalSystemSettings>
         <option name="executionName" />
@@ -1049,8 +1108,8 @@
     </list>
     <recent_temporary>
       <list>
-        <item itemvalue="Gradle.auto-transfer" />
         <item itemvalue="Gradle.DepositEventIntegrationTest" />
+        <item itemvalue="Gradle.auto-transfer" />
         <item itemvalue="Gradle.DepositEventIntegrationTest.deposit message is successfully processed" />
       </list>
     </recent_temporary>
@@ -1065,14 +1124,11 @@
       <option name="number" value="Default" />
       <option name="presentableId" value="Default" />
       <updated>1535694858733</updated>
-      <workItem from="1535694862519" duration="39075000" />
+      <workItem from="1535694862519" duration="46359000" />
     </task>
     <servers />
   </component>
   <component name="TestHistory">
-    <history-entry file="DepositEventIntegrationTest - 2018.09.03 at 15h 06m 54s.xml">
-      <configuration name="DepositEventIntegrationTest" configurationId="GradleRunConfiguration" />
-    </history-entry>
     <history-entry file="DepositEventIntegrationTest - 2018.09.03 at 15h 07m 41s.xml">
       <configuration name="DepositEventIntegrationTest" configurationId="GradleRunConfiguration" />
     </history-entry>
@@ -1100,9 +1156,12 @@
     <history-entry file="DepositEventIntegrationTest - 2018.09.03 at 15h 42m 31s.xml">
       <configuration name="DepositEventIntegrationTest" configurationId="GradleRunConfiguration" />
     </history-entry>
+    <history-entry file="DepositEventIntegrationTest - 2018.09.05 at 13h 31m 23s.xml">
+      <configuration name="DepositEventIntegrationTest" configurationId="GradleRunConfiguration" />
+    </history-entry>
   </component>
   <component name="TimeTrackingManager">
-    <option name="totallyTimeSpent" value="39075000" />
+    <option name="totallyTimeSpent" value="46359000" />
   </component>
   <component name="ToolWindowManager">
     <frame x="14" y="23" width="1665" height="958" extended-state="0" />
@@ -1175,26 +1234,6 @@
     <entry file="file://$PROJECT_DIR$/src/main/resources/config/bootstrap.yml">
       <provider selected="true" editor-type-id="text-editor" />
     </entry>
-    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/service/messaging/ProfileServiceChannels.java">
-      <provider selected="true" editor-type-id="text-editor">
-        <state relative-caret-position="105">
-          <caret line="7" column="60" selection-start-line="7" selection-start-column="35" selection-end-line="7" selection-end-column="60" />
-          <folding>
-            <element signature="imports" expanded="true" />
-          </folding>
-        </state>
-      </provider>
-    </entry>
-    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/AutoTransferApplication.java">
-      <provider selected="true" editor-type-id="text-editor">
-        <state relative-caret-position="210">
-          <caret line="14" column="1" selection-start-line="14" selection-start-column="1" selection-end-line="14" selection-end-column="1" />
-          <folding>
-            <element signature="imports" expanded="true" />
-          </folding>
-        </state>
-      </provider>
-    </entry>
     <entry file="file://$PROJECT_DIR$/src/test/java/com/transferwise/AutoTransferApplicationTests.java">
       <provider selected="true" editor-type-id="text-editor">
         <state relative-caret-position="135">
@@ -1209,18 +1248,6 @@
       <provider selected="true" editor-type-id="text-editor">
         <state relative-caret-position="135">
           <caret line="17" column="41" selection-start-line="17" selection-start-column="41" selection-end-line="17" selection-end-column="41" />
-        </state>
-      </provider>
-    </entry>
-    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/service/messaging/ProfileAddressChangedConsumer.java">
-      <provider selected="true" editor-type-id="text-editor">
-        <state relative-caret-position="196">
-          <caret line="33" column="35" selection-start-line="33" selection-start-column="16" selection-end-line="33" selection-end-column="35" />
-          <folding>
-            <element signature="imports" expanded="true" />
-            <element signature="e#1126#1200#1" expanded="true" />
-            <element signature="e#1206#1293#1" expanded="true" />
-          </folding>
         </state>
       </provider>
     </entry>
@@ -1241,35 +1268,8 @@
         </state>
       </provider>
     </entry>
-    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/service/messaging/BalanceDepositConsumer.java">
-      <provider selected="true" editor-type-id="text-editor">
-        <state relative-caret-position="480">
-          <caret line="32" column="45" selection-start-line="32" selection-start-column="45" selection-end-line="32" selection-end-column="45" />
-          <folding>
-            <element signature="imports" expanded="true" />
-          </folding>
-        </state>
-      </provider>
-    </entry>
-    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/infrastructure/Cache.java">
-      <provider selected="true" editor-type-id="text-editor">
-        <state relative-caret-position="45">
-          <caret line="3" selection-start-line="3" selection-end-line="3" />
-        </state>
-      </provider>
-    </entry>
     <entry file="file://$PROJECT_DIR$/src/test/test.iml">
       <provider selected="true" editor-type-id="text-editor" />
-    </entry>
-    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/service/messaging/BalanceServiceChannels.java">
-      <provider selected="true" editor-type-id="text-editor">
-        <state relative-caret-position="75">
-          <caret line="5" column="17" selection-start-line="5" selection-start-column="17" selection-end-line="5" selection-end-column="17" />
-          <folding>
-            <element signature="imports" expanded="true" />
-          </folding>
-        </state>
-      </provider>
     </entry>
     <entry file="jar://$USER_HOME$/.gradle/caches/modules-2/files-2.1/com.transferwise/transfer-service-interface/2.4.37/c49c71dfded67a30543b78ad5e32c21a8237e347/transfer-service-interface-2.4.37-sources.jar!/com/transferwise/transfer/api/command/CreateTransferCommand.java">
       <provider selected="true" editor-type-id="text-editor">
@@ -1318,23 +1318,6 @@
         </state>
       </provider>
     </entry>
-    <entry file="file://$PROJECT_DIR$/src/test/java/com/transferwise/autotransfer/messaging/BaseMessagingIntegrationTest.groovy">
-      <provider selected="true" editor-type-id="text-editor">
-        <state relative-caret-position="540">
-          <caret line="36" column="25" lean-forward="true" selection-start-line="36" selection-start-column="25" selection-end-line="36" selection-end-column="25" />
-          <folding>
-            <element signature="e#50#88#0" expanded="true" />
-          </folding>
-        </state>
-      </provider>
-    </entry>
-    <entry file="file://$PROJECT_DIR$/src/test/java/com/transferwise/autotransfer/messaging/DepositEventIntegrationTest.groovy">
-      <provider selected="true" editor-type-id="text-editor">
-        <state relative-caret-position="-216">
-          <caret line="19" column="49" selection-start-line="19" selection-start-column="49" selection-end-line="19" selection-end-column="49" />
-        </state>
-      </provider>
-    </entry>
     <entry file="file://$PROJECT_DIR$/src/test/java/com/transferwise/autotransfer/messaging/EmbeddedDatasourceConfiguration.java">
       <provider selected="true" editor-type-id="text-editor">
         <state relative-caret-position="255">
@@ -1359,36 +1342,6 @@
         </state>
       </provider>
     </entry>
-    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/TransferClient.java">
-      <provider selected="true" editor-type-id="text-editor">
-        <state relative-caret-position="-126">
-          <caret line="16" column="23" lean-forward="true" selection-start-line="16" selection-start-column="23" selection-end-line="16" selection-end-column="23" />
-          <folding>
-            <element signature="imports" expanded="true" />
-            <element signature="e#782#783#0" expanded="true" />
-            <element signature="e#811#812#0" expanded="true" />
-            <element signature="e#916#1027#1" expanded="true" />
-            <element signature="e#1285#1302#0" expanded="true" />
-            <element signature="e#1285#1313#0" expanded="true" />
-            <element signature="e#1347#1364#0" expanded="true" />
-            <element signature="e#1347#1375#0" expanded="true" />
-            <element signature="e#1412#1429#0" expanded="true" />
-            <element signature="e#1412#1443#0" expanded="true" />
-            <element signature="e#1412#1453#0" expanded="true" />
-            <element signature="e#1551#1571#0" expanded="true" />
-            <element signature="e#1570#1774#0" expanded="true" />
-            <element signature="e#1570#1774#0" expanded="true" />
-          </folding>
-        </state>
-      </provider>
-    </entry>
-    <entry file="file://$PROJECT_DIR$/build.gradle">
-      <provider selected="true" editor-type-id="text-editor">
-        <state relative-caret-position="226">
-          <caret line="103" lean-forward="true" selection-start-line="103" selection-end-line="103" />
-        </state>
-      </provider>
-    </entry>
     <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/AccountDetailsClient.java">
       <provider selected="true" editor-type-id="text-editor">
         <state relative-caret-position="144">
@@ -1396,13 +1349,6 @@
           <folding>
             <element signature="imports" expanded="true" />
           </folding>
-        </state>
-      </provider>
-    </entry>
-    <entry file="file://$PROJECT_DIR$/src/main/resources/config/application.yml">
-      <provider selected="true" editor-type-id="text-editor">
-        <state relative-caret-position="174">
-          <caret line="122" column="83" lean-forward="true" selection-start-line="122" selection-start-column="83" selection-end-line="122" selection-end-column="83" />
         </state>
       </provider>
     </entry>
@@ -1418,24 +1364,223 @@
         </state>
       </provider>
     </entry>
-    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignTransferClient.java">
+    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/service/messaging/BalanceDepositConsumer.java">
       <provider selected="true" editor-type-id="text-editor">
-        <state relative-caret-position="195">
-          <caret line="13" column="57" lean-forward="true" selection-start-line="13" selection-start-column="57" selection-end-line="13" selection-end-column="57" />
+        <state relative-caret-position="216">
+          <caret line="32" column="45" selection-start-line="32" selection-start-column="45" selection-end-line="32" selection-end-column="45" />
           <folding>
             <element signature="imports" expanded="true" />
           </folding>
         </state>
       </provider>
     </entry>
-    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientConfiguration.java">
+    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/service/messaging/BalanceServiceChannels.java">
       <provider selected="true" editor-type-id="text-editor">
-        <state relative-caret-position="266">
-          <caret line="37" column="64" lean-forward="true" selection-start-line="37" selection-start-column="64" selection-end-line="37" selection-end-column="64" />
+        <state relative-caret-position="75">
+          <caret line="5" column="17" selection-start-line="5" selection-start-column="17" selection-end-line="5" selection-end-column="17" />
           <folding>
             <element signature="imports" expanded="true" />
-            <element signature="e#4176#4211#0" expanded="true" />
-            <element signature="e#4176#4211#0" expanded="true" />
+          </folding>
+        </state>
+      </provider>
+    </entry>
+    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/service/messaging/ProfileAddressChangedConsumer.java">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="174">
+          <caret line="33" column="35" selection-start-line="33" selection-start-column="16" selection-end-line="33" selection-end-column="35" />
+          <folding>
+            <element signature="imports" expanded="true" />
+            <element signature="e#1126#1200#1" expanded="true" />
+            <element signature="e#1206#1293#1" expanded="true" />
+          </folding>
+        </state>
+      </provider>
+    </entry>
+    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/service/messaging/ProfileServiceChannels.java">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="105">
+          <caret line="7" column="60" selection-start-line="7" selection-start-column="35" selection-end-line="7" selection-end-column="60" />
+          <folding>
+            <element signature="imports" expanded="true" />
+          </folding>
+        </state>
+      </provider>
+    </entry>
+    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/infrastructure/Cache.java">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="75">
+          <caret line="5" lean-forward="true" selection-start-line="5" selection-end-line="5" />
+        </state>
+      </provider>
+    </entry>
+    <entry file="file://$PROJECT_DIR$/src/main/resources/config/application.yml">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="309">
+          <caret line="134" column="68" lean-forward="true" selection-start-line="134" selection-start-column="68" selection-end-line="134" selection-end-column="68" />
+        </state>
+      </provider>
+    </entry>
+    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientErrorDecoder.java">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="114">
+          <caret line="15" column="39" selection-start-line="15" selection-start-column="19" selection-end-line="15" selection-end-column="39" />
+          <folding>
+            <element signature="imports" expanded="true" />
+          </folding>
+        </state>
+      </provider>
+    </entry>
+    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientErrorException.java">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="210">
+          <caret line="14" column="25" selection-start-line="14" selection-start-column="25" selection-end-line="14" selection-end-column="25" />
+          <folding>
+            <element signature="imports" expanded="true" />
+          </folding>
+        </state>
+      </provider>
+    </entry>
+    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/TransferClient.java">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="165">
+          <caret line="11" column="44" selection-start-line="11" selection-start-column="44" selection-end-line="11" selection-end-column="44" />
+          <folding>
+            <element signature="imports" expanded="true" />
+          </folding>
+        </state>
+      </provider>
+    </entry>
+    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientSecurityConfiguration.java">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="208">
+          <caret line="24" column="55" selection-start-line="24" selection-start-column="55" selection-end-line="24" selection-end-column="55" />
+          <folding>
+            <element signature="imports" expanded="true" />
+            <element signature="e#707#790#1" expanded="true" />
+            <element signature="e#793#818#0" expanded="true" />
+            <element signature="e#793#818#0" expanded="true" />
+            <element signature="e#822#887#0" expanded="true" />
+            <element signature="e#849#886#0" expanded="true" />
+            <element signature="e#822#887#0" expanded="true" />
+            <element signature="e#891#950#0" expanded="true" />
+            <element signature="e#912#949#0" expanded="true" />
+            <element signature="e#891#950#0" expanded="true" />
+            <element signature="e#954#1021#0" expanded="true" />
+            <element signature="e#979#1020#0" expanded="true" />
+            <element signature="e#954#1021#0" expanded="true" />
+            <element signature="e#1025#1068#0" expanded="true" />
+            <element signature="e#1025#1068#0" expanded="true" />
+            <element signature="e#1072#1111#0" expanded="true" />
+            <element signature="e#1072#1111#0" expanded="true" />
+            <element signature="e#1115#1182#0" expanded="true" />
+            <element signature="e#1115#1182#0" expanded="true" />
+            <element signature="e#1329#1433#1" expanded="true" />
+            <element signature="e#1436#1514#0" expanded="true" />
+            <element signature="e#1473#1513#0" expanded="true" />
+            <element signature="e#1436#1514#0" expanded="true" />
+          </folding>
+        </state>
+      </provider>
+    </entry>
+    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/AutoTransferApplication.java">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="120">
+          <caret line="8" column="13" selection-start-line="8" selection-start-column="13" selection-end-line="8" selection-end-column="13" />
+          <folding>
+            <element signature="imports" expanded="true" />
+            <element signature="e#342#433#1" expanded="true" />
+          </folding>
+        </state>
+      </provider>
+    </entry>
+    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignClientConfiguration.java">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="226">
+          <caret line="24" column="5" selection-start-line="24" selection-start-column="5" selection-end-line="24" selection-end-column="5" />
+          <folding>
+            <element signature="imports" expanded="true" />
+            <element signature="e#903#904#0" expanded="true" />
+            <element signature="e#945#946#0" expanded="true" />
+            <element signature="e#984#985#0" expanded="true" />
+            <element signature="e#1015#1016#0" expanded="true" />
+            <element signature="e#1128#1175#0" expanded="true" />
+            <element signature="e#1188#1189#0" expanded="true" />
+            <element signature="e#1226#1227#0" expanded="true" />
+          </folding>
+        </state>
+      </provider>
+    </entry>
+    <entry file="jar://$USER_HOME$/.gradle/caches/modules-2/files-2.1/org.springframework.cloud/spring-cloud-netflix-core/1.0.3.RELEASE/431522e99604075fd56721a07b480db8e5c9ec33/spring-cloud-netflix-core-1.0.3.RELEASE.jar!/org/springframework/cloud/netflix/feign/FeignClient.class">
+      <provider selected="true" editor-type-id="text-editor" />
+    </entry>
+    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/ClientConfiguration.java">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="179">
+          <caret line="49" column="69" selection-start-line="49" selection-start-column="69" selection-end-line="49" selection-end-column="69" />
+          <folding>
+            <element signature="imports" expanded="true" />
+            <element signature="e#2634#2635#0" expanded="true" />
+            <element signature="e#2687#2688#0" expanded="true" />
+            <element signature="e#4210#4245#0" expanded="true" />
+            <element signature="e#4210#4245#0" expanded="true" />
+          </folding>
+        </state>
+      </provider>
+    </entry>
+    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignTransferClient.java">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="180">
+          <caret line="12" column="10" selection-start-line="12" selection-start-column="10" selection-end-line="12" selection-end-column="10" />
+          <folding>
+            <element signature="imports" expanded="true" />
+          </folding>
+        </state>
+      </provider>
+    </entry>
+    <entry file="file://$PROJECT_DIR$/build.gradle">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="-1174">
+          <caret line="115" selection-start-line="115" selection-end-line="115" />
+        </state>
+      </provider>
+    </entry>
+    <entry file="file://$PROJECT_DIR$/src/test/java/com/transferwise/autotransfer/messaging/BaseMessagingIntegrationTest.groovy">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="512">
+          <caret line="36" column="25" lean-forward="true" selection-start-line="36" selection-start-column="25" selection-end-line="36" selection-end-column="25" />
+          <folding>
+            <element signature="e#50#88#0" expanded="true" />
+          </folding>
+        </state>
+      </provider>
+    </entry>
+    <entry file="file://$PROJECT_DIR$/src/test/java/com/transferwise/autotransfer/messaging/DepositEventIntegrationTest.groovy">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="75">
+          <caret line="19" column="49" selection-start-line="19" selection-start-column="49" selection-end-line="19" selection-end-column="49" />
+        </state>
+      </provider>
+    </entry>
+    <entry file="file://$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/TransferClientImpl.java">
+      <provider selected="true" editor-type-id="text-editor">
+        <state relative-caret-position="300">
+          <caret line="20" column="26" selection-start-line="20" selection-start-column="26" selection-end-line="20" selection-end-column="26" />
+          <folding>
+            <element signature="imports" expanded="true" />
+            <element signature="e#883#884#0" expanded="true" />
+            <element signature="e#910#911#0" expanded="true" />
+            <element signature="e#914#949#1" expanded="true" />
+            <element signature="e#913#1009#1" expanded="true" />
+            <element signature="e#1202#1219#0" expanded="true" />
+            <element signature="e#1202#1230#0" expanded="true" />
+            <element signature="e#1263#1280#0" expanded="true" />
+            <element signature="e#1263#1291#0" expanded="true" />
+            <element signature="e#1327#1344#0" expanded="true" />
+            <element signature="e#1327#1358#0" expanded="true" />
+            <element signature="e#1327#1368#0" expanded="true" />
+            <element signature="e#1471#1491#0" expanded="true" />
+            <element signature="e#1655#1859#0" expanded="true" />
+            <element signature="e#1655#1859#0" expanded="true" />
           </folding>
         </state>
       </provider>

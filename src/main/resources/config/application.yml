@@ -138,3 +138,6 @@ balance:
     MaxAutoRetries: 1
     MaxAutoRetriesNextServer: 3
     DeploymentContextBasedVipAddresses: balance
+
+feign.httpclient.disableSslValidation: true
+

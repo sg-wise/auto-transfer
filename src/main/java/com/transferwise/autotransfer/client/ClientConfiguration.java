@@ -7,7 +7,6 @@ import com.transferwise.rest.httpclient.IHttpClientBuilder;
 import com.transferwise.rest.xrequestid.XRequestIdInterceptor;
 import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
 import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConverter;
-import feign.Contract;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,6 +16,7 @@ import org.springframework.cloud.netflix.ribbon.RibbonClientConfiguration;
 import org.springframework.cloud.netflix.ribbon.RibbonClients;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.client.token.grant.client.ClientCredentialsResourceDetails;
 import org.springframework.web.client.RestTemplate;
 import com.transferwise.rest.httpclient.HttpClientBuilder;
@@ -62,9 +62,8 @@ public class ClientConfiguration
 
 	@Bean
 	public TransferClient transferClient() {
-		return new TransferClient(feignTransferClient);
+		return new TransferClientImpl(feignTransferClient);
 	}
-
 
 	@Bean
 	public KafkaMessageToTaskConverter processConfirmationsMessageToTaskConverter() {
@@ -120,10 +119,5 @@ public class ClientConfiguration
 		return HttpClientBuilder.aBuilder()
 				.connectionTimeoutMs(httpConnectionTimeout)
 				.readTimeoutMs(httpRequestTimeout);
-	}
-
-	@Bean
-	public Contract feignContract() {
-		return new feign.Contract.Default();
 	}
 }

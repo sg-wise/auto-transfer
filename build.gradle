@@ -1,28 +1,24 @@
+
+
 buildscript {
 	ext {
-		artifactoryUser = System.getenv("ARTIFACTORY_USER") ?: artifactoryUser
-		artifactoryPassword = System.getenv("ARTIFACTORY_PASSWORD") ?: artifactoryPassword
-
-		springBootVersion = '2.0.3.RELEASE'
-		springCloudVersion = 'Finchley.RELEASE'
-
-		lombokVersion = '1.16.20'
-
+		springBootVersion = '1.5.14.RELEASE'
+		hibernateVersion = '5.2.9.Final'
 		// TW Services
 		balanceApiVersion = '3.5.2'
 		profileClientVersion = '5.8.0'
 
-		// TW Boot Modules
+// TW Boot Modules
 		twRollbarVersion = '1.11'
 		twOAuthRetryVersion = '2.0.0'
 		twSecurityVersion = '1.8'
 		twLoadBalancerVersion = '1.15'
 		twGracefulShutdownVersion = '2.16'
 
-		// Metrics
+// Metrics
 		newRelicVersion = '3.48.0'
 
-		// Tests
+// Tests
 		spockVersion = '1.1-groovy-2.4'
 		twTestVersion = '0.24'
 	}
@@ -30,42 +26,37 @@ buildscript {
 		mavenCentral()
 		maven { url "https://repo.spring.io/snapshot" }
 		maven { url "https://repo.spring.io/milestone" }
-		maven { url "https://plugins.gradle.org/m2/" }
-		maven { url "http://artifacts.transferwise.com/artifactory/plugins-release" }
+		maven { url "http://52north.org/maven/repo/releases"}
+		jcenter()
+		maven { url "http://artifacts.tw.ee/artifactory/libs-release-local" }
 	}
 	dependencies {
 		classpath("org.springframework.boot:spring-boot-gradle-plugin:${springBootVersion}")
+		classpath("net.researchgate:gradle-release:2.6.0")
 	}
 }
-
-plugins {
-	id 'net.researchgate.release' version '2.4.0'
-}
-
 apply plugin: 'java'
-apply plugin: 'groovy'
-apply plugin: 'idea'
+apply plugin: 'maven'
+apply plugin: 'maven-publish'
 apply plugin: 'org.springframework.boot'
 apply plugin: 'io.spring.dependency-management'
-apply from: 'http://artifacts.transferwise.com/artifactory/ivy-release-local/com/transferwise/gradle-scripts/1.0.3/serviceUpload.gradle'
+apply plugin: 'net.researchgate.release'
+
 
 group = 'com.transferwise'
-
 sourceCompatibility = 1.8
-targetCompatibility = 1.8
 
 repositories {
-	mavenLocal()
-	maven { url "https://repo.spring.io/snapshot" }
-	maven { url "https://repo.spring.io/milestone" }
-	maven { url "https://packages.confluent.io/maven" }
-	maven { url "http://artifacts.transferwise.com/artifactory/libs-release" }
 	mavenCentral()
+	maven { url "https://repo.spring.io/milestone" }
+	maven { url "http://artifacts.tw.ee/artifactory/libs-release-local" }
 }
 
-tasks.withType(JavaCompile) {
-	options.incremental = true
+
+ext {
+	springCloudVersion = 'Edgware.SR4'
 }
+ext['hibernate.version'] = hibernateVersion
 
 dependencies {
 	compile('org.springframework.boot:spring-boot-starter-actuator')
@@ -84,7 +75,7 @@ dependencies {
 	// Service discovery
 	compile('org.springframework.cloud:spring-cloud-starter-netflix-eureka-client')
 	compile('org.springframework.cloud:spring-cloud-starter-openfeign')
-	compile group: 'org.springframework.cloud', name: 'spring-cloud-netflix-core', version: '1.0.3.RELEASE'
+	compile group: 'org.springframework.cloud', name: 'spring-cloud-netflix-core', version: '1.4.5.RELEASE'
 
 	// Security
 	compile('org.springframework.boot:spring-boot-starter-security')
@@ -118,7 +109,7 @@ dependencies {
 	compile("com.github.ben-manes.caffeine:caffeine")
 
 	// Clean and Sane Coding
-	compileOnly("org.projectlombok:lombok:${lombokVersion}")
+	compileOnly("org.projectlombok:lombok:1.16.16")
 
 	// Metrics
 	compile("com.newrelic.agent.java:newrelic-api:${newRelicVersion}")
@@ -139,10 +130,42 @@ dependencies {
 
 	// Embedded Kafka, Zookeeper and Mysql
 	testCompile("com.transferwise:tw-test:${twTestVersion}")
-	testCompile 'org.testcontainers:postgresql:1.8.1'}
+	testCompile 'org.testcontainers:postgresql:1.8.1'
+}
 
 
+configurations {
+//	compile.exclude module: "spring-boot-starter-tomcat"
+	all {
+		exclude module: 'springfox-swagger-ui'
+	}
+}
 
+allprojects {
+	group = 'com.transferwise'
+	apply plugin: 'idea'
+	apply plugin: 'maven'
+	apply plugin: 'java'
+
+	repositories {
+		mavenCentral()
+		maven { url "https://repo.spring.io/snapshot" }
+		maven { url "https://repo.spring.io/milestone" }
+		maven { url "http://artifacts.tw.ee/artifactory/libs-release-local" }
+		maven { url "http://52north.org/maven/repo/releases"}
+	}
+
+	dependencies {
+		compileOnly("org.projectlombok:lombok:1.16.16")
+	}
+
+	configurations {
+		runtime.exclude module: ':lombok'
+		all*.exclude module: 'slf4j-log4j12'
+	}
+
+	afterReleaseBuild.dependsOn uploadArchives
+}
 
 dependencyManagement {
 	imports {
@@ -150,40 +173,49 @@ dependencyManagement {
 	}
 }
 
-bootJar {
-	doFirst {
-		manifest {
-			attributes('Implementation-Title': baseName, 'Implementation-Version': project.version, 'Implementation-Timestamp': new Date(), 'Spring-Boot-Version': springBootVersion)
-		}
-	}
+tasks.withType(JavaCompile) {
+	options.incremental = true
 }
 
 release {
 	failOnUnversionedFiles = false
-	tagTemplate = 'autotransfer-$version'
-
+	tagTemplate = '$name-$version'
 	preTagCommitMessage = "[ci skip] pre tag commit: "
 	tagCommitMessage = "[ci skip] creating tag: "
 	newVersionCommitMessage = "[ci skip] new version commit: "
 }
 
+jar {
+	manifest.attributes(['Implementation-Version': version, 'Spring-Boot-Version': springBootVersion])
+}
+
+bootRun  {
+	systemProperties = System.properties // support passing properties as -D arguments
+}
+
 publish.dependsOn assemble
-afterReleaseBuild.dependsOn publish
+publishToMavenLocal.dependsOn assemble
 
-task wrapper(type: Wrapper) {
-	gradleVersion = '4.8.1'
+publishing {
+	publications {
+		mavenJava(MavenPublication) {
+			from components.java
+		}
+	}
+	repositories {
+		maven {
+			url artifactoryUrl('services')
+			credentials {
+				username = project.hasProperty('artifactoryUser') ? artifactoryUser : System.getenv('ARTIFACTORY_USER')
+				password = project.hasProperty('artifactoryPassword') ? artifactoryPassword : System.getenv('ARTIFACTORY_PASSWORD')
+			}
+		}
+	}
 }
 
-test {
-	systemProperties['spring.profiles.active'] = 'development'
-	// Enable overrides from command line
-	// e.g. -Dspring.profiles.active=mysql
-	systemProperties.putAll(System.properties)
-}
+static artifactoryUrl(libraryType) {
+	def branchName = 'git rev-parse --abbrev-ref HEAD'.execute().text.trim()
+	def releaseType = branchName == 'master' ? 'release' : 'snapshot'
 
-bootRun {
-	systemProperties['spring.profiles.active'] = 'development'
-	// Enable overrides from command line
-	// e.g. -Dspring.profiles.active=staging
-	systemProperties.putAll(System.properties)
+	"http://artifacts.tw.ee/artifactory/${libraryType}-${releaseType}-local"
 }
