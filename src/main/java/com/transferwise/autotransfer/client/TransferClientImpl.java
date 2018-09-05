@@ -52,4 +52,3 @@ class TransferClientImpl implements TransferClient {
 				.build();
 	}
 }
-}

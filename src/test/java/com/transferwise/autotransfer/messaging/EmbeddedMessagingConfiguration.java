@@ -13,18 +13,13 @@ import lombok.Data;
 import org.apache.curator.framework.CuratorFramework;
 import org.apache.curator.framework.CuratorFrameworkFactory;
 import org.apache.curator.retry.RetryForever;
-import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.kafka.KafkaProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.context.annotation.Primary;
-import org.springframework.kafka.core.DefaultKafkaProducerFactory;
-import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.kafka.core.ProducerFactory;
 
 import javax.annotation.PostConstruct;
 
@@ -49,21 +44,6 @@ public class EmbeddedMessagingConfiguration {
 		return new EmbeddedKafkaServer();
 	}
 
-	@Bean
-	@DependsOn("embeddedKafkaServer")
-	public ProducerFactory<String, String> producerFactory(KafkaProperties kafkaProperties) {
-		DefaultKafkaProducerFactory<String, String> factory = new DefaultKafkaProducerFactory<>(kafkaProperties.buildProducerProperties());
-		factory.setKeySerializer(new StringSerializer());
-		factory.setValueSerializer(new StringSerializer());
-		return factory;
-	}
-
-
-	@Bean
-	@DependsOn("embeddedKafkaServer")
-	public KafkaTemplate<String, String> kafkaTemplate(@Autowired KafkaProperties kafkaProperties) {
-		return new KafkaTemplate<>(producerFactory(kafkaProperties));
-	}
 
 	@Bean(destroyMethod = "close")
 	@DependsOn("embeddedKafkaServer")

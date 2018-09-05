@@ -10,7 +10,6 @@ public class BalanceDepositProcessor {
 	public void process(DepositEvent event) {
 
 
-
 	}
 
 }
