@@ -28,11 +28,15 @@ import java.util.Arrays;
 @RibbonClients({
 		@RibbonClient(name = "balance", configuration = RibbonClientConfiguration.class),
 		@RibbonClient(name = "account-details", configuration = RibbonClientConfiguration.class)
+		@RibbonClient(name = "payin-service", configuration = RibbonClientConfiguration.class)
 })
 public class ClientConfiguration
 {
 	@Value("${transferwise.ads.baseUri:http://account-details}")
 	private String adsBaseUri;
+
+	@Value("${transferwise.payin.baseUri:http://payin-service}")
+	private String payinBaseUri;
 
 	@Value("${transferwise.security.bouncer.client-id:}")
 	private String oAuth2ClientId;
@@ -86,10 +90,22 @@ public class ClientConfiguration
 	}
 
 	@Bean
+	@LoadBalanced
+	@Qualifier("payinRestTemplate")
+	RestTemplate payinRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+		return RestTemplateBuilder.aBuilder()
+				.withHttpClient(httpClientBuilder().build())
+				.withInterceptor(new XRequestIdInterceptor())
+				.withOauth(resourceDetails)
+				.withBaseUrl(payinBaseUri)
+				.build();
+	}
+
+	@Bean
 	@Qualifier("oAuth2JwtResourceDetails")
 	ClientCredentialsResourceDetails oAuth2JwtResourceDetails() {
 		ClientCredentialsResourceDetails resource = new ClientCredentialsResourceDetails();
-		resource.setId("inr-gateway-jwt");
+		resource.setId("auto-transfer-jwt");
 		resource.setAccessTokenUri(oAuth2TokenUrl);
 		resource.setClientId(oAuth2ClientId);
 		resource.setClientSecret(oAuth2ClientSecret);
