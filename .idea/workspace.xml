@@ -3,11 +3,6 @@
   <component name="ChangeListManager">
     <list default="true" id="f4e06381-bbc2-46d3-b8c2-2bfd42f372d5" name="Default Changelist" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/build.gradle" beforeDir="false" afterPath="$PROJECT_DIR$/build.gradle" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignClientConfiguration.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignClientConfiguration.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignTransferClient.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/FeignTransferClient.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/TransferClientImpl.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/com/transferwise/autotransfer/client/TransferClientImpl.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/test/java/com/transferwise/autotransfer/messaging/BaseMessagingIntegrationTest.groovy" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/com/transferwise/autotransfer/messaging/BaseMessagingIntegrationTest.groovy" afterDir="false" />
     </list>
     <ignored path="$PROJECT_DIR$/out/" />
     <ignored path="$PROJECT_DIR$/.gradle/" />
@@ -1095,7 +1090,7 @@
       <option name="presentableId" value="Default" />
       <updated>1535694858733</updated>
       <workItem from="1535694862519" duration="50032000" />
-      <workItem from="1536135711412" duration="7924000" />
+      <workItem from="1536135711412" duration="8348000" />
     </task>
     <servers />
   </component>
@@ -1132,7 +1127,7 @@
     </history-entry>
   </component>
   <component name="TimeTrackingManager">
-    <option name="totallyTimeSpent" value="57956000" />
+    <option name="totallyTimeSpent" value="58380000" />
   </component>
   <component name="ToolWindowManager">
     <frame x="14" y="23" width="1665" height="958" extended-state="0" />
