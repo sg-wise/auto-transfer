@@ -62,7 +62,7 @@ jobs:
             # this is the deploy key we added in the project's settings.
             # this enables write access to the repo for gradle to push version updates.
             # you MUST replace it with your r/w key's fingerprint when reusing this template.
-            - "f2:6e:1d:33:f2:8e:90:ae:9e:67:7f:f7:41:5f:4a:a7"
+            - "6a:c4:94:ef:5b:ea:73:73:36:af:43:c2:17:65:6d:d7"
       - run:
           # this step is required for pushing to git, otherwise git push in the release plugin will fail
           name: Set git config
