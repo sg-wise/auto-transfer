@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.client;
 
+import com.transferwise.autotransfer.client.ClientSecurityConfiguration.BouncerOauth2Properties;
 import com.transferwise.common.feign.ClientContextHolder;
 import feign.Contract;
 import feign.Logger;
@@ -17,7 +18,7 @@ import static com.transferwise.autotransfer.client.ClientSecurityConfiguration.b
 public class FeignClientConfiguration {
 
 	@Autowired
-	private ClientSecurityConfiguration.BouncerOauth2Properties bouncerOauth2Properties;
+	private BouncerOauth2Properties bouncerOauth2Properties;
 
 	@Bean
 	public Contract feignContract() {
@@ -42,3 +43,4 @@ public class FeignClientConfiguration {
 		return new ClientErrorDecoder();
 	}
 }
+

@@ -7,6 +7,8 @@ buildscript {
 		// TW Services
 		balanceApiVersion = '3.5.2'
 		profileClientVersion = '5.8.0'
+		springCloudVersion = 'Finchley.RELEASE'
+
 
 // TW Boot Modules
 		twRollbarVersion = '1.11'
@@ -53,9 +55,6 @@ repositories {
 }
 
 
-ext {
-	springCloudVersion = 'Edgware.SR4'
-}
 ext['hibernate.version'] = hibernateVersion
 
 dependencies {
@@ -75,7 +74,6 @@ dependencies {
 	// Service discovery
 	compile('org.springframework.cloud:spring-cloud-starter-netflix-eureka-client')
 	compile('org.springframework.cloud:spring-cloud-starter-openfeign')
-	compile group: 'org.springframework.cloud', name: 'spring-cloud-netflix-core', version: '1.4.5.RELEASE'
 
 	// Security
 	compile('org.springframework.boot:spring-boot-starter-security')
@@ -94,8 +92,14 @@ dependencies {
 	compile(group: 'com.transferwise', name: 'account-details-interface', version: '0.0.458')
 
 	compile "io.github.openfeign:feign-core:$feignVersion"
+	compile "io.github.openfeign:feign-slf4j:$feignVersion"
 	compile "io.github.openfeign:feign-jackson:$feignVersion"
+	compile "io.github.openfeign:feign-okhttp:$feignVersion"
+	compile "io.github.openfeign:feign-hystrix:$feignVersion"
+
 	compile "io.github.openfeign.opentracing:feign-opentracing:0.1.0"
+	compile "io.github.openfeign.opentracing:feign-hystrix-opentracing:0.1.0"
+	compile "org.springframework.cloud:spring-cloud-starter-openfeign"
 
 	// TW Boot Modules
 	compile("com.transferwise.boot:tw-rollbar:${twRollbarVersion}")

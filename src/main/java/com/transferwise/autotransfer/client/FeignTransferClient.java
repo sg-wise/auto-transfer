@@ -5,7 +5,7 @@ import com.transferwise.transfer.api.entity.TransferDto;
 import feign.Headers;
 import feign.Param;
 import feign.RequestLine;
-import org.springframework.cloud.netflix.feign.FeignClient;
+import org.springframework.cloud.openfeign.FeignClient;
 
 import java.util.UUID;
 

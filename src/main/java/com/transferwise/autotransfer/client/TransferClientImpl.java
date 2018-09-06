@@ -7,19 +7,22 @@ import com.transferwise.transfer.api.entity.TransferAttributeDto;
 import com.transferwise.transfer.api.entity.TransferDto;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
+import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 
 import java.util.Collections;
 import java.util.UUID;
 
 @Service
+@AllArgsConstructor
+@Slf4j
 class TransferClientImpl implements TransferClient {
 
+	@Autowired
 	FeignTransferClient client;
-
-	public TransferClientImpl(FeignTransferClient client) {
-		this.client = client;
-	}
 
 
 	@RetryableOauthErrors

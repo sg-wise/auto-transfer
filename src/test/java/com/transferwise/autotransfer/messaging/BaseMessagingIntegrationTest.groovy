@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.messaging;
 
 import com.google.common.collect.Lists
-import com.transferwise.AutoTransferApplication
 import com.transferwise.boot.gracefulshutdown.GracefulShutdownAutoConfiguration
 import com.transferwise.tasks.TwTasksAutoConfiguration
 import com.transferwise.tasks.helpers.kafka.KafkaProperties
@@ -20,7 +19,7 @@ import org.springframework.test.context.ContextConfiguration
 import spock.lang.Specification
 
 @SpringBootTest(
-		classes = [AutoTransferApplication, EmbeddedMessagingConfiguration, EmbeddedDatasourceConfiguration, TwTasksAutoConfiguration, GracefulShutdownAutoConfiguration],
+		classes = [EmbeddedMessagingConfiguration, EmbeddedDatasourceConfiguration, TwTasksAutoConfiguration, GracefulShutdownAutoConfiguration],
 		webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ContextConfiguration(initializers = RandomPortsInitalizer)
 @DirtiesContext
