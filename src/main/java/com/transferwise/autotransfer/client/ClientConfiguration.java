@@ -5,6 +5,7 @@ import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.rest.RestTemplateBuilder;
 import com.transferwise.rest.httpclient.IHttpClientBuilder;
 import com.transferwise.rest.xrequestid.XRequestIdInterceptor;
+import com.transferwise.tasks.handler.interfaces.ITaskHandler;
 import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
 import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConverter;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,7 +17,6 @@ import org.springframework.cloud.netflix.ribbon.RibbonClientConfiguration;
 import org.springframework.cloud.netflix.ribbon.RibbonClients;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.client.token.grant.client.ClientCredentialsResourceDetails;
 import org.springframework.web.client.RestTemplate;
 import com.transferwise.rest.httpclient.HttpClientBuilder;
@@ -56,24 +56,12 @@ public class ClientConfiguration
 	@Value("${transferwise.http.connection.timeout:5000}")
 	private Integer httpConnectionTimeout;
 
-
 	@Autowired
 	FeignTransferClient feignTransferClient;
 
 	@Bean
 	public TransferClient transferClient() {
 		return new TransferClientImpl(feignTransferClient);
-	}
-
-	@Bean
-	public KafkaMessageToTaskConverter processConfirmationsMessageToTaskConverter() {
-		return new KafkaMessageToTaskConverter<>(DepositEvent.class, (event, cr, tr) -> {
-					// If you return false, the message will be ignored, no task created. This can be used to filter out messages.
-			// query init loading cache and see if it belongs to country in auto transfer list
-					tr.setDataString(cr.value())
-					.setType(BalanceServiceChannels.TaskType.DEPOSIT_TRANSACTION.name());
-			return true;
-		}, new IKafkaMessageHandler.Topic().setAddress("balance.transactionStep.deposit"));
 	}
 
 	@Bean

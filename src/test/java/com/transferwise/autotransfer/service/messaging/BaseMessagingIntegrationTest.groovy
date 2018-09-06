@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.messaging;
+package com.transferwise.autotransfer.service.messaging;
 
 import com.google.common.collect.Lists
 import com.transferwise.boot.gracefulshutdown.GracefulShutdownAutoConfiguration
@@ -15,11 +15,13 @@ import org.flywaydb.core.Flyway
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.annotation.DirtiesContext
+import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.ContextConfiguration
 import spock.lang.Specification
 
+@ActiveProfiles(resolver = ActiveProfilesResolver)
 @SpringBootTest(
-		classes = [EmbeddedMessagingConfiguration, EmbeddedDatasourceConfiguration, TwTasksAutoConfiguration, GracefulShutdownAutoConfiguration],
+		classes = [MessagingConfiguration, EmbeddedMessagingConfiguration, EmbeddedDatasourceConfiguration, TwTasksAutoConfiguration, GracefulShutdownAutoConfiguration],
 		webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ContextConfiguration(initializers = RandomPortsInitalizer)
 @DirtiesContext
@@ -57,9 +59,10 @@ abstract class BaseMessagingIntegrationTest extends Specification {
 		})
 	}
 
-	static class ActiveProfilesResolver {
+	static class ActiveProfilesResolver extends SystemPropertiesActiveProfilesResolver {
 		ActiveProfilesResolver() {
 			super(["test"])
 		}
 	}
+
 }

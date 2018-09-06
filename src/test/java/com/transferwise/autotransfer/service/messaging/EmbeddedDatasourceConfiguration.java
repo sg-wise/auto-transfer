@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.messaging;
+package com.transferwise.autotransfer.service.messaging;
 
 import com.transferwise.test.embedded.postgres.EmbeddedPostgresProperties;
 import com.transferwise.test.embedded.postgres.EmbeddedPostgresServer;

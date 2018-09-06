@@ -113,7 +113,7 @@ dependencies {
 	compile("com.github.ben-manes.caffeine:caffeine")
 
 	// Clean and Sane Coding
-	compileOnly("org.projectlombok:lombok:1.16.16")
+	compileOnly("org.projectlombok:lombok:1.18")
 
 	// Metrics
 	compile("com.newrelic.agent.java:newrelic-api:${newRelicVersion}")

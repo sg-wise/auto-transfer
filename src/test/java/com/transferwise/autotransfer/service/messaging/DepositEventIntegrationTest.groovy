@@ -1,9 +1,11 @@
-package com.transferwise.autotransfer.messaging;
+package com.transferwise.autotransfer.service.messaging;
 
 import com.fasterxml.jackson.databind.ObjectMapper
+
 import com.transferwise.balance.api.event.DepositEvent
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.tasks.test.ITestTasksService
+import lombok.extern.slf4j.Slf4j
 import org.awaitility.Duration
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.kafka.core.KafkaTemplate
@@ -16,7 +18,7 @@ import static org.hamcrest.core.Is.is
 import static org.hamcrest.core.IsEqual.equalTo
 import static org.awaitility.Awaitility.await
 
-
+@Slf4j
 class DepositEventIntegrationTest extends BaseMessagingIntegrationTest {
 
 	@Autowired
