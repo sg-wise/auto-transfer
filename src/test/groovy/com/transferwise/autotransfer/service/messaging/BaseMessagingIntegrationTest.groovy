@@ -20,6 +20,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.ContextConfiguration
 import spock.lang.Specification
 
+@ActiveProfiles(["test"])
 @ActiveProfiles(resolver = ActiveProfilesResolver)
 @SpringBootTest(
 		classes = [Application, MessagingConfiguration, EmbeddedMessagingConfiguration, EmbeddedDatasourceConfiguration, TwTasksAutoConfiguration, GracefulShutdownAutoConfiguration],

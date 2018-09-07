@@ -39,6 +39,7 @@ class DepositEventIntegrationTest extends BaseMessagingIntegrationTest {
 		given:
 		def topic = "balance.transactionStep.deposit"
 		def messageData = aDepositEvent()
+		System.out.println("testing");
 		when:
 		kafkaTemplate.send(topic, objectMapper.writeValueAsString(messageData))
 		await().with().pollInterval(Duration.FIVE_HUNDRED_MILLISECONDS)
