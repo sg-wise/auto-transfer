@@ -2,7 +2,7 @@
 
 buildscript {
 	ext {
-		springBootVersion = '1.5.14.RELEASE'
+		springBootVersion = '1.5.15.RELEASE'
 		hibernateVersion = '5.2.9.Final'
 		// TW Services
 		balanceApiVersion = '3.5.2'
@@ -96,6 +96,8 @@ dependencies {
 	compile "io.github.openfeign:feign-jackson:$feignVersion"
 	compile "io.github.openfeign:feign-okhttp:$feignVersion"
 	compile "io.github.openfeign:feign-hystrix:$feignVersion"
+
+	compile "org.slf4j:slf4j-api:$slf4jVersion"
 
 	compile "io.github.openfeign.opentracing:feign-opentracing:0.1.0"
 	compile "io.github.openfeign.opentracing:feign-hystrix-opentracing:0.1.0"
