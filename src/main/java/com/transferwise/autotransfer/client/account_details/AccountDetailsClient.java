@@ -5,6 +5,8 @@ import com.transferwise.common.domain.Country;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
@@ -16,6 +18,11 @@ import java.util.Optional;
 @Slf4j
 public class AccountDetailsClient {
 
+	private static final String V2_GET_ACCOUNT_URI_TEMPLATE = "/v2/accounts/{accountId}";
+
+	@Value("${transferwise.ads.baseUri:http://account-details}")
+	private String adsBaseUri;
+
 	private RestTemplate restTemplate;
 
 	@Autowired
@@ -23,16 +30,16 @@ public class AccountDetailsClient {
 		this.restTemplate = restTemplate;
 	}
 
-	@Retryable(value = {Exception.class})
-	public Optional<Account[]> findByProfileAndCurrency(Long id, Country country){
+	@Retryable(value = {Exception.class}, maxAttempts = 3, backoff = @Backoff(delay = 100, multiplier = 10))
+	public Optional<Account> findById(Long id){
 		try {
-			Account[] accounts = restTemplate.getForObject("/v2/profiles/{profileId}/accounts?currency={currencyCode}",
-					Account[].class,
-					String.valueOf(id.longValue()), country.currencyCode());
-			return Optional.ofNullable(accounts);
+			String url = String.format("%s%s", adsBaseUri, V2_GET_ACCOUNT_URI_TEMPLATE);
+			Account account = restTemplate.getForObject(url, Account.class, String.valueOf(id.longValue()));
+			return Optional.ofNullable(account);
 		} catch (Exception e) {
 			log.info("Account Details Service call failed: {}", e.getMessage());
 			throw e;
 		}
 	}
+
 }
