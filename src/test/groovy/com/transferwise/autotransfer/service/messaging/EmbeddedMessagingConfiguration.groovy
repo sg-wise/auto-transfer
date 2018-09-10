@@ -30,9 +30,9 @@ import javax.annotation.PostConstruct;
 
 @TestConfiguration
 @EnableConfigurationProperties({
-		EmbeddedKafkaProperties.class,
-		EmbeddedZookeeperProperties.class,
-		EmbeddedMessagingConfiguration.CuratorConfig.class
+	EmbeddedKafkaProperties.class,
+	EmbeddedZookeeperProperties.class,
+	EmbeddedMessagingConfiguration.CuratorConfig.class
 })
 public class EmbeddedMessagingConfiguration {
 	@Autowired

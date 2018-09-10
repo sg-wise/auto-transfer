@@ -2,7 +2,7 @@
 
 buildscript {
 	ext {
-		springBootVersion = '1.5.15.RELEASE'
+		springBootVersion = '2.0.4.RELEASE'
 		hibernateVersion = '5.2.9.Final'
 		// TW Services
 		balanceApiVersion = '3.5.2'
