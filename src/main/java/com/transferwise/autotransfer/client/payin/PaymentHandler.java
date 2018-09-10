@@ -31,7 +31,7 @@ public class PaymentHandler {
 					String.valueOf(transferId));
 			return Optional.ofNullable(paymentAttemptResponse);
 		} catch (Exception e) {
-			log.info("Account Details Service call failed: {}", e.getMessage());
+			log.info("Payin Service call failed: {}", e.getMessage());
 			throw e;
 		}
 	}

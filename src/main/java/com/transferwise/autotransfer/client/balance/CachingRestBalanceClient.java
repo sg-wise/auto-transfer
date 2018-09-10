@@ -1,9 +1,7 @@
 package com.transferwise.autotransfer.client.balance;
 
-import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.common.domain.Country;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.kafka.common.metrics.stats.Count;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,14 +12,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.List;
-import java.util.Optional;
 
 @Slf4j
 @Service
 public class CachingRestBalanceClient implements BalanceClient {
-	private static final String BALANCE_URI_TEMPLATE = "TODO:";
+	private static final String BALANCE_URI_TEMPLATE = "TODO:"; // new endpoint that gets list of auto transfer enabled countries
 
-	@Value("${transferwise.ads.baseUri:http://balance-service}")
+	@Value("${transferwise.balance.baseUri:http://balance-service}")
 	private String balanceBaseUri;
 
 	private RestTemplate restTemplate;

@@ -36,6 +36,12 @@ public class ClientConfiguration
 	@Value("${transferwise.payin.baseUri:http://payin-service}")
 	private String payinBaseUri;
 
+	@Value("${transferwise.ads.baseUri:http://public}")
+	private String publicBaseUri;
+
+	@Value("${transferwise.payin.baseUri:http://balance-service}")
+	private String balanceBaseUri;
+
 	@Value("${transferwise.security.bouncer.client-id:}")
 	private String oAuth2ClientId;
 
@@ -83,6 +89,30 @@ public class ClientConfiguration
 				.withInterceptor(new XRequestIdInterceptor())
 				.withOauth(resourceDetails)
 				.withBaseUrl(payinBaseUri)
+				.build();
+	}
+
+	@Bean
+	@LoadBalanced
+	@Qualifier("publicRestTemplate")
+	RestTemplate publicRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+		return RestTemplateBuilder.aBuilder()
+				.withHttpClient(httpClientBuilder().build())
+				.withInterceptor(new XRequestIdInterceptor())
+				.withOauth(resourceDetails)
+				.withBaseUrl(publicBaseUri)
+				.build();
+	}
+
+	@Bean
+	@LoadBalanced
+	@Qualifier("balanceRestTemplate")
+	RestTemplate balanceRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+		return RestTemplateBuilder.aBuilder()
+				.withHttpClient(httpClientBuilder().build())
+				.withInterceptor(new XRequestIdInterceptor())
+				.withOauth(resourceDetails)
+				.withBaseUrl(balanceBaseUri)
 				.build();
 	}
 

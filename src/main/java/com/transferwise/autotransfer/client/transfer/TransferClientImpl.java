@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import java.util.Collections;
 import java.util.UUID;
 
-@Service
 @AllArgsConstructor
 @Slf4j
 public class TransferClientImpl implements TransferClient {
