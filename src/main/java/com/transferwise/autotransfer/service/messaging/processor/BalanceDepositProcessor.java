@@ -1,7 +1,7 @@
-package com.transferwise.autotransfer.service.messaging;
+package com.transferwise.autotransfer.service.messaging.processor;
 
-import com.transferwise.autotransfer.client.PaymentHandler;
-import com.transferwise.autotransfer.client.TransferClient;
+import com.transferwise.autotransfer.client.payin.PaymentHandler;
+import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.common.utils.ExceptionUtils;

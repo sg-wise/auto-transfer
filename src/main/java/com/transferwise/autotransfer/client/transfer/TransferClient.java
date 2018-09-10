@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client;
+package com.transferwise.autotransfer.client.transfer;
 
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.profile.interfaces.Profile;

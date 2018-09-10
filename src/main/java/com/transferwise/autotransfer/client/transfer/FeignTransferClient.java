@@ -1,5 +1,6 @@
-package com.transferwise.autotransfer.client;
+package com.transferwise.autotransfer.client.transfer;
 
+import com.transferwise.autotransfer.client.config.FeignClientConfiguration;
 import com.transferwise.transfer.api.command.CreateTransferCommand;
 import com.transferwise.transfer.api.entity.TransferDto;
 import feign.Headers;
@@ -17,7 +18,7 @@ import java.util.UUID;
 		"x-envoy-retry-on: 5xx,gateway-error",
 		"x-envoy-upstream-rq-timeout-ms: 2000",
 })
-interface FeignTransferClient {
+public interface FeignTransferClient {
 
 	@RequestLine("POST /v2/transfers/")
 	@Headers("X-idempotence-uuid: {uuid}")

@@ -1,19 +1,13 @@
 package com.transferwise.autotransfer.service.messaging;
 
-import com.transferwise.balance.api.event.DepositEvent;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.autotransfer.service.messaging.processor.BalanceDepositProcessor;
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.SimpleTaskConcurrencyPolicy;
 import com.transferwise.tasks.handler.SimpleTaskProcessingPolicy;
 import com.transferwise.tasks.handler.TaskHandlerAdapter;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
 
-import com.transferwise.tasks.domain.Task;
-import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
-
 import java.time.Duration;
-import java.util.function.BiFunction;
-import java.util.function.Predicate;
 
 import org.springframework.beans.factory.annotation.Autowired;
 

@@ -20,14 +20,13 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.ContextConfiguration
 import spock.lang.Specification
 
-@ActiveProfiles(["test"])
 @ActiveProfiles(resolver = ActiveProfilesResolver)
 @SpringBootTest(
-		classes = [Application, MessagingConfiguration, EmbeddedMessagingConfiguration, EmbeddedDatasourceConfiguration, TwTasksAutoConfiguration, GracefulShutdownAutoConfiguration],
+		classes = [EmbeddedMessagingConfiguration, EmbeddedDatasourceConfiguration, TwTasksAutoConfiguration, GracefulShutdownAutoConfiguration],
 		webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ContextConfiguration(initializers = RandomPortsInitalizer)
 @DirtiesContext
-abstract class BaseMessagingIntegrationTest extends Specification {
+public abstract class BaseMessagingIntegrationTest extends Specification {
 
 	@Autowired
 	Flyway flyway

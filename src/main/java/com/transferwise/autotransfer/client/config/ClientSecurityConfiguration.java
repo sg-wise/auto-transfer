@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client;
+package com.transferwise.autotransfer.client.config;
 
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -9,7 +9,7 @@ import org.springframework.security.oauth2.common.AuthenticationScheme;
 import static com.google.common.collect.Lists.newArrayList;
 
 @EnableConfigurationProperties(ClientSecurityConfiguration.BouncerOauth2Properties.class)
-class ClientSecurityConfiguration {
+public class ClientSecurityConfiguration {
 	static ClientCredentialsResourceDetails bouncerProtectedResource(BouncerOauth2Properties bouncerOauth2Properties) {
 		ClientCredentialsResourceDetails resource = new ClientCredentialsResourceDetails();
 		resource.setId("bouncer");

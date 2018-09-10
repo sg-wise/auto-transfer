@@ -19,7 +19,7 @@ import static org.hamcrest.core.IsEqual.equalTo
 import static org.awaitility.Awaitility.await
 
 @Slf4j
-class DepositEventIntegrationTest extends BaseMessagingIntegrationTest {
+public class DepositEventIntegrationTest extends BaseMessagingIntegrationTest {
 
 	@Autowired
 	private ITestTasksService taskService

@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client;
+package com.transferwise.autotransfer.client.transfer;
 
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.common.feign.RetryableOauthErrors;
@@ -10,7 +10,6 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 
 import java.util.Collections;
@@ -19,7 +18,7 @@ import java.util.UUID;
 @Service
 @AllArgsConstructor
 @Slf4j
-class TransferClientImpl implements TransferClient {
+public class TransferClientImpl implements TransferClient {
 
 	@Autowired
 	FeignTransferClient client;

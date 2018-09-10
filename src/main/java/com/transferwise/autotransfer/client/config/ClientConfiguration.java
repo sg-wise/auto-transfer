@@ -1,13 +1,11 @@
-package com.transferwise.autotransfer.client;
+package com.transferwise.autotransfer.client.config;
 
-import com.transferwise.autotransfer.service.messaging.BalanceServiceChannels;
-import com.transferwise.balance.api.event.DepositEvent;
+import com.transferwise.autotransfer.client.transfer.FeignTransferClient;
+import com.transferwise.autotransfer.client.transfer.TransferClient;
+import com.transferwise.autotransfer.client.transfer.TransferClientImpl;
 import com.transferwise.rest.RestTemplateBuilder;
 import com.transferwise.rest.httpclient.IHttpClientBuilder;
 import com.transferwise.rest.xrequestid.XRequestIdInterceptor;
-import com.transferwise.tasks.handler.interfaces.ITaskHandler;
-import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
-import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;

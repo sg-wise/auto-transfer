@@ -1,6 +1,7 @@
-package com.transferwise.autotransfer.client;
+package com.transferwise.autotransfer.client.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.transferwise.autotransfer.client.config.ClientErrorException;
 import com.transferwise.common.feign.OauthAwareErrorDecoder;
 import feign.Response;
 import feign.Util;
