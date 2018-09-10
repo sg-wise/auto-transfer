@@ -18,7 +18,7 @@ import java.util.Optional;
 
 @Slf4j
 @Service
-public class CachingRestBalanceClient {
+public class CachingRestBalanceClient implements BalanceClient {
 	private static final String BALANCE_URI_TEMPLATE = "TODO:";
 
 	@Value("${transferwise.ads.baseUri:http://balance-service}")

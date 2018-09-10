@@ -17,8 +17,7 @@ import java.util.UUID;
 
 @Slf4j
 @Component
-public class BalanceDepositProcessor implements ISyncTaskProcessor {
-	// thread pool ?
+public class AutoTransferHandlerProcessor implements ISyncTaskProcessor {
 	@Autowired
 	TransferClient transferClient;
 
@@ -31,12 +30,16 @@ public class BalanceDepositProcessor implements ISyncTaskProcessor {
 	@Autowired
 	private JsonConverter jsonConverter;
 
+    // TODO: Error Handling and Recovery mechanism using tw task
 	public void process(DepositEvent event) {
-			UUID transferId = transferClient.createTransfer(event);
+		// TODO: Metrics - timer for each call made to other services
+		Long defaultRecipientId = webappClient.getDefaultRecipientForProfile(event.getProfileId());
 
-			log.info("New payment created id:{}", transferId);
+		UUID transferId = transferClient.createTransfer(event, defaultRecipientId);
 
-			paymentHandler.makePayment(transferId);
+		log.info("New payment created id:{}", transferId);
+
+		paymentHandler.makePayment(transferId);
 
 	}
 
@@ -46,5 +49,6 @@ public class BalanceDepositProcessor implements ISyncTaskProcessor {
 			DepositEvent depositEvent = jsonConverter.toObject(task.getData(), DepositEvent.class);
 			process(depositEvent);
 		});
-		return null;	}
+		return null;
+	}
 }

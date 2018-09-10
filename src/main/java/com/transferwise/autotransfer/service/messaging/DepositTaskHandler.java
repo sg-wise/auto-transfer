@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.service.messaging;
 
-import com.transferwise.autotransfer.service.messaging.processor.BalanceDepositProcessor;
+import com.transferwise.autotransfer.service.messaging.processor.AutoTransferHandlerProcessor;
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.SimpleTaskConcurrencyPolicy;
 import com.transferwise.tasks.handler.SimpleTaskProcessingPolicy;
@@ -14,7 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 public class DepositTaskHandler {
 
 	@Autowired
-	public BalanceDepositProcessor processor;
+	public AutoTransferHandlerProcessor processor;
 
 	public <T> ITaskHandler createDepositTaskHandler() {
 		return new TaskHandlerAdapter((type) -> type.startsWith(BalanceServiceChannels.TaskType.DEPOSIT_TRANSACTION.toString()), processor)
