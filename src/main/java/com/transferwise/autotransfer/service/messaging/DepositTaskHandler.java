@@ -20,8 +20,8 @@ public class DepositTaskHandler {
 		return new TaskHandlerAdapter((type) -> type.startsWith(BalanceServiceChannels.TaskType.DEPOSIT_TRANSACTION.toString()), processor)
 				.setConcurrencyPolicy(new SimpleTaskConcurrencyPolicy(2))
 				.setProcessingPolicy(new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(30))
-						// make sure to include this bucket in the `tw-tasks.additional-processing-buckets` list
-						.setProcessingBucket("payout"))
+						// make sure to include this bucket in the `tw-tasks.additional-processing-buckets` list TODO:
+						.setProcessingBucket("auto-transfer"))
 				// 5s 20s 1m20s 5m20s 20m
 				.setRetryPolicy(new ExponentialTaskRetryPolicy()
 						.setDelay(Duration.ofSeconds(5))
