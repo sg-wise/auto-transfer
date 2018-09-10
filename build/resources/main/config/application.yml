@@ -139,5 +139,13 @@ balance:
     MaxAutoRetriesNextServer: 3
     DeploymentContextBasedVipAddresses: balance
 
+public:
+  api-key: ypfac431vbs3qs98772vxvxc923vzv19
+  ribbon:
+    OkToRetryOnAllOperations: true
+    MaxAutoRetries: 0
+    MaxAutoRetriesNextServer: 3
+  discoveryUrl: http://public
+
 feign.httpclient.disableSslValidation: true
 
