@@ -121,12 +121,12 @@ dependencies {
 	compile("com.newrelic.agent.java:newrelic-api:${newRelicVersion}")
 
 	//tw task
-	//tw-task
 	compile('com.transferwise:tw-tasks-executor:0.101')
 	compile 'com.transferwise:tw-task-scheduler:0.25'
 
-
+	//datasource
 	compile "org.flywaydb:flyway-core:5.1.4"
+	compile "org.postgresql:postgresql:42.2.4"
 
 	// Tests
 	testCompile('org.springframework.boot:spring-boot-starter-test')

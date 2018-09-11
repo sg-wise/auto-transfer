@@ -18,7 +18,7 @@ import java.util.Optional;
 @Slf4j
 public class AccountDetailsClient {
 
-	private static final String V2_GET_ACCOUNT_URI_TEMPLATE = "/v2/accounts/{accountId}";
+/*	private static final String V2_GET_ACCOUNT_URI_TEMPLATE = "/v2/accounts/{accountId}";
 
 	@Value("${transferwise.ads.baseUri:http://account-details}")
 	private String adsBaseUri;
@@ -40,6 +40,6 @@ public class AccountDetailsClient {
 			log.info("Account Details Service call failed: {}", e.getMessage());
 			throw e;
 		}
-	}
+	} */
 
 }

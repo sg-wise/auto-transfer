@@ -1,7 +1,21 @@
+ENV_DATASOURCE_URL: jdbc:postgresql://localhost:5432/autotransferdb
+ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer
+ENV_DATASOURCE_FLYWAY_PASSWORD: password
+
 spring:
   cache:
     caffeine.spec: initialCapacity=500,maximumSize=10000,expireAfterAccess=600s
     cache-names: profile
+  datasource:
+    url: ${ENV_DATASOURCE_URL}
+    username: ${ENV_DATASOURCE_SERVICE_USERNAME}
+    password: ${ENV_DATASOURCE_SERVICE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    platform: postgres
+    continue-on-error: false
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 2000
 
   cloud:
     stream:
@@ -84,6 +98,7 @@ tw-tasks:
   trigger-same-task-in-all-nodes: false
   allow-durations-config: true
 
+
 transfer.url: http://transfer.envoy.tw.ee:10101
 accountDetails:
   discoveryUrl: http://account-details
@@ -148,4 +163,10 @@ public:
   discoveryUrl: http://public
 
 feign.httpclient.disableSslValidation: true
+
+flyway:
+  datasource:
+    url: ${ENV_DATASOURCE_URL}
+    username: ${ENV_DATASOURCE_FLYWAY_USERNAME}
+    password: ${ENV_DATASOURCE_FLYWAY_PASSWORD}
 

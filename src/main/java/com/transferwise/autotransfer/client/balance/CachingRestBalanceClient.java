@@ -7,21 +7,20 @@ import com.transferwise.balance.api.response.EligibilityResponse;
 import com.transferwise.balance.api.vo.BalanceCurrencyValue;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
+import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+
+@AllArgsConstructor
 @Slf4j
-@Service
 public class CachingRestBalanceClient implements BalanceClient {
 
 	private static final long BALANCE_CALLS_UPDATE_INTERVAL = 360000L;
@@ -29,6 +28,7 @@ public class CachingRestBalanceClient implements BalanceClient {
 	@Value("${transferwise.balance.baseUri:http://balance-service}")
 	private String balanceBaseUri;
 
+	@Autowired
 	private FeignBalanceClient feignBalanceClient;
 
 	private final LoadingCache<Integer, List<Country>> autoTransferCountryCache;
