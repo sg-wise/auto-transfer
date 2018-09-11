@@ -40,12 +40,12 @@ public class TransferClientImpl implements TransferClient {
 				.invoiceValue(event.getAmount().getValue().doubleValue())
 				.sourceValue(event.getAmount().getValue().doubleValue())
 				.sourceCurrency(event.getAmount().getCurrency().getCode())
-				.targetCurrency("") // TODO: Get target currency from balance cache
+				.targetCurrency("") // TODO: Get target Currency from default recipient
 				.fixTypeTarget(false)
 				.profileId(event.getProfileId())
 				//	.userId()
 				.targetRecipientId(defaultecipientId)
-				//	.paymentReference()
+			//	.paymentReference(event.getChannelReferenceId())
 
 				.attributes(Collections.singletonList(TransferAttributeDto
 						.builder()

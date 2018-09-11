@@ -17,7 +17,7 @@ import java.util.UUID;
 
 @Slf4j
 @Component
-public class AutoTransferHandlerProcessor implements ISyncTaskProcessor {
+public class AutoTransferProcessor implements ISyncTaskProcessor {
 	@Autowired
 	TransferClient transferClient;
 
