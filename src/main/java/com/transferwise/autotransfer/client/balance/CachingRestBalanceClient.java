@@ -3,6 +3,8 @@ package com.transferwise.autotransfer.client.balance;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.LoadingCache;
 import com.github.benmanes.caffeine.cache.Ticker;
+import com.transferwise.balance.api.response.EligibilityResponse;
+import com.transferwise.balance.api.vo.BalanceCurrencyValue;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import lombok.extern.slf4j.Slf4j;
@@ -21,24 +23,20 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 @Service
 public class CachingRestBalanceClient implements BalanceClient {
-	private static final String BALANCE_COUNTRIES_URI_TEMPLATE = "TODO:"; // new endpoint that gets list of auto transfer enabled countries
-
-	private static final String BALANCE_CURRENCIES_URI_TEMPLATE = "TODO:"; // new endpoint that gets list of currencies that are receive only
-
 
 	private static final long BALANCE_CALLS_UPDATE_INTERVAL = 360000L;
 
 	@Value("${transferwise.balance.baseUri:http://balance-service}")
 	private String balanceBaseUri;
 
-	private RestTemplate restTemplate;
+	private FeignBalanceClient feignBalanceClient;
 
 	private final LoadingCache<Integer, List<Country>> autoTransferCountryCache;
 	private final LoadingCache<Integer, List<SiteCurrency>> bankDetailsBalanceCurrencyCache;
 
 	@Autowired
-	CachingRestBalanceClient(@Qualifier("balanceRestTemplate") RestTemplate restTemplate) {
-		this.restTemplate = restTemplate;
+	public CachingRestBalanceClient(FeignBalanceClient feignBalanceClient) {
+		this.feignBalanceClient = feignBalanceClient;
 		this.autoTransferCountryCache = Caffeine.newBuilder()
 				.maximumSize(1)
 				.ticker(Ticker.systemTicker())
@@ -71,9 +69,8 @@ public class CachingRestBalanceClient implements BalanceClient {
 	@Override
 	public List<Country> getAutoTransferEnabledCountries(){
 		try {
-			String url = String.format("%s%s", balanceBaseUri, BALANCE_COUNTRIES_URI_TEMPLATE);
-			List<Country> enabledCountries = restTemplate.getForObject(url, List.class);
-			return enabledCountries;
+			EligibilityResponse enabledCountries = feignBalanceClient.getEligibilityForCountry("RECEIVE_ONLY"); // TODO: this will be new call
+			return null;
 		} catch (Exception e) {
 			log.info("Balance Service call failed: {}", e.getMessage());
 			throw e;
@@ -85,9 +82,8 @@ public class CachingRestBalanceClient implements BalanceClient {
 	@Override
 	public List<SiteCurrency> getBankDetailsEnabledCurrencies(){
 		try {
-			String url = String.format("%s%s", balanceBaseUri, BALANCE_CURRENCIES_URI_TEMPLATE);
-			List<SiteCurrency> enabledCurrencies = restTemplate.getForObject(url, List.class);
-			return enabledCurrencies;
+			List<BalanceCurrencyValue> enabledCurrencies = feignBalanceClient.enabledCurrencies(0L); // TODO: new call to get currency permissions by country
+			return null;
 		} catch (Exception e) {
 			log.info("Balance Service call failed: {}", e.getMessage());
 			throw e;

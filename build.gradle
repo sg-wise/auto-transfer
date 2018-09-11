@@ -133,10 +133,15 @@ dependencies {
 	testCompile("org.spockframework:spock-core:${spockVersion}")
 	testCompile("org.spockframework:spock-spring:${spockVersion}")
 	testCompile 'org.awaitility:awaitility:3.1.2'
+	testCompile "org.mockito:mockito-core:2.18.3"
+	testCompile "com.jayway.jsonpath:json-path:2.1.0"
+	testCompile "com.jayway.jsonpath:json-path-assert:2.1.0"
+	testCompile "com.squareup.okhttp3:mockwebserver:3.11.0"
 
 	// Embedded Kafka, Zookeeper and Mysql
 	testCompile("com.transferwise:tw-test:${twTestVersion}")
 	testCompile 'org.testcontainers:postgresql:1.8.1'
+
 }
 
 

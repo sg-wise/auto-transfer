@@ -1,11 +1,14 @@
 package com.transferwise.autotransfer.service.messaging.processor;
 
+import com.netflix.discovery.converters.Auto;
+import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.payin.PaymentHandler;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.client.webapp.WebappClient;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.common.utils.ExceptionUtils;
+import com.transferwise.profile.client.ProfileClient;
 import com.transferwise.tasks.domain.Task;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +29,12 @@ public class AutoTransferProcessor implements ISyncTaskProcessor {
 
 	@Autowired
 	PaymentHandler paymentHandler;
+
+	@Autowired
+	BalanceClient balanceClient;
+
+	@Autowired
+	ProfileClient profileClient;
 
 	@Autowired
 	private JsonConverter jsonConverter;

@@ -1,11 +1,19 @@
 package com.transferwise.autotransfer.client.config;
 
+import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.balance.CachingRestBalanceClient;
+import com.transferwise.autotransfer.client.balance.FeignBalanceClient;
 import com.transferwise.autotransfer.client.transfer.FeignTransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClientImpl;
+import com.transferwise.balance.api.client.BalanceClientErrorDecoder;
+import com.transferwise.balance.api.client.BalanceClientException;
 import com.transferwise.rest.RestTemplateBuilder;
+import com.transferwise.rest.httpclient.HttpClientBuilder;
 import com.transferwise.rest.httpclient.IHttpClientBuilder;
 import com.transferwise.rest.xrequestid.XRequestIdInterceptor;
+import feign.Response;
+import feign.codec.ErrorDecoder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,7 +25,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.client.token.grant.client.ClientCredentialsResourceDetails;
 import org.springframework.web.client.RestTemplate;
-import com.transferwise.rest.httpclient.HttpClientBuilder;
 
 import java.util.Arrays;
 
@@ -63,9 +70,17 @@ public class ClientConfiguration
 	@Autowired
 	FeignTransferClient feignTransferClient;
 
+	@Autowired
+	FeignBalanceClient feignBalanceClient;
+
 	@Bean
 	public TransferClient transferClient() {
 		return new TransferClientImpl(feignTransferClient);
+	}
+
+	@Bean
+	public BalanceClient balanceClient() {
+		return new CachingRestBalanceClient(feignBalanceClient);
 	}
 
 	@Bean
@@ -105,15 +120,20 @@ public class ClientConfiguration
 	}
 
 	@Bean
-	@LoadBalanced
-	@Qualifier("balanceRestTemplate")
-	RestTemplate balanceRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
-		return RestTemplateBuilder.aBuilder()
-				.withHttpClient(httpClientBuilder().build())
-				.withInterceptor(new XRequestIdInterceptor())
-				.withOauth(resourceDetails)
-				.withBaseUrl(balanceBaseUri)
-				.build();
+	public ErrorDecoder errorDecoder() {
+		return new JwtClientErrorDecoder();
+	}
+
+	static class JwtClientErrorDecoder extends BalanceClientErrorDecoder {
+		@Override
+		public Exception decode(String methodKey, Response response) {
+			BalanceClientException balanceClientException = (BalanceClientException) super.decode(methodKey, response);
+			return new BalanceClientException(
+					balanceClientException.getStatus(),
+					methodKey,
+					balanceClientException.getDetails()
+			);
+		}
 	}
 
 	@Bean
