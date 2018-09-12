@@ -1,7 +1,6 @@
-package com.transferwise.autotransfer.client.config;
+package com.transferwise.autotransfer.client.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.transferwise.autotransfer.client.config.ClientErrorException;
 import com.transferwise.common.feign.OauthAwareErrorDecoder;
 import feign.Response;
 import feign.Util;
@@ -16,13 +15,9 @@ public class ClientErrorDecoder extends OauthAwareErrorDecoder {
 	public Exception decodeToException(String methodKey, Response response) {
 		return new ClientErrorException(
 				response.status(),
-				String.format("status %s reading %s from %s", response.status(), methodKey, getUrl(response)),
+				String.format("status %s reading %s", response.status(), methodKey),
 				extractBody(response)
 		);
-	}
-
-	private String getUrl(Response response) {
-		return response == null ? null : (response.request() == null ? null : response.request().url());
 	}
 
 	private Map extractBody(Response response) {

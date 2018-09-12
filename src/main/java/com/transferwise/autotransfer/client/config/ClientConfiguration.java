@@ -1,9 +1,6 @@
 package com.transferwise.autotransfer.client.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.balance.CachingRestBalanceClient;
-import com.transferwise.autotransfer.client.balance.FeignBalanceClient;
-import com.transferwise.autotransfer.client.transfer.FeignTransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClientImpl;
 import com.transferwise.balance.api.client.BalanceClientErrorDecoder;
@@ -25,6 +22,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.client.token.grant.client.ClientCredentialsResourceDetails;
 import org.springframework.web.client.RestTemplate;
+import com.transferwise.autotransfer.client.balance.CachingRestBalanceClient;
+import com.transferwise.autotransfer.client.balance.FeignBalanceClient;
+import com.transferwise.autotransfer.client.transfer.FeignTransferClient;
+
 
 import java.util.Arrays;
 
@@ -68,18 +69,18 @@ public class ClientConfiguration
 	private Integer httpConnectionTimeout;
 
 	@Autowired
-	FeignTransferClient feignTransferClient;
-
-	@Autowired
 	FeignBalanceClient feignBalanceClient;
 
+	@Autowired
+	FeignTransferClient feignTransferClient;
+
 	@Bean
-	public TransferClient transferClient() {
+	TransferClient transferClient() {
 		return new TransferClientImpl(feignTransferClient);
 	}
 
 	@Bean
-	public BalanceClient balanceClient() {
+	BalanceClient balanceClient() {
 		return new CachingRestBalanceClient(feignBalanceClient);
 	}
 

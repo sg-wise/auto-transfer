@@ -11,6 +11,7 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 
 import java.util.Collections;
@@ -18,6 +19,7 @@ import java.util.UUID;
 
 @AllArgsConstructor
 @Slf4j
+@Component
 public class TransferClientImpl implements TransferClient {
 
 	@Autowired

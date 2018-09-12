@@ -10,7 +10,9 @@ import com.transferwise.tasks.handler.interfaces.ITaskHandler;
 import java.time.Duration;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
+@Component
 public class DepositTaskHandler {
 
 	@Autowired

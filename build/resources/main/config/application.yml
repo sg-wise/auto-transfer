@@ -2,6 +2,9 @@ ENV_DATASOURCE_URL: jdbc:postgresql://localhost:5432/autotransferdb
 ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer
 ENV_DATASOURCE_FLYWAY_PASSWORD: password
 
+ENV_KAFKA_BOOTSTRAP_SERVERS: kafka1.tw.ee:9092,kafka2.tw.ee:9092,kafka3.tw.ee:9092
+ENV_ZOOKEEPER_CONNECT_STRING: zk1.tw.ee:2181,zk2.tw.ee:2181,zk3.tw.ee:2181
+
 spring:
   cache:
     caffeine.spec: initialCapacity=500,maximumSize=10000,expireAfterAccess=600s
@@ -98,6 +101,15 @@ tw-tasks:
   trigger-same-task-in-all-nodes: false
   allow-durations-config: true
 
+tw:
+  scheduler:
+    service.key: auto-transfer
+    env.enable: true
+    metric-enable: false
+    jobs.disabled: ''
+    slack.channel: ''
+    look-back-period-in-days: 7
+
 
 transfer.url: http://transfer.envoy.tw.ee:10101
 accountDetails:
@@ -169,4 +181,8 @@ flyway:
     url: ${ENV_DATASOURCE_URL}
     username: ${ENV_DATASOURCE_FLYWAY_USERNAME}
     password: ${ENV_DATASOURCE_FLYWAY_PASSWORD}
+
+
+zookeeper:
+  connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING}
 

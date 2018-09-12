@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -21,6 +22,7 @@ import java.util.concurrent.TimeUnit;
 
 @AllArgsConstructor
 @Slf4j
+@Component
 public class CachingRestBalanceClient implements BalanceClient {
 
 	private static final long BALANCE_CALLS_UPDATE_INTERVAL = 360000L;

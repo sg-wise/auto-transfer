@@ -1,21 +1,19 @@
-package com.transferwise.autotransfer.service.messaging;
+package com.transferwise.autotransfer.client.config.tasks;
 
-import com.transferwise.autotransfer.client.balance.CachingRestBalanceClient;
+import com.transferwise.autotransfer.service.messaging.BalanceServiceChannels;
+import com.transferwise.autotransfer.service.messaging.DepositTaskHandler;
 import com.transferwise.balance.api.event.DepositEvent;
-import com.transferwise.tasks.handler.TaskHandlerAdapter;
-import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
 import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
 import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 
+@Configuration
 public class MessagingConfiguration {
 	@Autowired
 	DepositTaskHandler depositTaskHandler;
-
-	@Autowired
-	CachingRestBalanceClient balanceClient;
 
 	@Bean
 	public KafkaMessageToTaskConverter processConfirmationsMessageToTaskConverter() {

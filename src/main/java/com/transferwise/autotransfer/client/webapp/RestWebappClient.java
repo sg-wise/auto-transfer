@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
@@ -14,6 +15,7 @@ import java.util.Optional;
 
 @Slf4j
 @Service
+@Component
 public class RestWebappClient implements WebappClient {
 	private static final String V1_GET_DEFAULT_RECIPIENT = "/v1/recipients/";
 
@@ -23,7 +25,7 @@ public class RestWebappClient implements WebappClient {
 	private RestTemplate restTemplate;
 
 	@Autowired
-	public RestWebappClient(@Qualifier("public") RestTemplate restTemplate) {
+	public RestWebappClient(@Qualifier("publicRestTemplate") RestTemplate restTemplate) {
 		this.restTemplate = restTemplate;
 	}
 

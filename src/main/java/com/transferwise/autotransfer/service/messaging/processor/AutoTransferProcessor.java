@@ -33,8 +33,8 @@ public class AutoTransferProcessor implements ISyncTaskProcessor {
 	@Autowired
 	BalanceClient balanceClient;
 
-	@Autowired
-	ProfileClient profileClient;
+//	@Autowired
+//	ProfileClient profileClient;
 
 	@Autowired
 	private JsonConverter jsonConverter;

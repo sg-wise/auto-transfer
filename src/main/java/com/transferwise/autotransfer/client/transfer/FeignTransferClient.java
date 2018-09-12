@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.client.transfer;
 
-import com.transferwise.autotransfer.client.config.FeignClientConfiguration;
+import com.transferwise.autotransfer.client.security.FeignJwtClientConfiguration;
 import com.transferwise.transfer.api.command.CreateTransferCommand;
 import com.transferwise.transfer.api.entity.TransferDto;
 import feign.Headers;
@@ -10,7 +10,7 @@ import org.springframework.cloud.openfeign.FeignClient;
 
 import java.util.UUID;
 
-@FeignClient(value = "transfer", configuration = FeignClientConfiguration.class, url = "${transfer.url}")
+@FeignClient(value = "transfer", configuration = FeignJwtClientConfiguration.class, url = "${transfer.url}")
 @Headers({
 		"Content-Type: application/json",
 		"Accept: application/json",

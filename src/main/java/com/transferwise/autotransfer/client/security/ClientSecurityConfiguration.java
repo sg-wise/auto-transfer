@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client.config;
+package com.transferwise.autotransfer.client.security;
 
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -10,9 +10,16 @@ import static com.google.common.collect.Lists.newArrayList;
 
 @EnableConfigurationProperties(ClientSecurityConfiguration.BouncerOauth2Properties.class)
 public class ClientSecurityConfiguration {
+
+	static ClientCredentialsResourceDetails bouncerJwtProtectedResource(BouncerOauth2Properties bouncerOauth2Properties) {
+		ClientCredentialsResourceDetails jwtBouncerResource = bouncerProtectedResource(bouncerOauth2Properties);
+		jwtBouncerResource.setAccessTokenUri(bouncerOauth2Properties.getJwtTokenUrl());
+		return jwtBouncerResource;
+	}
+
 	static ClientCredentialsResourceDetails bouncerProtectedResource(BouncerOauth2Properties bouncerOauth2Properties) {
 		ClientCredentialsResourceDetails resource = new ClientCredentialsResourceDetails();
-		resource.setId("bouncer");
+		resource.setId(bouncerOauth2Properties.getClientId());
 		resource.setAccessTokenUri(bouncerOauth2Properties.getTokenUrl());
 		resource.setClientId(bouncerOauth2Properties.getClientId());
 		resource.setClientSecret(bouncerOauth2Properties.getClientSecret());
@@ -20,12 +27,6 @@ public class ClientSecurityConfiguration {
 		resource.setScope(newArrayList("read"));
 		resource.setClientAuthenticationScheme(AuthenticationScheme.header);
 		return resource;
-	}
-
-	static ClientCredentialsResourceDetails bouncerJwtProtectedResource(BouncerOauth2Properties bouncerOauth2Properties) {
-		ClientCredentialsResourceDetails jwtBouncerResource = bouncerProtectedResource(bouncerOauth2Properties);
-		jwtBouncerResource.setAccessTokenUri(bouncerOauth2Properties.getJwtTokenUrl());
-		return jwtBouncerResource;
 	}
 
 	@Data
