@@ -13,6 +13,8 @@ import org.springframework.context.annotation.Configuration;
 
 import java.time.Duration;
 
+import static com.transferwise.autotransfer.service.messaging.BalanceServiceChannels.BALANCE_DEPOSIT_EVENT;
+
 @Configuration
 public class TaskConfig {
 
@@ -21,12 +23,12 @@ public class TaskConfig {
 
 
 	@Bean
-	public ITaskHandler addUserOnboardingTaskHandler(AutoTransferProcessor autoTransferProcessor) {
-		return new TaskHandlerAdapter(type -> type.startsWith(BalanceServiceChannels.TaskType.DEPOSIT_TRANSACTION.name()), autoTransferProcessor)
-				.setConcurrencyPolicy(new SimpleTaskConcurrencyPolicy(30))
+	public ITaskHandler addDepositEventHandler(AutoTransferProcessor autoTransferProcessor) {
+		return new TaskHandlerAdapter(type -> type.startsWith(BALANCE_DEPOSIT_EVENT), autoTransferProcessor)
+				.setConcurrencyPolicy(new SimpleTaskConcurrencyPolicy(2))
 				.setProcessingPolicy(new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(10)))
 				.setRetryPolicy(new ExponentialTaskRetryPolicy()
-						.setDelay(Duration.ofSeconds(2))
+						.setDelay(Duration.ofSeconds(10))
 						.setMaxCount(10));
 	}
 }

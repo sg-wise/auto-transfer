@@ -27,18 +27,16 @@ public class TransferClientImpl implements TransferClient {
 
 
 	@RetryableOauthErrors
-	public UUID createTransfer(DepositEvent depositEvent, Long defaultecipientId) {
+	public Long createTransfer(DepositEvent depositEvent, Long defaultecipientId) {
 
-		// Generate UUID here to create transfer
-		UUID transferId = UUID.randomUUID();
-		TransferDto transferDto = client.create(transferId, createTransferCommand(depositEvent, defaultecipientId));
-		return transferId;
+		TransferDto transferDto = client.create(createTransferCommand(depositEvent, defaultecipientId));
+		return transferDto.getId();
 	}
 
 	private CreateTransferCommand createTransferCommand(DepositEvent event, Long defaultecipientId) {
 
 		return CreateTransferCommand.builder()
-				.feeAmount(0D) // TODO: Find out about this fee - probably not needed for balance
+			//	.feeAmount(0D) // TODO: Find out about this fee - probably not needed for balance
 				.invoiceValue(event.getAmount().getValue().doubleValue())
 				.sourceValue(event.getAmount().getValue().doubleValue())
 				.sourceCurrency(event.getAmount().getCurrency().getCode())

@@ -10,5 +10,5 @@ import lombok.Value;
 import java.util.UUID;
 
 public interface TransferClient {
-	UUID createTransfer(DepositEvent event, Long recipientId);
+	Long createTransfer(DepositEvent event, Long recipientId);
 }

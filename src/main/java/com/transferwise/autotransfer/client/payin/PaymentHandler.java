@@ -2,6 +2,9 @@ package com.transferwise.autotransfer.client.payin;
 
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.common.domain.Country;
+import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.payin.interfaces.attempt.AttemptType;
+import com.transferwise.payin.interfaces.attempt.PaymentAttemptRequest;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +20,8 @@ import java.util.UUID;
 @Slf4j
 public class PaymentHandler {
 	private RestTemplate restTemplate;
+	@Autowired
+	private JsonConverter jsonConverter;
 
 	@Autowired
 	public PaymentHandler(@Qualifier("payinRestTemplate") RestTemplate restTemplate) {
@@ -24,11 +29,14 @@ public class PaymentHandler {
 	}
 
 	@Retryable(value = {Exception.class})
-	public Optional<PaymentAttemptResponse> makePayment(UUID transferId){
+	public Optional<PaymentAttemptResponse> makePayment(Long transferId){
 		try {
-			PaymentAttemptResponse paymentAttemptResponse = restTemplate.getForObject("/v1/transfers/{transferId}/attempts",
+			PaymentAttemptRequest req = new PaymentAttemptRequest();
+			req.setType(AttemptType.BALANCE);
+			PaymentAttemptResponse paymentAttemptResponse = restTemplate.getForObject("http://payin-service/v1/transfers/{transferId}/attempts",
 					PaymentAttemptResponse.class,
-					String.valueOf(transferId));
+					String.valueOf(transferId),
+					jsonConverter.fromObject(req));
 			return Optional.ofNullable(paymentAttemptResponse);
 		} catch (Exception e) {
 			log.info("Payin Service call failed: {}", e.getMessage());

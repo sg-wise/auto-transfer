@@ -12,18 +12,17 @@ import java.time.Duration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-@Component
 public class DepositTaskHandler {
 
 	@Autowired
 	public AutoTransferProcessor processor;
 
 	public <T> ITaskHandler createDepositTaskHandler() {
-		return new TaskHandlerAdapter((type) -> type.startsWith(BalanceServiceChannels.TaskType.DEPOSIT_TRANSACTION.toString()), processor)
+		return new TaskHandlerAdapter((type) -> type.startsWith(BalanceServiceChannels.BALANCE_DEPOSIT_EVENT), processor)
 				.setConcurrencyPolicy(new SimpleTaskConcurrencyPolicy(2))
 				.setProcessingPolicy(new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(30))
 						// make sure to include this bucket in the `tw-tasks.additional-processing-buckets` list TODO:
-						// .setProcessingBucket("autotransfer")
+						 .setProcessingBucket("autotransfer")
 						)
 				// 5s 20s 1m20s 5m20s 20m
 				.setRetryPolicy(new ExponentialTaskRetryPolicy()

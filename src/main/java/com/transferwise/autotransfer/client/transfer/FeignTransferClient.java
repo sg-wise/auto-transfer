@@ -22,5 +22,5 @@ public interface FeignTransferClient {
 
 	@RequestLine("POST /v2/transfers/")
 	@Headers("X-idempotence-uuid: {uuid}")
-	TransferDto create(@Param("uuid") UUID randomUuid, CreateTransferCommand transferCommand);
+	TransferDto create(CreateTransferCommand transferCommand);
 }

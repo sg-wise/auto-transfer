@@ -49,7 +49,7 @@ public class AutoTransferProcessor implements ISyncTaskProcessor {
 		log.info("*********** Processing deposit Event **************");
 		Long defaultRecipientId = webappClient.getDefaultRecipientForProfile(event.getProfileId());
 
-		UUID transferId = transferClient.createTransfer(event, defaultRecipientId);
+		Long transferId = transferClient.createTransfer(event, defaultRecipientId);
 
 		log.info("New payment created id:{}", transferId);
 
