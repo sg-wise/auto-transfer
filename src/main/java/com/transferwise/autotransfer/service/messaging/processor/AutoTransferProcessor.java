@@ -53,6 +53,8 @@ public class AutoTransferProcessor implements ISyncTaskProcessor {
 
 		log.info("New payment created id:{}", transferId);
 
+		// Within payin it uses AuthenticationService to get UserId - this is used to get the balance account
+	    // TODO: how to get USerId if userId from AuthenticationService is empty ? Can we pass as param ?  We get userId as part of deposit Event
 		paymentHandler.makePayment(transferId);
 		return null;
 

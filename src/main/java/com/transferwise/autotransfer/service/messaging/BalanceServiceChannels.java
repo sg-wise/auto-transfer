@@ -5,8 +5,11 @@ import org.springframework.messaging.SubscribableChannel;
 
 public interface BalanceServiceChannels {
 
-	public static String BALANCE_DEPOSIT_EVENT = "balanceDeposit";
+	String BALANCE_DEPOSIT_EVENT = "balanceDeposit";
 
+	enum TaskType {
+		DEPOSIT_TRANSACTION
+	}
 
 	@Input(BalanceServiceChannels.BALANCE_DEPOSIT_EVENT)
 	SubscribableChannel balanceDeposit();
