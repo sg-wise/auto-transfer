@@ -1,6 +1,8 @@
 ENV_DATASOURCE_URL: jdbc:postgresql://localhost:5432/autotransferdb
 ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer
 ENV_DATASOURCE_FLYWAY_PASSWORD: password
+ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
+ENV_DATASOURCE_SERVICE_PASSWORD: password
 
 ENV_KAFKA_BOOTSTRAP_SERVERS: kafka1.tw.ee:9092,kafka2.tw.ee:9092,kafka3.tw.ee:9092
 ENV_ZOOKEEPER_CONNECT_STRING: zk1.tw.ee:2181,zk2.tw.ee:2181,zk3.tw.ee:2181
@@ -20,31 +22,9 @@ spring:
       maximum-pool-size: 10
       connection-timeout: 2000
 
-  cloud:
-    stream:
-      bindings:
-        balanceDeposit:
-          destination: balance.transactionStep.deposit
-          group: ${kafka.consumer.group}
-          contentType: ${kafka.consumer.contentType}
-          consumer:
-            headerMode: ${kafka.consumer.headerMode}
-            autoCommitOffset: ${kafka.consumer.autoCommitOffset}
-        ProfileAddressChangeEvent:
-          destination: profile.address.changed
-          group: ${kafka.consumer.group}
-          contentType: ${kafka.consumer.contentType}
-          consumer:
-            headerMode: ${kafka.consumer.headerMode}
-            autoCommitOffset: ${kafka.consumer.autoCommitOffset}
-
-        binder:
-          configuration.auto.offset.reset: latest
-          autoCreateTopics: false
-          brokers: ${kafka.servers}
-
   kafka:
-    bootstrap-servers: ${kafka.servers}
+    bootstrap-servers: ${ENV_KAFKA_BOOTSTRAP_SERVERS}
+    client-id: ${autotransfer-service.node-id}
     producer:
       acks: 'all'
       batch-size: 163840
@@ -91,8 +71,8 @@ kafka:
 
 tw-tasks:
   group-id: auto-transfer
-  client-id: ${tw-tasks.clientIdFromHostname}
-  stuck-tasks-polling-interval: PT5M
+  client-id: ${autotransfer-service.node-id}
+  stuck-tasks-polling-interval: PT1M
   waiting-tasks-polling-interval-ms: PT10s
   db-type: POSTGRES
   zookeeper-connect-string: ${zookeeper.connect-string}
@@ -110,6 +90,7 @@ tw:
     slack.channel: ''
     look-back-period-in-days: 7
 
+autotransfer-service.node-id: autoTransferTestNode
 
 transfer.url: http://transfer.envoy.tw.ee:10101
 accountDetails:

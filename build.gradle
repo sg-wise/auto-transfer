@@ -99,8 +99,6 @@ dependencies {
 
 	compile "org.slf4j:slf4j-api:$slf4jVersion"
 
-	compile "io.github.openfeign.opentracing:feign-opentracing:0.1.0"
-	compile "io.github.openfeign.opentracing:feign-hystrix-opentracing:0.1.0"
 	compile "org.springframework.cloud:spring-cloud-starter-openfeign"
 
 	// TW Boot Modules

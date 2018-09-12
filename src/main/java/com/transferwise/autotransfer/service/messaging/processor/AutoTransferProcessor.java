@@ -40,8 +40,13 @@ public class AutoTransferProcessor implements ISyncTaskProcessor {
 	private JsonConverter jsonConverter;
 
     // TODO: Error Handling and Recovery mechanism using tw task
-	public void process(DepositEvent event) {
-		// TODO: Metrics - timer for each call made to other services
+    @Override
+    public ProcessResult process(Task task) {
+    	// TODO: Metrics - timer for each call made to other services
+
+	    DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
+
+		log.info("*********** Processing deposit Event **************");
 		Long defaultRecipientId = webappClient.getDefaultRecipientForProfile(event.getProfileId());
 
 		UUID transferId = transferClient.createTransfer(event, defaultRecipientId);
@@ -49,15 +54,8 @@ public class AutoTransferProcessor implements ISyncTaskProcessor {
 		log.info("New payment created id:{}", transferId);
 
 		paymentHandler.makePayment(transferId);
-
-	}
-
-	@Override
-	public ProcessResult process(Task task) {
-		ExceptionUtils.runUnchecked(() -> {
-			DepositEvent depositEvent = jsonConverter.toObject(task.getData(), DepositEvent.class);
-			process(depositEvent);
-		});
 		return null;
+
 	}
+
 }

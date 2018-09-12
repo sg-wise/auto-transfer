@@ -12,7 +12,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 @EnableConfigurationProperties(FlywayConfiguration.DatasourceProperties.class)
 public class FlywayConfiguration {
 
-	private static final String location = "db.migration";
+	private static final String location = "db.migrations";
 	private static final String table = "schema_version";
 
 	@Bean
