@@ -42,11 +42,20 @@ public class AutoTransferProcessor implements ISyncTaskProcessor {
     // TODO: Error Handling and Recovery mechanism using tw task
     @Override
     public ProcessResult process(Task task) {
-    	// TODO: Metrics - timer for each call made to other services
+	    // TODO: Metrics - timer for each call made to other services
+
+	    log.info("*********** Processing deposit Event **************");
+
 
 	    DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
 
-		log.info("*********** Processing deposit Event **************");
+		return processDepositEvent(event);
+    }
+
+    public ProcessResult processDepositEvent(DepositEvent event) {
+
+		Long userId = event.getAccountId(); // check if it is the same ? if not get it fro USerProfle
+
 		Long defaultRecipientId = webappClient.getDefaultRecipientForProfile(event.getProfileId());
 
 		Long transferId = transferClient.createTransfer(event, defaultRecipientId);

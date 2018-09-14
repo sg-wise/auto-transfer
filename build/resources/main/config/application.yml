@@ -4,8 +4,9 @@ ENV_DATASOURCE_FLYWAY_PASSWORD: password
 ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
 ENV_DATASOURCE_SERVICE_PASSWORD: password
 
-ENV_KAFKA_BOOTSTRAP_SERVERS: kafka1.tw.ee:9092,kafka2.tw.ee:9092,kafka3.tw.ee:9092
-ENV_ZOOKEEPER_CONNECT_STRING: zk1.tw.ee:2181,zk2.tw.ee:2181,zk3.tw.ee:2181
+ENV_KAFKA_BOOTSTRAP_SERVERS: test-kafka1.tw.ee:9092,test-kafka2.tw.ee:9092,test-kafka3.tw.ee:9092
+ENV_ZOOKEEPER_CONNECT_STRING: test-zk1.tw.ee:2181,test-zk2.tw.ee:2181,test-zk3.tw.ee:2181
+
 
 spring:
   cache:
@@ -24,7 +25,7 @@ spring:
 
   kafka:
     bootstrap-servers: ${ENV_KAFKA_BOOTSTRAP_SERVERS}
-    client-id: ${autotransfer-service.node-id}
+    client-id: ${tw-tasks.clientIdFromHostname}
     producer:
       acks: 'all'
       batch-size: 163840
@@ -42,6 +43,21 @@ spring:
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
   jooq:
     sqlDialect: POSTGRES
+
+  cloud:
+    stream:
+      binder:
+            configuration.auto.offset.reset: latest
+            autoCreateTopics: false
+            brokers: ${kafka.servers}
+      bindings:
+        balanceDeposit:
+          destination: balance.transactionStep.deposit
+          group: ${kafka.consumer.group}
+          contentType: ${kafka.consumer.contentType}
+          consumer:
+            headerMode: ${kafka.consumer.headerMode}
+            autoCommitOffset: ${kafka.consumer.autoCommitOffset}
 
 endpoints:
   enabled: false
@@ -71,7 +87,7 @@ kafka:
 
 tw-tasks:
   group-id: auto-transfer
-  client-id: ${autotransfer-service.node-id}
+  client-id: ${tw-tasks.clientIdFromHostname}
   stuck-tasks-polling-interval: PT1M
   waiting-tasks-polling-interval-ms: PT10s
   db-type: POSTGRES
@@ -90,7 +106,6 @@ tw:
     slack.channel: ''
     look-back-period-in-days: 7
 
-autotransfer-service.node-id: autoTransferTestNode
 
 transfer.url: http://transfer.envoy.tw.ee:10101
 accountDetails:
@@ -148,7 +163,7 @@ balance:
     DeploymentContextBasedVipAddresses: balance
 
 public:
-  api-key: ypfac431vbs3qs98772vxvxc923vzv19
+  api-key: [TBD]
   ribbon:
     OkToRetryOnAllOperations: true
     MaxAutoRetries: 0

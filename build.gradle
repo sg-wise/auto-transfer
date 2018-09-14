@@ -118,7 +118,7 @@ dependencies {
 	// Metrics
 	compile("com.newrelic.agent.java:newrelic-api:${newRelicVersion}")
 
-	//tw task
+	//tw taskapp
 	compile('com.transferwise:tw-tasks-executor:0.101')
 	compile 'com.transferwise:tw-task-scheduler:0.25'
 

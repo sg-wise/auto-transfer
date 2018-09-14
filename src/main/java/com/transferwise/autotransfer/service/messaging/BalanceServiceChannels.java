@@ -7,10 +7,6 @@ public interface BalanceServiceChannels {
 
 	String BALANCE_DEPOSIT_EVENT = "balanceDeposit";
 
-	enum TaskType {
-		DEPOSIT_TRANSACTION
-	}
-
 	@Input(BalanceServiceChannels.BALANCE_DEPOSIT_EVENT)
 	SubscribableChannel balanceDeposit();
 }
