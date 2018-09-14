@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client.security;
+package com.transferwise.autotransfer.config.security;
 
 import feign.Contract;
 import feign.Logger;
@@ -13,8 +13,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.client.DefaultOAuth2ClientContext;
 import org.springframework.security.oauth2.client.OAuth2ClientContext;
 
-import static com.transferwise.autotransfer.client.security.ClientSecurityConfiguration.BouncerOauth2Properties;
-import static com.transferwise.autotransfer.client.security.ClientSecurityConfiguration.bouncerJwtProtectedResource;
+import static com.transferwise.autotransfer.config.security.ClientSecurityConfiguration.BouncerOauth2Properties;
+import static com.transferwise.autotransfer.config.security.ClientSecurityConfiguration.bouncerJwtProtectedResource;
 
 @Slf4j
 @Import(ClientSecurityConfiguration.class)

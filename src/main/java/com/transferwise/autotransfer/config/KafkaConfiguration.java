@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client.config.tasks;
+package com.transferwise.autotransfer.config;
 
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.beans.factory.annotation.Autowired;

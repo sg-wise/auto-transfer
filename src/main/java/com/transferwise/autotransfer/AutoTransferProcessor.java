@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.service.messaging.processor;
+package com.transferwise.autotransfer;
 
 import com.netflix.discovery.converters.Auto;
 import com.transferwise.autotransfer.client.balance.BalanceClient;

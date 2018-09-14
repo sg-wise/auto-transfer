@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client.config;
+package com.transferwise.autotransfer.config;
 
 import lombok.Data;
 import org.flywaydb.core.Flyway;

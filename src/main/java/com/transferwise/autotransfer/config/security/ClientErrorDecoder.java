@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client.security;
+package com.transferwise.autotransfer.config.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.transferwise.common.feign.OauthAwareErrorDecoder;

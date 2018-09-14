@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client.config.tasks;
+package com.transferwise.autotransfer.tasks.config;
 
 import org.jooq.conf.MappedSchema;
 import org.jooq.conf.RenderMapping;

@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client.security;
+package com.transferwise.autotransfer.config.security;
 
 import com.netflix.hystrix.exception.ExceptionNotWrappedByHystrix;
 import com.transferwise.common.feign.RetryAwareException;

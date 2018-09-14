@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client.config.tasks;
+package com.transferwise.autotransfer.config;
 
 import com.transferwise.tasks.helpers.executors.ExecutorThreadFactory;
 import lombok.extern.slf4j.Slf4j;

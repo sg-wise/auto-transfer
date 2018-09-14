@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.service.messaging;
 
-import com.transferwise.autotransfer.service.messaging.processor.AutoTransferProcessor;
+import com.transferwise.autotransfer.AutoTransferProcessor;
 import com.transferwise.balance.api.event.DepositEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,8 +10,6 @@ import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.Message;
 import org.springframework.stereotype.Component;
-
-import java.nio.charset.StandardCharsets;
 
 @Component
 @EnableBinding(BalanceServiceChannels.class)

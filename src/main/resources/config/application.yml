@@ -34,9 +34,9 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
     consumer:
-      groupId: auto-transfer
+      groupId: auto-transfer-v4
       client-id: ${tw-tasks.clientIdFromHostname}
-      maxPollRecords: 10
+      maxPollRecords: 2
       autoOffsetReset: earliest
       enableAutoCommit: false
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
@@ -50,14 +50,7 @@ spring:
             configuration.auto.offset.reset: latest
             autoCreateTopics: false
             brokers: ${kafka.servers}
-      bindings:
-        balanceDeposit:
-          destination: balance.transactionStep.deposit
-          group: ${kafka.consumer.group}
-          contentType: ${kafka.consumer.contentType}
-          consumer:
-            headerMode: ${kafka.consumer.headerMode}
-            autoCommitOffset: ${kafka.consumer.autoCommitOffset}
+
 
 endpoints:
   enabled: false
@@ -96,6 +89,7 @@ tw-tasks:
   max-node-count: 1
   trigger-same-task-in-all-nodes: false
   allow-durations-config: true
+  clear-payload-on-finish: false
 
 tw:
   scheduler:

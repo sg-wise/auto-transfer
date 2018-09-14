@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client.security;
+package com.transferwise.autotransfer.config.security;
 
 import org.springframework.security.oauth2.client.DefaultOAuth2ClientContext;
 import org.springframework.security.oauth2.client.OAuth2ClientContext;

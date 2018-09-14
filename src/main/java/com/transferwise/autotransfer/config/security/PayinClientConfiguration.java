@@ -1,8 +1,7 @@
-package com.transferwise.autotransfer.client.security;
+package com.transferwise.autotransfer.config.security;
 
-import com.transferwise.autotransfer.client.security.ClientSecurityConfiguration;
-import com.transferwise.autotransfer.client.security.ClientSecurityContextHolder;
-import com.transferwise.boot.security.TwSecurityAutoConfiguration;
+import com.transferwise.autotransfer.config.security.ClientSecurityConfiguration;
+import com.transferwise.autotransfer.config.security.ClientSecurityContextHolder;
 import org.apache.http.client.config.RequestConfig;
 import org.apache.http.config.SocketConfig;
 import org.apache.http.impl.client.CloseableHttpClient;

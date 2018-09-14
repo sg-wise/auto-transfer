@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client.config;
+package com.transferwise.autotransfer.config;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -8,10 +8,9 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.transferwise.common.mapper.DefaultJsonConverter;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.fx.payment.json.SiteCurrencyModule;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.stereotype.Component;
 
+@Configuration
 public class UtilityConfig {
 	public JsonConverter jsonConverter() {
 		return new DefaultJsonConverter(objectMapper());
