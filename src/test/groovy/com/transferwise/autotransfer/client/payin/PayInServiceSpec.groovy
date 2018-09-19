@@ -1,4 +1,6 @@
 package com.transferwise.autotransfer.client
 
-class PayInServiceSpec {
+import spock.lang.Specification
+
+class PayInServiceSpec extends Specification {
 }

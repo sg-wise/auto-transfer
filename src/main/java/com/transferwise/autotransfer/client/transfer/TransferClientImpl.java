@@ -36,7 +36,6 @@ public class TransferClientImpl implements TransferClient {
 	private CreateTransferCommand createTransferCommand(DepositEvent event, Long defaultecipientId) {
 
 		return CreateTransferCommand.builder()
-			//	.feeAmount(0D) // TODO: Find out about this fee - probably not needed for balance
 				.invoiceValue(event.getAmount().getValue().doubleValue())
 				.sourceValue(event.getAmount().getValue().doubleValue())
 				.sourceCurrency(event.getAmount().getCurrency().getCode())

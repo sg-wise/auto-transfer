@@ -1,9 +1,11 @@
 package com.transferwise.autotransfer.service.messaging;
 
-import com.transferwise.autotransfer.AutoTransferProcessor;
+import com.transferwise.autotransfer.DepositTaskProcessor;
+import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline;
 import com.transferwise.balance.api.event.DepositEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cloud.stream.annotation.EnableBinding;
 import org.springframework.cloud.stream.annotation.StreamListener;
 import org.springframework.kafka.support.Acknowledgment;
@@ -16,8 +18,8 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class BalanceDepositConsumer {
 
-	@Autowired
-	private AutoTransferProcessor processor;
+	@Qualifier("balance_deposit_pipeline")
+	private AutoTransferPipeline pipiline;
 
 	@StreamListener(BalanceServiceChannels.BALANCE_DEPOSIT_EVENT)
 	public void process(Message<DepositEvent> message) {
@@ -26,7 +28,7 @@ public class BalanceDepositConsumer {
 				DepositEvent event = message.getPayload();
 				log.info("Received balance deposit event with accNo {} amount {}  profileId{}", event.getAccountId(), event.getAmount(),
 						event.getProfileId());
-				processor.processDepositEvent(event);
+				pipiline.process(event);
 
 		} catch (Exception ex) {
 			log.error("Exception while processing message Deposit Event", ex);

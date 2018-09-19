@@ -102,8 +102,9 @@ tw:
 
 
 transfer.url: http://transfer.envoy.tw.ee:10101
-accountDetails:
-  discoveryUrl: http://account-details
+profile.url: http://profile.envoy.tw.ee:10101
+monolith.url: http://ninjas.envoy.tw.ee:10101
+payin.url: http://payin-service
 
 embedded:
   zookeeper:

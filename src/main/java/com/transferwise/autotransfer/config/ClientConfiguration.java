@@ -1,6 +1,9 @@
 package com.transferwise.autotransfer.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.profile.FeignProfileClient;
+import com.transferwise.autotransfer.client.profile.ProfileClient;
+import com.transferwise.autotransfer.client.profile.RestProfileClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClientImpl;
 import com.transferwise.balance.api.client.BalanceClientErrorDecoder;
@@ -74,6 +77,9 @@ public class ClientConfiguration
 	@Autowired
 	FeignTransferClient feignTransferClient;
 
+	@Autowired
+	FeignProfileClient feignProfileClient;
+
 	@Bean
 	TransferClient transferClient() {
 		return new TransferClientImpl(feignTransferClient);
@@ -82,6 +88,11 @@ public class ClientConfiguration
 	@Bean
 	BalanceClient balanceClient() {
 		return new CachingRestBalanceClient(feignBalanceClient);
+	}
+
+	@Bean
+	ProfileClient profileClient() {
+		return new RestProfileClient(feignProfileClient);
 	}
 
 	@Bean

@@ -18,13 +18,13 @@ import java.util.UUID;
 
 @Component
 @Slf4j
-public class PaymentHandler {
+public class RestPayinServiceClient implements PayinServiceClient {
 	private RestTemplate restTemplate;
 	@Autowired
 	private JsonConverter jsonConverter;
 
 	@Autowired
-	public PaymentHandler(@Qualifier("payinRestTemplate") RestTemplate restTemplate) {
+	public RestPayinServiceClient(@Qualifier("payinRestTemplate") RestTemplate restTemplate) {
 		this.restTemplate = restTemplate;
 	}
 
@@ -33,7 +33,7 @@ public class PaymentHandler {
 		try {
 			PaymentAttemptRequest req = new PaymentAttemptRequest();
 			req.setType(AttemptType.BALANCE);
-			PaymentAttemptResponse paymentAttemptResponse = restTemplate.getForObject("http://payin-service/v1/transfers/{transferId}/attempts",
+			PaymentAttemptResponse paymentAttemptResponse = restTemplate.getForObject("${payin.url}/v1/transfers/{transferId}/attempts",
 					PaymentAttemptResponse.class,
 					String.valueOf(transferId),
 					jsonConverter.fromObject(req));

@@ -30,7 +30,7 @@ public class RestWebappClient implements WebappClient {
 	}
 
 	@Retryable(value = {Exception.class}, maxAttempts = 3, backoff = @Backoff(delay = 300, multiplier = 10))
-	public Long getDefaultRecipientForProfile(Long id){
+	public Long getDefaultRecipientForUser(Long id){
 		try {
 			String url = String.format("%s%s", webAppBaseUri, V1_GET_DEFAULT_RECIPIENT);
 			return null;
