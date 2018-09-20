@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.profile.FeignProfileClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.profile.RestProfileClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
@@ -41,14 +40,12 @@ import java.util.Arrays;
 })
 public class ClientConfiguration
 {
-	@Value("${transferwise.ads.baseUri:http://account-details}")
-	private String adsBaseUri;
 
 	@Value("${transferwise.payin.baseUri:http://payin-service}")
 	private String payinBaseUri;
 
-	@Value("${transferwise.ads.baseUri:http://public}")
-	private String publicBaseUri;
+	@Value("${transferwise.ninja.baseUri:http://monolith}")
+	private String ninjasBaseUri;
 
 	@Value("${transferwise.payin.baseUri:http://balance-service}")
 	private String balanceBaseUri;
@@ -71,14 +68,15 @@ public class ClientConfiguration
 	@Value("${transferwise.http.connection.timeout:5000}")
 	private Integer httpConnectionTimeout;
 
+	@Value("${transferwise.profile.baseUri:http://}")
+	private String profileBaseUri;
+
 	@Autowired
 	FeignBalanceClient feignBalanceClient;
 
 	@Autowired
 	FeignTransferClient feignTransferClient;
 
-	@Autowired
-	FeignProfileClient feignProfileClient;
 
 	@Bean
 	TransferClient transferClient() {
@@ -90,33 +88,41 @@ public class ClientConfiguration
 		return new CachingRestBalanceClient(feignBalanceClient);
 	}
 
-	@Bean
-	ProfileClient profileClient() {
-		return new RestProfileClient(feignProfileClient);
-	}
+
 
 	@Bean
 	@LoadBalanced
-	@Qualifier("adsRestTemplate")
-	RestTemplate adsRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+	@Qualifier("ninjasRestTemplate")
+	RestTemplate ninjasRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+			return RestTemplateBuilder.aBuilder()
+					.withHttpClient(httpClientBuilder().build())
+					.withInterceptor(new XRequestIdInterceptor())
+					.withOauth(resourceDetails)
+					.withBaseUrl(ninjasBaseUri)
+					.build();
+		}
+
+	@Bean
+	@LoadBalanced
+	@Qualifier("profileRestTemplate")
+	RestTemplate profileRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
 		return RestTemplateBuilder.aBuilder()
 				.withHttpClient(httpClientBuilder().build())
 				.withInterceptor(new XRequestIdInterceptor())
 				.withOauth(resourceDetails)
-				.withBaseUrl(adsBaseUri)
+				.withBaseUrl(profileBaseUri)
 				.build();
 	}
 
-
 	@Bean
 	@LoadBalanced
-	@Qualifier("publicRestTemplate")
-	RestTemplate publicRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+	@Qualifier("payinRestTemplate")
+	RestTemplate payinRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
 		return RestTemplateBuilder.aBuilder()
 				.withHttpClient(httpClientBuilder().build())
 				.withInterceptor(new XRequestIdInterceptor())
 				.withOauth(resourceDetails)
-				.withBaseUrl(publicBaseUri)
+				.withBaseUrl(payinBaseUri)
 				.build();
 	}
 

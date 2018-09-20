@@ -1,12 +1,6 @@
 package com.transferwise.autotransfer;
 
-import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.payin.RestPayinServiceClient;
-import com.transferwise.autotransfer.client.profile.ProfileClient;
-import com.transferwise.autotransfer.client.transfer.TransferClient;
-import com.transferwise.autotransfer.client.webapp.WebappClient;
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline;
-import com.transferwise.autotransfer.infrastructure.pipeline.step.PipelineStep;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.tasks.domain.Task;

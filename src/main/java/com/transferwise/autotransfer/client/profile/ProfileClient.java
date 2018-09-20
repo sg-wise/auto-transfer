@@ -2,7 +2,8 @@ package com.transferwise.autotransfer.client.profile;
 
 import com.transferwise.profile.interfaces.Profile;
 
+import java.util.Optional;
+
 public interface ProfileClient {
-	Profile getProfileById(Long profileId);
-	public long getUserIdForProfile(Long profileId);
+	Optional<Profile> getProfileById(Long profileId);
 }

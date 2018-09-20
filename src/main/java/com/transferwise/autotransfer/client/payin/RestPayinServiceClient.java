@@ -1,6 +1,8 @@
 package com.transferwise.autotransfer.client.payin;
 
 import com.transferwise.account.interfaces.v2.Account;
+import com.transferwise.autotransfer.client.balance.BalanceClientException;
+import com.transferwise.autotransfer.config.security.ClientErrorException;
 import com.transferwise.common.domain.Country;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.payin.interfaces.attempt.AttemptType;
@@ -33,14 +35,13 @@ public class RestPayinServiceClient implements PayinServiceClient {
 		try {
 			PaymentAttemptRequest req = new PaymentAttemptRequest();
 			req.setType(AttemptType.BALANCE);
-			PaymentAttemptResponse paymentAttemptResponse = restTemplate.getForObject("${payin.url}/v1/transfers/{transferId}/attempts",
+			PaymentAttemptResponse paymentAttemptResponse = restTemplate.getForObject("/v1/transfers/{transferId}/attempts",
 					PaymentAttemptResponse.class,
 					String.valueOf(transferId),
 					jsonConverter.fromObject(req));
 			return Optional.ofNullable(paymentAttemptResponse);
 		} catch (Exception e) {
-			log.info("Payin Service call failed: {}", e.getMessage());
-			throw e;
+			throw new PayinClientException(e);
 		}
 	}
 

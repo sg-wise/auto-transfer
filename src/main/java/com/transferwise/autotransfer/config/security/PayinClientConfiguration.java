@@ -25,7 +25,7 @@ public class PayinClientConfiguration {
 
 	@Autowired
 	ClientSecurityConfiguration.BouncerOauth2Properties bouncerOauth2Properties;
-
+/*
 	@Bean
 	@Qualifier("payinRestTemplate")
 	@LoadBalanced
@@ -45,7 +45,7 @@ public class PayinClientConfiguration {
 
 		restTemplate.setRequestFactory(createRequestFactory(3000, 10000, 150));
 		restTemplate.setAccessTokenProvider(accessTokenProvider);
-		//	restTemplate.setErrorHandler(new ClientErrorDecoder(jwtResource));
+		restTemplate.setErrorHandler(new ClientErrorDecoder(jwtResource));
 
 		return restTemplate;
 	}
@@ -76,5 +76,5 @@ public class PayinClientConfiguration {
 		requestFactory.setConnectTimeout(connectionTimeoutMs);
 
 		return requestFactory;
-	}
+	}*/
 }

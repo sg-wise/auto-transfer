@@ -1,19 +1,22 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
+import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.payin.RestPayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
-import com.transferwise.autotransfer.client.webapp.WebappClient;
+import com.transferwise.autotransfer.client.webapp.NinjasClient;
 import com.transferwise.autotransfer.infrastructure.pipeline.step.PipelineStep;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.balance.api.event.StepEvent;
-import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
+import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.profile.interfaces.Profile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Optional;
 
 @Component
 @Slf4j
@@ -23,7 +26,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	TransferClient transferClient;
 
 	@Autowired
-	WebappClient webappClient;
+	NinjasClient ninjasClient;
 
 	@Autowired
 	RestPayinServiceClient restPayinServiceClient;
@@ -49,9 +52,17 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 
 	public void processDepositEvent(DepositEvent event) {
 
-		Long userId = profileClient.getUserIdForProfile(event.getProfileId());
+		Optional<Profile> profile = profileClient.getProfileById(event.getProfileId());
 
-		Long defaultRecipientId = webappClient.getDefaultRecipientForUser(userId);
+
+		if(!profile.isPresent()) {
+			log.error("Profile unknown");
+		}
+
+		Profile userProfile = profile.get();
+
+		// How to extend to other currencies to send to?
+		Long defaultRecipientId = ninjasClient.getDefaultRecipientForUser(userProfile.getUserId(), SiteCurrency.INR);
 
 		Long transferId = transferClient.createTransfer(event, defaultRecipientId);
 

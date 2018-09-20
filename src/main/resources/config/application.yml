@@ -101,10 +101,11 @@ tw:
     look-back-period-in-days: 7
 
 
-transfer.url: http://transfer.envoy.tw.ee:10101
-profile.url: http://profile.envoy.tw.ee:10101
-monolith.url: http://ninjas.envoy.tw.ee:10101
-payin.url: http://payin-service
+transferwise.transferservice.baseUri: http://transfer.envoy.tw.ee:10101
+transferwise.profile.baseUri: http://profile.envoy.tw.ee:10101
+transferwise.ninjas.baseUri: http://ninjas.envoy.tw.ee:10101
+transferwise.payin.baseUri: http://payin-service
+transferwise.balance.baseUri: http://balance-service
 
 embedded:
   zookeeper:

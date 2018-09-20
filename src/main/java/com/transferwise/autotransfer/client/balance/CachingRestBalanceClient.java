@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.client.balance;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.LoadingCache;
 import com.github.benmanes.caffeine.cache.Ticker;
+import com.transferwise.autotransfer.config.security.ClientErrorException;
 import com.transferwise.balance.api.response.EligibilityResponse;
 import com.transferwise.balance.api.vo.BalanceCurrencyValue;
 import com.transferwise.common.domain.Country;
@@ -56,8 +57,8 @@ public class CachingRestBalanceClient implements BalanceClient {
 		return autoTransferCountryCache.get(0).contains(country);
 	}
 
-	public boolean isBalanceCurrencyWithBankDetails(Country country) {
-		return autoTransferCountryCache.get(0).contains(country);
+	public boolean isBalanceCurrencyWithBankDetails(SiteCurrency currency) {
+		return bankDetailsBalanceCurrencyCache.get(0).contains(currency);
 	}
 
 
@@ -73,9 +74,8 @@ public class CachingRestBalanceClient implements BalanceClient {
 		try {
 			EligibilityResponse enabledCountries = feignBalanceClient.getEligibilityForCountry("RECEIVE_ONLY"); // TODO: this will be new call
 			return null;
-		} catch (Exception e) {
-			log.info("Balance Service call failed: {}", e.getMessage());
-			throw e;
+		} catch (ClientErrorException e) {
+			throw new BalanceClientException(e, e.status());
 		}
 	}
 
@@ -98,6 +98,7 @@ public class CachingRestBalanceClient implements BalanceClient {
 	}
 
 	private List<SiteCurrency> loadCurrencies() {
+		// Gets currency permissions . This may be deprecated. We can do per profile and cache ?
 		log.info("Fetching Bank Details enabled currencies from Balance service");
 		return getBankDetailsEnabledCurrencies();
 	}

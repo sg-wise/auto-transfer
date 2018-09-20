@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.client.webapp;
 
-import com.transferwise.account.interfaces.v2.Account;
+import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.profile.interfaces.Profile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -11,32 +12,30 @@ import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
-import java.util.Optional;
-
 @Slf4j
 @Service
 @Component
-public class RestWebappClient implements WebappClient {
-	private static final String V1_GET_DEFAULT_RECIPIENT = "/v1/recipients/";
+public class RestNinjasClient implements NinjasClient {
 
-	@Value("${transferwise.public.baseUri:http://public}")
-	private String webAppBaseUri;
+	@Value("${transferwise.ninjas.baseUri}")
+	private String ninjasBaseUri;
 
 	private RestTemplate restTemplate;
 
 	@Autowired
-	public RestWebappClient(@Qualifier("publicRestTemplate") RestTemplate restTemplate) {
+	public RestNinjasClient(@Qualifier("ninjasRestTemplate") RestTemplate restTemplate) {
 		this.restTemplate = restTemplate;
 	}
 
 	@Retryable(value = {Exception.class}, maxAttempts = 3, backoff = @Backoff(delay = 300, multiplier = 10))
-	public Long getDefaultRecipientForUser(Long id){
+	public Long getDefaultRecipientForUser(Long userId, SiteCurrency currency){
 		try {
-			String url = String.format("%s%s", webAppBaseUri, V1_GET_DEFAULT_RECIPIENT);
-			return null;
+			Long defaultRecipientId = restTemplate.getForObject("/v1/recipient/{userId}/{currency}", Long.class,
+					String.valueOf(userId.longValue()), currency.getCode());
+			return defaultRecipientId;
 		} catch (Exception e) {
-			log.info("Webapp Service call failed: {}", e.getMessage());
-			throw e;
+			log.info("Ninjas Service call failed: {}", e.getMessage());
+			throw new NinjasClientException(e);
 		}
 	}
 }

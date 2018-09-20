@@ -7,7 +7,7 @@ import feign.Headers;
 import feign.RequestLine;
 import org.springframework.cloud.openfeign.FeignClient;
 
-@FeignClient(value = "transfer", configuration = FeignJwtClientConfiguration.class, url = "${transfer.url}")
+@FeignClient(value = "transfer", configuration = FeignJwtClientConfiguration.class, url = "${transferwise.transferservice.baseUri}")
 @Headers({
 		"Content-Type: application/json",
 		"Accept: application/json",
