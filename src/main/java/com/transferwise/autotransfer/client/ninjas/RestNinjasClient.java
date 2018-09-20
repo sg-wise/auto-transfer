@@ -1,7 +1,6 @@
-package com.transferwise.autotransfer.client.webapp;
+package com.transferwise.autotransfer.client.ninjas;
 
 import com.transferwise.fx.payment.SiteCurrency;
-import com.transferwise.profile.interfaces.Profile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;

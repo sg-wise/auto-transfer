@@ -1,11 +1,11 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
-import com.transferwise.account.interfaces.v2.Account;
+import com.transferwise.autotransfer.client.ClientException;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.payin.RestPayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
-import com.transferwise.autotransfer.client.webapp.NinjasClient;
+import com.transferwise.autotransfer.client.ninjas.NinjasClient;
 import com.transferwise.autotransfer.infrastructure.pipeline.step.PipelineStep;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.balance.api.event.StepEvent;
@@ -44,10 +44,13 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 
 	@Override
 	public void process(StepEvent event) {
-		if(event instanceof DepositEvent)
-			processDepositEvent((DepositEvent) event);
-		else
-			log.error("Pipeline cannot process with this type of event");
+		try {
+			if (event instanceof DepositEvent) processDepositEvent((DepositEvent) event);
+			else log.error("Pipeline cannot process with this type of event");
+		} catch (ClientException ce) {
+			log.error("Client error happened in pipeline processing");
+			ce.print();
+		}
 	}
 
 	public void processDepositEvent(DepositEvent event) {
