@@ -1,15 +1,3 @@
-ENV_DATASOURCE_URL: jdbc:postgresql://localhost:5432/autotransferdb
-ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer
-ENV_DATASOURCE_FLYWAY_PASSWORD: password
-ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
-ENV_DATASOURCE_SERVICE_PASSWORD: password
-
-ENV_KAFKA_BOOTSTRAP_SERVERS: test-kafka1.tw.ee:9092,test-kafka2.tw.ee:9092,test-kafka3.tw.ee:9092
-ENV_ZOOKEEPER_CONNECT_STRING: test-zk1.tw.ee:2181,test-zk2.tw.ee:2181,test-zk3.tw.ee:2181
-
-ENV_BOUNCER_CLIENT_SECRET: Kalamaja123
-ENV_SERVICE_BOUNCER_URL: http://bouncer
-
 spring:
   cache:
     caffeine.spec: initialCapacity=500,maximumSize=10000,expireAfterAccess=600s
@@ -36,7 +24,7 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
     consumer:
-      groupId: auto-transfer-v4
+      groupId: auto-transfer2
       client-id: ${tw-tasks.clientIdFromHostname}
       maxPollRecords: 2
       autoOffsetReset: earliest
@@ -48,6 +36,15 @@ spring:
 
   cloud:
     stream:
+      bindings:
+        balanceDeposit:
+          destination: balance.transactionStep.deposit
+          group: ${kafka.consumer.group}
+          contentType: ${kafka.consumer.contentType}
+          consumer:
+            headerMode: ${kafka.consumer.headerMode}
+            autoCommitOffset: ${kafka.consumer.autoCommitOffset}
+
       binder:
             configuration.auto.offset.reset: latest
             autoCreateTopics: false
@@ -61,26 +58,15 @@ spring:
             enabled: false
           composite-indicator:
             enabled: false
+    inetutils:
+      preferred-networks: 10.22
+      ignored-interfaces: en.*
 
 endpoints:
   health:
     time-to-live: 2000
 
 health.config.enabled: false
-
-eureka:
-  client:
-    enabled: true
-    registerWithEureka: true
-    fetchRegistry: true
-    healthcheck:
-      enabled: true
-  instance:
-    prefer-ip-address: true
-    non-secure-port: ${server.port}
-    non-secure-port-enabled: true
-    secure-port-enabled: false
-    initial-status: STARTING
 
 ribbon:
   eureka:
@@ -93,17 +79,28 @@ kafka:
   consumer:
     contentType: application/json
     headerMode: raw
-    group: auto-transfer
+    group: auto-transfer2
     autoCommitOffset: false
 
 transferwise:
   security.bouncer:
-    client-id: "auto-transfer"
-    client-secret: secret
+    client-id: 'auto-transfer'
+    client-secret: ${ENV_BOUNCER_CLIENT_SECRET}
     token-url: ${ENV_SERVICE_BOUNCER_URL}/oauth/token
     check-token-url: ${ENV_SERVICE_BOUNCER_URL}/oauth/check_token
     jwt-token-url: ${ENV_SERVICE_BOUNCER_URL}/jwt/oauth/token
     jwk-set-url: ${ENV_SERVICE_BOUNCER_URL}/jwt/oauth/jwks
+
+
+security:
+  oauth2:
+    client:
+      client-id: verification-service
+      client-secret: 'Kalamaja123'
+      access-token-uri: ${transferwise.security.bouncer.token-url}
+      grant-type: client_credentials
+    resource:
+      tokenInfoUri: ${transferwise.security.bouncer.check-token-url}
 
 tw-tasks:
   group-id: auto-transfer
@@ -117,6 +114,8 @@ tw-tasks:
   trigger-same-task-in-all-nodes: false
   allow-durations-config: true
   clear-payload-on-finish: false
+  additional-processing-buckets:
+  - auto-transfer
 
 tw:
   scheduler:
@@ -126,27 +125,31 @@ tw:
     jobs.disabled: ''
     slack.channel: ''
     look-back-period-in-days: 7
-eureka:
-  client:
-    enabled: true
-    registerWithEureka: true
-    fetchRegistry: true
-    registry-fetch-interval-seconds: 20
-    eureka-server-connect-timeout-seconds: 10
-    healthcheck:
-      enabled: true
-  instance:
-    prefer-ip-address: true
-    non-secure-port: ${server.port}
-    non-secure-port-enabled: true
-    secure-port-enabled: false
-    initial-status: STARTING
 
-transferwise.transferservice.baseUri: http://transfer.envoy.tw.ee:10101
-transferwise.profile.baseUri: http://profile.envoy.tw.ee:10101
-transferwise.ninjas.baseUri: http://ninjas.envoy.tw.ee:10101
-transferwise.payin.baseUri: http://payin-service
-transferwise.balance.baseUri: http://balance-service
+monolith:
+  ribbon:
+    retryableStatusCodes: 502,503,504,500
+
+#transferwise.transferservice.baseUri: http://transfer.envoy.tw.ee:10101
+transferwise.profile.baseUri: http://profile
+#transferwise.ninja.baseUri: http://ninjas
+#transferwise.payin.baseUri: http://payin-service
+#transferwise.balance.baseUri: http://balance-service
+
+#ENV_BOUNCER_CLIENT_SECRET: Kalamaja123
+#ENV_SERVICE_BOUNCER_URL: http://bouncer
+
+ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
+ENV_SERVICE_BOUNCER_URL: http://bouncer.service.asia-dev5.twi.se:12345
+
+
+CUSTOM_ENV: asia-dev5
+transferwise.transferservice.baseUri: http://transfer.service.${CUSTOM_ENV}.twi.se:12345
+#transferwise.profile.baseUri: http://profile.service.${CUSTOM_ENV}.twi.se:12345
+#transferwise.ninja.baseUri: http://ninjas.service.${CUSTOM_ENV}.twi.se:12345
+transferwise.payin.baseUri: http://payin-service.${CUSTOM_ENV}.twi.se:12345
+transferwise.balance.baseUri: http://balance.${CUSTOM_ENV}.twi.se:12345
+
 
 embedded:
   zookeeper:
@@ -163,49 +166,6 @@ feign:
   okhttp.enabled: true
   hystrix.enabled: true
 
-account-details:
-  ribbon:
-    eureka.enabled: true
-    NIWSServerListClassName: com.netflix.niws.loadbalancer.DiscoveryEnabledNIWSServerList
-    NFLoadBalancerPingClassName: com.netflix.niws.loadbalancer.NIWSDiscoveryPing
-    NFLoadBalancerRuleClassName: com.netflix.loadbalancer.AvailabilityFilteringRule
-    ServerListRefreshInterval: 1000
-    OkToRetryOnAllOperations: true
-    MaxAutoRetries: 1
-    MaxAutoRetriesNextServer: 3
-    DeploymentContextBasedVipAddresses: account-details
-
-payin-service:
-  ribbon:
-    eureka.enabled: true
-    NIWSServerListClassName: com.netflix.niws.loadbalancer.DiscoveryEnabledNIWSServerList
-    NFLoadBalancerPingClassName: com.netflix.niws.loadbalancer.NIWSDiscoveryPing
-    NFLoadBalancerRuleClassName: com.netflix.loadbalancer.AvailabilityFilteringRule
-    ServerListRefreshInterval: 1000
-    OkToRetryOnAllOperations: true
-    MaxAutoRetries: 1
-    MaxAutoRetriesNextServer: 3
-    DeploymentContextBasedVipAddresses: payin-service
-
-balance:
-  ribbon:
-    eureka.enabled: true
-    NIWSServerListClassName: com.netflix.niws.loadbalancer.DiscoveryEnabledNIWSServerList
-    NFLoadBalancerPingClassName: com.netflix.niws.loadbalancer.NIWSDiscoveryPing
-    NFLoadBalancerRuleClassName: com.netflix.loadbalancer.AvailabilityFilteringRule
-    ServerListRefreshInterval: 1000
-    OkToRetryOnAllOperations: true
-    MaxAutoRetries: 1
-    MaxAutoRetriesNextServer: 3
-    DeploymentContextBasedVipAddresses: balance
-
-public:
-  api-key: [TBD]
-  ribbon:
-    OkToRetryOnAllOperations: true
-    MaxAutoRetries: 0
-    MaxAutoRetriesNextServer: 3
-  discoveryUrl: http://public
 
 feign.httpclient.disableSslValidation: true
 
@@ -215,9 +175,18 @@ flyway:
     username: ${ENV_DATASOURCE_FLYWAY_USERNAME}
     password: ${ENV_DATASOURCE_FLYWAY_PASSWORD}
 
-
 zookeeper:
   connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING}
+
+ENV_DATASOURCE_URL: jdbc:postgresql://localhost:5432/autotransferdb
+ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer
+ENV_DATASOURCE_FLYWAY_PASSWORD: password
+ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
+ENV_DATASOURCE_SERVICE_PASSWORD: password
+
+ENV_KAFKA_BOOTSTRAP_SERVERS: test-kafka1.tw.ee:9092,test-kafka2.tw.ee:9092,test-kafka3.tw.ee:9092
+ENV_ZOOKEEPER_CONNECT_STRING: test-zk1.tw.ee:2181,test-zk2.tw.ee:2181,test-zk3.tw.ee:2181
+
 
 ---
 spring:
@@ -240,25 +209,33 @@ feign.httpclient.disableSslValidation: true
 encrypt.keyStore:
   location: classpath:/com/transferwise/inrgateway/store/config-keys.jks
 
-ENV_BOUNCER_CLIENT_SECRET: Kalamaja123
+ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
 ENV_SERVICE_BOUNCER_URL: http://bouncer.service.asia-dev5.twi.se:12345
 
 
 CUSTOM_ENV: asia-dev5
 transferwise.transferservice.baseUri: http://transfer.service.${CUSTOM_ENV}.twi.se:12345
 transferwise.profile.baseUri: http://profile.service.${CUSTOM_ENV}.twi.se:12345
-transferwise.ninjas.baseUri: http://ninjas.service.${CUSTOM_ENV}.twi.se:12345
+transferwise.ninja.baseUri: http://ninjas.service.${CUSTOM_ENV}.twi.se:12345
 transferwise.payin.baseUri: http://payin-service.${CUSTOM_ENV}.twi.se:12345
 transferwise.balance.baseUri: http://balance-service.${CUSTOM_ENV}.twi.se:12345
+
+spring.cloud.stream:
+  bindings.balanceDeposit.consumer.startOffset: earliest
 
 ---
 spring:
   profiles: test
 
 spring.cloud.stream:
-  bindings.transferStateChange.consumer.startOffset: earliest
+  bindings.balanceDeposit.consumer.startOffset: earliest
   kafka.binder.configuration.auto.offset.reset: earliest
 
-ENV_BOUNCER_CLIENT_SECRET: Kalamaja123
+ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
 ENV_SERVICE_BOUNCER_URL: http://bouncer
 ---
+spring:
+  profiles: production
+
+zookeeper.connect-string: zk-service1.tw.ee:2181,zk-service2.tw.ee:2181,zk-service3.tw.ee:2181
+kafka.servers: kafka1.tw.ee:9092,kafka2.tw.ee:9092,kafka3.tw.ee:9092

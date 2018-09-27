@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer;
+package com.transferwise.autotransfer.tasks;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline;
 import com.transferwise.balance.api.event.DepositEvent;
@@ -27,8 +27,6 @@ public class DepositTaskProcessor implements ISyncTaskProcessor {
     // TODO: Error Handling and Recovery mechanism using tw task
     @Override
     public ProcessResult process(Task task) {
-	    // TODO: Metrics - timer for each call made to other services
-
 	    log.info("*********** Processing deposit Event **************");
 
 

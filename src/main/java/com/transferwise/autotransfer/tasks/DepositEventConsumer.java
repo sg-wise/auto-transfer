@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.tasks;
 
+import com.transferwise.autotransfer.service.messaging.BalanceServiceChannels;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.tasks.ITasksService;
 import lombok.extern.slf4j.Slf4j;
@@ -10,7 +11,7 @@ public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
 
 	@Override
 	public String getChannelName() {
-		return "balance.transactionStep.deposit";
+		return BalanceServiceChannels.BALANCE_CHANNEL_NAME; //FOR TEST: SHOULD ADD BACK  "balance.transactionStep.deposit";
 	}
 
 	@Override

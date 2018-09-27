@@ -4,20 +4,14 @@ import com.transferwise.fx.payment.SiteCurrency;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Component;
-import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
 @Slf4j
-@Service
 @Component
 public class RestNinjasClient implements NinjasClient {
-
-	@Value("${transferwise.ninjas.baseUri}")
-	private String ninjasBaseUri;
 
 	private RestTemplate restTemplate;
 
@@ -29,7 +23,7 @@ public class RestNinjasClient implements NinjasClient {
 	@Retryable(value = {Exception.class}, maxAttempts = 3, backoff = @Backoff(delay = 300, multiplier = 10))
 	public Long getDefaultRecipientForUser(Long userId, SiteCurrency currency){
 		try {
-			Long defaultRecipientId = restTemplate.getForObject("/v1/recipient/{userId}/{currency}", Long.class,
+			Long defaultRecipientId = restTemplate.getForObject("/v1/recipients/default/{userId}/{currency}", Long.class,
 					String.valueOf(userId.longValue()), currency.getCode());
 			return defaultRecipientId;
 		} catch (Exception e) {

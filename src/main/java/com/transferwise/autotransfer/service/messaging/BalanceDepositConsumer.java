@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.service.messaging;
 
-import com.transferwise.autotransfer.DepositTaskProcessor;
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline;
 import com.transferwise.balance.api.event.DepositEvent;
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +17,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class BalanceDepositConsumer {
 
+	@Autowired
 	@Qualifier("balance_deposit_pipeline")
 	private AutoTransferPipeline pipiline;
 

@@ -1,8 +1,9 @@
 package com.transferwise.autotransfer.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.profile.ProfileClient;
-import com.transferwise.autotransfer.client.profile.RestProfileClient;
+import com.transferwise.autotransfer.client.balance.CachingRestBalanceClient;
+import com.transferwise.autotransfer.client.balance.FeignBalanceClient;
+import com.transferwise.autotransfer.client.transfer.FeignTransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClientImpl;
 import com.transferwise.balance.api.client.BalanceClientErrorDecoder;
@@ -16,6 +17,7 @@ import feign.codec.ErrorDecoder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.cloud.netflix.ribbon.RibbonClient;
 import org.springframework.cloud.netflix.ribbon.RibbonClientConfiguration;
@@ -24,10 +26,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.client.token.grant.client.ClientCredentialsResourceDetails;
 import org.springframework.web.client.RestTemplate;
-import com.transferwise.autotransfer.client.balance.CachingRestBalanceClient;
-import com.transferwise.autotransfer.client.balance.FeignBalanceClient;
-import com.transferwise.autotransfer.client.transfer.FeignTransferClient;
-
 
 import java.util.Arrays;
 
@@ -47,9 +45,6 @@ public class ClientConfiguration
 	@Value("${transferwise.ninja.baseUri:http://monolith}")
 	private String ninjasBaseUri;
 
-	@Value("${transferwise.payin.baseUri:http://balance-service}")
-	private String balanceBaseUri;
-
 	@Value("${transferwise.security.bouncer.client-id:}")
 	private String oAuth2ClientId;
 
@@ -68,7 +63,7 @@ public class ClientConfiguration
 	@Value("${transferwise.http.connection.timeout:5000}")
 	private Integer httpConnectionTimeout;
 
-	@Value("${transferwise.profile.baseUri:http://}")
+	@Value("${transferwise.profile.baseUri:http://profile}")
 	private String profileBaseUri;
 
 	@Autowired
@@ -93,14 +88,14 @@ public class ClientConfiguration
 	@Bean
 	@LoadBalanced
 	@Qualifier("ninjasRestTemplate")
-	RestTemplate ninjasRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
-			return RestTemplateBuilder.aBuilder()
-					.withHttpClient(httpClientBuilder().build())
-					.withInterceptor(new XRequestIdInterceptor())
-					.withOauth(resourceDetails)
-					.withBaseUrl(ninjasBaseUri)
-					.build();
-		}
+	RestTemplate ninjasRestTemplate(@Qualifier("oAuth2ResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+		return RestTemplateBuilder.aBuilder()
+				.withHttpClient(httpClientBuilder().build())
+				.withInterceptor(new XRequestIdInterceptor())
+				.withOauth(resourceDetails)
+				.withBaseUrl(ninjasBaseUri)
+				.build();
+	}
 
 	@Bean
 	@LoadBalanced
@@ -151,11 +146,20 @@ public class ClientConfiguration
 		resource.setAccessTokenUri(oAuth2TokenUrl);
 		resource.setClientId(oAuth2ClientId);
 		resource.setClientSecret(oAuth2ClientSecret);
-		resource.setScope(Arrays.asList("read", "write"));
+		resource.setScope(Arrays.asList("read"));
 		resource.setGrantType(oAuth2GrantType);
 		return resource;
 	}
 
+	@Bean
+	@Qualifier("oAuth2ResourceDetails")
+	@ConfigurationProperties("security.oauth2.client")
+	ClientCredentialsResourceDetails oAuth2ResourceDetails() {
+		ClientCredentialsResourceDetails details = new ClientCredentialsResourceDetails();
+		details.setClientId(oAuth2ClientId);
+		details.setScope(Arrays.asList("read"));
+		return details;
+	}
 
 	@Bean
 	IHttpClientBuilder httpClientBuilder() {

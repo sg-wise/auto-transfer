@@ -1,11 +1,9 @@
 package com.transferwise.autotransfer.client.balance;
 
+import com.transferwise.balance.api.response.EligibilityResponse;
 import com.transferwise.common.domain.Country;
-import com.transferwise.fx.payment.SiteCurrency;
-
-import java.util.List;
 
 public interface BalanceClient {
-	public List<Country> getAutoTransferEnabledCountries();
-	public List<SiteCurrency> getBankDetailsEnabledCurrencies();
+	boolean isReceiveOnlyCountry(Country country);
+	EligibilityResponse getEligibilityForCountry(Country country);
 }

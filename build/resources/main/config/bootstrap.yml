@@ -19,9 +19,24 @@ rollbar:
   environment: development
   profiles: production,staging
 
+health.config.enabled: false
+
 eureka:
   client:
-    enabled: false
+    enabled: true
+    registerWithEureka: true
+    serviceUrl.defaultZone: http://eureka:12345/eureka/
+  instance:
+    prefer-ip-address: true
+    non-secure-port-enabled: true
+    health-check-url-path: /health
+    status-page-url-path: /info
+
+server.port: 12345
+
+ribbon:
+  eureka:
+    enabled: true
 
 server:
   tomcat:
@@ -29,6 +44,42 @@ server:
     accesslog:
       enabled: true
       directory: /opt/app/service/logs
+
+monolith:
+  ribbon:
+    eureka.enabled: true
+    NIWSServerListClassName: com.netflix.niws.loadbalancer.DiscoveryEnabledNIWSServerList
+    NFLoadBalancerPingClassName: com.netflix.niws.loadbalancer.NIWSDiscoveryPing
+    NFLoadBalancerRuleClassName: com.netflix.loadbalancer.AvailabilityFilteringRule
+    ServerListRefreshInterval: 1000
+    OkToRetryOnAllOperations: true
+    MaxAutoRetries: 1
+    MaxAutoRetriesNextServer: 3
+    DeploymentContextBasedVipAddresses: 'asia-dev5-monolith'
+
+payin:
+  ribbon:
+    eureka.enabled: true
+    NIWSServerListClassName: com.netflix.niws.loadbalancer.DiscoveryEnabledNIWSServerList
+    NFLoadBalancerPingClassName: com.netflix.niws.loadbalancer.NIWSDiscoveryPing
+    NFLoadBalancerRuleClassName: com.netflix.loadbalancer.AvailabilityFilteringRule
+    ServerListRefreshInterval: 1000
+    OkToRetryOnAllOperations: true
+    MaxAutoRetries: 1
+    MaxAutoRetriesNextServer: 3
+    DeploymentContextBasedVipAddresses: payin
+
+profile:
+  ribbon:
+    eureka.enabled: true
+    NIWSServerListClassName: com.netflix.niws.loadbalancer.DiscoveryEnabledNIWSServerList
+    NFLoadBalancerPingClassName: com.netflix.niws.loadbalancer.NIWSDiscoveryPing
+    NFLoadBalancerRuleClassName: com.netflix.loadbalancer.AvailabilityFilteringRule
+    ServerListRefreshInterval: 1000
+    OkToRetryOnAllOperations: true
+    MaxAutoRetries: 1
+    MaxAutoRetriesNextServer: 3
+    DeploymentContextBasedVipAddresses: profile
 ---
 spring:
   profiles: production
