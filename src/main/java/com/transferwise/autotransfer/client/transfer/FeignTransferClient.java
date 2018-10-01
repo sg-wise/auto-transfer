@@ -4,8 +4,11 @@ import com.transferwise.autotransfer.config.security.FeignJwtClientConfiguration
 import com.transferwise.transfer.api.command.CreateTransferCommand;
 import com.transferwise.transfer.api.entity.TransferDto;
 import feign.Headers;
+import feign.Param;
 import feign.RequestLine;
 import org.springframework.cloud.openfeign.FeignClient;
+
+import java.util.UUID;
 
 @FeignClient(value = "transfer", configuration = FeignJwtClientConfiguration.class, url = "${transferwise.transferservice.baseUri}")
 @Headers({
@@ -19,5 +22,5 @@ public interface FeignTransferClient {
 
 	@RequestLine("POST /v2/transfers/")
 	@Headers("X-idempotence-uuid: {uuid}")
-	TransferDto create(CreateTransferCommand transferCommand);
+	TransferDto create(@Param("uuid") UUID randomUuid, CreateTransferCommand transferCommand);
 }

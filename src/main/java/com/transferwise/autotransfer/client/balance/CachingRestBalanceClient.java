@@ -4,17 +4,16 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.LoadingCache;
 import com.github.benmanes.caffeine.cache.Ticker;
 import com.transferwise.autotransfer.config.security.ClientErrorException;
-import com.transferwise.balance.api.response.EligibilityResponse;
 import com.transferwise.common.domain.Country;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.retry.annotation.Backoff;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -26,10 +25,7 @@ import java.util.stream.Collectors;
 @Component
 public class CachingRestBalanceClient implements BalanceClient {
 
-	private static final long BALANCE_CALLS_UPDATE_INTERVAL = 360000L;
-
-	@Value("${transferwise.balance.baseUri:http://balance}")
-	private String balanceBaseUri;
+	private static final long BALANCE_CALLS_UPDATE_INTERVAL = 3600L;
 
 	@Autowired
 	private FeignBalanceClient feignBalanceClient;
@@ -54,13 +50,8 @@ public class CachingRestBalanceClient implements BalanceClient {
 
 	@Retryable(value = {Exception.class}, maxAttempts = 3, backoff = @Backoff(delay = 100, multiplier = 10))
 	public List<Country> getAutoTransferEnabledCountries(){
-		try {
-			return Arrays.stream(Country.values()).filter((Country c) ->
-					getEligibilityForCountry(c).isEligible()).collect(Collectors.toList()); // Add recieve only type check here
-
-		} catch (ClientErrorException e) {
-			throw new BalanceClientException(e, e.status());
-		}
+		List<Country> countries = Arrays.stream(Country.values()).filter(this::isCountryReceiveOnlyEligible).collect(Collectors.toList());
+		return countries;
 	}
 
 	@Override
@@ -69,8 +60,13 @@ public class CachingRestBalanceClient implements BalanceClient {
 	}
 
 	@Override
-	public EligibilityResponse getEligibilityForCountry(Country country) {
-		return feignBalanceClient.getEligibilityForCountry(country.countryISO2code());
+	public boolean isCountryReceiveOnlyEligible(Country country) {
+		try {
+			return feignBalanceClient.getEligibilityForCountry(country.countryISO2code()).isEligible();
+		} catch (ClientErrorException e) {
+			// throw new BalanceClientException(e, e.status());
+		}
+		return false;
 	}
 
 	private List<Country> loadCountries() {

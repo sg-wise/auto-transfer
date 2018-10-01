@@ -4,7 +4,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.security.SecurityProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.method.configuration.EnableGlobalMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -20,7 +19,7 @@ import org.springframework.security.oauth2.provider.token.ResourceServerTokenSer
 @EnableGlobalMethodSecurity
 @Import(ClientSecurityConfiguration.class)
 @Order(SecurityProperties.IGNORED_ORDER)
-@Profile({"staging","production"})
+//@Profile({"staging","production"})
 public class SecurityConfiguration extends ResourceServerConfigurerAdapter {
 
 	@Autowired
@@ -29,7 +28,7 @@ public class SecurityConfiguration extends ResourceServerConfigurerAdapter {
 	@Override
 	public void configure(final HttpSecurity http) throws Exception {
 		http.authorizeRequests()
-				.regexMatchers("/health")
+				.regexMatchers("/health", "/api/v1/twTasks/.*", "/(auto-transfer|autoTransfer)/ping", "/info", "/(auto-transfer|autoTransfer)/createTestDeposit")
 				.permitAll();
 	}
 

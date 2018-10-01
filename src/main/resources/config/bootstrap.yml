@@ -57,7 +57,7 @@ monolith:
     MaxAutoRetriesNextServer: 3
     DeploymentContextBasedVipAddresses: 'asia-dev5-monolith'
 
-payin:
+payin-service:
   ribbon:
     eureka.enabled: true
     NIWSServerListClassName: com.netflix.niws.loadbalancer.DiscoveryEnabledNIWSServerList
@@ -67,7 +67,7 @@ payin:
     OkToRetryOnAllOperations: true
     MaxAutoRetries: 1
     MaxAutoRetriesNextServer: 3
-    DeploymentContextBasedVipAddresses: payin
+    DeploymentContextBasedVipAddresses: payin-service
 
 profile:
   ribbon:

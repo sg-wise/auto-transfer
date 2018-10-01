@@ -24,7 +24,7 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
     consumer:
-      groupId: auto-transfer2
+      groupId: auto-transfer
       client-id: ${tw-tasks.clientIdFromHostname}
       maxPollRecords: 2
       autoOffsetReset: earliest
@@ -79,7 +79,7 @@ kafka:
   consumer:
     contentType: application/json
     headerMode: raw
-    group: auto-transfer2
+    group: auto-transfer
     autoCommitOffset: false
 
 transferwise:
@@ -95,7 +95,7 @@ transferwise:
 security:
   oauth2:
     client:
-      client-id: verification-service
+      client-id: auto-transfer
       client-secret: 'Kalamaja123'
       access-token-uri: ${transferwise.security.bouncer.token-url}
       grant-type: client_credentials
@@ -133,7 +133,7 @@ monolith:
 #transferwise.transferservice.baseUri: http://transfer.envoy.tw.ee:10101
 transferwise.profile.baseUri: http://profile
 #transferwise.ninja.baseUri: http://ninjas
-#transferwise.payin.baseUri: http://payin-service
+transferwise.payin.baseUri: http://payin-service
 #transferwise.balance.baseUri: http://balance-service
 
 #ENV_BOUNCER_CLIENT_SECRET: Kalamaja123
@@ -147,8 +147,8 @@ CUSTOM_ENV: asia-dev5
 transferwise.transferservice.baseUri: http://transfer.service.${CUSTOM_ENV}.twi.se:12345
 #transferwise.profile.baseUri: http://profile.service.${CUSTOM_ENV}.twi.se:12345
 #transferwise.ninja.baseUri: http://ninjas.service.${CUSTOM_ENV}.twi.se:12345
-transferwise.payin.baseUri: http://payin-service.${CUSTOM_ENV}.twi.se:12345
-transferwise.balance.baseUri: http://balance.${CUSTOM_ENV}.twi.se:12345
+#transferwise.payin.baseUri: http://payin-service.${CUSTOM_ENV}.twi.se:12345
+transferwise.balance.baseUri: http://balance.service.${CUSTOM_ENV}.twi.se:12345
 
 
 embedded:
@@ -164,7 +164,7 @@ embedded:
 
 feign:
   okhttp.enabled: true
-  hystrix.enabled: true
+  hystrix.enabled: false
 
 
 feign.httpclient.disableSslValidation: true

@@ -1,8 +1,8 @@
 package com.transferwise.autotransfer.client.transfer;
 
-import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.common.feign.RetryableOauthErrors;
+import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.transfer.api.command.CreateTransferCommand;
 import com.transferwise.transfer.api.entity.TransferAttributeDto;
 import com.transferwise.transfer.api.entity.TransferDto;
@@ -12,9 +12,9 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import org.springframework.stereotype.Service;
 
-import java.util.Collections;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 @AllArgsConstructor
@@ -27,30 +27,35 @@ public class TransferClientImpl implements TransferClient {
 
 
 	@RetryableOauthErrors
-	public Long createTransfer(DepositEvent depositEvent, Long defaultecipientId) {
+	public Long createTransfer(DepositEvent depositEvent, Long defaultecipientId, SiteCurrency targetCurrency, Long userId) {
 
-		TransferDto transferDto = client.create(createTransferCommand(depositEvent, defaultecipientId));
+		TransferDto transferDto = client.create(UUID.randomUUID(), createTransferCommand(depositEvent, defaultecipientId, targetCurrency, userId));
 		return transferDto.getId();
 	}
 
-	private CreateTransferCommand createTransferCommand(DepositEvent event, Long defaultecipientId) {
+	private CreateTransferCommand createTransferCommand(DepositEvent event, Long defaultecipientId,
+	                                                    SiteCurrency targetCurrency, Long userId) {
 
 		return CreateTransferCommand.builder()
+				.feeAmount(0D)
 				.invoiceValue(event.getAmount().getValue().doubleValue())
 				.sourceValue(event.getAmount().getValue().doubleValue())
 				.sourceCurrency(event.getAmount().getCurrency().getCode())
-				.targetCurrency("") // TODO: Get target Currency from default recipient
+				.targetCurrency(targetCurrency.getCode())
 				.fixTypeTarget(false)
 				.profileId(event.getProfileId())
-				//	.userId()
+				.userId(userId)
 				.targetRecipientId(defaultecipientId)
-			//	.paymentReference(event.getChannelReferenceId())
-
-				.attributes(Collections.singletonList(TransferAttributeDto
-						.builder()
-						.type(TransferAttributeType.TRANSFER_TYPE.name())
-						.value(TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name())
-						.build()))
+				.paymentReference("Automatic transfer")
+				.attributes(defaultAttributes())
 				.build();
+	}
+
+	private List<TransferAttributeDto> defaultAttributes() {
+		TransferAttributeDto dto = TransferAttributeDto.builder()
+				.type(TransferAttributeType.TRANSFER_TYPE.name())
+				.value(TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name())
+				.build();
+		return Arrays.asList(dto);
 	}
 }

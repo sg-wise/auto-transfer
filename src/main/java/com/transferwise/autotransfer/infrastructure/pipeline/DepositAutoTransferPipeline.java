@@ -7,6 +7,7 @@ import com.transferwise.autotransfer.client.payin.RestPayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.infrastructure.pipeline.step.PipelineStep;
+import com.transferwise.autotransfer.utility.CountryCurrencyMap;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.balance.api.event.StepEvent;
 import com.transferwise.common.domain.Country;
@@ -51,33 +52,61 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 		} catch (ClientException ce) {
 			log.error("Client error happened in pipeline processing");
 			ce.print();
+		} catch (Exception e) {
+			e.getMessage();
 		}
 	}
 
 	public void processDepositEvent(DepositEvent event) {
 
-		Optional<Profile> profile = profileClient.getProfileById(6L); //event.getProfileId());
-
-
-		if(!profile.isPresent()) {
-			log.error("Profile unknown");
-		}
-
-		 Profile userProfile = profile.get();
+		Profile userProfile = getProfileFromClient(event.getProfileId());
 
 		Country countryForProfile = Country.valueOf(userProfile.getAddress().getCountryIso2Code().toUpperCase());
 
-		if(balanceClient.isReceiveOnlyCountry(countryForProfile)) {
+		if(isCountryEnabledForReceiveOnlyInBalance(countryForProfile)) {
 
-			// How to extend to other currencies to send to?
-			Long defaultRecipientId = ninjasClient.getDefaultRecipientForUser(userProfile.getUserId(), SiteCurrency.INR);
+			SiteCurrency targetCurrencyForProfile = getTargetCurrencyForProfile(userProfile);
 
-			Long transferId = transferClient.createTransfer(event, defaultRecipientId);
+			Long defaultRecipientId = getDefaultRecipientForCurrency(userProfile.getUserId(), targetCurrencyForProfile);
+
+			Long transferId = createTransferForDepositEvent(event, defaultRecipientId, targetCurrencyForProfile, userProfile.getUserId());
 
 			log.info("New payment created id:{}", transferId);
 
-			restPayinServiceClient.makePayment(transferId);
+			createPayinWithBalanceForTransfer(transferId);
 		}
+	}
+
+	private SiteCurrency getTargetCurrencyForProfile(Profile profile) {
+		Country countryForProfile = Country.valueOf(profile.getAddress().getCountryIso2Code().toUpperCase());
+		return CountryCurrencyMap.getCurrencyForCountry(countryForProfile);
+	}
+
+	private boolean isCountryEnabledForReceiveOnlyInBalance(Country countryForProfile) {
+		//  Enable later : This will be disabled for IN now
+		return true; //return balanceClient.isCountryReceiveOnlyEligible(countryForProfile);
+	}
+
+	private Profile getProfileFromClient(Long profileId) {
+		Optional<Profile> profile = profileClient.getProfileById(profileId);
+
+		if(!profile.isPresent()) {
+			log.error("Profile unknown for id: {}", profileId);
+		}
+		return profile.get();
+	}
+
+	private Long getDefaultRecipientForCurrency(Long userId, SiteCurrency currency) {
+		// return 13692951L;
+		return ninjasClient.getDefaultRecipientForUser(userId, currency);
+	}
+
+	private Long createTransferForDepositEvent(DepositEvent event, Long recipientId, SiteCurrency targetCurrency, Long userId) {
+		return transferClient.createTransfer(event, recipientId, targetCurrency, userId);
+	}
+
+	private void createPayinWithBalanceForTransfer(Long transferId) {
+		restPayinServiceClient.makePayment(transferId);
 	}
 
 }
