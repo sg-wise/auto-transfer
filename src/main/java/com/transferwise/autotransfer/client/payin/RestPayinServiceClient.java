@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.client.payin;
 
-import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.payin.interfaces.attempt.AttemptType;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptRequest;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
@@ -17,8 +16,6 @@ import java.util.Optional;
 @Slf4j
 public class RestPayinServiceClient implements PayinServiceClient {
 	private RestTemplate restTemplate;
-	@Autowired
-	private JsonConverter jsonConverter;
 
 	@Autowired
 	public RestPayinServiceClient(@Qualifier("payinRestTemplate") RestTemplate restTemplate) {
@@ -30,7 +27,7 @@ public class RestPayinServiceClient implements PayinServiceClient {
 		try {
 			PaymentAttemptRequest req = new PaymentAttemptRequest();
 			req.setType(AttemptType.BALANCE);
-			PaymentAttemptResponse paymentAttemptResponse = restTemplate.postForObject("/v1/transfers/5/attempts",
+			PaymentAttemptResponse paymentAttemptResponse = restTemplate.postForObject("/v1/transfers/{transferId}/attempts",
 					req,
 					PaymentAttemptResponse.class,
 					String.valueOf(transferId));

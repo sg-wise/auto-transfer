@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.client.ninjas;
 
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.ninjas.interfaces.Recipient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -23,9 +24,9 @@ public class RestNinjasClient implements NinjasClient {
 	@Retryable(value = {Exception.class}, maxAttempts = 3, backoff = @Backoff(delay = 300, multiplier = 10))
 	public Long getDefaultRecipientForUser(Long userId, SiteCurrency currency){
 		try {
-			Long defaultRecipientId = restTemplate.getForObject("/v1/recipients/default/{userId}/{currency}", Long.class,
+			Recipient defaultRecipient = restTemplate.getForObject("/v1/defaultRecipient/{userId}/{currency}", Recipient.class,
 					String.valueOf(userId.longValue()), currency.getCode());
-			return defaultRecipientId;
+			return defaultRecipient.getId();
 		} catch (Exception e) {
 			log.info("Ninjas Service call failed: {}", e.getMessage());
 			throw new NinjasClientException(e);
