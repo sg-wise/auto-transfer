@@ -197,9 +197,6 @@ monolith:
 
 feign.httpclient.disableSslValidation: true
 
-encrypt.keyStore:
-  location: classpath:/com/transferwise/inrgateway/store/config-keys.jks
-
 ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
 ENV_SERVICE_BOUNCER_URL: http://bouncer.service.asia-dev5.twi.se:12345
 
