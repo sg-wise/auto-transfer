@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.tasks.handler;
 
 import com.transferwise.autotransfer.tasks.DepositTaskProcessor;
+import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.SimpleTaskConcurrencyPolicy;
 import com.transferwise.tasks.handler.SimpleTaskProcessingPolicy;
@@ -11,12 +12,14 @@ import com.transferwise.tasks.handler.interfaces.ITaskProcessor;
 import com.transferwise.tasks.handler.interfaces.ITaskRetryPolicy;
 import lombok.AllArgsConstructor;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Duration;
 
 @RequiredArgsConstructor
 @AllArgsConstructor
+@Slf4j
 public class DepositTaskHandler implements ITaskHandler {
 
 	@Autowired
@@ -31,8 +34,9 @@ public class DepositTaskHandler implements ITaskHandler {
 	public ITaskRetryPolicy getRetryPolicy() {
 		return new ExponentialTaskRetryPolicy()
 				.setDelay(Duration.ofSeconds(5))
+				.setMultiplier(4)
 				.setMaxCount(5)
-				.setMaxDelay(Duration.ofMinutes(1));
+				.setMaxDelay(Duration.ofMinutes(20));
 	}
 
 	@Override
@@ -42,11 +46,11 @@ public class DepositTaskHandler implements ITaskHandler {
 
 	@Override
 	public ITaskProcessingPolicy getProcessingPolicy() {
-		return new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(30));
+		return new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(1));
 	}
 
 	@Override
 	public boolean handles(String type) {
-		return true; //type.toLowerCase().contains("deposit");
+		return TaskType.DEPOSIT_TRANSACTION.name().equals(type);
 	}
 }

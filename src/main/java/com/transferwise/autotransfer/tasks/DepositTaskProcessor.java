@@ -24,16 +24,18 @@ public class DepositTaskProcessor implements ISyncTaskProcessor {
 	@Qualifier("balance_deposit_pipeline")
 	private AutoTransferPipeline pipelineProcessor;
 
-    // TODO: Error Handling and Recovery mechanism using tw task
     @Override
     public ProcessResult process(Task task) {
 	    log.info("*********** Processing deposit Event **************");
 
-
 	    DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
-
-		 pipelineProcessor.process(event);
-		 return null;
-    }
-
+	    ProcessResult.ResultCode processResultCode = ProcessResult.ResultCode.DONE;
+		try {
+			pipelineProcessor.process(event);
+		} catch (Exception e) {
+			log.error("Error occured while processing. Will commit and retry. Exception: {}", e.getLocalizedMessage());
+			e.printStackTrace();
+			processResultCode = ProcessResult.ResultCode.COMMIT_AND_RETRY;
+		}
+	    return new ISyncTaskProcessor.ProcessResult().setResultCode(processResultCode); }
 }

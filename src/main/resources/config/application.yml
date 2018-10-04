@@ -16,15 +16,8 @@ spring:
   kafka:
     bootstrap-servers: ${ENV_KAFKA_BOOTSTRAP_SERVERS}
     client-id: ${tw-tasks.clientIdFromHostname}
-    producer:
-      acks: 'all'
-      batch-size: 163840
-      max-request-size: 10485760
-      max-in-flight-requests-per-connection: 50
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.apache.kafka.common.serialization.StringSerializer
     consumer:
-      groupId: auto-transfer
+      groupId: auto-transfer2
       client-id: ${tw-tasks.clientIdFromHostname}
       maxPollRecords: 2
       autoOffsetReset: earliest
@@ -36,15 +29,6 @@ spring:
 
   cloud:
     stream:
-      bindings:
-        balanceDeposit:
-          destination: balance.transactionStep.deposit
-          group: ${kafka.consumer.group}
-          contentType: ${kafka.consumer.contentType}
-          consumer:
-            headerMode: ${kafka.consumer.headerMode}
-            autoCommitOffset: ${kafka.consumer.autoCommitOffset}
-
       binder:
             configuration.auto.offset.reset: latest
             autoCreateTopics: false
@@ -79,7 +63,7 @@ kafka:
   consumer:
     contentType: application/json
     headerMode: raw
-    group: auto-transfer
+    group: auto-transfer2
     autoCommitOffset: false
 
 transferwise:
@@ -106,41 +90,33 @@ tw-tasks:
   group-id: auto-transfer
   client-id: ${tw-tasks.clientIdFromHostname}
   stuck-tasks-polling-interval: PT1M
-  waiting-tasks-polling-interval-ms: PT10s
+  waiting-tasks-polling-interval: PT10S
   db-type: POSTGRES
-  zookeeper-connect-string: ${zookeeper.connect-string}
+  zookeeper-connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING_TW_TASK}
   topic-replication-factor: 1
   max-node-count: 1
   trigger-same-task-in-all-nodes: false
   allow-durations-config: true
   clear-payload-on-finish: false
+  finished-tasks-history-to-keep: P8D
   additional-processing-buckets:
   - auto-transfer
 
-tw:
-  scheduler:
-    service.key: auto-transfer
-    env.enable: true
-    metric-enable: false
-    jobs.disabled: ''
-    slack.channel: ''
-    look-back-period-in-days: 7
+curator:
+  session-timeout-ms: 60000
+  connection-timeout-ms: 15000
+  retry-timeout-ms: 5000
 
 monolith:
   ribbon:
     retryableStatusCodes: 502,503,504,500
 
-ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
-ENV_SERVICE_BOUNCER_URL: http://bouncer.service.asia-dev5.twi.se:12345
-
-
 CUSTOM_ENV: asia-dev5
-transferwise.transferservice.baseUri: http://transfer.service.${CUSTOM_ENV}.twi.se:12345
-#transferwise.profile.baseUri: http://profile.service.${CUSTOM_ENV}.twi.se:12345
-#transferwise.ninja.baseUri: http://ninjas.service.${CUSTOM_ENV}.twi.se:12345
-#transferwise.payin.baseUri: http://payin-service.${CUSTOM_ENV}.twi.se:12345
-#transferwise.balance.baseUri: http://balance.service.${CUSTOM_ENV}.twi.se:12345
+ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
+ENV_SERVICE_BOUNCER_URL: http://bouncer.service.${CUSTOM_ENV}.twi.se:12345
 
+
+transferwise.transferservice.baseUri: http://transfer.service.${CUSTOM_ENV}.twi.se:12345
 
 embedded:
   zookeeper:
@@ -176,8 +152,8 @@ ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
 ENV_DATASOURCE_SERVICE_PASSWORD: password
 
 ENV_KAFKA_BOOTSTRAP_SERVERS: test-kafka1.tw.ee:9092,test-kafka2.tw.ee:9092,test-kafka3.tw.ee:9092
-ENV_ZOOKEEPER_CONNECT_STRING: test-zk1.tw.ee:2181,test-zk2.tw.ee:2181,test-zk3.tw.ee:2181
-
+ENV_ZOOKEEPER_CONNECT_STRING: test-zk-service1.tw.ee:2181,test-zk-service2.tw.ee:2181,test-zk-service3.tw.ee:2181
+ENV_ZOOKEEPER_CONNECT_STRING_TW_TASK: test-zk1.tw.ee:2181,test-zk2.tw.ee:2181,test-zk3.tw.ee:2181
 
 ---
 spring:
