@@ -1,7 +1,5 @@
 package com.transferwise.autotransfer.config;
 
-import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.balance.CachingRestBalanceClient;
 import com.transferwise.autotransfer.client.balance.FeignBalanceClient;
 import com.transferwise.autotransfer.client.transfer.FeignTransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
@@ -34,7 +32,8 @@ import java.util.Arrays;
 @RibbonClients({
 		@RibbonClient(name = "monolith", configuration = RibbonClientConfiguration.class),
 		@RibbonClient(name = "profile", configuration = RibbonClientConfiguration.class),
-		@RibbonClient(name = "payin-service", configuration = RibbonClientConfiguration.class)
+		@RibbonClient(name = "payin-service", configuration = RibbonClientConfiguration.class),
+		@RibbonClient(name = "balance", configuration = RibbonClientConfiguration.class)
 })
 public class ClientConfiguration
 {
@@ -66,8 +65,11 @@ public class ClientConfiguration
 	@Value("${transferwise.profile.baseUri:http://profile}")
 	private String profileBaseUri;
 
-	@Autowired
-	FeignBalanceClient feignBalanceClient;
+	@Value("${transferwise.balance.baseUri:http://balance}")
+	private String balanceBaseUri;
+
+//	@Autowired
+//	FeignBalanceClient feignBalanceClient;
 
 	@Autowired
 	FeignTransferClient feignTransferClient;
@@ -78,11 +80,11 @@ public class ClientConfiguration
 		return new TransferClientImpl(feignTransferClient);
 	}
 
-	@Bean
+/*	@Bean
 	BalanceClient balanceClient() {
-		return new CachingRestBalanceClient(feignBalanceClient);
+		return new CachingRestBalanceClient(balanceRestTemplate());
 	}
-
+*/
 
 
 	@Bean
@@ -106,6 +108,18 @@ public class ClientConfiguration
 				.withInterceptor(new XRequestIdInterceptor())
 				.withOauth(resourceDetails)
 				.withBaseUrl(profileBaseUri)
+				.build();
+	}
+
+	@Bean
+	@LoadBalanced
+	@Qualifier("balanceRestTemplate")
+	RestTemplate balanceRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+		return RestTemplateBuilder.aBuilder()
+				.withHttpClient(httpClientBuilder().build())
+				.withInterceptor(new XRequestIdInterceptor())
+				.withOauth(resourceDetails)
+				.withBaseUrl(balanceBaseUri)
 				.build();
 	}
 

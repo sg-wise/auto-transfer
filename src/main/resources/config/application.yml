@@ -134,7 +134,7 @@ monolith:
 transferwise.profile.baseUri: http://profile
 #transferwise.ninja.baseUri: http://ninjas
 transferwise.payin.baseUri: http://payin-service
-#transferwise.balance.baseUri: http://balance-service
+#transferwise.balance.baseUri: http://balance
 
 #ENV_BOUNCER_CLIENT_SECRET: Kalamaja123
 #ENV_SERVICE_BOUNCER_URL: http://bouncer
@@ -148,7 +148,7 @@ transferwise.transferservice.baseUri: http://transfer.service.${CUSTOM_ENV}.twi.
 #transferwise.profile.baseUri: http://profile.service.${CUSTOM_ENV}.twi.se:12345
 #transferwise.ninja.baseUri: http://ninjas.service.${CUSTOM_ENV}.twi.se:12345
 #transferwise.payin.baseUri: http://payin-service.${CUSTOM_ENV}.twi.se:12345
-transferwise.balance.baseUri: http://balance.service.${CUSTOM_ENV}.twi.se:12345
+#transferwise.balance.baseUri: http://balance.service.${CUSTOM_ENV}.twi.se:12345
 
 
 embedded:
