@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.config;
 
-import com.transferwise.autotransfer.client.balance.FeignBalanceClient;
 import com.transferwise.autotransfer.client.transfer.FeignTransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClientImpl;
@@ -68,9 +67,6 @@ public class ClientConfiguration
 	@Value("${transferwise.balance.baseUri:http://balance}")
 	private String balanceBaseUri;
 
-//	@Autowired
-//	FeignBalanceClient feignBalanceClient;
-
 	@Autowired
 	FeignTransferClient feignTransferClient;
 
@@ -79,13 +75,6 @@ public class ClientConfiguration
 	TransferClient transferClient() {
 		return new TransferClientImpl(feignTransferClient);
 	}
-
-/*	@Bean
-	BalanceClient balanceClient() {
-		return new CachingRestBalanceClient(balanceRestTemplate());
-	}
-*/
-
 
 	@Bean
 	@LoadBalanced

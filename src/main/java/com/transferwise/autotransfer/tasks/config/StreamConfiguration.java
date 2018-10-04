@@ -21,7 +21,6 @@ import java.time.Duration;
 @Configuration
 public class StreamConfiguration {
 
-
 	@Autowired
 	@Qualifier("balance_deposit_pipeline")
 	private AutoTransferPipeline pipelineProcessor;

@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
 import com.transferwise.autotransfer.client.ClientException;
-import com.transferwise.autotransfer.client.balance.CacheBalanceClient;
+import com.transferwise.autotransfer.client.balance.RestBalanceClient;
 import com.transferwise.autotransfer.client.ninjas.NinjasClient;
 import com.transferwise.autotransfer.client.payin.RestPayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
@@ -34,7 +34,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	RestPayinServiceClient restPayinServiceClient;
 
 	@Autowired
-	CacheBalanceClient balanceClient;
+	RestBalanceClient balanceClient;
 
 	@Autowired
 	ProfileClient profileClient;
@@ -84,7 +84,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 
 	private boolean isCountryEnabledForReceiveOnlyInBalance(Country countryForProfile) {
 		//  Enable later : This will be disabled for IN now
-		return balanceClient.isReceiveOnlyCountry(countryForProfile);
+		return balanceClient.isCountryReceiveOnlyEligible(countryForProfile);
 	}
 
 	private Profile getProfileFromClient(Long profileId) {

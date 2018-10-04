@@ -53,7 +53,7 @@ monolith:
     NFLoadBalancerRuleClassName: com.netflix.loadbalancer.AvailabilityFilteringRule
     ServerListRefreshInterval: 1000
     OkToRetryOnAllOperations: true
-    MaxAutoRetries: 1
+    MaxAutoRetries: 2
     MaxAutoRetriesNextServer: 3
     DeploymentContextBasedVipAddresses: 'asia-dev5-monolith'
 

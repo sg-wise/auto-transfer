@@ -130,15 +130,6 @@ monolith:
   ribbon:
     retryableStatusCodes: 502,503,504,500
 
-#transferwise.transferservice.baseUri: http://transfer.envoy.tw.ee:10101
-transferwise.profile.baseUri: http://profile
-#transferwise.ninja.baseUri: http://ninjas
-transferwise.payin.baseUri: http://payin-service
-#transferwise.balance.baseUri: http://balance
-
-#ENV_BOUNCER_CLIENT_SECRET: Kalamaja123
-#ENV_SERVICE_BOUNCER_URL: http://bouncer
-
 ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
 ENV_SERVICE_BOUNCER_URL: http://bouncer.service.asia-dev5.twi.se:12345
 
@@ -190,7 +181,7 @@ ENV_ZOOKEEPER_CONNECT_STRING: test-zk1.tw.ee:2181,test-zk2.tw.ee:2181,test-zk3.t
 
 ---
 spring:
-  profiles: ce
+  profiles: staging
 
 monolith:
   ribbon:
@@ -226,10 +217,6 @@ spring.cloud.stream:
 ---
 spring:
   profiles: test
-
-spring.cloud.stream:
-  bindings.balanceDeposit.consumer.startOffset: earliest
-  kafka.binder.configuration.auto.offset.reset: earliest
 
 ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
 ENV_SERVICE_BOUNCER_URL: http://bouncer
