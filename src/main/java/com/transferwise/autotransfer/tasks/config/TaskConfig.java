@@ -13,10 +13,4 @@ public class TaskConfig {
 	ITaskHandler deposiTaskHander() {
 		return new DepositTaskHandler();
 	}
-
-	@Bean
-	DepositEventPrecondition depositEventPrecondition() {
-		return new DepositEventPrecondition();
-	}
-
 }

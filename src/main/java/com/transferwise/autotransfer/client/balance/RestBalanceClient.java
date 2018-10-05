@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.client.balance;
 
-import com.transferwise.autotransfer.client.payin.PayinClientException;
 import com.transferwise.balance.api.response.EligibilityResponse;
 import com.transferwise.common.domain.Country;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +27,7 @@ public class RestBalanceClient implements BalanceClient{
 					country.countryISO2code());
 			return response.isEligible();
 		} catch (Exception e) {
-			throw new PayinClientException(e);
+			throw new BalanceClientException(e);
 		}
 	}
 

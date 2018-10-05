@@ -19,9 +19,8 @@ public class BalanceClientException extends ClientException {
 		this.e = e;
 	}
 
-	public BalanceClientException(Exception e, int errorCode) {
+	public BalanceClientException(Exception e) {
 		this.clientName = BALANCE_CLIENT;
-		this.errorCode = errorCode;
 		this.e = e;
 	}
 }

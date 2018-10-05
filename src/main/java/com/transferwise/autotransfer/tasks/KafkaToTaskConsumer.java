@@ -5,7 +5,7 @@ import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
 import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConverter;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 
-public abstract class KafkaToTaskConsumer<T,P extends EventPrecondition>  {
+public abstract class KafkaToTaskConsumer<T>  {
     public KafkaMessageToTaskConverter getMessageToTaskConverter() {
         return new KafkaMessageToTaskConverter<>(
             this.getMessageType(),
@@ -21,7 +21,8 @@ public abstract class KafkaToTaskConsumer<T,P extends EventPrecondition>  {
     public abstract boolean filterAndTransform(
         T event,
         ConsumerRecord<String, String> record,
-        ITasksService.AddTaskRequest taskRequest,
-        P precondition
+        ITasksService.AddTaskRequest taskRequest
     );
+
+    public abstract boolean preconditionSatisfied(T event);
 }
