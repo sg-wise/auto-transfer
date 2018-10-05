@@ -5,13 +5,17 @@ import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.tasks.ITasksService;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Slf4j
-public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
+public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent, DepositEventPrecondition> {
+
+	@Autowired
+	DepositEventPrecondition depositEventPrecondition;
 
 	@Override
 	public String getChannelName() {
-		return BalanceServiceChannels.BALANCE_CHANNEL_NAME; //FOR TEST: SHOULD ADD BACK  "balance.transactionStep.deposit";
+		return BalanceServiceChannels.BALANCE_CHANNEL_NAME;
 	}
 
 	@Override
@@ -20,8 +24,10 @@ public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
 	}
 
 	@Override
-	public boolean filterAndTransform(DepositEvent event, ConsumerRecord<String, String> record, ITasksService.AddTaskRequest taskRequest) {
+	public boolean filterAndTransform(DepositEvent event, ConsumerRecord<String, String> record,
+	                                  ITasksService.AddTaskRequest taskRequest, DepositEventPrecondition depositEventPrecondition) {
 		log.info("Transforming deposit event to deposit task");
+		if(depositEventPrecondition.satisfied(event, depositEventPrecondition))
 		taskRequest
 				.setDataString(record.value())
 				.setType(TaskType.DEPOSIT_TRANSACTION.name());

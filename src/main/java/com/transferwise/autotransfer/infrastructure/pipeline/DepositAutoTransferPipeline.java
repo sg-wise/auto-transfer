@@ -78,7 +78,6 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	}
 
 	private boolean isCountryEnabledForReceiveOnlyInBalance(Country countryForProfile) {
-		//  Enable later : This will be disabled for IN now
 		return balanceClient.isCountryReceiveOnlyEligible(countryForProfile);
 	}
 
