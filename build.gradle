@@ -149,32 +149,6 @@ configurations {
 	}
 }
 
-allprojects {
-	group = 'com.transferwise'
-	apply plugin: 'idea'
-	apply plugin: 'maven'
-	apply plugin: 'java'
-
-	repositories {
-		mavenCentral()
-		maven { url "https://repo.spring.io/snapshot" }
-		maven { url "https://repo.spring.io/milestone" }
-		maven { url "http://artifacts.tw.ee/artifactory/libs-release-local" }
-		maven { url "http://52north.org/maven/repo/releases"}
-	}
-
-	dependencies {
-		compileOnly("org.projectlombok:lombok:1.16.16")
-	}
-
-	configurations {
-		runtime.exclude module: ':lombok'
-		all*.exclude module: 'slf4j-log4j12'
-	}
-
-	afterReleaseBuild.dependsOn uploadArchives
-}
-
 dependencyManagement {
 	imports {
 		mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
@@ -219,6 +193,42 @@ publishing {
 			}
 		}
 	}
+}
+
+allprojects {
+	group = 'com.transferwise'
+
+	sourceCompatibility = 1.8
+	targetCompatibility = 1.8
+
+	ext.artifactoryUser = "$System.env.ARTIFACTORY_USER"
+	ext.artifactoryPassword = "$System.env.ARTIFACTORY_PASSWORD"
+
+	apply plugin: 'java'
+	apply plugin: 'groovy'
+	apply plugin: 'idea'
+	apply plugin: 'org.springframework.boot'
+	apply plugin: 'io.spring.dependency-management'
+	apply plugin: 'maven'
+
+	repositories {
+		mavenCentral()
+		maven { url "https://repo.spring.io/snapshot" }
+		maven { url "https://repo.spring.io/milestone" }
+		maven { url "http://artifacts.tw.ee/artifactory/libs-release-local" }
+		maven { url "http://52north.org/maven/repo/releases"}
+	}
+
+	dependencies {
+		compileOnly("org.projectlombok:lombok:1.18.2")
+	}
+
+	configurations {
+		runtime.exclude module: ':lombok'
+		all*.exclude module: 'slf4j-log4j12'
+	}
+
+	afterReleaseBuild.dependsOn uploadArchives
 }
 
 static artifactoryUrl(libraryType) {

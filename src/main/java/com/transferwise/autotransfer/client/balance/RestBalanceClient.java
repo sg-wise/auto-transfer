@@ -11,7 +11,7 @@ import org.springframework.web.client.RestTemplate;
 
 @Component
 @Slf4j
-public class RestBalanceClient implements BalanceClient{
+public class RestBalanceClient implements BalanceClient {
 	private RestTemplate restTemplate;
 
 	@Autowired

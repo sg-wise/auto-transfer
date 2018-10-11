@@ -82,12 +82,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	}
 
 	private Profile getProfileFromClient(Long profileId) {
-		Optional<Profile> profile = profileClient.getProfileById(profileId);
-
-		if(!profile.isPresent()) {
-			log.error("Profile unknown for id: {}", profileId);
-		}
-		return profile.get();
+		return profileClient.getProfileById(profileId);
 	}
 
 	private Long getDefaultRecipientForCurrency(Long userId, SiteCurrency currency) {

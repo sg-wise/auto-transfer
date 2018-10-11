@@ -8,8 +8,6 @@ import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
-import java.util.Optional;
-
 @Slf4j
 @Component
 public class RestProfileClient implements ProfileClient {
@@ -22,13 +20,16 @@ public class RestProfileClient implements ProfileClient {
 	}
 
 	@Retryable(value = {Exception.class})
-	public Optional<Profile> getProfileById(Long id){
+	public Profile getProfileById(Long id){
 		try {
 			Profile profile = restTemplate.getForObject("/v1/profiles/{profileId}", Profile.class, String.valueOf(id.longValue()));
-			return Optional.ofNullable(profile);
+			if(profile == null) {
+				log.info("Profile does not exist for id:{}", id);
+			}
+			return profile;
 		} catch (Exception e) {
 			log.info("Profile Service call failed: {}", e.getMessage());
-			throw e;
+			throw new ProfileClientException(e);
 		}
 	}
 
