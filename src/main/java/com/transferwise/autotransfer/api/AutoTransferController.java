@@ -32,7 +32,7 @@ public class AutoTransferController {
 		return "Greetings from Auto Transfer Service!";
 	}
 
-	@RequestMapping("/createTestDeposit") //For testing : Remove later
+	@RequestMapping("/createTestDeposit") //For local testing : Remove later
 	public String createTestDeposit(@RequestParam("profileId") Long profileId) {
 		DepositEvent event = new DepositEvent();
 		event.setAmount(new MoneyValue(BigDecimal.TEN, SiteCurrency.USD));
