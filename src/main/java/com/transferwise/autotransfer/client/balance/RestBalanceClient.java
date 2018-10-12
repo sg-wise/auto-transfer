@@ -12,7 +12,7 @@ import org.springframework.web.client.RestTemplate;
 @Component
 @Slf4j
 public class RestBalanceClient implements BalanceClient {
-	private RestTemplate restTemplate;
+	protected RestTemplate restTemplate;
 
 	@Autowired
 	public RestBalanceClient(@Qualifier("balanceRestTemplate") RestTemplate restTemplate) {
@@ -25,7 +25,7 @@ public class RestBalanceClient implements BalanceClient {
 			EligibilityResponse response = restTemplate.getForObject("/v1/eligibility?country={country}",
 					EligibilityResponse.class,
 					country.countryISO2code());
-			return response.isEligible();
+			return response.isEligible(); // TODO: Add receive Only check here
 		} catch (Exception e) {
 			throw new BalanceClientException(e);
 		}

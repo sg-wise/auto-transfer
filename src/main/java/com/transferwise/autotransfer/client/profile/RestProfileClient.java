@@ -12,7 +12,7 @@ import org.springframework.web.client.RestTemplate;
 @Component
 public class RestProfileClient implements ProfileClient {
 
-	private RestTemplate restTemplate;
+	protected RestTemplate restTemplate;
 
 	@Autowired
 	public RestProfileClient(@Qualifier("profileRestTemplate") RestTemplate restTemplate) {

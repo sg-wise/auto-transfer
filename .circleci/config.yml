@@ -59,10 +59,10 @@ jobs:
             - gradle-cache-{{ checksum "build.gradle" }}
       - add_ssh_keys:
           fingerprints:
-            # this is the deploy key we added in the project's settings.
-            # this enables write access to the repo for gradle to push version updates.
-            # you MUST replace it with your r/w key's fingerprint when reusing this template.
-            - "6a:c4:94:ef:5b:ea:73:73:36:af:43:c2:17:65:6d:d7"
+          # this is the deploy key we added in the project's settings.
+          # this enables write access to the repo for gradle to push version updates.
+          # you MUST replace it with your r/w key's fingerprint when reusing this template.
+          - "6a:c4:94:ef:5b:ea:73:73:36:af:43:c2:17:65:6d:d7"
       - run:
           # this step is required for pushing to git, otherwise git push in the release plugin will fail
           name: Set git config

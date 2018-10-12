@@ -1,9 +1,9 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
-import com.transferwise.autotransfer.client.balance.RestBalanceClient;
+import com.transferwise.autotransfer.client.balance.CachedRestBalanceClient;
 import com.transferwise.autotransfer.client.ninjas.NinjasClient;
 import com.transferwise.autotransfer.client.payin.RestPayinServiceClient;
-import com.transferwise.autotransfer.client.profile.ProfileClient;
+import com.transferwise.autotransfer.client.profile.CachedRestProfileClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.infrastructure.pipeline.step.PipelineStep;
 import com.transferwise.autotransfer.utility.CountryCurrencyMap;
@@ -17,7 +17,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.Optional;
 
 @Component
 @Slf4j
@@ -33,10 +32,10 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	RestPayinServiceClient restPayinServiceClient;
 
 	@Autowired
-	RestBalanceClient balanceClient;
+	CachedRestBalanceClient balanceClient;
 
 	@Autowired
-	ProfileClient profileClient;
+	CachedRestProfileClient profileClient;
 
 	@Override
 	public List<PipelineStep> getProcessorList() {
