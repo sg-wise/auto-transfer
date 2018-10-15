@@ -1,0 +1,37 @@
+package com.transferwise.autotransfer.factory
+
+import com.transferwise.balance.api.event.DepositEvent
+import com.transferwise.balance.api.vo.BalanceTypeValue
+import com.transferwise.balance.api.vo.MoneyValue
+import com.transferwise.fx.payment.SiteCurrency
+
+import java.time.Instant
+
+class EventFactory {
+
+	static aDepositEvent() {
+		return DepositEvent.builder()
+				.stepId(1L)
+				.transactionId(1L)
+				.accountId(1L)
+				.profileId(1L)
+				.creationTime(Instant.now())
+				.amount(new MoneyValue(10, SiteCurrency.USD))
+				.balanceType(BalanceTypeValue.AVAILABLE)
+				.availableBalancesAfter([new MoneyValue(100, SiteCurrency.USD)])
+				.build()
+	}
+
+	static aDepositEvent(SiteCurrency currency) {
+		return DepositEvent.builder()
+				.stepId(1L)
+				.transactionId(1L)
+				.accountId(1L)
+				.profileId(1L)
+				.creationTime(Instant.now())
+				.amount(new MoneyValue(10, currency))
+				.balanceType(BalanceTypeValue.AVAILABLE)
+				.availableBalancesAfter([new MoneyValue(100, SiteCurrency.USD)])
+				.build()
+	}
+}

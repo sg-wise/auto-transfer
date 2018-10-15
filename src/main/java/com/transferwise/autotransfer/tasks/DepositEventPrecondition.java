@@ -10,23 +10,29 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class DepositEventPrecondition extends EventPrecondition {
-
-	@Autowired
 	CachedRestBalanceClient balanceClient;
-	@Autowired
 	CachedRestProfileClient profileClient;
 
+	@Autowired
+	public DepositEventPrecondition(CachedRestBalanceClient balanceClient, CachedRestProfileClient profileClient) {
+		this.balanceClient = balanceClient;
+		this.profileClient = profileClient;
+	}
+
 	public boolean satisfied(DepositEvent event) {
+		try {
+			Profile profile = profileClient.getProfileById(event.getProfileId());
 
-		Profile profile = profileClient.getProfileById(event.getProfileId());
-
-		if(profile != null) {
-			Country countryForProfile = Country.valueOf(profile.getAddress().getCountryIso2Code().toUpperCase());
-			if(!balanceClient.isCountryReceiveOnlyEligible(countryForProfile)) {
-				return false;
+			if (profile != null) {
+				Country countryForProfile = Country.valueOf(profile.getAddress().getCountryIso2Code().toUpperCase());
+				if (!balanceClient.isCountryReceiveOnlyEligible(countryForProfile)) {
+					return false;
+				}
 			}
+		} finally {
+			// We persist if we fail to have information to satisfy precondition
+			// TODO: Create different types of deposit event by country to make retry with /twTask endpoit easier
+			return true;
 		}
-
-		return true;
 	}
 }
