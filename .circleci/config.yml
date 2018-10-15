@@ -44,7 +44,7 @@ jobs:
             - gradle-cache-{{ checksum "build.gradle" }}
       - run:
           name: Publish snapshot
-          command: ./gradlew publish --console=plain
+          command: ./gradlew publish --console=plain --info
   release:
     docker:
       - image: docker-local-artifacts.transferwise.com/circle_oracle_jvm8:171
