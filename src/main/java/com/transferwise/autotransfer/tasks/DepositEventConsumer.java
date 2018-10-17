@@ -28,19 +28,20 @@ public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
 	@Override
 	public boolean filterAndTransform(DepositEvent event, ConsumerRecord<String, String> record,
 	                                  ITasksService.AddTaskRequest taskRequest) {
-		if(!preconditionSatisfied(event)) {
+		if(!isPreconditionSatisfied(event)) {
 			return false;
 		}
 
 		log.info("Transforming deposit event to deposit task");
 		taskRequest
 				.setDataString(record.value())
-				.setType(TaskType.DEPOSIT_TRANSACTION.name());
+				.setType(TaskType.DEPOSIT_TRANSACTION.name())
+				.setSubType(""); // TODO: Add country specific subtype to give more flexibility to retry by country
 		return true;
 	}
 
 	@Override
-	public boolean preconditionSatisfied(DepositEvent event) {
+	public boolean isPreconditionSatisfied(DepositEvent event) {
 		return depositEventPrecondition.satisfied(event);
 	}
 }

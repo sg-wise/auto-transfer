@@ -1,9 +1,9 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
-import com.transferwise.autotransfer.client.balance.CachedRestBalanceClient;
+import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.ninjas.NinjasClient;
+import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.payin.RestPayinServiceClient;
-import com.transferwise.autotransfer.client.profile.CachedRestProfileClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.infrastructure.pipeline.step.PipelineStep;
 import com.transferwise.autotransfer.utility.CountryCurrencyMap;
@@ -14,6 +14,7 @@ import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -32,10 +33,12 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	RestPayinServiceClient restPayinServiceClient;
 
 	@Autowired
-	CachedRestBalanceClient balanceClient;
+	@Qualifier("cached")
+	BalanceClient balanceClient;
 
 	@Autowired
-	CachedRestProfileClient profileClient;
+	@Qualifier("cached")
+	ProfileClient profileClient;
 
 	@Override
 	public List<PipelineStep> getProcessorList() {
@@ -85,7 +88,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	}
 
 	private Long getDefaultRecipientForCurrency(Long userId, SiteCurrency currency) {
-		// return 13692951L;
+		// return 13692951L; TODO: remove for test only
 		return ninjasClient.getDefaultRecipientForUser(userId, currency);
 	}
 

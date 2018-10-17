@@ -1,11 +1,12 @@
 package com.transferwise.autotransfer.tasks.config;
 
-import com.transferwise.autotransfer.client.balance.CachedRestBalanceClient;
-import com.transferwise.autotransfer.client.profile.CachedRestProfileClient;
+import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.tasks.DepositEventConsumer;
 import com.transferwise.autotransfer.tasks.DepositEventPrecondition;
 import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConverter;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -13,9 +14,11 @@ import org.springframework.context.annotation.Configuration;
 public class StreamConfiguration {
 
 	@Autowired
-	CachedRestBalanceClient balanceClient;
+	@Qualifier("cached")
+	BalanceClient balanceClient;
 	@Autowired
-	CachedRestProfileClient profileClient;
+	@Qualifier("cached")
+	ProfileClient profileClient;
 
 	@Bean
 	public KafkaMessageToTaskConverter depositMesageToTaskConverter() {

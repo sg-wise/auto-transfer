@@ -161,6 +161,7 @@ tasks.withType(JavaCompile) {
 
 release {
 	failOnUnversionedFiles = false
+	tagPrefix = project.name
 	tagTemplate = '$name-$version'
 	preTagCommitMessage = "[ci skip] pre tag commit: "
 	tagCommitMessage = "[ci skip] creating tag: "

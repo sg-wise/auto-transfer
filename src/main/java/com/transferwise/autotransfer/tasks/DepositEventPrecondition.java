@@ -1,20 +1,24 @@
 package com.transferwise.autotransfer.tasks;
 
+import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.balance.CachedRestBalanceClient;
 import com.transferwise.autotransfer.client.profile.CachedRestProfileClient;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.common.domain.Country;
 import com.transferwise.profile.interfaces.Profile;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 @Component
 public class DepositEventPrecondition extends EventPrecondition {
-	CachedRestBalanceClient balanceClient;
-	CachedRestProfileClient profileClient;
+	BalanceClient balanceClient;
+	ProfileClient profileClient;
 
 	@Autowired
-	public DepositEventPrecondition(CachedRestBalanceClient balanceClient, CachedRestProfileClient profileClient) {
+	public DepositEventPrecondition(@Qualifier("cached") BalanceClient balanceClient,
+	                                @Qualifier("cached") ProfileClient profileClient) {
 		this.balanceClient = balanceClient;
 		this.profileClient = profileClient;
 	}
@@ -31,7 +35,6 @@ public class DepositEventPrecondition extends EventPrecondition {
 			}
 		} finally {
 			// We persist if we fail to have information to satisfy precondition
-			// TODO: Create different types of deposit event by country to make retry with /twTask endpoit easier
 			return true;
 		}
 	}

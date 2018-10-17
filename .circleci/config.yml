@@ -1,93 +1,92 @@
 version: 2
-jobs:
-  test:
+
+executorType: machine
+
+references:
+  container_config: &container_config
     docker:
-      - image: docker-local-artifacts.transferwise.com/circle_oracle_jvm8:171
-        user: circleci
+    - image: docker-local-artifacts.transferwise.com/circle_xenial_oracle_jvm8:171
+      user: circleci
     resource_class: small
     environment:
       TERM: vt100
+      JAVA_HOME: '/usr/lib/jvm/jdk1.8.0'
+      _JAVA_OPTIONS: "-Xmx1500m"
+      GRADLE_OPTS: '-Dorg.gradle.console=plain -Dorg.gradle.configureondemand=false -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=true'
+
+jobs:
+  test:
+    <<: *container_config
     steps:
-      - checkout
-      - restore_cache:
+    - checkout
+    - restore_cache:
         # here we restore the .gradle folder, so we don't have to download all the jars again.
         # the cache key is the checksum of build.gradle, so a new version of the cache will
         # be produced if you changed something in the build script (likely you changed a dependency)
-          keys:
-            - gradle-cache-{{ checksum "build.gradle" }}
-      - run:
-          name: Install dependencies
-          command: ./gradlew dependencies testClasses --console=plain
-      - run:
-          name: Run tests
-          command: ./gradlew test --info --console=plain
-      - store_test_results:
-          path: build/test-results/
-      - store_artifacts:
-          path: build/test-results/
-      - save_cache:
-          # here we save the .gradle folder, so we can reuse it in the later steps and also later builds.
-          key: gradle-cache-{{ checksum "build.gradle" }}
-          paths:
-            - "~/.gradle"
+        keys:
+        - gradle-cache-{{ checksum "build.gradle" }}
+    - run:
+        name: Install dependencies
+        command: ./gradlew dependencies testClasses --console=plain
+    - run:
+        name: Run tests
+        command: ./gradlew test --info --console=plain
+    - store_test_results:
+        path: build/test-results/
+    - store_artifacts:
+        path: build/test-results/
+    - save_cache:
+        # here we save the .gradle folder, so we can reuse it in the later steps and also later builds.
+        key: gradle-cache-{{ checksum "build.gradle" }}
+        paths:
+        - "~/.gradle"
   publish_snapshot:
-    docker:
-      - image: docker-local-artifacts.transferwise.com/circle_oracle_jvm8:171
-        user: circleci
-    resource_class: small
-    environment:
-      TERM: vt100
+    <<: *container_config
     steps:
-      - checkout
-      - restore_cache:
-          keys:
-            - gradle-cache-{{ checksum "build.gradle" }}
-      - run:
-          name: Publish snapshot
-          command: ./gradlew publish --console=plain --info
+    - checkout
+    - restore_cache:
+        keys:
+        - gradle-cache-{{ checksum "build.gradle" }}
+    - run:
+        name: Publish snapshot
+        command: ./gradlew uploadArchives --console=plain
   release:
-    docker:
-      - image: docker-local-artifacts.transferwise.com/circle_oracle_jvm8:171
-        user: circleci
-    resource_class: small
-    environment:
-      TERM: vt100
+    <<: *container_config
     steps:
-      - checkout
-      - restore_cache:
-          keys:
-            - gradle-cache-{{ checksum "build.gradle" }}
-      - add_ssh_keys:
-          fingerprints:
-          # this is the deploy key we added in the project's settings.
-          # this enables write access to the repo for gradle to push version updates.
-          # you MUST replace it with your r/w key's fingerprint when reusing this template.
-          - "6a:c4:94:ef:5b:ea:73:73:36:af:43:c2:17:65:6d:d7"
-      - run:
-          # this step is required for pushing to git, otherwise git push in the release plugin will fail
-          name: Set git config
-          command: git config --global user.name "TransferWise CircleCI" && git config --global user.email circle@circle.tw.ee
-      - run:
-          name: Publish release
-          command: ./gradlew release -Prelease.useAutomaticVersion=true --console=plain
+    - checkout
+    - restore_cache:
+        keys:
+        - gradle-cache-{{ checksum "build.gradle" }}
+    - add_ssh_keys:
+        fingerprints:
+        # this is the deploy key we added in the project's settings.
+        # this enables write access to the repo for gradle to push version updates.
+        # you MUST replace it with your r/w key's fingerprint when reusing this template.
+        - "6a:c4:94:ef:5b:ea:73:73:36:af:43:c2:17:65:6d:d7"
+    - run:
+        # this step is required for pushing to git, otherwise git push in the release plugin will fail
+        name: Set git config
+        command: git config --global user.name "TransferWise CircleCI" && git config --global user.email circle@circle.tw.ee
+    - run:
+        name: Publish release
+        command: ./gradlew release -Prelease.useAutomaticVersion=true -x test --full-stacktrace --console=plain --no-daemon
+
 workflows:
   version: 2
   test_and_publish:
     jobs:
-      - test
-      - release:
-          # artifactory-deploy context contains ARTIFACTORY_USER and ARTIFACTORY_PASSWORD
-          # so that we can publish our stuff to artifactory
-          context: artifactory-deploy
-          requires:
-            - test
-          filters:
-            branches:
-              only: master
-      - publish_snapshot:
-          context: artifactory-deploy
-          requires:
-            - test
-          filters:
-            branches:
-              ignore: master
+    - test
+    - release:
+        context: artifactory-deploy
+        requires:
+        - test
+        filters:
+          branches:
+            only: master
+    - publish_snapshot:
+        context: artifactory-deploy
+        requires:
+        - test
+        filters:
+          branches:
+            ignore: master
