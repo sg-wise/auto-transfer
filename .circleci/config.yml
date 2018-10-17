@@ -1,22 +1,12 @@
 version: 2
-
-executorType: machine
-
-references:
-  container_config: &container_config
+jobs:
+  test:
     docker:
-    - image: docker-local-artifacts.transferwise.com/circle_xenial_oracle_jvm8:171
+    - image: arti.tw.ee/circle_oracle_jvm8:8u181
       user: circleci
     resource_class: small
     environment:
       TERM: vt100
-      JAVA_HOME: '/usr/lib/jvm/jdk1.8.0'
-      _JAVA_OPTIONS: "-Xmx1500m"
-      GRADLE_OPTS: '-Dorg.gradle.console=plain -Dorg.gradle.configureondemand=false -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=true'
-
-jobs:
-  test:
-    <<: *container_config
     steps:
     - checkout
     - restore_cache:
@@ -41,7 +31,12 @@ jobs:
         paths:
         - "~/.gradle"
   publish_snapshot:
-    <<: *container_config
+    docker:
+    - image: arti.tw.ee/circle_oracle_jvm8:8u181
+      user: circleci
+    resource_class: small
+    environment:
+      TERM: vt100
     steps:
     - checkout
     - restore_cache:
@@ -49,9 +44,14 @@ jobs:
         - gradle-cache-{{ checksum "build.gradle" }}
     - run:
         name: Publish snapshot
-        command: ./gradlew uploadArchives --console=plain
+        command: ./gradlew publish --console=plain
   release:
-    <<: *container_config
+    docker:
+    - image: arti.tw.ee/circle_oracle_jvm8:8u181
+      user: circleci
+    resource_class: small
+    environment:
+      TERM: vt100
     steps:
     - checkout
     - restore_cache:
@@ -62,21 +62,22 @@ jobs:
         # this is the deploy key we added in the project's settings.
         # this enables write access to the repo for gradle to push version updates.
         # you MUST replace it with your r/w key's fingerprint when reusing this template.
-        - "6a:c4:94:ef:5b:ea:73:73:36:af:43:c2:17:65:6d:d7"
+        - "86:99:b7:73:cc:62:b5:5b:cb:9f:82:c4:3a:80:1e:72"
     - run:
         # this step is required for pushing to git, otherwise git push in the release plugin will fail
         name: Set git config
         command: git config --global user.name "TransferWise CircleCI" && git config --global user.email circle@circle.tw.ee
     - run:
         name: Publish release
-        command: ./gradlew release -Prelease.useAutomaticVersion=true -x test --full-stacktrace --console=plain --no-daemon
-
+        command: ./gradlew release -Prelease.useAutomaticVersion=true --console=plain
 workflows:
   version: 2
   test_and_publish:
     jobs:
     - test
     - release:
+        # artifactory-deploy context contains ARTIFACTORY_USER and ARTIFACTORY_PASSWORD
+        # so that we can publish our stuff to artifactory
         context: artifactory-deploy
         requires:
         - test
