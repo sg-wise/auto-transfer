@@ -232,6 +232,21 @@ allprojects {
 	afterReleaseBuild.dependsOn uploadArchives
 }
 
+uploadArchives {
+	repositories {
+		mavenDeployer {
+			snapshotRepository(url: "http://artifacts.tw.ee/artifactory/services-snapshot-local") {
+				authentication(userName: artifactoryUser, password: artifactoryPassword)
+			}
+			repository(url: "http://artifacts.tw.ee/artifactory/services-release-local") {
+				authentication(userName: artifactoryUser, password: artifactoryPassword)
+			}
+		}
+	}
+}
+
+afterReleaseBuild.dependsOn uploadArchives
+
 static artifactoryUrl(libraryType) {
 	def branchName = 'git rev-parse --abbrev-ref HEAD'.execute().text.trim()
 	def releaseType = branchName == 'master' ? 'release' : 'snapshot'
