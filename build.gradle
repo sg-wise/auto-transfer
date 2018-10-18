@@ -5,7 +5,7 @@ buildscript {
 		springBootVersion = '2.0.4.RELEASE'
 		hibernateVersion = '5.2.9.Final'
 		// TW Services
-		balanceApiVersion = '3.5.2'
+		balanceApiVersion = '11.2.0'
 		profileClientVersion = '5.8.0'
 		springCloudVersion = 'Finchley.RELEASE'
 
