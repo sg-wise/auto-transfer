@@ -6,6 +6,6 @@ class FakeNinjasClient implements NinjasClient {
 
 	@Override
 	Long getDefaultRecipientForUser(Long userId, SiteCurrency currency) {
-		return UUID.randomUUID()
+		return 1L
 	}
 }

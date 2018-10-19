@@ -8,10 +8,10 @@ class FakePayinClient implements PayinServiceClient {
 
 	@Override
 	Optional<PaymentAttemptResponse> makePayment(Long transferId) {
-		return PaymentAttemptResponse.builder()
+		return Optional.of(PaymentAttemptResponse.builder()
 				.type(AttemptType.BALANCE)
 				.status(ResponseStatus.COMPLETED)
 				.errorCode(null)
-				.build()
+				.build())
 	}
 }

@@ -33,7 +33,6 @@ class DepositPipelineIntegrationTest extends Specification {
 	@Qualifier("balance_deposit_pipeline")
 	DepositAutoTransferPipeline depositPipeline
 
-	@Ignore
 	def "Verify full pipeline for a deposit event" () {
 		when:
 			depositPipeline.process(EventFactory.aDepositEvent())

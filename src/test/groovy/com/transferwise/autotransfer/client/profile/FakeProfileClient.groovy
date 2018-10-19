@@ -4,18 +4,14 @@ import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.profile.interfaces.ProfileType
 
+import java.time.LocalDateTime
+
 class FakeProfileClient implements ProfileClient {
 
 	@Override
 	Profile getProfileById(Long profileId) {
-		return Profile.builder()
-				.address(AddressFactory.anInAddress())
-				.id(1000L)
-				.email("fake@example.com")
-				.firstName("Jane")
-				.lastName("Doe")
-				.type(ProfileType.PERSONAL)
-				.userId(1L)
-				.build();
+		return new Profile(1000L, 1L, ProfileType.PERSONAL, AddressFactory.anInAddress(),
+				"jane.doe@example.com", LocalDateTime.now(), LocalDateTime.now(), false
+		)
 	}
 }

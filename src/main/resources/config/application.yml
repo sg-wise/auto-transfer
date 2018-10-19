@@ -52,13 +52,6 @@ endpoints:
 
 health.config.enabled: false
 
-ribbon:
-  eureka:
-    enabled: true
-  NFLoadBalancerPingInterval: 5
-  NFLoadBalancerMaxTotalPingTime: 2
-  ServerListRefreshInterval: 30000
-
 kafka:
   consumer:
     contentType: application/json
@@ -107,27 +100,11 @@ curator:
   connection-timeout-ms: 15000
   retry-timeout-ms: 5000
 
-monolith:
-  ribbon:
-    retryableStatusCodes: 502,503,504,500
-
-CUSTOM_ENV: asia-dev5
 ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
-ENV_SERVICE_BOUNCER_URL: http://bouncer.service.${CUSTOM_ENV}.twi.se:12345
+ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101
 
 
-transferwise.transferservice.baseUri: http://transfer.service.${CUSTOM_ENV}.twi.se:12345
-
-embedded:
-  zookeeper:
-    enabled: true
-  kafka:
-    enabled: true
-    zookeeper-connect-string: localhost:${embedded.zookeeper.port}
-  mysql:
-    enabled: false
-  postgres:
-    enabled: false
+transferwise.transferservice.baseUri: http://transfer.envoy.tw.ee:10101
 
 feign:
   okhttp.enabled: true
@@ -159,30 +136,7 @@ ENV_ZOOKEEPER_CONNECT_STRING_TW_TASK: test-zk1.tw.ee:2181,test-zk2.tw.ee:2181,te
 spring:
   profiles: staging
 
-monolith:
-  ribbon:
-    eureka.enabled: true
-    NIWSServerListClassName: com.netflix.niws.loadbalancer.DiscoveryEnabledNIWSServerList
-    NFLoadBalancerPingClassName: com.netflix.niws.loadbalancer.NIWSDiscoveryPing
-    NFLoadBalancerRuleClassName: com.netflix.loadbalancer.AvailabilityFilteringRule
-    ServerListRefreshInterval: 1000
-    DeploymentContextBasedVipAddresses: 'asia-dev5-monolith'
-    OkToRetryOnAllOperations: true
-    MaxAutoRetries: 1
-    MaxAutoRetriesNextServer: 3
-
 feign.httpclient.disableSslValidation: true
-
-ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
-ENV_SERVICE_BOUNCER_URL: http://bouncer.service.asia-dev5.twi.se:12345
-
-
-CUSTOM_ENV: asia-dev5
-transferwise.transferservice.baseUri: http://transfer.service.${CUSTOM_ENV}.twi.se:12345
-transferwise.profile.baseUri: http://profile.service.${CUSTOM_ENV}.twi.se:12345
-transferwise.ninja.baseUri: http://ninjas.service.${CUSTOM_ENV}.twi.se:12345
-transferwise.payin.baseUri: http://payin-service.${CUSTOM_ENV}.twi.se:12345
-transferwise.balance.baseUri: http://balance-service.${CUSTOM_ENV}.twi.se:12345
 
 spring.cloud.stream:
   bindings.balanceDeposit.consumer.startOffset: earliest
@@ -191,11 +145,16 @@ spring.cloud.stream:
 spring:
   profiles: test
 
-ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
-ENV_SERVICE_BOUNCER_URL: http://bouncer
 ---
 spring:
   profiles: production
 
-zookeeper.connect-string: zk-service1.tw.ee:2181,zk-service2.tw.ee:2181,zk-service3.tw.ee:2181
-kafka.servers: kafka1.tw.ee:9092,kafka2.tw.ee:9092,kafka3.tw.ee:9092
+ENV_DATASOURCE_URL: jdbc:postgresql://localhost:5432/autotransferdb
+ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer
+ENV_DATASOURCE_FLYWAY_PASSWORD: password
+ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
+ENV_DATASOURCE_SERVICE_PASSWORD: password
+
+ENV_KAFKA_BOOTSTRAP_SERVERS: test-kafka1.tw.ee:9092,test-kafka2.tw.ee:9092,test-kafka3.tw.ee:9092
+ENV_ZOOKEEPER_CONNECT_STRING: test-zk-service1.tw.ee:2181,test-zk-service2.tw.ee:2181,test-zk-service3.tw.ee:2181
+ENV_ZOOKEEPER_CONNECT_STRING_TW_TASK: test-zk1.tw.ee:2181,test-zk2.tw.ee:2181,test-zk3.tw.ee:2181

@@ -7,6 +7,6 @@ class FakeTransferClient implements TransferClient {
 
 	@Override
 	Long createTransfer(DepositEvent event, Long recipientId, SiteCurrency targetCurrency, Long userId) {
-		return UUID.randomUUID()
+		return 2L
 	}
 }

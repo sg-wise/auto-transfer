@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.infrastructure.pipeline;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.ninjas.NinjasClient;
+import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.payin.RestPayinServiceClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
@@ -30,7 +31,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	NinjasClient ninjasClient;
 
 	@Autowired
-	RestPayinServiceClient restPayinServiceClient;
+	PayinServiceClient restPayinServiceClient;
 
 	@Autowired
 	@Qualifier("cached")

@@ -33,7 +33,7 @@ public class DepositTaskHandler implements ITaskHandler {
 	@Override
 	public ITaskRetryPolicy getRetryPolicy() {
 		return new ExponentialTaskRetryPolicy()
-				.setDelay(Duration.ofSeconds(5))
+				.setDelay(Duration.ofSeconds(60))
 				.setMultiplier(4)
 				.setMaxCount(5)
 				.setMaxDelay(Duration.ofMinutes(20));

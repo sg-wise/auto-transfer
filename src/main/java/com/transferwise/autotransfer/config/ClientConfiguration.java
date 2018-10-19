@@ -16,9 +16,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.cloud.client.loadbalancer.LoadBalanced;
-import org.springframework.cloud.netflix.ribbon.RibbonClient;
-import org.springframework.cloud.netflix.ribbon.RibbonClientConfiguration;
-import org.springframework.cloud.netflix.ribbon.RibbonClients;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.client.token.grant.client.ClientCredentialsResourceDetails;
@@ -28,19 +25,13 @@ import java.util.Arrays;
 
 
 @Configuration
-@RibbonClients({
-		@RibbonClient(name = "monolith", configuration = RibbonClientConfiguration.class),
-		@RibbonClient(name = "profile", configuration = RibbonClientConfiguration.class),
-		@RibbonClient(name = "payin-service", configuration = RibbonClientConfiguration.class),
-		@RibbonClient(name = "balance", configuration = RibbonClientConfiguration.class)
-})
 public class ClientConfiguration
 {
 
-	@Value("${transferwise.payin.baseUri:http://payin-service}")
+	@Value("${transferwise.payin.baseUri:http://payin-service.envoy.tw.ee:10101}")
 	private String payinBaseUri;
 
-	@Value("${transferwise.ninja.baseUri:http://monolith}")
+	@Value("${transferwise.ninja.baseUri:http://ninjas.envoy.tw.ee:10101}")
 	private String ninjasBaseUri;
 
 	@Value("${transferwise.security.bouncer.client-id:}")
@@ -61,10 +52,10 @@ public class ClientConfiguration
 	@Value("${transferwise.http.connection.timeout:5000}")
 	private Integer httpConnectionTimeout;
 
-	@Value("${transferwise.profile.baseUri:http://profile}")
+	@Value("${transferwise.profile.baseUri:http://profile.envoy.tw.ee:10101}")
 	private String profileBaseUri;
 
-	@Value("${transferwise.balance.baseUri:http://balance}")
+	@Value("${transferwise.balance.baseUri:http://balance.envoy.tw.ee:10101}")
 	private String balanceBaseUri;
 
 	@Autowired
@@ -131,7 +122,7 @@ public class ClientConfiguration
 
 	static class JwtClientErrorDecoder extends BalanceClientErrorDecoder {
 		@Override
-		public Exception decode(String methodKey, Response response) {
+		public BalanceClientException decode(String methodKey, Response response) {
 			BalanceClientException balanceClientException = (BalanceClientException) super.decode(methodKey, response);
 			return new BalanceClientException(
 					balanceClientException.getStatus(),
