@@ -22,11 +22,11 @@ public class RestNinjasClient implements NinjasClient {
 	}
 
 	@Retryable(value = {Exception.class}, maxAttempts = 3, backoff = @Backoff(delay = 300, multiplier = 10))
-	public Long getDefaultRecipientForUser(Long userId, SiteCurrency currency){
+	public Recipient getDefaultRecipientForUser(Long userId, SiteCurrency currency){
 		try {
 			Recipient defaultRecipient = restTemplate.getForObject("/v1/defaultRecipient/{userId}/{currency}", Recipient.class,
 					String.valueOf(userId.longValue()), currency.getCode());
-			return defaultRecipient.getId();
+			return defaultRecipient;
 
 		} catch (Exception e) {
 			log.info("Ninjas Service call failed: {}", e.getMessage());

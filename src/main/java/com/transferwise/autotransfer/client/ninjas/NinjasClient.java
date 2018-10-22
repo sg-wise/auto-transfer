@@ -1,7 +1,8 @@
 package com.transferwise.autotransfer.client.ninjas;
 
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.ninjas.interfaces.Recipient;
 
 public interface NinjasClient {
-	Long getDefaultRecipientForUser(Long userId, SiteCurrency currency);
+	Recipient getDefaultRecipientForUser(Long userId, SiteCurrency currency);
 }

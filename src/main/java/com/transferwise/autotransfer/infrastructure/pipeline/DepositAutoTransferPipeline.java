@@ -12,6 +12,7 @@ import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.balance.api.event.StepEvent;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.ninjas.interfaces.Recipient;
 import com.transferwise.profile.interfaces.Profile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -65,9 +66,9 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 
 			SiteCurrency targetCurrencyForProfile = getTargetCurrencyForProfile(userProfile);
 
-			Long defaultRecipientId = getDefaultRecipientForCurrency(userProfile.getUserId(), targetCurrencyForProfile);
+			Recipient defaultRecipient = getDefaultRecipientForCurrency(userProfile.getUserId(), targetCurrencyForProfile);
 
-			Long transferId = createTransferForDepositEvent(event, defaultRecipientId, targetCurrencyForProfile, userProfile.getUserId());
+			Long transferId = createTransferForDepositEvent(event, defaultRecipient, targetCurrencyForProfile, userProfile.getUserId());
 
 			log.info("New payment created id:{}", transferId);
 
@@ -88,13 +89,12 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 		return profileClient.getProfileById(profileId);
 	}
 
-	private Long getDefaultRecipientForCurrency(Long userId, SiteCurrency currency) {
-		// return 13692951L; TODO: remove for test only
+	private Recipient getDefaultRecipientForCurrency(Long userId, SiteCurrency currency) {
 		return ninjasClient.getDefaultRecipientForUser(userId, currency);
 	}
 
-	private Long createTransferForDepositEvent(DepositEvent event, Long recipientId, SiteCurrency targetCurrency, Long userId) {
-		return transferClient.createTransfer(event, recipientId, targetCurrency, userId);
+	private Long createTransferForDepositEvent(DepositEvent event, Recipient recipient, SiteCurrency targetCurrency, Long userId) {
+		return transferClient.createTransfer(event, recipient, targetCurrency, userId);
 	}
 
 	private void createPayinWithBalanceForTransfer(Long transferId) {
