@@ -35,6 +35,7 @@ public class TransferClientImpl implements TransferClient {
 
 	private CreateTransferCommand createTransferCommand(DepositEvent event, Long defaultecipientId,
 	                                                    SiteCurrency targetCurrency, Long userId) {
+		// Check if there is a pending transfer with which we can reuse
 
 		return CreateTransferCommand.builder()
 				.feeAmount(0D)
@@ -47,6 +48,7 @@ public class TransferClientImpl implements TransferClient {
 				.userId(userId)
 				.targetRecipientId(defaultecipientId)
 				.paymentReference("Automatic transfer")
+				.paymentPurpose("")
 				.attributes(defaultAttributes())
 				.build();
 	}

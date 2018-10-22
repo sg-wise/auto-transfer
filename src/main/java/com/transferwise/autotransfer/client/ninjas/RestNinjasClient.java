@@ -27,6 +27,7 @@ public class RestNinjasClient implements NinjasClient {
 			Recipient defaultRecipient = restTemplate.getForObject("/v1/defaultRecipient/{userId}/{currency}", Recipient.class,
 					String.valueOf(userId.longValue()), currency.getCode());
 			return defaultRecipient.getId();
+
 		} catch (Exception e) {
 			log.info("Ninjas Service call failed: {}", e.getMessage());
 			throw new NinjasClientException(e);
