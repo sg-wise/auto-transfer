@@ -23,6 +23,9 @@ import java.util.UUID;
 @Component
 public class TransferClientImpl implements TransferClient {
 
+	private static String DEFAULT_TRANSFER_PURPOSE_PRIVATE_RCPT = "MONEY_TO_FAMILY";
+	private static String DEFAULT_TRANSFER_PURPOSE_BUSINESS_RCPT = "P0101";
+
 	@Autowired
 	FeignTransferClient client;
 
@@ -39,9 +42,10 @@ public class TransferClientImpl implements TransferClient {
 		// Check if there is a pending transfer with which we can reuse
 
 		String transferPurpose = recipient.getReceiverType() == Recipient.ReceiverType.PRIVATE ?
-				"PC02" : "PC10";
+				"PC02" : DEFAULT_TRANSFER_PURPOSE_BUSINESS_RCPT;
 
 		return CreateTransferCommand.builder()
+
 				.feeAmount(0D)
 				.invoiceValue(event.getAmount().getValue().doubleValue())
 				.sourceValue(event.getAmount().getValue().doubleValue())
