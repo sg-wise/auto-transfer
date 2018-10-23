@@ -13,6 +13,7 @@ spring:
       maximum-pool-size: 10
       connection-timeout: 2000
 
+
   kafka:
     bootstrap-servers: ${ENV_KAFKA_BOOTSTRAP_SERVERS}
     client-id: ${tw-tasks.clientIdFromHostname}
@@ -42,9 +43,7 @@ spring:
             enabled: false
           composite-indicator:
             enabled: false
-    inetutils:
-      preferred-networks: 10.22
-      ignored-interfaces: en.*
+
 
 endpoints:
   health:
@@ -56,28 +55,18 @@ kafka:
   consumer:
     contentType: application/json
     headerMode: raw
-    group: auto-transfer2
+    group: auto-transfer
     autoCommitOffset: false
 
 transferwise:
   security.bouncer:
     client-id: 'auto-transfer'
     client-secret: ${ENV_BOUNCER_CLIENT_SECRET}
+    grant-type: client_credentials
     token-url: ${ENV_SERVICE_BOUNCER_URL}/oauth/token
     check-token-url: ${ENV_SERVICE_BOUNCER_URL}/oauth/check_token
     jwt-token-url: ${ENV_SERVICE_BOUNCER_URL}/jwt/oauth/token
     jwk-set-url: ${ENV_SERVICE_BOUNCER_URL}/jwt/oauth/jwks
-
-
-security:
-  oauth2:
-    client:
-      client-id: auto-transfer
-      client-secret: 'Kalamaja123'
-      access-token-uri: ${transferwise.security.bouncer.token-url}
-      grant-type: client_credentials
-    resource:
-      tokenInfoUri: ${transferwise.security.bouncer.check-token-url}
 
 tw-tasks:
   group-id: auto-transfer
@@ -101,7 +90,7 @@ curator:
   retry-timeout-ms: 5000
 
 ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
-ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101
+ENV_SERVICE_BOUNCER_URL: http://bouncer.service.asia-dev5.twi.se:12345
 
 
 transferwise.transferservice.baseUri: http://transfer.envoy.tw.ee:10101

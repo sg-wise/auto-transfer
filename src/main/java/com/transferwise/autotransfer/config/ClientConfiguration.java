@@ -1,31 +1,23 @@
 package com.transferwise.autotransfer.config;
 
-import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.FeignTransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClientImpl;
-import com.transferwise.balance.api.client.BalanceClientErrorDecoder;
-import com.transferwise.balance.api.client.BalanceClientException;
+import com.transferwise.autotransfer.config.security.ClientSecurityConfiguration;
 import com.transferwise.rest.RestTemplateBuilder;
 import com.transferwise.rest.httpclient.HttpClientBuilder;
 import com.transferwise.rest.httpclient.IHttpClientBuilder;
 import com.transferwise.rest.xrequestid.XRequestIdInterceptor;
-import feign.Response;
-import feign.codec.ErrorDecoder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.oauth2.client.token.grant.client.ClientCredentialsResourceDetails;
+import org.springframework.context.annotation.Import;
 import org.springframework.web.client.RestTemplate;
 
-import java.util.Arrays;
-
-
 @Configuration
+@Import(ClientSecurityConfiguration.class)
 public class ClientConfiguration
 {
 
@@ -38,23 +30,14 @@ public class ClientConfiguration
 	@Value("${transferwise.quote.baseUri:http://quote.envoy.tw.ee:10101}")
 	private String quoteBaseUri;
 
-	@Value("${transferwise.security.bouncer.client-id:}")
-	private String oAuth2ClientId;
-
-	@Value("${transferwise.security.bouncer.client-secret:}")
-	private String oAuth2ClientSecret;
-
-	@Value("${transferwise.security.bouncer.jwt-token-url:}")
-	private String oAuth2TokenUrl;
-
-	@Value("${security.oauth2.client.grant-type:client_credentials}")
-	private String oAuth2GrantType;
-
 	@Value("${transferwise.http.request.timeout:60000}")
 	private Integer httpRequestTimeout;
 
-	@Value("${transferwise.http.connection.timeout:5000}")
+	@Value("${transferwise.http.connection.timeout:50000}")
 	private Integer httpConnectionTimeout;
+
+	@Value("${rest-template.socket-timeout.ms:50000}")
+	private Integer readTimeoutMs;
 
 	@Value("${transferwise.profile.baseUri:http://profile.envoy.tw.ee:10101}")
 	private String profileBaseUri;
@@ -63,8 +46,10 @@ public class ClientConfiguration
 	private String balanceBaseUri;
 
 	@Autowired
-	FeignTransferClient feignTransferClient;
+	ClientSecurityConfiguration.BouncerOauth2Properties bouncerOauth2Properties;
 
+	@Autowired
+	FeignTransferClient feignTransferClient;
 
 	@Bean
 	TransferClient transferClient() {
@@ -72,103 +57,56 @@ public class ClientConfiguration
 	}
 
 	@Bean
-	@LoadBalanced
-	@Qualifier("ninjasRestTemplate")
-	RestTemplate ninjasRestTemplate(@Qualifier("oAuth2ResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
-		return RestTemplateBuilder.aBuilder()
-				.withHttpClient(httpClientBuilder().build())
-				.withInterceptor(new XRequestIdInterceptor())
-				.withOauth(resourceDetails)
-				.withBaseUrl(ninjasBaseUri)
-				.build();
-	}
-
-	@Bean
-	@LoadBalanced
 	@Qualifier("profileRestTemplate")
-	RestTemplate profileRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+	RestTemplate pRestTemplate() { //@Qualifier("oAuth2ResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
 		return RestTemplateBuilder.aBuilder()
 				.withHttpClient(httpClientBuilder().build())
-				.withInterceptor(new XRequestIdInterceptor())
-				.withOauth(resourceDetails)
+				.withOauth(ClientSecurityConfiguration.bouncerProtectedResource(bouncerOauth2Properties))
 				.withBaseUrl(profileBaseUri)
 				.build();
 	}
 
 	@Bean
-	@LoadBalanced
 	@Qualifier("balanceRestTemplate")
-	RestTemplate balanceRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+	RestTemplate balanceRestTemplate() { //@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
 		return RestTemplateBuilder.aBuilder()
 				.withHttpClient(httpClientBuilder().build())
 				.withInterceptor(new XRequestIdInterceptor())
-				.withOauth(resourceDetails)
+				.withOauth(ClientSecurityConfiguration.bouncerJwtProtectedResource(bouncerOauth2Properties))
 				.withBaseUrl(balanceBaseUri)
 				.build();
 	}
 
 	@Bean
-	@LoadBalanced
+	@Qualifier("ninjasRestTemplate")
+	RestTemplate ninjasRestTemplate() { //@Qualifier("oAuth2ResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+		return RestTemplateBuilder.aBuilder()
+				.withHttpClient(httpClientBuilder().build())
+				.withOauth(ClientSecurityConfiguration.bouncerProtectedResource(bouncerOauth2Properties))
+				.withBaseUrl(ninjasBaseUri)
+				.build();
+	}
+
+	@Bean
 	@Qualifier("payinRestTemplate")
-	RestTemplate payinRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+	RestTemplate payinRestTemplate() { //@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
 		return RestTemplateBuilder.aBuilder()
 				.withHttpClient(httpClientBuilder().build())
 				.withInterceptor(new XRequestIdInterceptor())
-				.withOauth(resourceDetails)
+				.withOauth(ClientSecurityConfiguration.bouncerJwtProtectedResource(bouncerOauth2Properties))
 				.withBaseUrl(payinBaseUri)
 				.build();
 	}
 
 	@Bean
-	@LoadBalanced
 	@Qualifier("quoteRestTemplate")
-	RestTemplate quoteRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+	RestTemplate quoteRestTemplate() { //@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
 		return RestTemplateBuilder.aBuilder()
 				.withHttpClient(httpClientBuilder().build())
 				.withInterceptor(new XRequestIdInterceptor())
-				.withOauth(resourceDetails)
+				.withOauth(ClientSecurityConfiguration.bouncerJwtProtectedResource(bouncerOauth2Properties))
 				.withBaseUrl(quoteBaseUri)
 				.build();
-	}
-
-	@Bean
-	public ErrorDecoder errorDecoder() {
-		return new JwtClientErrorDecoder();
-	}
-
-	static class JwtClientErrorDecoder extends BalanceClientErrorDecoder {
-		@Override
-		public BalanceClientException decode(String methodKey, Response response) {
-			BalanceClientException balanceClientException = (BalanceClientException) super.decode(methodKey, response);
-			return new BalanceClientException(
-					balanceClientException.getStatus(),
-					methodKey,
-					balanceClientException.getDetails()
-			);
-		}
-	}
-
-	@Bean
-	@Qualifier("oAuth2JwtResourceDetails")
-	ClientCredentialsResourceDetails oAuth2JwtResourceDetails() {
-		ClientCredentialsResourceDetails resource = new ClientCredentialsResourceDetails();
-		resource.setId("auto-transfer-jwt");
-		resource.setAccessTokenUri(oAuth2TokenUrl);
-		resource.setClientId(oAuth2ClientId);
-		resource.setClientSecret(oAuth2ClientSecret);
-		resource.setScope(Arrays.asList("read"));
-		resource.setGrantType(oAuth2GrantType);
-		return resource;
-	}
-
-	@Bean
-	@Qualifier("oAuth2ResourceDetails")
-	@ConfigurationProperties("security.oauth2.client")
-	ClientCredentialsResourceDetails oAuth2ResourceDetails() {
-		ClientCredentialsResourceDetails details = new ClientCredentialsResourceDetails();
-		details.setClientId(oAuth2ClientId);
-		details.setScope(Arrays.asList("read"));
-		return details;
 	}
 
 	@Bean
