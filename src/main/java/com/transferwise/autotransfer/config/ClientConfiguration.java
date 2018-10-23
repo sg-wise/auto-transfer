@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.config;
 
+import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.FeignTransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClientImpl;
@@ -33,6 +34,9 @@ public class ClientConfiguration
 
 	@Value("${transferwise.ninja.baseUri:http://ninjas.envoy.tw.ee:10101}")
 	private String ninjasBaseUri;
+
+	@Value("${transferwise.quote.baseUri:http://quote.envoy.tw.ee:10101}")
+	private String quoteBaseUri;
 
 	@Value("${transferwise.security.bouncer.client-id:}")
 	private String oAuth2ClientId;
@@ -112,6 +116,18 @@ public class ClientConfiguration
 				.withInterceptor(new XRequestIdInterceptor())
 				.withOauth(resourceDetails)
 				.withBaseUrl(payinBaseUri)
+				.build();
+	}
+
+	@Bean
+	@LoadBalanced
+	@Qualifier("quoteRestTemplate")
+	RestTemplate quoteRestTemplate(@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+		return RestTemplateBuilder.aBuilder()
+				.withHttpClient(httpClientBuilder().build())
+				.withInterceptor(new XRequestIdInterceptor())
+				.withOauth(resourceDetails)
+				.withBaseUrl(quoteBaseUri)
 				.build();
 	}
 

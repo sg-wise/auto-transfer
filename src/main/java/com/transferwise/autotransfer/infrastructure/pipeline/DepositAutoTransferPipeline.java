@@ -4,7 +4,7 @@ import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.ninjas.NinjasClient;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
-import com.transferwise.autotransfer.client.payin.RestPayinServiceClient;
+import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.infrastructure.pipeline.step.PipelineStep;
 import com.transferwise.autotransfer.utility.CountryCurrencyMap;
@@ -19,7 +19,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
+
+import static com.transferwise.autotransfer.client.quote.QuoteClient.*;
 
 @Component
 @Slf4j
@@ -32,6 +36,9 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	NinjasClient ninjasClient;
 
 	@Autowired
+	QuoteClient quoteClient;
+
+	@Autowired
 	PayinServiceClient restPayinServiceClient;
 
 	@Autowired
@@ -41,6 +48,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	@Autowired
 	@Qualifier("cached")
 	ProfileClient profileClient;
+
 
 	@Override
 	public List<PipelineStep> getProcessorList() {
@@ -68,12 +76,20 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 
 			Recipient defaultRecipient = getDefaultRecipientForCurrency(userProfile.getUserId(), targetCurrencyForProfile);
 
+			Optional<QuoteResponse> quoteResponse = getQuote(event.getAmount().getCurrency(),
+					targetCurrencyForProfile, event.getAmount().getValue());
+
 			Long transferId = createTransferForDepositEvent(event, defaultRecipient, targetCurrencyForProfile, userProfile.getUserId());
 
 			log.info("New payment created id:{}", transferId);
 
 			createPayinWithBalanceForTransfer(transferId);
 		}
+	}
+
+	private Optional<QuoteResponse> getQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount) {
+
+		return quoteClient.newQuote(sourceCurrency, targetCurrency, amount);
 	}
 
 	private SiteCurrency getTargetCurrencyForProfile(Profile profile) {

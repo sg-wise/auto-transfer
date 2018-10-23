@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.config;
 
 import com.transferwise.autotransfer.client.balance.*;
 import com.transferwise.autotransfer.client.profile.*;
+import com.transferwise.autotransfer.client.quote.QuoteClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
