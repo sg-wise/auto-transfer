@@ -76,7 +76,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 
 			Recipient defaultRecipient = getDefaultRecipientForCurrency(userProfile.getUserId(), targetCurrencyForProfile);
 
-			Optional<QuoteResponse> quoteResponse = getQuote(event.getAmount().getCurrency(),
+			QuoteResponse quoteResponse = getQuote(event.getAmount().getCurrency(),
 					targetCurrencyForProfile, event.getAmount().getValue());
 
 			Long transferId = createTransferForDepositEvent(event, defaultRecipient, targetCurrencyForProfile, userProfile.getUserId());
@@ -87,7 +87,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 		}
 	}
 
-	private Optional<QuoteResponse> getQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount) {
+	private QuoteResponse getQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount) {
 
 		return quoteClient.newQuote(sourceCurrency, targetCurrency, amount);
 	}

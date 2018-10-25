@@ -1,13 +1,15 @@
 package com.transferwise.autotransfer.integration
 
 import com.transferwise.autotransfer.client.balance.BalanceClient
-import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.balance.FakeBalanceClient
 import com.transferwise.autotransfer.client.ninjas.FakeNinjasClient
 import com.transferwise.autotransfer.client.ninjas.NinjasClient
 import com.transferwise.autotransfer.client.payin.FakePayinClient
 import com.transferwise.autotransfer.client.payin.PayinServiceClient
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
+import com.transferwise.autotransfer.client.profile.ProfileClient
+import com.transferwise.autotransfer.client.quote.FakeQuoteClient
+import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.transfer.FakeTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.factory.EventFactory
@@ -80,6 +82,12 @@ class DepositPipelineIntegrationTest extends Specification {
 		@Primary
 		NinjasClient ninjasClient() {
 			return new FakeNinjasClient()
+		}
+
+		@Bean
+		@Primary
+		QuoteClient quoteClient() {
+			return new FakeQuoteClient()
 		}
 
 		@Bean

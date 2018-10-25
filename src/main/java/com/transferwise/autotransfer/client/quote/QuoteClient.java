@@ -9,10 +9,9 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Optional;
 
 public interface QuoteClient {
-	Optional<QuoteResponse> newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount);
+	QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount);
 
 	@Getter
 	@Setter
