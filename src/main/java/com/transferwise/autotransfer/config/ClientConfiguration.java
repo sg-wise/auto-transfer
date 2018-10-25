@@ -58,7 +58,7 @@ public class ClientConfiguration
 
 	@Bean
 	@Qualifier("profileRestTemplate")
-	RestTemplate pRestTemplate() { //@Qualifier("oAuth2ResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+	RestTemplate profileRestTemplate() {
 		return RestTemplateBuilder.aBuilder()
 				.withHttpClient(httpClientBuilder().build())
 				.withOauth(ClientSecurityConfiguration.bouncerProtectedResource(bouncerOauth2Properties))
@@ -68,7 +68,7 @@ public class ClientConfiguration
 
 	@Bean
 	@Qualifier("balanceRestTemplate")
-	RestTemplate balanceRestTemplate() { //@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+	RestTemplate balanceRestTemplate() {
 		return RestTemplateBuilder.aBuilder()
 				.withHttpClient(httpClientBuilder().build())
 				.withInterceptor(new XRequestIdInterceptor())
@@ -79,7 +79,7 @@ public class ClientConfiguration
 
 	@Bean
 	@Qualifier("ninjasRestTemplate")
-	RestTemplate ninjasRestTemplate() { //@Qualifier("oAuth2ResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+	RestTemplate ninjasRestTemplate() {
 		return RestTemplateBuilder.aBuilder()
 				.withHttpClient(httpClientBuilder().build())
 				.withOauth(ClientSecurityConfiguration.bouncerProtectedResource(bouncerOauth2Properties))
@@ -89,7 +89,7 @@ public class ClientConfiguration
 
 	@Bean
 	@Qualifier("payinRestTemplate")
-	RestTemplate payinRestTemplate() { //@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+	RestTemplate payinRestTemplate() {
 		return RestTemplateBuilder.aBuilder()
 				.withHttpClient(httpClientBuilder().build())
 				.withInterceptor(new XRequestIdInterceptor())
@@ -100,7 +100,7 @@ public class ClientConfiguration
 
 	@Bean
 	@Qualifier("quoteRestTemplate")
-	RestTemplate quoteRestTemplate() { //@Qualifier("oAuth2JwtResourceDetails") ClientCredentialsResourceDetails resourceDetails) {
+	RestTemplate quoteRestTemplate() {
 		return RestTemplateBuilder.aBuilder()
 				.withHttpClient(httpClientBuilder().build())
 				.withInterceptor(new XRequestIdInterceptor())

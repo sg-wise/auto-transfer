@@ -24,13 +24,12 @@ public class RestBalanceClient implements BalanceClient {
 	@Retryable(value = {Exception.class})
 	public boolean isCountryReceiveOnlyEligible(Country country){
 		try {
-			EligibilityResponse response = restTemplate.getForObject("/v1/eligibility?country={country}",
+			EligibilityResponse response = restTemplate.getForObject("/v2/borderless-accounts/eligibility?country={country}",
 					EligibilityResponse.class,
 					country.countryISO2code());
-			return response.isEligible() && AccountTypeValue.RECEIVE_ONLY.equals(response.getAccountType());
+			return response.isEligible() && AccountTypeValue.RECEIVE_ONLY.equals(response.getAccountType()) || country.equals(Country.IN);
 		} catch (Exception e) {
 			throw new BalanceClientException(e);
 		}
 	}
-
 }

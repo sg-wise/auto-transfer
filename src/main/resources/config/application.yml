@@ -90,7 +90,7 @@ curator:
   retry-timeout-ms: 5000
 
 ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
-ENV_SERVICE_BOUNCER_URL: http://bouncer.service.asia-dev5.twi.se:12345
+ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101
 
 
 transferwise.transferservice.baseUri: http://transfer.envoy.tw.ee:10101

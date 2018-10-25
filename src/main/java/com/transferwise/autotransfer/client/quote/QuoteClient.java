@@ -29,11 +29,16 @@ public interface QuoteClient {
 		private Instant createdTime;
 	}
 
+	enum RateType {
+		FIXED
+	}
+
 	@Data
 	@Builder
 	class QuoteRequest {
-		private SiteCurrency source;
-		private SiteCurrency target;
-		private BigDecimal sourceAmount;
+		private String sourceCurrency;
+		private String targetCurrency;
+		private long sourceAmount;
+		private String rateType;
 	}
 }
