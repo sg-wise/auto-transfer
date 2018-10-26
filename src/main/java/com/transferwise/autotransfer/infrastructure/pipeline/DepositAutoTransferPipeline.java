@@ -79,7 +79,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 			QuoteResponse quoteResponse = getQuote(event.getAmount().getCurrency(),
 					targetCurrencyForProfile, event.getAmount().getValue());
 
-			Long transferId = createTransferForDepositEvent(event, defaultRecipient, targetCurrencyForProfile, userProfile.getUserId());
+			Long transferId = createTransferForDepositEvent(quoteResponse, defaultRecipient, userProfile.getUserId());
 
 			log.info("New payment created id:{}", transferId);
 
@@ -109,8 +109,8 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 		return ninjasClient.getDefaultRecipientForUser(userId, currency);
 	}
 
-	private Long createTransferForDepositEvent(DepositEvent event, Recipient recipient, SiteCurrency targetCurrency, Long userId) {
-		return transferClient.createTransfer(event, recipient, targetCurrency, userId);
+	private Long createTransferForDepositEvent(QuoteResponse quoteResponse, Recipient recipient, Long userId) {
+		return transferClient.createTransfer(quoteResponse, recipient, userId);
 	}
 
 	private void createPayinWithBalanceForTransfer(Long transferId) {

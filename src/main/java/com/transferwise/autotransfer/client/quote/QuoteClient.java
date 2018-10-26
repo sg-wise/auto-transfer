@@ -17,7 +17,7 @@ public interface QuoteClient {
 	@Setter
 	@NoArgsConstructor
 	class QuoteResponse {
-		private Long id;
+		private String id;
 		private SiteCurrency source;
 		private SiteCurrency target;
 		private BigDecimal sourceAmount;
@@ -26,10 +26,6 @@ public interface QuoteClient {
 		private BigDecimal fee;
 		private String type;
 		private Instant createdTime;
-	}
-
-	enum RateType {
-		FIXED
 	}
 
 	@Data

@@ -1,9 +1,11 @@
 package com.transferwise.autotransfer.client.transfer;
 
-import com.transferwise.balance.api.event.DepositEvent;
-import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.ninjas.interfaces.Recipient;
 
 public interface TransferClient {
-	Long createTransfer(DepositEvent event, Recipient recipient, SiteCurrency targetCurrency, Long userId);
+	String DEFAULT_TRANSFER_PURPOSE_PRIVATE_RCPT = "MONEY_TO_FAMILY";
+	String DEFAULT_TRANSFER_PURPOSE_BUSINESS_RCPT = "P0101";
+	Long createTransfer(QuoteClient.QuoteResponse quoteResponse, Recipient recipient,
+	                    Long userId);
 }

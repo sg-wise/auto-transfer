@@ -88,7 +88,7 @@ dependencies {
 	compile("com.transferwise:balance-api:${balanceApiVersion}")
 	compile("com.transferwise:profile-client:${profileClientVersion}")
 	compile "com.transferwise:payin-client:1.646"
-	compile "com.transferwise:transfer-service-interface:2.4.37"
+	compile "com.transferwise:public-transfer-interface:1.0.135"
 	compile(group: 'com.transferwise', name: 'account-details-interface', version: '0.0.458')
 
 	compile "io.github.openfeign:feign-core:$feignVersion"

@@ -1,8 +1,5 @@
 package com.transferwise.autotransfer.config;
 
-import com.transferwise.autotransfer.client.transfer.FeignTransferClient;
-import com.transferwise.autotransfer.client.transfer.TransferClient;
-import com.transferwise.autotransfer.client.transfer.TransferClientImpl;
 import com.transferwise.autotransfer.config.security.ClientSecurityConfiguration;
 import com.transferwise.rest.RestTemplateBuilder;
 import com.transferwise.rest.httpclient.HttpClientBuilder;
@@ -45,16 +42,11 @@ public class ClientConfiguration
 	@Value("${transferwise.balance.baseUri:http://balance.envoy.tw.ee:10101}")
 	private String balanceBaseUri;
 
+	@Value("${transferwise.public-transfer.baseUri:http://public-transfer.envoy.tw.ee:10101}")
+	private String publicTransferBaseUri;
+
 	@Autowired
 	ClientSecurityConfiguration.BouncerOauth2Properties bouncerOauth2Properties;
-
-	@Autowired
-	FeignTransferClient feignTransferClient;
-
-	@Bean
-	TransferClient transferClient() {
-		return new TransferClientImpl(feignTransferClient);
-	}
 
 	@Bean
 	@Qualifier("profileRestTemplate")
@@ -106,6 +98,17 @@ public class ClientConfiguration
 				.withInterceptor(new XRequestIdInterceptor())
 				.withOauth(ClientSecurityConfiguration.bouncerJwtProtectedResource(bouncerOauth2Properties))
 				.withBaseUrl(quoteBaseUri)
+				.build();
+	}
+
+	@Bean
+	@Qualifier("publicTransferRestTemplate")
+	RestTemplate publicTransferRestTemplate() {
+		return RestTemplateBuilder.aBuilder()
+				.withHttpClient(httpClientBuilder().build())
+				.withInterceptor(new XRequestIdInterceptor())
+				.withOauth(ClientSecurityConfiguration.bouncerJwtProtectedResource(bouncerOauth2Properties))
+				.withBaseUrl(publicTransferBaseUri)
 				.build();
 	}
 
