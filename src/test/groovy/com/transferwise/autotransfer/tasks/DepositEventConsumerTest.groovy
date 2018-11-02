@@ -55,6 +55,7 @@ class DepositEventConsumerTest extends Specification {
 		then:
 			!filterResult
 		and:
+			0 * addTaskRequest.setDataString(_)
 			addTaskRequest.type != TaskType.DEPOSIT_TRANSACTION.name()
 	}
 
