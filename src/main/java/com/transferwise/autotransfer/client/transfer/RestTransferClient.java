@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.client.transfer;
 
+import org.springframework.http.*;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.ninjas.interfaces.Recipient;
 import com.transferwise.publictransfer.api.PublicTransferDto;
@@ -39,7 +40,7 @@ public class RestTransferClient implements TransferClient {
 		transferCreationCommand.setRecipientId(recipient.getId());
 		transferCreationCommand.setTransferMetadata(getTransferMetadata(recipient));
 		transferCreationCommand.setQuoteUuid(quoteResponse.getId());
-//		transferCreationCommand.profileId or userId to be set here.
+		transferCreationCommand.setUserId(userId);
 
 		return transferCreationCommand;
 	}
@@ -54,5 +55,11 @@ public class RestTransferClient implements TransferClient {
 		transferMetadata.setPaymentReferenceExplanation("Incoming balance deposit Auto Transfer");
 		transferMetadata.setUserAccountPurpose(transferPurpose);
 		return transferMetadata;
+	}
+
+	private static HttpHeaders transferCreateHeaders(String idempotenceIdentificator) {
+		HttpHeaders headers = new HttpHeaders();
+		headers.add("X-idempotence-uuid", idempotenceIdentificator);
+		return headers;
 	}
 }

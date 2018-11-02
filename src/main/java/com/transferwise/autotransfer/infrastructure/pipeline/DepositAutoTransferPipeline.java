@@ -6,7 +6,6 @@ import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
-import com.transferwise.autotransfer.infrastructure.pipeline.step.PipelineStep;
 import com.transferwise.autotransfer.utility.CountryCurrencyMap;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.balance.api.event.StepEvent;
@@ -20,8 +19,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.Optional;
 
 import static com.transferwise.autotransfer.client.quote.QuoteClient.*;
 
@@ -48,12 +45,6 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	@Autowired
 	@Qualifier("cached")
 	ProfileClient profileClient;
-
-
-	@Override
-	public List<PipelineStep> getProcessorList() {
-		return null;
-	}
 
 	@Override
 	public void process(StepEvent event) {

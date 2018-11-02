@@ -26,7 +26,7 @@ class RestQuoteClient implements QuoteClient {
 			QuoteRequest request = QuoteRequest.builder().sourceCurrency(sourceCurrency.getCode())
 					.targetCurrency(targetCurrency.getCode())
 					.sourceAmount(amount.longValueExact()).build();
-			QuoteResponse quoteReponse = restTemplate.postForObject("/quote/v2/quotes", request, QuoteResponse.class);
+			QuoteResponse quoteReponse = restTemplate.postForObject("/quote/v2/quotes/", request, QuoteResponse.class);
 			return quoteReponse;
 		} catch (Exception e) {
 			throw new QuoteClientException(e);

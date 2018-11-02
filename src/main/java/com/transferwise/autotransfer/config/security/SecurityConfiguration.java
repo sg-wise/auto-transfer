@@ -19,7 +19,6 @@ import org.springframework.security.oauth2.provider.token.ResourceServerTokenSer
 @EnableGlobalMethodSecurity
 @Import(ClientSecurityConfiguration.class)
 @Order(SecurityProperties.IGNORED_ORDER)
-//@Profile({"staging","production"})
 public class SecurityConfiguration extends ResourceServerConfigurerAdapter {
 
 	@Autowired

@@ -18,16 +18,16 @@ public class CacheConfiguration {
 	public CacheManager cacheManager(Ticker ticker) {
 		SimpleCacheManager manager = new SimpleCacheManager();
 		manager.setCaches(Arrays.asList(
-				buildCache("profile", ticker, 20),
-				buildCache("balance", ticker, 60)
+				buildCache("profile", ticker, 20, 10000),
+				buildCache("balance", ticker, 60, 1000)
 		));
 		return manager;
 	}
 
-	public Cache buildCache(String name, Ticker ticker, int secondsToExpire) {
+	public Cache buildCache(String name, Ticker ticker, int secondsToExpire, int size) {
 		return new CaffeineCache(name, Caffeine.newBuilder()
 				.expireAfterWrite(secondsToExpire, TimeUnit.SECONDS)
-				.maximumSize(10000)
+				.maximumSize(size)
 				.ticker(ticker)
 				.build());
 	}

@@ -13,7 +13,6 @@ import org.springframework.web.client.RestTemplate;
 @Component
 @Slf4j
 public class RestBalanceClient implements BalanceClient {
-	protected static String RECEIVE_ONLY_CODE = "RECEIVE_ONLY";
 	protected RestTemplate restTemplate;
 
 	@Autowired
@@ -27,6 +26,7 @@ public class RestBalanceClient implements BalanceClient {
 			EligibilityResponse response = restTemplate.getForObject("/v2/borderless-accounts/eligibility?country={country}",
 					EligibilityResponse.class,
 					country.countryISO2code());
+			// TODO: IN Logic below when balance  IN is enabled
 			return response.isEligible() && AccountTypeValue.RECEIVE_ONLY.equals(response.getAccountType()) || country.equals(Country.IN);
 		} catch (Exception e) {
 			throw new BalanceClientException(e);
