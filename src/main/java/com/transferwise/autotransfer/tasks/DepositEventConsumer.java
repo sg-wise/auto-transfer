@@ -32,12 +32,12 @@ public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
 			return false;
 		}
 
-		log.info("Transforming deposit event to deposit task");
+		log.info("Transforming deposit event to deposit tasks");
 		taskRequest
 				.setDataString(record.value())
 				.setType(TaskType.DEPOSIT_TRANSACTION.name())
 				.setSubType(""); // TODO: Add country specific subtype to give more flexibility to retry by country
-		// TODO: Add more context to the task to make retry on the same context eg: transferId
+		// TODO: Add more context to the tasks to make retry on the same context eg: transferId
 
 		return true;
 	}

@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.factory
 
 import com.transferwise.balance.api.event.DepositEvent
+import com.transferwise.balance.api.event.WithdrawalEvent
 import com.transferwise.balance.api.vo.BalanceTypeValue
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.fx.payment.SiteCurrency
@@ -20,6 +21,10 @@ class EventFactory {
 				.balanceType(BalanceTypeValue.AVAILABLE)
 				.availableBalancesAfter([new MoneyValue(100, SiteCurrency.USD)])
 				.build()
+	}
+
+	static notADepositEvent() {
+		return WithdrawalEvent.builder().build()
 	}
 
 	static aDepositEvent(SiteCurrency currency) {

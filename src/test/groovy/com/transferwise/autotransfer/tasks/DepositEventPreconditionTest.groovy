@@ -1,11 +1,10 @@
-package com.transferwise.autotransfer.task
+package com.transferwise.autotransfer.tasks
 
 import com.transferwise.autotransfer.client.balance.BalanceClientException
 import com.transferwise.autotransfer.client.balance.CachedRestBalanceClient
 import com.transferwise.autotransfer.client.profile.CachedRestProfileClient
 import com.transferwise.autotransfer.client.profile.ProfileClientException
 import com.transferwise.autotransfer.factory.EventFactory
-import com.transferwise.autotransfer.tasks.DepositEventPrecondition
 import com.transferwise.common.domain.Country
 import spock.lang.Specification
 
