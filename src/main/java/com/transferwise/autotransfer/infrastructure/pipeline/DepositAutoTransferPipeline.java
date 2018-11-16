@@ -56,16 +56,15 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	}
 
 	public void processDepositEvent(DepositEvent event) {
+		if(isCountryEnabledForReceiveOnlyInBalance(event.getProfileId())) {
 
-		Profile userProfile = getProfileFromClient(event.getProfileId());
-
-		Country countryForProfile = Country.valueOf(userProfile.getAddress().getCountryIso2Code().toUpperCase());
-
-		if(isCountryEnabledForReceiveOnlyInBalance(countryForProfile)) {
+			Profile userProfile = getProfileFromClient(event.getProfileId());
 
 			SiteCurrency targetCurrencyForProfile = getTargetCurrencyForProfile(userProfile);
 
 			Recipient defaultRecipient = getDefaultRecipientForCurrency(userProfile.getUserId(), targetCurrencyForProfile);
+
+			verifyRecipientOwnership(defaultRecipient, userProfile);
 
 			QuoteResponse quoteResponse = getQuote(event.getAmount().getCurrency(),
 					targetCurrencyForProfile, event.getAmount().getValue());
@@ -75,6 +74,14 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 			log.info("New payment created id:{}", transferId);
 
 			createPayinWithBalanceForTransfer(transferId);
+		}
+	}
+
+	private void verifyRecipientOwnership(Recipient defaultRecipient, Profile profile) {
+		if(!defaultRecipient.isOwnRecipient() || !defaultRecipient.getOwnerProfileId().equals(profile) ||
+				!defaultRecipient.getOwnerUserId().equals(profile.getUserId()) ||
+				defaultRecipient.getCountryIso2Code().equals(profile.getAddress().getCountryIso2Code())) {
+			throw new OwnershipException();
 		}
 	}
 
@@ -88,8 +95,8 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 		return CountryCurrencyMap.getCurrencyForCountry(countryForProfile);
 	}
 
-	private boolean isCountryEnabledForReceiveOnlyInBalance(Country countryForProfile) {
-		return balanceClient.isCountryReceiveOnlyEligible(countryForProfile);
+	private boolean isCountryEnabledForReceiveOnlyInBalance(Long profileId) {
+		return balanceClient.isProfileReceiveOnlyEligible(profileId);
 	}
 
 	private Profile getProfileFromClient(Long profileId) {

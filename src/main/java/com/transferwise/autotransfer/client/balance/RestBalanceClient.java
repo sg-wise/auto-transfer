@@ -2,7 +2,6 @@ package com.transferwise.autotransfer.client.balance;
 
 import com.transferwise.balance.api.response.EligibilityResponse;
 import com.transferwise.balance.api.vo.AccountTypeValue;
-import com.transferwise.common.domain.Country;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -21,13 +20,12 @@ public class RestBalanceClient implements BalanceClient {
 	}
 
 	@Retryable(value = {Exception.class})
-	public boolean isCountryReceiveOnlyEligible(Country country){
+	public boolean isProfileReceiveOnlyEligible(Long profileId){
 		try {
-			EligibilityResponse response = restTemplate.getForObject("/v2/borderless-accounts/eligibility?country={country}",
+			EligibilityResponse response = restTemplate.getForObject("/v2/borderless-accounts/eligibility?country={profileId}",
 					EligibilityResponse.class,
-					country.countryISO2code());
-			// TODO: IN Logic below when balance  IN is enabled
-			return response.isEligible() && AccountTypeValue.RECEIVE_ONLY.equals(response.getAccountType()) || country.equals(Country.IN);
+					"IN");
+			return response.isEligible() && AccountTypeValue.RECEIVE_ONLY.equals(response.getAccountType());
 		} catch (Exception e) {
 			throw new BalanceClientException(e);
 		}

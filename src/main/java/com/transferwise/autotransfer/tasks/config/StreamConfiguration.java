@@ -16,9 +16,6 @@ public class StreamConfiguration {
 	@Autowired
 	@Qualifier("cached")
 	BalanceClient balanceClient;
-	@Autowired
-	@Qualifier("cached")
-	ProfileClient profileClient;
 
 	@Bean
 	public KafkaMessageToTaskConverter depositMesageToTaskConverter() {
@@ -27,6 +24,6 @@ public class StreamConfiguration {
 
 	@Bean
 	DepositEventPrecondition depositEventPrecondition() {
-		return new DepositEventPrecondition(balanceClient, profileClient);
+		return new DepositEventPrecondition(balanceClient);
 	}
 }

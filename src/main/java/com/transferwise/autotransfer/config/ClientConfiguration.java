@@ -27,13 +27,13 @@ public class ClientConfiguration
 	@Value("${transferwise.quote.baseUri:http://quote.envoy.tw.ee:10101}")
 	private String quoteBaseUri;
 
-	@Value("${transferwise.http.request.timeout:60000}")
+	@Value("${transferwise.http.request.timeout:600000}")
 	private Integer httpRequestTimeout;
 
-	@Value("${transferwise.http.connection.timeout:50000}")
+	@Value("${transferwise.http.connection.timeout:500000}")
 	private Integer httpConnectionTimeout;
 
-	@Value("${rest-template.socket-timeout.ms:50000}")
+	@Value("${rest-template.socket-timeout.ms:500000}")
 	private Integer readTimeoutMs;
 
 	@Value("${transferwise.profile.baseUri:http://profile.envoy.tw.ee:10101}")

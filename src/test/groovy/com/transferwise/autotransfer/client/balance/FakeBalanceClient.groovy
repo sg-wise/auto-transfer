@@ -1,15 +1,9 @@
-package com.transferwise.autotransfer.client.balance;
-
-import com.transferwise.autotransfer.client.balance.BalanceClient
-import com.transferwise.common.domain.Country
+package com.transferwise.autotransfer.client.balance
 
 class FakeBalanceClient implements BalanceClient {
 
 	@Override
-	boolean isCountryReceiveOnlyEligible(Country country) {
-		if(Country.IN == country) {
-			return true
-		}
-		return false
+	boolean isProfileReceiveOnlyEligible(Long profileId) {
+		return true;
 	}
 }

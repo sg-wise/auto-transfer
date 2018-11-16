@@ -15,13 +15,12 @@ class DepositEventPreconditionTest extends Specification {
 
 	def setup() {
 		balanceClient = Mock(CachedRestBalanceClient.class)
-		profileClient = Mock(CachedRestProfileClient.class)
-		precondition = new DepositEventPrecondition(balanceClient, profileClient)
+		precondition = new DepositEventPrecondition(balanceClient)
 	}
 
 	def "return true when precondition is satisfied for DepositEvent"() {
 		given:
-			balanceClient.isCountryReceiveOnlyEligible(_ in Country) >> true
+			balanceClient.isProfileReceiveOnlyEligible(_ in Country) >> true
 		when:
 			def satisfied = precondition.satisfied(EventFactory.aDepositEvent())
 		then:
@@ -30,7 +29,7 @@ class DepositEventPreconditionTest extends Specification {
 
 	def "return false when precondition is satisfied for DepositEvent"() {
 		given:
-			balanceClient.isCountryReceiveOnlyEligible(_ in Country) >> false
+			balanceClient.isProfileReceiveOnlyEligible(_ in Country) >> false
 		when:
 			def satisfied = precondition.satisfied(EventFactory.aDepositEvent())
 		then:
@@ -39,7 +38,7 @@ class DepositEventPreconditionTest extends Specification {
 
 	def "return true when balance client fails"() {
 		given:
-			balanceClient.isCountryReceiveOnlyEligible(_ in Country) >> new BalanceClientException()
+			balanceClient.isProfileReceiveOnlyEligible(_ in Country) >> new BalanceClientException()
 		when:
 			def satisfied = precondition.satisfied(EventFactory.aDepositEvent())
 		then:

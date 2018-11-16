@@ -18,7 +18,7 @@ spring:
     bootstrap-servers: ${ENV_KAFKA_BOOTSTRAP_SERVERS}
     client-id: ${tw-tasks.clientIdFromHostname}
     consumer:
-      groupId: auto-transfer2
+      groupId: auto-transfer
       client-id: ${tw-tasks.clientIdFromHostname}
       maxPollRecords: 2
       autoOffsetReset: earliest
@@ -117,9 +117,9 @@ ENV_DATASOURCE_FLYWAY_PASSWORD: password
 ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
 ENV_DATASOURCE_SERVICE_PASSWORD: password
 
-ENV_KAFKA_BOOTSTRAP_SERVERS: test-kafka1.tw.ee:9092,test-kafka2.tw.ee:9092,test-kafka3.tw.ee:9092
-ENV_ZOOKEEPER_CONNECT_STRING: test-zk-service1.tw.ee:2181,test-zk-service2.tw.ee:2181,test-zk-service3.tw.ee:2181
-ENV_ZOOKEEPER_CONNECT_STRING_TW_TASK: test-zk1.tw.ee:2181,test-zk2.tw.ee:2181,test-zk3.tw.ee:2181
+ENV_KAFKA_BOOTSTRAP_SERVERS: kafka.service.asia-dev5.twi.se:9092
+ENV_ZOOKEEPER_CONNECT_STRING: zookeeper.service.asia-dev5.twi.se
+ENV_ZOOKEEPER_CONNECT_STRING_TW_TASK: zookeeper.service.asia-dev5.twi.se
 
 ---
 spring:
