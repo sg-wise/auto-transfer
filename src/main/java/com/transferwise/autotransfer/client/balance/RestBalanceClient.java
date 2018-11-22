@@ -22,9 +22,9 @@ public class RestBalanceClient implements BalanceClient {
 	@Retryable(value = {Exception.class})
 	public boolean isProfileReceiveOnlyEligible(Long profileId){
 		try {
-			EligibilityResponse response = restTemplate.getForObject("/v2/borderless-accounts/eligibility?country={profileId}",
+			EligibilityResponse response = restTemplate.getForObject("/v2/borderless-accounts/eligibility?profileId={profileId}",
 					EligibilityResponse.class,
-					"IN");
+					profileId);
 			return response.isEligible() && AccountTypeValue.RECEIVE_ONLY.equals(response.getAccountType());
 		} catch (Exception e) {
 			throw new BalanceClientException(e);

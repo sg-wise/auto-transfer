@@ -1,10 +1,17 @@
 package com.transferwise.autotransfer.client.transfer;
 
 import com.transferwise.autotransfer.config.security.FeignJwtClientConfiguration;
+import com.transferwise.publictransfer.api.PublicTransferDto;
+import com.transferwise.publictransfer.api.TransferCreationCommand;
 import feign.Headers;
+import feign.Param;
+import feign.RequestLine;
 import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.stereotype.Component;
 
-@FeignClient(value = "transfer", configuration = FeignJwtClientConfiguration.class, url = "${transferwise.transferservice.baseUri}")
+import java.util.UUID;
+
+@FeignClient(value = "transfer", configuration = FeignJwtClientConfiguration.class, url = "http://public-transfer.envoy.tw.ee:10101")
 @Headers({
 		"Content-Type: application/json",
 		"Accept: application/json",
@@ -12,6 +19,10 @@ import org.springframework.cloud.openfeign.FeignClient;
 		"x-envoy-retry-on: 5xx,gateway-error",
 		"x-envoy-upstream-rq-timeout-ms: 2000",
 })
+@Component
 public interface FeignTransferClient {
-//	@Headers("X-idempotence-uuid: {uuid}")
+	@RequestLine("POST /internal/v2/transfers/")
+	@Headers("X-idempotence-uuid: {uuid}")
+	PublicTransferDto createTransfer(@Param("uuid") UUID randomUuid,
+			TransferCreationCommand depositCommand);
 }

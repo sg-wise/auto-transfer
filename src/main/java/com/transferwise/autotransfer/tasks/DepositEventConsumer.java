@@ -5,6 +5,7 @@ import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.tasks.ITasksService;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang.SerializationException;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -28,18 +29,18 @@ public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
 	@Override
 	public boolean filterAndTransform(DepositEvent event, ConsumerRecord<String, String> record,
 	                                  ITasksService.AddTaskRequest taskRequest) {
-		if(!isPreconditionSatisfied(event)) {
+		try {
+			if (!isPreconditionSatisfied(event)) {
+				return false;
+			}
+
+			log.info("Transforming deposit event to deposit tasks");
+			taskRequest.setDataString(record.value()).setType(TaskType.DEPOSIT_TRANSACTION.name()).setSubType(""); // TODO: Add country specific subtype to give more flexibility to retry by country
+			// TODO: Add more context to the tasks to make retry on the same context eg: transferId
+			return true;
+		} catch (SerializationException e) {
 			return false;
 		}
-
-		log.info("Transforming deposit event to deposit tasks");
-		taskRequest
-				.setDataString(record.value())
-				.setType(TaskType.DEPOSIT_TRANSACTION.name())
-				.setSubType(""); // TODO: Add country specific subtype to give more flexibility to retry by country
-		// TODO: Add more context to the tasks to make retry on the same context eg: transferId
-
-		return true;
 	}
 
 	@Override

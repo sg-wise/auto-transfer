@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.client.quote;
 
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.profile.interfaces.Profile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -21,15 +22,19 @@ class RestQuoteClient implements QuoteClient {
 	}
 
 	@Override
-	public QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount) {
+	public QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile) {
 		try {
 			QuoteRequest request = QuoteRequest.builder().sourceCurrency(sourceCurrency.getCode())
 					.targetCurrency(targetCurrency.getCode())
-					.sourceAmount(amount.longValueExact()).build();
+					.sourceAmount(amount.longValueExact())
+					.payOut("BANK_TRANSFER")
+					.profile(profile.getId())
+					.build();
+
 			QuoteResponse quoteReponse = restTemplate.postForObject("/quote/v2/quotes/", request, QuoteResponse.class);
 			return quoteReponse;
 		} catch (Exception e) {
-			throw new QuoteClientException(e);
+			 throw new QuoteClientException(e);
 		}
 	}
 }

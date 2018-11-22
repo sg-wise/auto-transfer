@@ -1,3 +1,5 @@
 package com.transferwise.autotransfer.client.transfer;
 
-public class TransferClientException {}
+import com.transferwise.autotransfer.client.ClientException;
+
+public class TransferClientException extends ClientException {}

@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.client.transfer;
 
-import org.springframework.http.*;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.ninjas.interfaces.Recipient;
 import com.transferwise.publictransfer.api.PublicTransferDto;
@@ -8,9 +7,11 @@ import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
+
+import java.util.UUID;
 
 @Slf4j
 @Component
@@ -19,16 +20,29 @@ public class RestTransferClient implements TransferClient {
 	RestTemplate restTemplate;
 
 	@Autowired
+	FeignTransferClient feignTransferClient;
+
+/*	@Autowired
 	public RestTransferClient(@Qualifier("publicTransferRestTemplate") RestTemplate restTemplate) {
 		this.restTemplate = restTemplate;
+	} */
+
+	public RestTransferClient(FeignTransferClient feignTransferClient) {
+		this.feignTransferClient = feignTransferClient;
 	}
 
 
 	@Override
 	public Long createTransfer(QuoteClient.QuoteResponse quoteResponse, Recipient recipient,
 	                           Long userId) {
-		PublicTransferDto transferDto = restTemplate.postForObject("/v2/transfers/", createTransferCommand(quoteResponse, recipient, userId), PublicTransferDto.class);
-		return transferDto.getId();
+		try {
+			TransferCreationCommand transferCreationCommand = createTransferCommand(quoteResponse, recipient, userId);
+			PublicTransferDto transferDto = feignTransferClient.createTransfer(UUID.randomUUID(), transferCreationCommand);
+			return transferDto.getId();
+		} catch (Exception e) {
+			log.error(e.getLocalizedMessage());
+			throw new TransferClientException();
+		}
 	}
 
 	private TransferCreationCommand createTransferCommand(QuoteClient.QuoteResponse quoteResponse, Recipient recipient,

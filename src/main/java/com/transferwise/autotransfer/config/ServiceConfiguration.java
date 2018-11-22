@@ -1,8 +1,14 @@
 package com.transferwise.autotransfer.config;
 
-import com.transferwise.autotransfer.client.balance.*;
-import com.transferwise.autotransfer.client.profile.*;
-import com.transferwise.autotransfer.client.quote.QuoteClient;
+import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.balance.CachedRestBalanceClient;
+import com.transferwise.autotransfer.client.balance.RestBalanceClient;
+import com.transferwise.autotransfer.client.profile.CachedRestProfileClient;
+import com.transferwise.autotransfer.client.profile.ProfileClient;
+import com.transferwise.autotransfer.client.profile.RestProfileClient;
+import com.transferwise.autotransfer.client.transfer.FeignTransferClient;
+import com.transferwise.autotransfer.client.transfer.RestTransferClient;
+import com.transferwise.autotransfer.client.transfer.TransferClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
@@ -18,6 +24,14 @@ public class ServiceConfiguration {
 	@Autowired
 	@Qualifier("profileRestTemplate")
 	RestTemplate profileRestTemplate;
+
+	@Autowired
+	FeignTransferClient feignTransferClient;
+
+//	@Bean
+	public TransferClient createTransferClient() {
+		return new RestTransferClient(feignTransferClient);
+	}
 
 	@Bean
 	@Qualifier("cached")

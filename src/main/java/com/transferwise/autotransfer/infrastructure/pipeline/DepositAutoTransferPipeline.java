@@ -67,7 +67,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 			verifyRecipientOwnership(defaultRecipient, userProfile);
 
 			QuoteResponse quoteResponse = getQuote(event.getAmount().getCurrency(),
-					targetCurrencyForProfile, event.getAmount().getValue());
+					targetCurrencyForProfile, event.getAmount().getValue(), userProfile);
 
 			Long transferId = createTransferForDepositEvent(quoteResponse, defaultRecipient, userProfile.getUserId());
 
@@ -78,16 +78,15 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	}
 
 	private void verifyRecipientOwnership(Recipient defaultRecipient, Profile profile) {
-		if(!defaultRecipient.isOwnRecipient() || !defaultRecipient.getOwnerProfileId().equals(profile) ||
-				!defaultRecipient.getOwnerUserId().equals(profile.getUserId()) ||
-				defaultRecipient.getCountryIso2Code().equals(profile.getAddress().getCountryIso2Code())) {
+		if(!defaultRecipient.isOwnRecipient() || !defaultRecipient.getOwnerProfileId().equals(profile.getId()) ||
+				!defaultRecipient.getOwnerUserId().equals(profile.getUserId())) {
 			throw new OwnershipException();
 		}
 	}
 
-	private QuoteResponse getQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount) {
+	private QuoteResponse getQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile) {
 
-		return quoteClient.newQuote(sourceCurrency, targetCurrency, amount);
+		return quoteClient.newQuote(sourceCurrency, targetCurrency, amount, profile);
 	}
 
 	private SiteCurrency getTargetCurrencyForProfile(Profile profile) {

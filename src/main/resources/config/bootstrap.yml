@@ -25,14 +25,14 @@ eureka:
   client:
     enabled: true
     registerWithEureka: true
-    serviceUrl.defaultZone: http://eureka:12345/eureka/
+    serviceUrl.defaultZone: http://eureka.service.asia-dev5.twi.se:12345/eureka/
   instance:
     prefer-ip-address: true
     non-secure-port-enabled: true
     health-check-url-path: /health
     status-page-url-path: /info
 
-server.port: 12345
+server.port: 12346
 
 server:
   tomcat:
