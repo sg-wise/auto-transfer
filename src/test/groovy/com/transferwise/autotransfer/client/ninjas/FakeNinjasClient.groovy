@@ -8,6 +8,11 @@ class FakeNinjasClient implements NinjasClient {
 
 	@Override
 	Recipient getDefaultRecipientForUser(Long userId, SiteCurrency currency) {
-		return new Recipient().setCountryIso2Code(Country.IN.countryISO2code())
+		Recipient recipient = new Recipient()
+		recipient.setCountryIso2Code(Country.IN.countryISO2code())
+		recipient.setOwnerProfileId(1000L)
+		recipient.setOwnerUserId(1L)
+		recipient.ownRecipient = true
+		return recipient
 	}
 }

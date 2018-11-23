@@ -32,10 +32,9 @@ public interface QuoteClient {
 	@Data
 	@Builder
 	class QuoteRequest {
-		private long profile;
+		private long user;
 		private String sourceCurrency;
 		private String targetCurrency;
 		private long sourceAmount;
-		private String payOut;
 	}
 }

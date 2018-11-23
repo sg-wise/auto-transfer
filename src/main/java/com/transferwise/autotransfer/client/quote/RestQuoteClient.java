@@ -27,8 +27,7 @@ class RestQuoteClient implements QuoteClient {
 			QuoteRequest request = QuoteRequest.builder().sourceCurrency(sourceCurrency.getCode())
 					.targetCurrency(targetCurrency.getCode())
 					.sourceAmount(amount.longValueExact())
-					.payOut("BANK_TRANSFER")
-					.profile(profile.getId())
+					.user(profile.getUserId())
 					.build();
 
 			QuoteResponse quoteReponse = restTemplate.postForObject("/quote/v2/quotes/", request, QuoteResponse.class);

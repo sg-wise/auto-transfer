@@ -3,83 +3,52 @@
 spring:
   application:
     name: auto-transfer
-  cloud:
-    config:
-      enabled: false
-      discovery:
-        enabled: false
+  cloud.config:
+    enabled: false
 
 logging:
-  file: /opt/app/service/logs/${spring.application.name}.log
-  syslog:
-    port: 514
+  file: logs/${spring.application.name}.log
 
 rollbar:
-  accessToken:
+  accessToken: 669a0354c2544646a97acf661219cfae
+  profiles: staging, production
   environment: development
-  profiles: production,staging
-
-health.config.enabled: false
-
-eureka:
-  client:
-    enabled: true
-    registerWithEureka: true
-    serviceUrl.defaultZone: http://eureka.service.asia-dev5.twi.se:12345/eureka/
-  instance:
-    prefer-ip-address: true
-    non-secure-port-enabled: true
-    health-check-url-path: /health
-    status-page-url-path: /info
-
-server.port: 12346
 
 server:
   tomcat:
-    background-processor-delay: 1
+    background-processor-delay: PT01S
     accesslog:
       enabled: true
-      directory: /opt/app/service/logs
----
-spring:
-  profiles: production
-  cloud:
-    config:
-      enabled: true
-      discovery:
-        enabled: true
-        service-id: configserver
+      directory: logs
+      pattern: '%h %l %u %t "%r" %s %b "%{X-Forwarded-For}i" %D'
 
-eureka:
-  client:
-    serviceUrl.defaultZone: http://eureka1.tw.ee:12345/eureka/,http://eureka2.tw.ee:12345/eureka/
-    enabled: true
-encrypt.keyStore:
-  location: file:///opt/app/service/conf/config-keys.jks
-  password: letmein
-  alias: ${spring.application.name}
-
-logging.syslog.host: logs.tw.ee
-
-rollbar.environment: production
-server.tomcat.accesslog:
-  directory: /opt/app/service/logs
-  pattern: '%h %l %u %t "%r" %s %b "%{X-Forwarded-For}i" %D'
+eureka.client.serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
 ---
 spring:
   profiles: staging
-  cloud:
-    config:
-      enabled: true
-      discovery:
-        enabled: true
-        service-id: configserver
-eureka:
-  client:
-    serviceUrl.defaultZone: http://test-eureka1.tw.ee:12345/eureka/,http://test-eureka2.tw.ee:12345/eureka/
-    enabled: true
-
-logging.syslog.host: logs.transferwise.com
+  cloud.config:
+    enabled: false
 
 rollbar.environment: staging
+
 server.tomcat.accesslog.directory: /opt/app/service/logs
+
+encrypt.keyStore:
+  location: file:/opt/app/service/conf/config-keys.jks
+  password: letmein
+  alias: ${spring.application.name}
+
+---
+spring:
+  profiles: production
+  cloud.config:
+    enabled: false
+
+rollbar.environment: production
+
+server.tomcat.accesslog.directory: /opt/app/service/logs
+
+encrypt.keyStore:
+  location: file:/opt/app/service/conf/config-keys.jks
+  password: letmein
+  alias: ${spring.application.name}

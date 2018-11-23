@@ -74,33 +74,30 @@ tw-tasks:
   stuck-tasks-polling-interval: PT1M
   waiting-tasks-polling-interval: PT10S
   db-type: POSTGRES
-  zookeeper-connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING_TW_TASK}
+  zookeeper-connect-string: ${ENV_KAFKA_ZOOKEEPER_CONNECT_STRING}
   topic-replication-factor: 1
   max-node-count: 1
   trigger-same-task-in-all-nodes: false
   allow-durations-config: true
   clear-payload-on-finish: false
   finished-tasks-history-to-keep: P8D
-  additional-processing-buckets:
-  - auto-transfer
 
 curator:
   session-timeout-ms: 60000
   connection-timeout-ms: 15000
   retry-timeout-ms: 5000
 
-ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
-ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101
-
-
-transferwise.transferservice.baseUri: http://transfer.envoy.tw.ee:10101
+transferwise.payin.baseUri: http://payin-service.envoy.tw.ee:10101
+transferwise.ninja.baseUri: http://ninjas.envoy.tw.ee:10101
+transferwise.quote.baseUri: http://quote.envoy.tw.ee:10101
+transferwise.profile.baseUri: http://profile.envoy.tw.ee:10101
+transferwise.balance.baseUri: http://balance.envoy.tw.ee:10101
+transferwise.public-transfer.baseUri: http://public-transfer.envoy.tw.ee:10101
 
 feign:
   okhttp.enabled: true
   hystrix.enabled: false
-
-
-feign.httpclient.disableSslValidation: true
+  httpclient.disableSslValidation: true
 
 flyway:
   datasource:
@@ -111,6 +108,9 @@ flyway:
 zookeeper:
   connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING}
 
+ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
+ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101
+
 ENV_DATASOURCE_URL: jdbc:postgresql://localhost:5432/autotransferdb
 ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer
 ENV_DATASOURCE_FLYWAY_PASSWORD: password
@@ -119,31 +119,4 @@ ENV_DATASOURCE_SERVICE_PASSWORD: password
 
 ENV_KAFKA_BOOTSTRAP_SERVERS: kafka.service.asia-dev5.twi.se:9092
 ENV_ZOOKEEPER_CONNECT_STRING: zookeeper.service.asia-dev5.twi.se
-ENV_ZOOKEEPER_CONNECT_STRING_TW_TASK: zookeeper.service.asia-dev5.twi.se
-
----
-spring:
-  profiles: staging
-
-feign.httpclient.disableSslValidation: true
-
-spring.cloud.stream:
-  bindings.balanceDeposit.consumer.startOffset: earliest
-
----
-spring:
-  profiles: test
-
----
-spring:
-  profiles: production
-
-ENV_DATASOURCE_URL: jdbc:postgresql://localhost:5432/autotransferdb
-ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer
-ENV_DATASOURCE_FLYWAY_PASSWORD: password
-ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
-ENV_DATASOURCE_SERVICE_PASSWORD: password
-
-ENV_KAFKA_BOOTSTRAP_SERVERS: test-kafka1.tw.ee:9092,test-kafka2.tw.ee:9092,test-kafka3.tw.ee:9092
-ENV_ZOOKEEPER_CONNECT_STRING: test-zk-service1.tw.ee:2181,test-zk-service2.tw.ee:2181,test-zk-service3.tw.ee:2181
-ENV_ZOOKEEPER_CONNECT_STRING_TW_TASK: test-zk1.tw.ee:2181,test-zk2.tw.ee:2181,test-zk3.tw.ee:2181
+ENV_KAFKA_ZOOKEEPER_CONNECT_STRING: zookeeper.service.asia-dev5.twi.se

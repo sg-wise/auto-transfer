@@ -12,8 +12,6 @@ class FakeQuoteClient implements QuoteClient {
 	QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile) {
 		QuoteResponse response = new QuoteResponse()
 		response.id = new Random().nextInt(1000)
-		response.source = SiteCurrency.EUR
-		response.target = SiteCurrency.INR
 		response.sourceAmount = 10
 		response.targetAmount = 801
 		response.rate = 80
