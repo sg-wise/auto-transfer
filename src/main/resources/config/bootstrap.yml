@@ -23,6 +23,7 @@ server:
       pattern: '%h %l %u %t "%r" %s %b "%{X-Forwarded-For}i" %D'
 
 eureka.client.serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
+server.port: 12345
 ---
 spring:
   profiles: staging

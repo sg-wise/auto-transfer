@@ -17,11 +17,14 @@ import org.springframework.web.client.RestTemplate;
 @Import(ClientSecurityConfiguration.class)
 public class ClientConfiguration
 {
-	@Value("${transferwise.http.request.timeout:600000}")
+	@Value("${transferwise.http.request.timeout:6000000}")
 	private Integer httpRequestTimeout;
 
-	@Value("${transferwise.http.connection.timeout:500000}")
+	@Value("${transferwise.http.connection.timeout:5000000}")
 	private Integer httpConnectionTimeout;
+
+	@Value("${rest-template.socket-timeout.ms:500000}")
+	private Integer readTimeoutMs;
 
 	@Value("${transferwise.payin.baseUri:http://payin-service.envoy.tw.ee:10101}")
 	private String payinBaseUri;
@@ -31,9 +34,6 @@ public class ClientConfiguration
 
 	@Value("${transferwise.quote.baseUri:http://quote.envoy.tw.ee:10101}")
 	private String quoteBaseUri;
-
-	@Value("${rest-template.socket-timeout.ms:500000}")
-	private Integer readTimeoutMs;
 
 	@Value("${transferwise.profile.baseUri:http://profile.envoy.tw.ee:10101}")
 	private String profileBaseUri;

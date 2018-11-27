@@ -33,8 +33,10 @@ public interface QuoteClient {
 	@Builder
 	class QuoteRequest {
 		private long user;
+		private long profile;
 		private String sourceCurrency;
 		private String targetCurrency;
 		private long sourceAmount;
+		private long targetAccountId;
 	}
 }

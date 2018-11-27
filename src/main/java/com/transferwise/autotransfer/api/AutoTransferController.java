@@ -35,7 +35,7 @@ public class AutoTransferController {
 	@RequestMapping("/createTestDeposit") //TODO: For local testing : Remove later
 	public String createTestDeposit(@RequestParam("profileId") Long profileId) {
 		DepositEvent event = new DepositEvent();
-		event.setAmount(new MoneyValue(BigDecimal.TEN, SiteCurrency.USD));
+		event.setAmount(new MoneyValue(BigDecimal.TEN, SiteCurrency.GBP));
 		event.setProfileId(profileId);
 		pipelineProcessor.process(event);
 		return "DONE";

@@ -9,7 +9,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
 
 import java.util.UUID;
 
@@ -17,15 +16,8 @@ import java.util.UUID;
 @Component
 public class RestTransferClient implements TransferClient {
 
-	RestTemplate restTemplate;
-
 	@Autowired
 	FeignTransferClient feignTransferClient;
-
-/*	@Autowired
-	public RestTransferClient(@Qualifier("publicTransferRestTemplate") RestTemplate restTemplate) {
-		this.restTemplate = restTemplate;
-	} */
 
 	public RestTransferClient(FeignTransferClient feignTransferClient) {
 		this.feignTransferClient = feignTransferClient;
@@ -47,7 +39,7 @@ public class RestTransferClient implements TransferClient {
 
 	private TransferCreationCommand createTransferCommand(QuoteClient.QuoteResponse quoteResponse, Recipient recipient,
 	                                                        Long userId) {
-		// TODO: Check if there is a pending transfer with which we can reuse
+		// TODO: Check if there is a pending transfer which we can reuse
 
 		TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
 		transferCreationCommand.setPaymentReference("auto-transfer");
