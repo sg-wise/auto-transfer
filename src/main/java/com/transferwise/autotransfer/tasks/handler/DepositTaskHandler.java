@@ -24,6 +24,8 @@ public class DepositTaskHandler implements ITaskHandler {
 
 	@Autowired
 	public DepositTaskProcessor processor;
+	private final ITaskConcurrencyPolicy concurrencyPolicy = new SimpleTaskConcurrencyPolicy(2);
+	private final ITaskProcessingPolicy processingPolicy = new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(1));
 
 	@Override
 	public ITaskProcessor getProcessor() {
@@ -41,12 +43,12 @@ public class DepositTaskHandler implements ITaskHandler {
 
 	@Override
 	public ITaskConcurrencyPolicy getConcurrencyPolicy() {
-		return new SimpleTaskConcurrencyPolicy(2);
+		return concurrencyPolicy;
 	}
 
 	@Override
 	public ITaskProcessingPolicy getProcessingPolicy() {
-		return new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(1));
+		return processingPolicy;
 	}
 
 	@Override
