@@ -169,8 +169,13 @@ release {
 	newVersionCommitMessage = "[ci skip] new version commit: "
 }
 
-jar {
-	attributes("Implementation-Title": baseName, "Implementation-Version": version, "Implementation-Timestamp": new Date(), 'Spring-Boot-Version': springBootVersion)
+bootJar {
+	baseName = 'auto-transfer'
+	doFirst {
+		manifest {
+			attributes("Implementation-Title": baseName, "Implementation-Version": version, "Implementation-Timestamp": new Date(), 'Spring-Boot-Version': springBootVersion)
+		}
+	}
 }
 
 bootRun  {
