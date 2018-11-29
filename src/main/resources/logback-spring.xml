@@ -33,7 +33,7 @@
 			<appender-ref ref="ROLLBAR"/>
 		</root>
 	</springProfile>
-	<springProfile name="production">
+	<springProfile name="production,staging">
 		<springProperty name="syslogHost" source="logging.syslog.host"/>
 		<springProperty name="syslogPort" source="logging.syslog.port"/>
 		<appender name="SYSLOG" class="ch.qos.logback.classic.net.SyslogAppender">
@@ -53,7 +53,7 @@
 		<appender name="ROLLBAR" class="com.tapstream.rollbar.RollbarAppender">
 			<apiKey>${rollbarApiKey}</apiKey>
 			<environment>${rollbarEnvironment}</environment>
-			<filter class="com.transferwise.balance.infrastructure.logging.RollbarFilter"/>
+			<filter class="com.transferwise.autotransfer.infrastructure.logging.RollbarFilter"/>
 		</appender>
 		<root level="INFO">
 			<appender-ref ref="ROLLBAR"/>
