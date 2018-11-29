@@ -11,6 +11,7 @@ logging:
   syslog:
     port: 514
     host: logs.tw.ee
+    enabled: true
 
 rollbar:
   accessToken: 669a0354c2544646a97acf661219cfae
