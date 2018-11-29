@@ -10,6 +10,7 @@ logging:
   file: logs/${spring.application.name}.log
   syslog:
     port: 514
+    host: logs.tw.ee
 
 rollbar:
   accessToken: 669a0354c2544646a97acf661219cfae
@@ -39,7 +40,7 @@ server.tomcat.accesslog.directory: /opt/app/service/logs
 encrypt.keyStore:
   location: file:/opt/app/service/conf/config-keys.jks
   password: letmein
-  alias: ${spring.application.name}
+  alias: test-${spring.application.name}
 
 logging.syslog.host: logs.transferwise.com
 
