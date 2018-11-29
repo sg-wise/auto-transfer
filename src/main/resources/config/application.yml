@@ -108,6 +108,12 @@ flyway:
 zookeeper:
   connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING}
 
+---
+spring:
+  profiles: development
+  cloud.config:
+    enabled: false
+
 ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
 ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101
 
