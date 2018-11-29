@@ -170,7 +170,7 @@ release {
 }
 
 jar {
-	manifest.attributes(['Implementation-Version': version, 'Spring-Boot-Version': springBootVersion])
+	attributes("Implementation-Title": baseName, "Implementation-Version": version, "Implementation-Timestamp": new Date(), 'Spring-Boot-Version': springBootVersion)
 }
 
 bootRun  {
