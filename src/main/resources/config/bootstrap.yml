@@ -8,6 +8,8 @@ spring:
 
 logging:
   file: logs/${spring.application.name}.log
+  syslog:
+    port: 514
 
 rollbar:
   accessToken: 669a0354c2544646a97acf661219cfae
@@ -39,6 +41,8 @@ encrypt.keyStore:
   password: letmein
   alias: ${spring.application.name}
 
+logging.syslog.host: logs.transferwise.com
+
 ---
 spring:
   profiles: production
@@ -53,3 +57,5 @@ encrypt.keyStore:
   location: file:/opt/app/service/conf/config-keys.jks
   password: letmein
   alias: ${spring.application.name}
+
+logging.syslog.host: logs.tw.ee
