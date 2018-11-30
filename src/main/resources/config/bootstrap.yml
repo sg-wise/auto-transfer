@@ -32,7 +32,7 @@ server.port: 12345
 spring:
   profiles: staging
   cloud.config:
-    enabled: false
+    enabled: true
 
 rollbar.environment: staging
 
@@ -45,11 +45,16 @@ encrypt.keyStore:
 
 logging.syslog.host: logs.transferwise.com
 
+eureka:
+  client:
+    register-with-eureka: true
+    serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
+
 ---
 spring:
   profiles: production
   cloud.config:
-    enabled: false
+    enabled: true
 
 rollbar.environment: production
 
@@ -61,3 +66,8 @@ encrypt.keyStore:
   alias: ${spring.application.name}
 
 logging.syslog.host: logs.tw.ee
+
+eureka:
+  client:
+    register-with-eureka: true
+    serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
