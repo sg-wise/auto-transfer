@@ -108,6 +108,7 @@ flyway:
 zookeeper:
   connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING}
 
+ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101/
 ---
 spring:
   profiles: development
