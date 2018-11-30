@@ -31,8 +31,12 @@ server.port: 12345
 ---
 spring:
   profiles: staging
-  cloud.config:
-    enabled: true
+  cloud:
+    config:
+      enabled: true
+      fail-fast: true
+      discovery:
+        enabled: true
 
 rollbar.environment: staging
 
@@ -53,8 +57,12 @@ eureka:
 ---
 spring:
   profiles: production
-  cloud.config:
-    enabled: true
+  cloud:
+    config:
+      enabled: true
+      fail-fast: true
+      discovery:
+        enabled: true
 
 rollbar.environment: production
 
