@@ -14,7 +14,7 @@ logging:
     enabled: true
 
 rollbar:
-  accessToken: 669a0354c2544646a97acf661219cfae
+  accessToken: f217d0ad557b44acb1caf360c1ebf36b
   profiles: staging, production
   environment: development
 
