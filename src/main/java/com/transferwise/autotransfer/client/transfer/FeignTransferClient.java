@@ -17,7 +17,7 @@ import java.util.UUID;
 		"Accept: application/json",
 		"x-envoy-max-retries: 3",
 		"x-envoy-retry-on: 5xx,gateway-error",
-		"x-envoy-upstream-rq-timeout-ms: 2000",
+		"x-envoy-upstream-rq-timeout-ms: 5000",
 })
 @Component
 public interface FeignTransferClient {
