@@ -28,6 +28,7 @@ server:
 
 eureka:
   client:
+    enabled: true
     serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
   instance:
     prefer-ip-address: true
@@ -58,6 +59,7 @@ logging.syslog.host: logs.transferwise.com
 
 eureka:
   client:
+    enabled: true
     register-with-eureka: true
     serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
 
@@ -84,5 +86,6 @@ logging.syslog.host: logs.tw.ee
 
 eureka:
   client:
+    enabled: true
     register-with-eureka: true
     serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
