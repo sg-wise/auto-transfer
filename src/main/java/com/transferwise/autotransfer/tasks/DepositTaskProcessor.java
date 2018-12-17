@@ -26,12 +26,12 @@ public class DepositTaskProcessor implements ISyncTaskProcessor {
 
     @Override
     public ProcessResult process(Task task) {
-	    log.info("*********** Processing deposit Event **************");
+	    log.info("Processing a deposit task via Auto transfer pipeline with id:{}", task.getId());
 
 	    DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
 	    ProcessResult.ResultCode processResultCode = ProcessResult.ResultCode.DONE;
 		try {
-			pipelineProcessor.process(event);
+			// pipelineProcessor.process(event);
 		} catch (Exception e) {
 			log.error("Error occured while processing. Will commit and retry. Exception: {}", e.getLocalizedMessage());
 			e.printStackTrace();
