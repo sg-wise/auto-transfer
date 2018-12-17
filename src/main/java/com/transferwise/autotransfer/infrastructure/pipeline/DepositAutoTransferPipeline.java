@@ -89,6 +89,8 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 			createPayinWithBalanceForTransfer(transferId);
 
 			log.info("Auto Transfer has been sucessfully funded with balance for transferId:{}", transferId);
+		} else {
+			log.info("Received task for profile ineligible for auto transfer profileid:{}", event.getProfileId());
 		}
 	}
 
