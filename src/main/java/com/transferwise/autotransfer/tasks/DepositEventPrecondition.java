@@ -22,11 +22,11 @@ public class DepositEventPrecondition extends EventPrecondition {
 				if (event.getProfileId() == null || !balanceClient.isProfileReceiveOnlyEligible(event.getProfileId())) {
 					log.info("Not a receive_only balance profile:{}", event.getProfileId());
 					return false;
-				} else {
-					return true;
 				}
-		} finally {
-			log.info("Unable to get account type from balance for profile:{}", event.getProfileId());
+				return true;
+		} catch(Exception e) {
+			log.info("Unable to get account type from balance for profile:{} because of {} and ", event.getProfileId()
+				,e.getLocalizedMessage(), e.getStackTrace());
 			// We persist if we fail to have information to satisfy precondition
 			return true;
 		}
