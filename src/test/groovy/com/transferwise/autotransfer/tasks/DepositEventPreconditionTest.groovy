@@ -2,16 +2,12 @@ package com.transferwise.autotransfer.tasks
 
 import com.transferwise.autotransfer.client.balance.BalanceClientException
 import com.transferwise.autotransfer.client.balance.CachedRestBalanceClient
-import com.transferwise.autotransfer.client.profile.CachedRestProfileClient
-import com.transferwise.autotransfer.client.profile.ProfileClientException
 import com.transferwise.autotransfer.factory.EventFactory
-import com.transferwise.common.domain.Country
 import spock.lang.Specification
 
 class DepositEventPreconditionTest extends Specification {
 	DepositEventPrecondition precondition
 	CachedRestBalanceClient balanceClient
-	CachedRestProfileClient profileClient
 
 	def setup() {
 		balanceClient = Mock(CachedRestBalanceClient.class)
@@ -20,37 +16,29 @@ class DepositEventPreconditionTest extends Specification {
 
 	def "return true when precondition is satisfied for DepositEvent"() {
 		given:
-			balanceClient.isProfileReceiveOnlyEligible(_ in Country) >> true
+			balanceClient.isProfileReceiveOnlyEligible(_) >> true
 		when:
 			def satisfied = precondition.satisfied(EventFactory.aDepositEvent())
 		then:
 			satisfied == true
 	}
 
-	def "return false when precondition is satisfied for DepositEvent"() {
+	def "return false when precondition is not satisfied for DepositEvent"() {
 		given:
-			balanceClient.isProfileReceiveOnlyEligible(_ in Country) >> false
+			balanceClient.isProfileReceiveOnlyEligible(_) >> false
 		when:
 			def satisfied = precondition.satisfied(EventFactory.aDepositEvent())
 		then:
-			satisfied == true
+			satisfied == false
 	}
 
 	def "return true when balance client fails"() {
 		given:
-			balanceClient.isProfileReceiveOnlyEligible(_ in Country) >> new BalanceClientException()
+			balanceClient.isProfileReceiveOnlyEligible(_) >> new BalanceClientException()
 		when:
 			def satisfied = precondition.satisfied(EventFactory.aDepositEvent())
 		then:
 			satisfied == true
 	}
 
-	def "return true when profile client fails"() {
-		given:
-			profileClient.getProfileById(_ in Long) >> new ProfileClientException()
-		when:
-			def satisfied = precondition.satisfied(EventFactory.aDepositEvent())
-		then:
-			satisfied == true
-	}
 }
