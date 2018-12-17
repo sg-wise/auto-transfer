@@ -32,7 +32,7 @@ public class DepositTaskProcessor implements ISyncTaskProcessor {
 
 	    ProcessResult.ResultCode processResultCode = ProcessResult.ResultCode.DONE;
 	    try {
-			// pipelineProcessor.process(event);
+	    	pipelineProcessor.process(event);
 		    log.info("Completed task with id:{} and event for account:{}", task.getId(), event.getAccountId());
 	    } catch (Exception e) {
 			log.error("Error occured while processing. Will commit and retry. Exception: {}", e.getLocalizedMessage());

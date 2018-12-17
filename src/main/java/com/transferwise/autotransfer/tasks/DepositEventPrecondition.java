@@ -1,13 +1,14 @@
 package com.transferwise.autotransfer.tasks;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.balance.api.event.DepositEvent;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 @Component
+@Slf4j
 public class DepositEventPrecondition extends EventPrecondition {
 	BalanceClient balanceClient;
 
@@ -18,10 +19,14 @@ public class DepositEventPrecondition extends EventPrecondition {
 
 	public boolean satisfied(DepositEvent event) {
 		try {
-				if (!balanceClient.isProfileReceiveOnlyEligible(event.getProfileId())) {
+				if (event.getProfileId() == null || !balanceClient.isProfileReceiveOnlyEligible(event.getProfileId())) {
+					log.info("Not a receive_only balance profile:{}", event.getProfileId());
 					return false;
+				} else {
+					return true;
 				}
 		} finally {
+			log.info("Unable to get account type from balance for profile:{}", event.getProfileId());
 			// We persist if we fail to have information to satisfy precondition
 			return true;
 		}
