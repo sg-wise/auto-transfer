@@ -44,15 +44,6 @@ spring:
           composite-indicator:
             enabled: false
 
-management:
-  endpoints:
-    web:
-      base-path: /
-  endpoint:
-    health:
-      enabled: true
-      show-details: always
-
 endpoints:
   health:
     time-to-live: 2000
