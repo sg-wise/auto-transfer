@@ -47,7 +47,7 @@ spring:
       discovery:
         enabled: true
 
-rollbar.environment: staging
+rollbar.environment: development
 
 server.tomcat.accesslog.directory: /opt/app/service/logs
 
@@ -74,7 +74,7 @@ spring:
       discovery:
         enabled: true
 
-rollbar.environment: production
+rollbar.environment: development
 
 server.tomcat.accesslog.directory: /opt/app/service/logs
 
