@@ -11,11 +11,11 @@ buildscript {
 
 
 // TW Boot Modules
-		twRollbarVersion = '1.11'
+		twRollbarVersion = '1.14'
 		twOAuthRetryVersion = '2.0.0'
 		twSecurityVersion = '1.8'
 		twLoadBalancerVersion = '1.15'
-		twGracefulShutdownVersion = '2.16'
+		twGracefulShutdownVersion = '3.4'
 
 // Metrics
 		newRelicVersion = '3.48.0'
