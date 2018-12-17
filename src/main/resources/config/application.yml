@@ -49,8 +49,6 @@ endpoints:
   health:
     time-to-live: 2000
 
-health.config.enabled: false
-
 kafka:
   consumer:
     contentType: application/json
