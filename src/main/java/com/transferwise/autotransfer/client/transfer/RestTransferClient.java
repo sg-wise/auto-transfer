@@ -60,6 +60,7 @@ public class RestTransferClient implements TransferClient {
 		transferMetadata.setTransferPurposes(transferPurpose);
 		transferMetadata.setPaymentReferenceExplanation("Incoming balance deposit Auto Transfer");
 		transferMetadata.setUserAccountPurpose(transferPurpose);
+		transferMetadata.setClientId("auto-transfer");
 		return transferMetadata;
 	}
 

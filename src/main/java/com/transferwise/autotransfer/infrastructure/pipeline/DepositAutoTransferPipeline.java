@@ -64,18 +64,18 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 
 			SiteCurrency targetCurrencyForProfile = getTargetCurrencyForProfile(userProfile);
 
-			log.info("Target currency:{} selected for auto transfer for profile{}", targetCurrencyForProfile.getCode(), event.getProfileId());
+			log.info("Target currency:{} selected for auto transfer for profile:{}", targetCurrencyForProfile.getCode(), event.getProfileId());
 
 			Recipient defaultRecipient = getDefaultRecipientForCurrency(userProfile.getUserId(), targetCurrencyForProfile);
 
-			log.info("Default recipient:{} selected for auto transfer for profile{}", defaultRecipient.getId(), event.getProfileId());
+			log.info("Default recipient:{} selected for auto transfer for profile:{}", defaultRecipient.getId(), event.getProfileId());
 
 			verifyRecipientOwnership(defaultRecipient, userProfile);
 
 			QuoteResponse quoteResponse = getQuote(event.getAmount().getCurrency(),
 					targetCurrencyForProfile, event.getAmount().getValue(), userProfile);
 
-			log.info("Quote successfully with id:{} created for amount:{} from:{} to:{} for profile:{}",
+			log.info("Quote successfully created with id:{} created for amount:{} from:{} to:{} for profile:{}",
 					quoteResponse.getId(),
 					event.getAmount().getValue(),
 					event.getAmount().getCurrency().getCode(),
@@ -88,9 +88,9 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 
 			createPayinWithBalanceForTransfer(transferId);
 
-			log.info("Auto Transfer has been sucessfully funded with balance for transferId:{}", transferId);
+			log.info("Auto Transfer has been successfully funded with balance for transferId:{}", transferId);
 		} else {
-			log.info("Received task for profile ineligible for auto transfer profileid:{}", event.getProfileId());
+			log.info("Received task for profile ineligible for auto transfer profileId:{}", event.getProfileId());
 		}
 	}
 

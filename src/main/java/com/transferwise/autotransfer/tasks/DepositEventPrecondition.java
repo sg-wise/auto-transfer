@@ -20,7 +20,7 @@ public class DepositEventPrecondition extends EventPrecondition {
 	public boolean satisfied(DepositEvent event) {
 		try {
 				if (event.getProfileId() == null || !balanceClient.isProfileReceiveOnlyEligible(event.getProfileId())) {
-					log.info("Not a receive_only balance profile:{}", event.getProfileId());
+					log.debug("Not a receive_only balance profile:{}", event.getProfileId());
 					return false;
 				}
 				return true;
