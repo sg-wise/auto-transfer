@@ -36,7 +36,7 @@ public interface QuoteClient {
 		private long profile;
 		private String sourceCurrency;
 		private String targetCurrency;
-		private long sourceAmount;
+		private BigDecimal sourceAmount;
 		private long targetAccountId;
 	}
 }

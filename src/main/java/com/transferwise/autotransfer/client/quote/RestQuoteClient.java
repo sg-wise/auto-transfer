@@ -26,7 +26,7 @@ class RestQuoteClient implements QuoteClient {
 		try {
 			QuoteRequest request = QuoteRequest.builder().sourceCurrency(sourceCurrency.getCode())
 					.targetCurrency(targetCurrency.getCode())
-					.sourceAmount(amount.longValueExact())
+					.sourceAmount(amount)
 					.user(profile.getUserId())
 					.profile(profile.getId())
 					.build();
