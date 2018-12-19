@@ -37,7 +37,7 @@ public class DepositTaskHandler implements ITaskHandler {
 		return new ExponentialTaskRetryPolicy()
 				.setDelay(Duration.ofSeconds(60))
 				.setMultiplier(2)
-				.setMaxCount(1)
+				.setMaxCount(5)
 				.setMaxDelay(Duration.ofMinutes(20));
 	}
 

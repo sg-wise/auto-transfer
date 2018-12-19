@@ -27,7 +27,7 @@ class DepositTaskHandlerTest extends Specification {
 	def "should only process tasks a maximum of 5 times"() {
 		expect:
 			ExponentialTaskRetryPolicy retryPolicy = (ExponentialTaskRetryPolicy) handler.getRetryPolicy()
-			retryPolicy.getMaxCount() == 1
+			retryPolicy.getMaxCount() == 5
 	}
 
 }
