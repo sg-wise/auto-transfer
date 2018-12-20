@@ -9,6 +9,7 @@ import com.transferwise.autotransfer.client.profile.RestProfileClient;
 import com.transferwise.autotransfer.client.transfer.FeignTransferClient;
 import com.transferwise.autotransfer.client.transfer.RestTransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
+import com.transferwise.common.mapper.JsonConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
@@ -28,9 +29,12 @@ public class ServiceConfiguration {
 	@Autowired
 	FeignTransferClient feignTransferClient;
 
+	@Autowired
+	JsonConverter jsonConverter;
+
 //	@Bean
 	public TransferClient createTransferClient() {
-		return new RestTransferClient(feignTransferClient);
+		return new RestTransferClient(feignTransferClient, jsonConverter);
 	}
 
 	@Bean

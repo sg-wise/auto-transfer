@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.client.transfer;
 
 import com.transferwise.autotransfer.client.quote.QuoteClient;
+import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.ninjas.interfaces.Recipient;
 import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
@@ -20,8 +21,12 @@ public class RestTransferClient implements TransferClient {
 	@Autowired
 	FeignTransferClient feignTransferClient;
 
-	public RestTransferClient(FeignTransferClient feignTransferClient) {
+	@Autowired
+	JsonConverter jsonConverter;
+
+	public RestTransferClient(FeignTransferClient feignTransferClient, JsonConverter jsonConverter) {
 		this.feignTransferClient = feignTransferClient;
+		this.jsonConverter = jsonConverter;
 	}
 
 
@@ -69,8 +74,7 @@ public class RestTransferClient implements TransferClient {
 	private String buildTransferPurposeForRecipient(Recipient recipient) {
 		TransferPurpose transferPurpose = recipient.getReceiverType() == Recipient.ReceiverType.PRIVATE ?
 				new TransferPurpose(DEFAULT_TRANSFER_PURPOSE_PRIVATE_RCPT, "TO_INR") : new TransferPurpose(DEFAULT_TRANSFER_PURPOSE_BUSINESS_RCPT, "TO_INR");
-		return new TransferPurposes.TransferPurposesBuilder().transferPurposes(Arrays.asList(transferPurpose)).build().toString();
-
+		return jsonConverter.fromObject(Arrays.asList(transferPurpose));
 	}
 
 	private static HttpHeaders transferCreateHeaders(String idempotenceIdentificator) {
