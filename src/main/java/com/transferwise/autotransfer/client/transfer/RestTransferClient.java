@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 
+import java.util.Arrays;
 import java.util.UUID;
 
 @Slf4j
@@ -61,7 +62,15 @@ public class RestTransferClient implements TransferClient {
 		transferMetadata.setPaymentReferenceExplanation("Incoming balance deposit Auto Transfer");
 		transferMetadata.setUserAccountPurpose(transferPurpose);
 		transferMetadata.setClientId("auto-transfer");
+		transferMetadata.setTransferPurposes(buildTransferPurposeForRecipient(recipient));
 		return transferMetadata;
+	}
+
+	private String buildTransferPurposeForRecipient(Recipient recipient) {
+		TransferPurpose transferPurpose = recipient.getReceiverType() == Recipient.ReceiverType.PRIVATE ?
+				new TransferPurpose(DEFAULT_TRANSFER_PURPOSE_PRIVATE_RCPT, "TO_INR") : new TransferPurpose(DEFAULT_TRANSFER_PURPOSE_BUSINESS_RCPT, "TO_INR");
+		return new TransferPurposes.TransferPurposesBuilder().transferPurposes(Arrays.asList(transferPurpose)).build().toString();
+
 	}
 
 	private static HttpHeaders transferCreateHeaders(String idempotenceIdentificator) {
