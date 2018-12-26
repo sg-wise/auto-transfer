@@ -14,7 +14,7 @@ public interface TransferClient {
 	@Data
 	@Builder
 	class TransferPurpose {
-		String purpose;
+		String code;
 		String rationale;
 	}
 }
