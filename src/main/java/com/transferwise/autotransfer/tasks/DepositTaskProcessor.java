@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.tasks;
 
 import com.transferwise.autotransfer.client.ClientException;
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline;
+import com.transferwise.autotransfer.infrastructure.pipeline.OwnershipException;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.tasks.domain.Task;
@@ -35,12 +36,16 @@ public class DepositTaskProcessor implements ISyncTaskProcessor {
 	    try {
 		    pipelineProcessor.process(event);
 		    log.info("Completed task with id:{} and event for account:{}", task.getId(), event.getAccountId());
+	    } catch (OwnershipException e) {
+		    log.error("Error occurred while processing task:{} due to Ownership. Exception:{}", task.getId(), e);
+		    e.print();
+		    processResultCode = ProcessResult.ResultCode.DONE;
 	    } catch (ClientException e) {
-		    log.error("Error occured while processing. Will commit and retry. Exception: {}", e);
+		    log.error("Error occurred while processing. Will commit and retry. Exception: {}", e);
 		    e.print();
 		    processResultCode = ProcessResult.ResultCode.COMMIT_AND_RETRY;
 	    } catch (Exception e) {
-			log.error("Error occured while processing. Will commit and retry. Exception: {}", e);
+			log.error("Error occurred while processing. Will commit and retry. Exception: {}", e);
 			processResultCode = ProcessResult.ResultCode.COMMIT_AND_RETRY;
 		}
 	    return new ISyncTaskProcessor.ProcessResult().setResultCode(processResultCode); }
