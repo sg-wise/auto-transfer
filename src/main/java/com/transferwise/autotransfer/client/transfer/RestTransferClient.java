@@ -8,7 +8,6 @@ import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
@@ -77,9 +76,4 @@ public class RestTransferClient implements TransferClient {
 		return jsonConverter.fromObject(Arrays.asList(transferPurpose));
 	}
 
-	private static HttpHeaders transferCreateHeaders(String idempotenceIdentificator) {
-		HttpHeaders headers = new HttpHeaders();
-		headers.add("X-idempotence-uuid", idempotenceIdentificator);
-		return headers;
-	}
 }
