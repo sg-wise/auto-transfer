@@ -38,7 +38,7 @@ public class DepositTaskHandler implements ITaskHandler {
 				.setDelay(Duration.ofSeconds(60))
 				.setMultiplier(2)
 				.setMaxCount(5)
-				.setMaxDelay(Duration.ofMinutes(20));
+				.setMaxDelay(Duration.ofMinutes(5));
 	}
 
 	@Override
