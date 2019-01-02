@@ -12,6 +12,8 @@ import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.Message;
 import org.springframework.stereotype.Component;
 
+import java.util.UUID;
+
 @Component
 @EnableBinding(BalanceServiceChannels.class)
 @Slf4j
@@ -28,7 +30,7 @@ public class BalanceDepositConsumer {
 				DepositEvent event = message.getPayload();
 				log.info("Received balance deposit event with accNo {} amount {}  profileId{}", event.getAccountId(), event.getAmount(),
 						event.getProfileId());
-				pipiline.process(event);
+				pipiline.process(event, UUID.randomUUID());
 
 		} catch (Exception ex) {
 			log.error("Exception while processing message Deposit Event", ex);

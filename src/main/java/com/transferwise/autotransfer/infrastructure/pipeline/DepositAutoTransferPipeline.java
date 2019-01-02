@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 import static com.transferwise.autotransfer.client.quote.QuoteClient.*;
 
@@ -47,15 +48,15 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	ProfileClient profileClient;
 
 	@Override
-	public void process(StepEvent event) {
+	public void process(StepEvent event, UUID transferId) {
 		if (event instanceof DepositEvent) {
-			processDepositEvent((DepositEvent) event);
+			processDepositEvent((DepositEvent) event, transferId);
 		} else {
 			log.error("Pipeline cannot process with this type of event");
 		}
 	}
 
-	public void processDepositEvent(DepositEvent event) {
+	public void processDepositEvent(DepositEvent event, UUID transferId) {
 		if(isCountryEnabledForReceiveOnlyInBalance(event.getProfileId())) {
 
 			log.info("New deposit event for receive_only account for profile:{}", event.getProfileId());
@@ -82,13 +83,13 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 					targetCurrencyForProfile.getCode(),
 					defaultRecipient.getId(), userProfile.getId());
 
-			Long transferId = createTransferForDepositEvent(quoteResponse, defaultRecipient, userProfile.getUserId());
+			Long createdTransferId = createTransferForDepositEvent(quoteResponse, defaultRecipient, userProfile.getUserId(), transferId);
 
-			log.info("New transfer created with id:{} for profile", transferId, userProfile.getId());
+			log.info("New transfer created with id:{} for profile", createdTransferId, userProfile.getId());
 
-			createPayinWithBalanceForTransfer(transferId);
+			createPayinWithBalanceForTransfer(createdTransferId);
 
-			log.info("Auto Transfer has been successfully funded with balance for transferId:{}", transferId);
+			log.info("Auto Transfer has been successfully funded with balance for transferId:{}", createdTransferId);
 		} else {
 			log.info("Received task for profile ineligible for auto transfer profileId:{}", event.getProfileId());
 		}
@@ -123,8 +124,8 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 		return ninjasClient.getDefaultRecipientForUser(userId, currency);
 	}
 
-	private Long createTransferForDepositEvent(QuoteResponse quoteResponse, Recipient recipient, Long userId) {
-		return transferClient.createTransfer(quoteResponse, recipient, userId);
+	private Long createTransferForDepositEvent(QuoteResponse quoteResponse, Recipient recipient, Long userId, UUID transferId) {
+		return transferClient.createTransfer(quoteResponse, recipient, userId, transferId);
 	}
 
 	private void createPayinWithBalanceForTransfer(Long transferId) {
