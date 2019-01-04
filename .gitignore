@@ -4,6 +4,7 @@
 target/
 logs/
 !gradle/wrapper/gradle-wrapper.jar
+application.pid
 
 **/.DS_Store*
 
