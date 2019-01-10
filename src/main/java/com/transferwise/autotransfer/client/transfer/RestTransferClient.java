@@ -31,10 +31,10 @@ public class RestTransferClient implements TransferClient {
 
 	@Override
 	public Long createTransfer(QuoteClient.QuoteResponse quoteResponse, Recipient recipient,
-	                           Long userId) {
+	                           Long userId, UUID transferId) {
 		try {
 			TransferCreationCommand transferCreationCommand = createTransferCommand(quoteResponse, recipient, userId);
-			PublicTransferDto transferDto = feignTransferClient.createTransfer(UUID.randomUUID(), transferCreationCommand);
+			PublicTransferDto transferDto = feignTransferClient.createTransfer(transferId, transferCreationCommand);
 			return transferDto.getId();
 		} catch (Exception e) {
 			log.error(e.getLocalizedMessage());

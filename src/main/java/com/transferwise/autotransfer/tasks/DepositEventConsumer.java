@@ -9,6 +9,8 @@ import org.apache.commons.lang.SerializationException;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.UUID;
+
 @Slf4j
 @AllArgsConstructor
 public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
@@ -35,7 +37,10 @@ public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
 			}
 
 			log.info("Transforming deposit event to deposit tasks");
-			taskRequest.setDataString(record.value()).setType(TaskType.DEPOSIT_TRANSACTION.name()).setSubType(""); // TODO: Add country specific subtype to give more flexibility to retry by country
+			taskRequest.setDataString(record.value())
+					.setTaskId(UUID.randomUUID()) // We will use same UUID for transfer Id idempotence.
+					.setType(TaskType.DEPOSIT_TRANSACTION.name())
+					.setSubType(""); // TODO: Add country specific subtype to give more flexibility to retry by country
 			// TODO: Add more context to the tasks to make retry on the same context eg: transferId
 			return true;
 		} catch (SerializationException e) {

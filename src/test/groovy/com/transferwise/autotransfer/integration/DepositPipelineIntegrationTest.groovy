@@ -36,7 +36,7 @@ class DepositPipelineIntegrationTest extends Specification {
 
 	def "Verify full pipeline for a deposit event" () {
 		when:
-			depositPipeline.process(EventFactory.aDepositEvent())
+			depositPipeline.process(EventFactory.aDepositEvent(), UUID.randomUUID())
 		then:
 			noExceptionThrown()
 	}

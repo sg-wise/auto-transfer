@@ -7,7 +7,7 @@ class FakeTransferClient implements TransferClient {
 
 	@Override
 	Long createTransfer(QuoteClient.QuoteResponse quoteResponse, Recipient recipient,
-	                    Long userId) {
+	                    Long userId, UUID trasnferId) {
 		return 2L
 	}
 }

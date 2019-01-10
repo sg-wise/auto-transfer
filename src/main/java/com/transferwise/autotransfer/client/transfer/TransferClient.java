@@ -5,11 +5,13 @@ import com.transferwise.ninjas.interfaces.Recipient;
 import lombok.Builder;
 import lombok.Data;
 
+import java.util.UUID;
+
 public interface TransferClient {
 	String DEFAULT_TRANSFER_PURPOSE_PRIVATE_RCPT = "MONEY_TO_FAMILY";
 	String DEFAULT_TRANSFER_PURPOSE_BUSINESS_RCPT = "P0101";
 	Long createTransfer(QuoteClient.QuoteResponse quoteResponse, Recipient recipient,
-	                    Long userId);
+	                    Long userId, UUID transferId);
 
 	@Data
 	@Builder

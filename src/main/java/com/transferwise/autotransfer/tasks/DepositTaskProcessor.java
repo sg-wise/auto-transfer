@@ -13,6 +13,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
+import java.util.UUID;
+
 
 @Slf4j
 @Component
@@ -29,12 +31,13 @@ public class DepositTaskProcessor implements ISyncTaskProcessor {
     @Override
     public ProcessResult process(Task task) {
 
+    	UUID transferId = getTransferIdFromTask(task);
 	    DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
 	    log.info("Processing a deposit task via Auto transfer pipeline with id:{} and accountId: {} ", task.getId(),  event.getAccountId());
 
 	    ProcessResult.ResultCode processResultCode = ProcessResult.ResultCode.DONE;
 	    try {
-		    pipelineProcessor.process(event);
+		    pipelineProcessor.process(event, transferId);
 		    log.info("Completed task with id:{} and event for account:{}", task.getId(), event.getAccountId());
 	    } catch (OwnershipException e) {
 		    log.error("Error occurred while processing task:{} due to Ownership. Exception:{}", task.getId(), e);
@@ -49,4 +52,8 @@ public class DepositTaskProcessor implements ISyncTaskProcessor {
 			processResultCode = ProcessResult.ResultCode.COMMIT_AND_RETRY;
 		}
 	    return new ISyncTaskProcessor.ProcessResult().setResultCode(processResultCode); }
+
+	private UUID getTransferIdFromTask(Task task) {
+		return task.getId();
+	}
 }
