@@ -27,8 +27,8 @@ public class SecurityConfiguration extends ResourceServerConfigurerAdapter {
 	@Override
 	public void configure(final HttpSecurity http) throws Exception {
 		http.authorizeRequests()
-				.regexMatchers("/health", "/v1/twTasks/.*", "/(auto-transfer|autoTransfer)/ping", "/info")
-				.permitAll()
+				.regexMatchers("/health", "/v1/twTasks/.*", "/(auto-transfer|autoTransfer)/ping", "/info").permitAll()
+				.antMatchers("/v*/twTasks/**").hasAuthority("ROLE_DEVEL")
 				.and()
 				.csrf()
 				.disable();
