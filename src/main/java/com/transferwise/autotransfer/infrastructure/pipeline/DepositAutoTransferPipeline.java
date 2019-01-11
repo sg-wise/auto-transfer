@@ -104,22 +104,22 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 
 	private void notifyOnSlack(long userId, long profileId, Long recipiendId, String quoteId, UUID transferId, Long createdTransferId,
 	                           BigDecimal amount, SiteCurrency sourceCurrency, SiteCurrency targetCurrency) {
-		String slackMessage = String.format("Transfer successfully created for User:%s\nProfile: %d\nRecipient:%d\n Quote:%s\n" +
-						"Transfer Id:%s\n Transaction :%s\nAmount:%d\nFrom:%s\nTo:%s",
+		String slackMessage = String.format("Transfer successfully created for User %s\nProfile %d\nRecipient %d\n Quote %s\n" +
+						"Transfer Id %s\n Transaction %s\nAmount %s From-%s - To-%s",
 			getUserString(userId),
 			profileId,
 			recipiendId,
 			quoteId,
 			transferId,
 			getTransferString(createdTransferId),
-			amount.doubleValue(),
+			amount,
 			sourceCurrency,
 			targetCurrency);
 		notificationService.notify(slackMessage);
 	}
 
 	private String getUserString(long userId) {
-		return String.format("<https://ninjas.transferwise.com/ninjas2/#/account//%d|%d>", userId, userId);
+		return String.format("<https://ninjas.transferwise.com/ninjas2/#/account/%d|%d>", userId, userId);
 	}
 
 	private String getTransferString(long transferId) {
