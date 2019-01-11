@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
+import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.utility.CountryCurrencyMap;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.balance.api.event.StepEvent;
@@ -46,6 +47,9 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	@Autowired
 	@Qualifier("cached")
 	ProfileClient profileClient;
+
+	@Autowired
+	NotificationService notificationService;
 
 	@Override
 	public void process(StepEvent event, UUID transferId) {
@@ -90,9 +94,20 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 			createPayinWithBalanceForTransfer(createdTransferId);
 
 			log.info("Auto Transfer has been successfully funded with balance for transferId:{}", createdTransferId);
+
+			notifyOnSlack(userProfile.getId(), defaultRecipient.getId(), quoteResponse.getId(), transferId, createdTransferId);
 		} else {
 			log.info("Received task for profile ineligible for auto transfer profileId:{}", event.getProfileId());
 		}
+	}
+
+	private void notifyOnSlack(long profileId, Long recipiendId, String quoteId, UUID transferId, Long createdTransferId) {
+		String slackMessage = String.format("Transfer successfully created for  Profile: %d\nRecipient:%d\n Quote%s\nTransfer%s, id:%d", profileId,
+			recipiendId,
+			quoteId,
+			transferId,
+			createdTransferId);
+		notificationService.notify(slackMessage);
 	}
 
 	private void verifyRecipientOwnership(Recipient defaultRecipient, Profile profile) {

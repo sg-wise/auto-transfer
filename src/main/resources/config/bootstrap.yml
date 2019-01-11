@@ -37,6 +37,12 @@ eureka:
     health-check-url-path: /health
     status-page-url-path: /info
 server.port: 12345
+
+slack:
+  enabled: false
+  url: https://hooks.slack.com/services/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
+  channel: '#auto-transfer-service'
+  user-name: 'auto-transfer'
 ---
 spring:
   profiles: staging
@@ -64,6 +70,7 @@ eureka:
     register-with-eureka: true
     serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
 
+slack.enabled: true
 ---
 spring:
   profiles: production
@@ -90,3 +97,5 @@ eureka:
     enabled: true
     register-with-eureka: true
     serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
+
+slack.enabled: true

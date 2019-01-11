@@ -15,6 +15,8 @@ import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositAutoTransferPipeline
+import com.transferwise.autotransfer.service.messaging.notification.LogNotificationService
+import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.TestConfiguration
@@ -101,6 +103,12 @@ class DepositPipelineIntegrationTest extends Specification {
 		@Qualifier("balance_deposit_pipeline")
 		AutoTransferPipeline depositAutoTransferPipeline() {
 			return new DepositAutoTransferPipeline()
+		}
+
+		@Bean
+		@Primary
+		NotificationService notificationService() {
+			return new LogNotificationService()
 		}
 	}
 }
