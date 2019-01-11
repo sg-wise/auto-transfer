@@ -95,19 +95,35 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 
 			log.info("Auto Transfer has been successfully funded with balance for transferId:{}", createdTransferId);
 
-			notifyOnSlack(userProfile.getId(), defaultRecipient.getId(), quoteResponse.getId(), transferId, createdTransferId);
+			notifyOnSlack(userProfile.getUserId(), userProfile.getId(), defaultRecipient.getId(), quoteResponse.getId(),
+					transferId, createdTransferId, event.getAmount().getValue(), event.getAmount().getCurrency(), targetCurrencyForProfile);
 		} else {
 			log.info("Received task for profile ineligible for auto transfer profileId:{}", event.getProfileId());
 		}
 	}
 
-	private void notifyOnSlack(long profileId, Long recipiendId, String quoteId, UUID transferId, Long createdTransferId) {
-		String slackMessage = String.format("Transfer successfully created for  Profile: %d\nRecipient:%d\n Quote%s\nTransfer%s, id:%d", profileId,
+	private void notifyOnSlack(long userId, long profileId, Long recipiendId, String quoteId, UUID transferId, Long createdTransferId,
+	                           BigDecimal amount, SiteCurrency sourceCurrency, SiteCurrency targetCurrency) {
+		String slackMessage = String.format("Transfer successfully created for User:%s\nProfile: %d\nRecipient:%d\n Quote:%s\n" +
+						"Transfer Id:%s\n Transaction :%s\nAmount:%d\nFrom:%s\nTo:%s",
+			getUserString(userId),
+			profileId,
 			recipiendId,
 			quoteId,
 			transferId,
-			createdTransferId);
+			getTransferString(createdTransferId),
+			amount.doubleValue(),
+			sourceCurrency,
+			targetCurrency);
 		notificationService.notify(slackMessage);
+	}
+
+	private String getUserString(long userId) {
+		return String.format("<https://ninjas.transferwise.com/ninjas2/#/account//%d|%d>", userId, userId);
+	}
+
+	private String getTransferString(long transferId) {
+		return String.format("<https://ninjas.transferwise.com/ninjas2/#/transfer/%d|%d>", transferId, transferId);
 	}
 
 	private void verifyRecipientOwnership(Recipient defaultRecipient, Profile profile) {
