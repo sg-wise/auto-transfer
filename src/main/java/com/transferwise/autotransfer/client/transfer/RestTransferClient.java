@@ -72,7 +72,7 @@ public class RestTransferClient implements TransferClient {
 
 	private String buildTransferPurposeForRecipient(Recipient recipient) {
 		TransferPurpose transferPurpose = recipient.getReceiverType() == Recipient.ReceiverType.PRIVATE ?
-				new TransferPurpose(DEFAULT_TRANSFER_PURPOSE_PRIVATE_RCPT, "TO_INR") : new TransferPurpose(DEFAULT_TRANSFER_PURPOSE_BUSINESS_RCPT, "TO_INR");
+				new TransferPurpose(DEFAULT_TRANSFER_PURPOSE_PRIVATE_RCPT) : new TransferPurpose(DEFAULT_TRANSFER_PURPOSE_BUSINESS_RCPT);
 		return jsonConverter.fromObject(Arrays.asList(transferPurpose));
 	}
 
