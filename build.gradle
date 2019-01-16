@@ -118,6 +118,8 @@ dependencies {
 
 	// Metrics
 	compile("com.newrelic.agent.java:newrelic-api:${newRelicVersion}")
+	compile "io.micrometer:micrometer-core:1.0.6"
+	compile "io.micrometer:micrometer-registry-prometheus:1.0.6"
 
 	//tw taskapp
 	compile 'com.transferwise:tw-tasks-executor:0.113'

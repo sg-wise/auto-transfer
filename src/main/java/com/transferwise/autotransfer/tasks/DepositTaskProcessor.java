@@ -7,6 +7,7 @@ import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.tasks.domain.Task;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,9 @@ public class DepositTaskProcessor implements ISyncTaskProcessor {
 	@Qualifier("balance_deposit_pipeline")
 	private AutoTransferPipeline pipelineProcessor;
 
+	@Autowired
+	MeterRegistry meterRegistry;
+
     @Override
     public ProcessResult process(Task task) {
 
@@ -39,19 +43,24 @@ public class DepositTaskProcessor implements ISyncTaskProcessor {
 	    try {
 		    pipelineProcessor.process(event, transferId);
 		    log.info("Completed task with id:{} and event for account:{}", task.getId(), event.getAccountId());
+		    meterRegistry.counter("deposit.success", "success", "true").increment();
 	    } catch (OwnershipException e) {
 		    log.error("Error occurred while processing task:{} due to Ownership. Exception:{}", task.getId(), e);
 		    e.print();
+		    meterRegistry.counter("deposit.failed", "cause", "ownership").increment();
 		    processResultCode = ProcessResult.ResultCode.DONE;
 	    } catch (ClientException e) {
 		    log.error("Error occurred while processing. Will commit and retry. Exception: {}", e);
+		    meterRegistry.counter("deposit.failed", "client", e.getClient()).increment();
 		    e.print();
 		    processResultCode = ProcessResult.ResultCode.COMMIT_AND_RETRY;
 	    } catch (Exception e) {
-			log.error("Error occurred while processing. Will commit and retry. Exception: {}", e);
+		    meterRegistry.counter("deposit.failed", "cause", "unknown").increment();
+		    log.error("Error occurred while processing. Will commit and retry. Exception: {}", e);
 			processResultCode = ProcessResult.ResultCode.COMMIT_AND_RETRY;
 		}
-	    return new ISyncTaskProcessor.ProcessResult().setResultCode(processResultCode); }
+	    return new ISyncTaskProcessor.ProcessResult().setResultCode(processResultCode);
+    }
 
 	private UUID getTransferIdFromTask(Task task) {
 		return task.getId();

@@ -15,4 +15,8 @@ public class ClientException extends RuntimeException {
 	public void print() {
 		log.error("Error while calling client: {} \n With Exception: {} e:{}", clientName, e.getMessage(), e);
 	}
+
+	public String getClient() {
+		return this.clientName;
+	}
 }

@@ -17,6 +17,10 @@ import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipelin
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositAutoTransferPipeline
 import com.transferwise.autotransfer.service.messaging.notification.LogNotificationService
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
+import io.micrometer.core.instrument.MeterRegistry
+import io.micrometer.core.instrument.MockClock
+import io.micrometer.core.instrument.simple.SimpleConfig
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.TestConfiguration
@@ -109,6 +113,12 @@ class DepositPipelineIntegrationTest extends Specification {
 		@Primary
 		NotificationService notificationService() {
 			return new LogNotificationService()
+		}
+
+		@Bean
+		@Primary
+		MeterRegistry meterRegistry() {
+			return new SimpleMeterRegistry(SimpleConfig.DEFAULT, new MockClock())
 		}
 	}
 }

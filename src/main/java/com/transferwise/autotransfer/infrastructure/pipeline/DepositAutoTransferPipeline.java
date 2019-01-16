@@ -14,6 +14,8 @@ import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.ninjas.interfaces.Recipient;
 import com.transferwise.profile.interfaces.Profile;
+import io.micrometer.core.annotation.Timed;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -22,7 +24,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-import static com.transferwise.autotransfer.client.quote.QuoteClient.*;
+import static com.transferwise.autotransfer.client.quote.QuoteClient.QuoteResponse;
 
 @Component
 @Slf4j
@@ -51,6 +53,9 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	@Autowired
 	NotificationService notificationService;
 
+	@Autowired
+	MeterRegistry meterRegistry;
+
 	@Override
 	public void process(StepEvent event, UUID transferId) {
 		if (event instanceof DepositEvent) {
@@ -60,8 +65,12 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 		}
 	}
 
+	@Timed(value = "auto-transfer.processing.time")
 	public void processDepositEvent(DepositEvent event, UUID transferId) {
+		meterRegistry.counter("depositEvent", "processed", "false").increment();
+
 		if(isCountryEnabledForReceiveOnlyInBalance(event.getProfileId())) {
+
 
 			log.info("New deposit event for receive_only account for profile:{}", event.getProfileId());
 
@@ -97,6 +106,11 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 
 			notifyOnSlack(userProfile.getUserId(), userProfile.getId(), defaultRecipient.getId(), quoteResponse.getId(),
 					transferId, createdTransferId, event.getAmount().getValue(), event.getAmount().getCurrency(), targetCurrencyForProfile);
+			log.info("Auto Transfer has been successfully funded with balance for transferId:{}", transferId);
+
+			meterRegistry.counter("depositEvent", "processed", "true").increment();
+
+			meterRegistry.counter("autoTransfer", "created", "true").increment();
 		} else {
 			log.info("Received task for profile ineligible for auto transfer profileId:{}", event.getProfileId());
 		}
