@@ -87,7 +87,7 @@ dependencies {
 	// TW Services
 	compile("com.transferwise:balance-api:${balanceApiVersion}")
 	compile("com.transferwise:profile-client:${profileClientVersion}")
-	compile "com.transferwise:payin-interfaces:2.5"
+	compile "com.transferwise:payin-interfaces:2.19"
 	compile "com.transferwise:ninjas-interfaces:0.322"
 	compile "com.transferwise:public-transfer-interface:1.0.140"
 	compile(group: 'com.transferwise', name: 'account-details-interface', version: '0.0.458')
