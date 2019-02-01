@@ -2,4 +2,12 @@ package com.transferwise.autotransfer.service.messaging.notification;
 
 public interface NotificationService {
 	void notify(String message);
+
+	static String getFriendlyUserString(long userId) {
+		return String.format("<https://ninjas.transferwise.com/ninjas2/#/account/%d|%d>", userId, userId);
+	}
+
+	static String getFriendlyTransferString(long transferId) {
+		return String.format("<https://ninjas.transferwise.com/ninjas2/#/transfer/%d|%d>", transferId, transferId);
+	}
 }

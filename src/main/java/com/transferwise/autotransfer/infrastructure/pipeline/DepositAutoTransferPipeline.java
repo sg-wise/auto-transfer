@@ -120,24 +120,16 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	                           BigDecimal amount, SiteCurrency sourceCurrency, SiteCurrency targetCurrency) {
 		String slackMessage = String.format("Transfer successfully created for User %s\nProfile %d\nRecipient %d\n Quote %s\n" +
 						"Transfer Id %s\n Transaction %s\nAmount %s From-%s - To-%s",
-			getUserString(userId),
+			NotificationService.getFriendlyUserString(userId),
 			profileId,
 			recipiendId,
 			quoteId,
 			transferId,
-			getTransferString(createdTransferId),
+			NotificationService.getFriendlyTransferString(createdTransferId),
 			amount,
 			sourceCurrency,
 			targetCurrency);
 		notificationService.notify(slackMessage);
-	}
-
-	private String getUserString(long userId) {
-		return String.format("<https://ninjas.transferwise.com/ninjas2/#/account/%d|%d>", userId, userId);
-	}
-
-	private String getTransferString(long transferId) {
-		return String.format("<https://ninjas.transferwise.com/ninjas2/#/transfer/%d|%d>", transferId, transferId);
 	}
 
 	private void verifyRecipientOwnership(Recipient defaultRecipient, Profile profile) {
