@@ -133,8 +133,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline {
 	}
 
 	private void verifyRecipientOwnership(Recipient defaultRecipient, Profile profile) {
-		if(!defaultRecipient.getOwnerProfileId().equals(profile.getId()) ||
-				!defaultRecipient.getOwnerUserId().equals(profile.getUserId())) {
+		if(!defaultRecipient.getOwnerUserId().equals(profile.getUserId())) {
 			throw new OwnershipException(defaultRecipient, profile);
 		}
 	}
