@@ -53,7 +53,7 @@ public class DepositTaskProcessor implements ISyncTaskProcessor {
 		    e.print();
 		    meterRegistry.counter("deposit.failed", "cause", "ownership").increment();
 		    notificationService.notify(String.format("Ownership error occurred in task %s and for user profile %s", transferId, event.getProfileId()));
-		    processResultCode = ProcessResult.ResultCode.DONE;
+		    processResultCode = ProcessResult.ResultCode.COMMIT_AND_RETRY;
 	    } catch (ClientException e) {
 		    log.error("Error occurred while processing. Will commit and retry. Exception: {}", e);
 		    meterRegistry.counter("deposit.failed", "client", e.getClient()).increment();
