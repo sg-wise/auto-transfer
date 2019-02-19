@@ -33,6 +33,7 @@ public class AutoTransferController {
 		return "Greetings from Auto Transfer Service!";
 	}
 
+	// to be removed soon
 	@PostMapping(path = "manual/transfer", consumes = "application/json")
 	public String deposit(@RequestBody DepositEvent event) {
 		try {
