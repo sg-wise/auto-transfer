@@ -29,7 +29,7 @@ server:
 eureka:
   client:
     enabled: true
-    healthcheck.enabled: true
+    healthcheck.enabled: false
     serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
   instance:
     prefer-ip-address: true
