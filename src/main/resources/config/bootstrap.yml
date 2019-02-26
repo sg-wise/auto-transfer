@@ -53,6 +53,8 @@ spring:
       discovery:
         enabled: true
 
+eureka.client.serviceUrl.defaultZone: http://eureka:12345/eureka/
+
 rollbar.environment: development
 
 server.tomcat.accesslog.directory: /opt/app/service/logs
@@ -68,7 +70,7 @@ eureka:
   client:
     enabled: true
     register-with-eureka: true
-    serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
+    serviceUrl.defaultZone: http://eureka:12345/eureka/
 
 slack.enabled: true
 ---
@@ -96,6 +98,6 @@ eureka:
   client:
     enabled: true
     register-with-eureka: true
-    serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
+    serviceUrl.defaultZone: http://eureka1.tw.ee/eureka/,http://eureka2.tw.ee/eureka/
 
 slack.enabled: true
