@@ -26,16 +26,6 @@ server:
       directory: logs
       pattern: '%h %l %u %t "%r" %s %b "%{X-Forwarded-For}i" %D'
 
-eureka:
-  client:
-    enabled: true
-    healthcheck.enabled: false
-    serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
-  instance:
-    prefer-ip-address: true
-    non-secure-port-enabled: true
-    health-check-url-path: /health
-    status-page-url-path: /info
 server.port: 12345
 
 slack:

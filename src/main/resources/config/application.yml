@@ -44,6 +44,17 @@ spring:
           composite-indicator:
             enabled: false
 
+eureka:
+  client:
+    enabled: true
+    healthcheck.enabled: true
+    serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
+  instance:
+    prefer-ip-address: true
+    non-secure-port-enabled: true
+    health-check-url-path: /health
+    status-page-url-path: /info
+
 endpoints:
   health:
     time-to-live: 2000
