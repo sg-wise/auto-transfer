@@ -54,7 +54,7 @@ encrypt.keyStore:
   password: letmein
   alias: test-${spring.application.name}
 
-logging.syslog.host: logs.transferwise.com
+logging.syslog.host: logs.tw.ee
 
 eureka:
   client:
