@@ -1,0 +1,45 @@
+package com.transferwise.autotransfer.tasks;
+
+import com.transferwise.autotransfer.service.messaging.linking.DepositIssueFoundChannels;
+import com.transferwise.linking.event.DepositIssueFoundEvent;
+import com.transferwise.tasks.ITasksService;
+import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+
+import static com.transferwise.linking.constant.DepositIssueType.DEPOSIT_NO_ORDER;
+
+
+@Slf4j
+@AllArgsConstructor
+public class DepositIssueFoundEventConsumer extends KafkaToTaskConsumer<DepositIssueFoundEvent> {
+
+    @Override
+    public String getChannelName() {
+        return DepositIssueFoundChannels.DepositIssueFoundEvent;
+    }
+
+    @Override
+    public Class<DepositIssueFoundEvent> getMessageType() {
+        return DepositIssueFoundEvent.class;
+    }
+
+    @Override
+    public boolean filterAndTransform(DepositIssueFoundEvent event, ConsumerRecord<String, String> record, ITasksService.AddTaskRequest taskRequest) {
+        if(isPreconditionSatisfied(event)){
+            taskRequest.setDataString(record.value())
+                    .setTaskId(event.eventId)
+                    .setType(TaskType.DEPOSIT_ISSUE.name())
+                    .setSubType(event.getBankTransactionId().toString());
+            return true;
+        }else{
+            log.info("Precondition failed: " + event.toString() );
+            return false;
+        }
+    }
+
+    @Override
+    public boolean isPreconditionSatisfied(DepositIssueFoundEvent event) {
+        return event.getSenderProfileId() != null && event.getBankTransactionId() != null && event.getIssueType() == DEPOSIT_NO_ORDER;
+    }
+}

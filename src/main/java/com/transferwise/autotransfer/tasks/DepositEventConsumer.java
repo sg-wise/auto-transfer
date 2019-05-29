@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.tasks;
 
-import com.transferwise.autotransfer.service.messaging.BalanceServiceChannels;
+import com.transferwise.autotransfer.service.messaging.balancedeposit.BalanceServiceChannels;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.tasks.ITasksService;
 import lombok.AllArgsConstructor;

@@ -2,7 +2,7 @@ package com.transferwise.autotransfer.tasks
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.transferwise.autotransfer.factory.EventFactory
-import com.transferwise.autotransfer.service.messaging.BalanceServiceChannels
+import com.transferwise.autotransfer.service.messaging.balancedeposit.BalanceServiceChannels
 import com.transferwise.balance.api.event.DepositEvent
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import spock.lang.Specification

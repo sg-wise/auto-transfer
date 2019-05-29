@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.service.messaging;
+package com.transferwise.autotransfer.service.messaging.balancedeposit;
 
 import org.springframework.cloud.stream.annotation.Input;
 import org.springframework.messaging.SubscribableChannel;

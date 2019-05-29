@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.service.messaging;
+package com.transferwise.autotransfer.service.messaging.balancedeposit;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline;
 import com.transferwise.balance.api.event.DepositEvent;

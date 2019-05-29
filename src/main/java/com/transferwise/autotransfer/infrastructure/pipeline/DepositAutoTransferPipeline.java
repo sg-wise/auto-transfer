@@ -10,9 +10,12 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.utility.CountryCurrencyMap;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.balance.api.event.StepEvent;
+import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.linking.event.DepositIssueFoundEvent;
 import com.transferwise.ninjas.interfaces.Recipient;
+import com.transferwise.profile.interfaces.PersonalProfile;
 import com.transferwise.profile.interfaces.Profile;
 import io.micrometer.core.annotation.Timed;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -22,13 +25,15 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static com.transferwise.autotransfer.client.quote.QuoteClient.QuoteResponse;
 
 @Component
 @Slf4j
-public class DepositAutoTransferPipeline implements AutoTransferPipeline {
+public class DepositAutoTransferPipeline implements AutoTransferPipeline<StepEvent> {
 
 	@Autowired
 	TransferClient transferClient;
