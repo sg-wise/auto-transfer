@@ -14,12 +14,17 @@ import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
+import com.transferwise.transfer.api.command.CreateTransferCommand;
+import com.transferwise.transfer.api.entity.TransferAttributeDto;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -56,12 +61,12 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         Optional<BalanceWithBankDetailsValue> targetBalance = account.getBalances().stream().filter(x -> x.getCurrency().equals(targetCurrency)).findFirst();
         if(targetBalance.get().isVisible()){
             QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(sourceCurrency, targetCurrency, BigDecimal.valueOf(event.getAmount()), profile);
-            Long createdTransferId = transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), account.getRecipientId(), profile.getUserId() ), transferId);
-            Optional<PaymentAttemptResponse> paymentResponse = payinServiceClient.makePayment(createdTransferId);
+            Long createdTransferId = transferClient.createTransfer(createTransferCommand(profile.getId(), quoteResponse.getId(), account.getRecipientId(), profile.getUserId(),
+                    event, sourceCurrency, targetCurrency), transferId);
         }
     }
-    private TransferCreationCommand createTransferCommand(String quoteId, Long recipientId,
-                                                          Long userId) {
+    private CreateTransferCommand createTransferCommand(Long profileId, String quoteId, Long recipientId,
+                                                        Long userId, DepositIssueFoundEvent event, SiteCurrency src, SiteCurrency target) {
         // TODO: Check if there is a pending transfer which we can reuse
 
         TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
@@ -71,7 +76,23 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         transferCreationCommand.setQuoteUuid(quoteId);
         transferCreationCommand.setUserId(userId);
 
-        return transferCreationCommand;
+       return CreateTransferCommand.builder()
+                .feeAmount(0D)
+                .invoiceValue(event.getAmount())
+                .sourceValue(event.getAmount())
+                .sourceCurrency(src.getCode())
+                .targetCurrency(target.getCode())
+                .fixTypeTarget(false)
+                .profileId(profileId)
+                .userId(userId)
+                .targetRecipientId(recipientId)
+                .paymentReference(event.getEventId().toString())// we need to populate it
+                .attributes(Collections.singletonList(TransferAttributeDto
+                        .builder()
+                        .type(TransferAttributeType.TRANSFER_TYPE.name())
+                        .value(TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name())
+                        .build()))
+                .build();
     }
 
     private TransferMetadata getTransferMetadata() {

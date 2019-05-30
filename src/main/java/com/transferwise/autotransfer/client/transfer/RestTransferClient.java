@@ -6,6 +6,8 @@ import com.transferwise.ninjas.interfaces.Recipient;
 import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
+import com.transferwise.transfer.api.command.CreateTransferCommand;
+import com.transferwise.transfer.api.entity.TransferDto;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -43,9 +45,9 @@ public class RestTransferClient implements TransferClient {
 	}
 
 	@Override
-	public Long createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId){
+	public Long createTransfer(CreateTransferCommand transferCreationCommand, UUID transferId){
 		try {
-			PublicTransferDto transferDto = feignTransferClient.createTransfer(transferId, transferCreationCommand);
+			TransferDto transferDto = feignTransferClient.createTransfer(transferId, transferCreationCommand);
 			return transferDto.getId();
 		} catch (Exception e) {
 			log.error(e.getLocalizedMessage());
