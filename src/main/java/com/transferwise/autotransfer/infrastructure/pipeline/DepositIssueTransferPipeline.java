@@ -59,7 +59,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         SiteCurrency targetCurrency = SiteCurrency.valueOf(event.getCurrency());
         AccountResponse account = balanceClient.getAccountsByProfileId(profile.getId()).stream().filter(x -> x.isActive()).collect(Collectors.toList()).get(0);
         Optional<BalanceWithBankDetailsValue> targetBalance = account.getBalances().stream().filter(x -> x.getCurrency().equals(targetCurrency)).findFirst();
-        if(targetBalance.get().isVisible()){
+        if(targetBalance.isPresent() && targetBalance.get().isVisible()){
             QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(sourceCurrency, targetCurrency, BigDecimal.valueOf(event.getAmount()), profile);
             Long createdTransferId = transferClient.createTransfer(createTransferCommand(profile.getId(), quoteResponse.getId(), account.getRecipientId(), profile.getUserId(),
                     event, sourceCurrency, targetCurrency), transferId);
