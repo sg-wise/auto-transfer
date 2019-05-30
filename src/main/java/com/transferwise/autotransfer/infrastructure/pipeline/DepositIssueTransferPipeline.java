@@ -7,6 +7,7 @@ import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.vo.BalanceValue;
+import com.transferwise.balance.api.vo.BalanceWithBankDetailsValue;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
@@ -52,12 +53,12 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         SiteCurrency sourceCurrency = SiteCurrency.valueOf(event.getCurrency());
         SiteCurrency targetCurrency = SiteCurrency.valueOf(event.getCurrency());
         AccountResponse account = balanceClient.getAccountsByProfileId(profile.getId()).stream().filter(x -> x.isActive()).collect(Collectors.toList()).get(0);
-        Optional<BalanceValue> targetBalance = account.getBalances().stream().filter(x -> x.getCurrency().equals(targetCurrency)).findFirst();
-        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(sourceCurrency, targetCurrency, BigDecimal.valueOf(event.getAmount()), profile);
-        Long createdTransferId = transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), account.getRecipientId(), profile.getUserId() ), transferId);
-        Optional<PaymentAttemptResponse> paymentResponse = payinServiceClient.makePayment(createdTransferId);
-
-
+        Optional<BalanceWithBankDetailsValue> targetBalance = account.getBalances().stream().filter(x -> x.getCurrency().equals(targetCurrency)).findFirst();
+        if(targetBalance.get().isVisible()){
+            QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(sourceCurrency, targetCurrency, BigDecimal.valueOf(event.getAmount()), profile);
+            Long createdTransferId = transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), account.getRecipientId(), profile.getUserId() ), transferId);
+            Optional<PaymentAttemptResponse> paymentResponse = payinServiceClient.makePayment(createdTransferId);
+        }
     }
     private TransferCreationCommand createTransferCommand(String quoteId, Long recipientId,
                                                           Long userId) {
