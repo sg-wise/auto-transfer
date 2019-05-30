@@ -1,18 +1,25 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.balance.RestBalanceClient;
+import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
+import com.transferwise.autotransfer.client.quote.QuoteClient;
+import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.balance.api.response.AccountResponse;
+import com.transferwise.balance.api.vo.BalanceValue;
+import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
-import com.transferwise.profile.interfaces.PersonalProfile;
+import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
 import com.transferwise.profile.interfaces.Profile;
+import com.transferwise.publictransfer.api.TransferCreationCommand;
+import com.transferwise.publictransfer.api.TransferMetadata;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
+import java.math.BigDecimal;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -28,14 +35,54 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Qualifier("cached")
     ProfileClient profileClient;
 
+    @Autowired
+    QuoteClient quoteClient;
+
+    @Autowired
+    TransferClient transferClient;
+
+    @Autowired
+    PayinServiceClient payinServiceClient;
+
     @Override
     public void process(DepositIssueFoundEvent event, UUID transferId) {
-        log.info("processing message ... " + event.toString() );
+        log.info("processing message ... " + event.toString());
 
         Profile profile = profileClient.getProfileById(event.getSenderProfileId());
-        if(profile instanceof PersonalProfile){
-            List<AccountResponse> accounts = balanceClient.getAccountsByProfileId(profile.getId());
-            accounts = accounts.stream().filter(x -> x.isActive()).collect(Collectors.toList());
-        }
+        SiteCurrency sourceCurrency = SiteCurrency.valueOf(event.getCurrency());
+        SiteCurrency targetCurrency = SiteCurrency.valueOf(event.getCurrency());
+        AccountResponse account = balanceClient.getAccountsByProfileId(profile.getId()).stream().filter(x -> x.isActive()).collect(Collectors.toList()).get(0);
+        Optional<BalanceValue> targetBalance = account.getBalances().stream().filter(x -> x.getCurrency().equals(targetCurrency)).findFirst();
+        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(sourceCurrency, targetCurrency, BigDecimal.valueOf(event.getAmount()), profile);
+        Long createdTransferId = transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), account.getRecipientId(), profile.getUserId() ), transferId);
+        Optional<PaymentAttemptResponse> paymentResponse = payinServiceClient.makePayment(createdTransferId);
+
+
     }
+    private TransferCreationCommand createTransferCommand(String quoteId, Long recipientId,
+                                                          Long userId) {
+        // TODO: Check if there is a pending transfer which we can reuse
+
+        TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
+        transferCreationCommand.setPaymentReference("auto-transfer");
+        transferCreationCommand.setRecipientId(recipientId);
+        transferCreationCommand.setTransferMetadata(getTransferMetadata());
+        transferCreationCommand.setQuoteUuid(quoteId);
+        transferCreationCommand.setUserId(userId);
+
+        return transferCreationCommand;
+    }
+
+    private TransferMetadata getTransferMetadata() {
+        String transferPurpose = TransferClient.DEFAULT_TRANSFER_PURPOSE_NO_PAYMENT_ORDER;
+
+        TransferMetadata transferMetadata = new TransferMetadata();
+        transferMetadata.setTransferPurposes(transferPurpose);
+        transferMetadata.setPaymentReferenceExplanation("Incoming balance deposit Auto Transfer");
+        transferMetadata.setUserAccountPurpose(transferPurpose);
+        transferMetadata.setClientId("auto-transfer");
+        transferMetadata.setTransferPurposes(transferPurpose);
+        return transferMetadata;
+    }
+
 }

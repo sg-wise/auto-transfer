@@ -42,6 +42,17 @@ public class RestTransferClient implements TransferClient {
 		}
 	}
 
+	@Override
+	public Long createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId){
+		try {
+			PublicTransferDto transferDto = feignTransferClient.createTransfer(transferId, transferCreationCommand);
+			return transferDto.getId();
+		} catch (Exception e) {
+			log.error(e.getLocalizedMessage());
+			throw new TransferClientException();
+		}
+	}
+
 	private TransferCreationCommand createTransferCommand(QuoteClient.QuoteResponse quoteResponse, Recipient recipient,
 	                                                        Long userId) {
 		// TODO: Check if there is a pending transfer which we can reuse
