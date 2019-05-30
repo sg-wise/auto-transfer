@@ -45,9 +45,9 @@ public class RestTransferClient implements TransferClient {
 	}
 
 	@Override
-	public Long createTransfer(CreateTransferCommand transferCreationCommand, UUID transferId){
+	public Long createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId){
 		try {
-			TransferDto transferDto = feignTransferClient.createTransfer(transferId, transferCreationCommand);
+			PublicTransferDto transferDto = feignTransferClient.createTransfer(transferId, transferCreationCommand);
 			return transferDto.getId();
 		} catch (Exception e) {
 			log.error(e.getLocalizedMessage());

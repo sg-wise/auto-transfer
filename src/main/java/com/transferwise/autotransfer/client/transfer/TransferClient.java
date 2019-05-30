@@ -15,7 +15,7 @@ public interface TransferClient {
 	String DEFAULT_TRANSFER_PURPOSE_NO_PAYMENT_ORDER = "NO_PAYMENT_ORDER";
 	Long createTransfer(QuoteClient.QuoteResponse quoteResponse, Recipient recipient,
 	                    Long userId, UUID transferId);
-	Long createTransfer(CreateTransferCommand transferCreationCommand, UUID transferId);
+	Long createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId);
 
 	@Data
 	@Builder

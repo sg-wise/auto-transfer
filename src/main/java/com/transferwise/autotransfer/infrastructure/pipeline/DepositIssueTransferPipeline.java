@@ -51,7 +51,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     PayinServiceClient payinServiceClient;
 
     @Override
-    public void process(DepositIssueFoundEvent event, UUID transferId) {
+    public void process(DepositIssueFoundEvent event, UUID eventId) {
         log.info("processing message ... " + event.toString());
 
         Profile profile = profileClient.getProfileById(event.getSenderProfileId());
@@ -62,31 +62,23 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         if(targetBalance.isPresent() && targetBalance.get().isVisible()){
             QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(sourceCurrency, targetCurrency, BigDecimal.valueOf(event.getAmount()), profile);
             Long createdTransferId = transferClient.createTransfer(createTransferCommand(profile.getId(), quoteResponse.getId(), account.getRecipientId(), profile.getUserId(),
-                    event, sourceCurrency, targetCurrency), transferId);
+                    event, sourceCurrency, targetCurrency), event.getEventId());
         }
     }
-    private CreateTransferCommand createTransferCommand(Long profileId, String quoteId, Long recipientId, Long userId, DepositIssueFoundEvent event, SiteCurrency src, SiteCurrency target) {
-       return CreateTransferCommand.builder()
-                .feeAmount(0D)
-                .invoiceValue(event.getAmount())
-                .sourceValue(event.getAmount())
-                .sourceCurrency(src.getCode())
-                .targetCurrency(target.getCode())
-                .fixTypeTarget(false)
-                .profileId(profileId)
-                .userId(userId)
-                .targetRecipientId(recipientId)
-                .paymentReference(event.getEventId().toString())// we need to populate it
-                .attributes(Collections.singletonList(TransferAttributeDto
-                        .builder()
-                        .type(TransferAttributeType.TRANSFER_TYPE.name())
-                        .value(TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name())
-                        .build()))
-                .build();
+    private TransferCreationCommand createTransferCommand(Long profileId, String quoteId, Long recipientId, Long userId, DepositIssueFoundEvent event, SiteCurrency src, SiteCurrency target) {
+
+        TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
+        transferCreationCommand.setPaymentReference("auto-transfer");
+        transferCreationCommand.setRecipientId(recipientId);
+        transferCreationCommand.setTransferMetadata(getTransferMetadata());
+        transferCreationCommand.setQuoteUuid(quoteId);
+        transferCreationCommand.setUserId(userId);
+
+        return transferCreationCommand;
     }
 
     private TransferMetadata getTransferMetadata() {
-        String transferPurpose = TransferClient.DEFAULT_TRANSFER_PURPOSE_NO_PAYMENT_ORDER;
+        String transferPurpose = TransferClient.DEFAULT_TRANSFER_PURPOSE_NO_PAYMENT_ORDER; //Is this the right purpose for transfer as this field is populated by client(auto-transfer).
 
         TransferMetadata transferMetadata = new TransferMetadata();
         transferMetadata.setTransferPurposes(transferPurpose);
