@@ -65,17 +65,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                     event, sourceCurrency, targetCurrency), transferId);
         }
     }
-    private CreateTransferCommand createTransferCommand(Long profileId, String quoteId, Long recipientId,
-                                                        Long userId, DepositIssueFoundEvent event, SiteCurrency src, SiteCurrency target) {
-        // TODO: Check if there is a pending transfer which we can reuse
-
-        TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
-        transferCreationCommand.setPaymentReference("auto-transfer");
-        transferCreationCommand.setRecipientId(recipientId);
-        transferCreationCommand.setTransferMetadata(getTransferMetadata());
-        transferCreationCommand.setQuoteUuid(quoteId);
-        transferCreationCommand.setUserId(userId);
-
+    private CreateTransferCommand createTransferCommand(Long profileId, String quoteId, Long recipientId, Long userId, DepositIssueFoundEvent event, SiteCurrency src, SiteCurrency target) {
        return CreateTransferCommand.builder()
                 .feeAmount(0D)
                 .invoiceValue(event.getAmount())
