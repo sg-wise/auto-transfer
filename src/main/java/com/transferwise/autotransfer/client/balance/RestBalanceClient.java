@@ -41,11 +41,10 @@ public class RestBalanceClient implements BalanceClient {
     public List<AccountResponse> getAccountsByProfileId(Long profileId) {
         try {
             ResponseEntity<List<AccountResponse>> response = restTemplate.exchange(
-                    "/v2/borderless-accounts?profileIds={profileIds}",
+                    "/v2/borderless-accounts?profileId={profileId}",
                     HttpMethod.GET,
                     null,
-                    new ParameterizedTypeReference<List<AccountResponse>>() {
-                    },
+                    new ParameterizedTypeReference<List<AccountResponse>>() {},
                     profileId);
 
             return response.getBody();

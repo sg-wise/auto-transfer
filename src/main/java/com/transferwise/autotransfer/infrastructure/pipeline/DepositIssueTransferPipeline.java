@@ -6,7 +6,7 @@ import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.balance.api.response.AccountResponse;
-import com.transferwise.balance.api.vo.BalanceWithBankDetailsValue;
+import com.transferwise.balance.api.vo.BalanceValue;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
 import com.transferwise.profile.interfaces.Profile;
@@ -46,33 +46,36 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId) {
-        log.info("[DEPO NO ORDER] processing message: " + event.toString());
+        log.info("[DEPO NO ORDER] processing message: {}", event.toString());
 
         Profile profile = profileClient.getProfileById(event.getSenderProfileId());
         SiteCurrency sourceCurrency = SiteCurrency.valueOf(event.getCurrency());
         SiteCurrency targetCurrency = SiteCurrency.valueOf(event.getCurrency());
-        Optional<AccountResponse> account = balanceClient.getAccountsByProfileId(profile.getId()).stream().filter(AccountResponse::isActive).findFirst();
-        log.info("[DEPO NO ORDER] account found: {}", account.isPresent());
-        if (account.isPresent()) {
-            Optional<BalanceWithBankDetailsValue> targetBalance = account.get().getBalances().stream().filter(x -> x.getCurrency().equals(targetCurrency)).findFirst();
 
-            String availableCcys = account.get().getBalances().stream()
-                    .map(BalanceWithBankDetailsValue::getCurrency).map(Objects::toString)
+        Optional<AccountResponse> borderlessAccount = balanceClient.getAccountsByProfileId(profile.getId()).stream().filter(AccountResponse::isActive).findFirst();
+        log.info("[DEPO NO ORDER] borderless account exists: {}", borderlessAccount.isPresent());
+        if (borderlessAccount.isPresent()) {
+            AccountResponse account = borderlessAccount.get();
+            Optional<SiteCurrency> targetBalance = account.getBalances().stream()
+                    .filter(BalanceValue::isVisible)
+                    .map(BalanceValue::getCurrency)
+                    .filter(targetCurrency::equals).findFirst();
+
+            String availableCcys = account.getBalances().stream()
+                    .filter(BalanceValue::isVisible)
+                    .map(BalanceValue::getCurrency).map(Objects::toString)
                     .collect(Collectors.joining(", ", "[", "]"));
 
-            log.info("[DEPO NO ORDER] available ccys: {} - targetBalance: {}", availableCcys, targetBalance.isPresent());
-            if (targetBalance.isPresent()) {
-                log.info("[DEPO NO ORDER] targetBalance visible: {}", targetBalance.get().isVisible());
-            }
+            log.info("[DEPO NO ORDER] available balances: {} - target balance: {}", availableCcys, targetBalance.orElse(null));
 
-            if (targetBalance.isPresent() && targetBalance.get().isVisible()) {
+            if (targetBalance.isPresent()) {
                 QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(sourceCurrency, targetCurrency, BigDecimal.valueOf(event.getAmount()), profile);
-                Long createdTransferId = transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), account.get().getRecipientId(), profile.getUserId()), eventId);
-                notifyOnSlack(profile.getUserId(), profile.getId(), account.get().getRecipientId(),
+                Long createdTransferId = transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), account.getRecipientId(), profile.getUserId()), eventId);
+                notifyOnSlack(profile.getUserId(), profile.getId(), account.getRecipientId(),
                         quoteResponse.getId(), event.getBankTransactionId(), createdTransferId, event.getAmount(), sourceCurrency, targetCurrency);
             }
         }
-        log.info("[DEPO NO ORDER] message processed: " + event.toString());
+        log.info("[DEPO NO ORDER] message processed: {}", event.toString());
     }
 
     private void notifyOnSlack(long userId, long profileId, Long recipiendId, String quoteId, Long bankTransactionId, Long createdTransferId,
@@ -103,7 +106,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         transferCreationCommand.setTransferMetadata(getTransferMetadata());
         transferCreationCommand.setQuoteUuid(quoteId);
         transferCreationCommand.setUserId(userId);
-
         return transferCreationCommand;
     }
 

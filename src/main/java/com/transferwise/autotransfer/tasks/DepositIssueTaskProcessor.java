@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.tasks;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
