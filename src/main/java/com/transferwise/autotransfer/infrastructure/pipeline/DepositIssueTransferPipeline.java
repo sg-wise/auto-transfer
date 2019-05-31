@@ -5,6 +5,7 @@ import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
+import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.vo.BalanceValue;
 import com.transferwise.balance.api.vo.BalanceWithBankDetailsValue;
@@ -45,6 +46,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     QuoteClient quoteClient;
 
     @Autowired
+    NotificationService notificationService;
+
+    @Autowired
     TransferClient transferClient;
 
     @Autowired
@@ -58,15 +62,34 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         SiteCurrency sourceCurrency = SiteCurrency.valueOf(event.getCurrency());
         SiteCurrency targetCurrency = SiteCurrency.valueOf(event.getCurrency());
         Optional<AccountResponse> account = balanceClient.getAccountsByProfileId(profile.getId()).stream().filter(x -> x.isActive()).findFirst();
-        if(account.isPresent()){
+        if (account.isPresent()) {
             Optional<BalanceWithBankDetailsValue> targetBalance = account.get().getBalances().stream().filter(x -> x.getCurrency().equals(targetCurrency)).findFirst();
-            if(targetBalance.isPresent() && targetBalance.get().isVisible()){
+            if (targetBalance.isPresent() && targetBalance.get().isVisible()) {
                 QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(sourceCurrency, targetCurrency, BigDecimal.valueOf(event.getAmount()), profile);
                 Long createdTransferId = transferClient.createTransfer(createTransferCommand(profile.getId(), quoteResponse.getId(), account.get().getRecipientId(), profile.getUserId(),
                         event, sourceCurrency, targetCurrency), event.getEventId());
+                notifyOnSlack(profile.getUserId(), profile.getId(), account.get().getRecipientId(),
+                        quoteResponse.getId(), eventId, createdTransferId, event.getAmount(), sourceCurrency, targetCurrency);
             }
         }
     }
+
+    private void notifyOnSlack(long userId, long profileId, Long recipiendId, String quoteId, UUID eventId, Long createdTransferId,
+                               Double amount, SiteCurrency sourceCurrency, SiteCurrency targetCurrency) {
+        String slackMessage = String.format("Balance top-up successfully created for User %s\nProfile %d\nRecipient %d\n Quote %s\n" +
+                        "Transfer Id %s\n Transaction %s\nAmount %s From-%s - To-%s",
+                NotificationService.getFriendlyUserString(userId),
+                profileId,
+                recipiendId,
+                quoteId,
+                eventId,
+                NotificationService.getFriendlyTransferString(createdTransferId),
+                amount,
+                sourceCurrency,
+                targetCurrency);
+        notificationService.notify(slackMessage);
+    }
+
     private TransferCreationCommand createTransferCommand(Long profileId, String quoteId, Long recipientId, Long userId, DepositIssueFoundEvent event, SiteCurrency src, SiteCurrency target) {
 
         TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
