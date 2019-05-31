@@ -7,28 +7,21 @@ import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.balance.api.response.AccountResponse;
-import com.transferwise.balance.api.vo.BalanceValue;
 import com.transferwise.balance.api.vo.BalanceWithBankDetailsValue;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
-import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
-import com.transferwise.transfer.api.command.CreateTransferCommand;
-import com.transferwise.transfer.api.entity.TransferAttributeDto;
-import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
-import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
+
 
 @Slf4j
 @Component
