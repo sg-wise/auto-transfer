@@ -10,4 +10,9 @@ public interface NotificationService {
 	static String getFriendlyTransferString(long transferId) {
 		return String.format("<https://ninjas.transferwise.com/ninjas2/#/transfer/%d|%d>", transferId, transferId);
 	}
+
+	static String getFriendlyBankTransactionString(long bankTransactionId) {
+		return String.format("<https://ninjas.transferwise.com/ninjas2/#/linking/link/?transactionId=%d|%d>", bankTransactionId, bankTransactionId);
+	}
+
 }
