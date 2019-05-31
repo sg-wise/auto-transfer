@@ -33,6 +33,13 @@ slack:
   url: https://hooks.slack.com/services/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
   channel: '#auto-transfer-service'
   user-name: 'auto-transfer'
+
+eureka:
+  client:
+    enabled: true
+    register-with-eureka: true
+    serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
+
 ---
 spring:
   profiles: staging
@@ -42,8 +49,6 @@ spring:
       fail-fast: true
       discovery:
         enabled: true
-
-eureka.client.serviceUrl.defaultZone: http://eureka:12345/eureka/
 
 rollbar.environment: development
 
@@ -55,12 +60,6 @@ encrypt.keyStore:
   alias: test-${spring.application.name}
 
 logging.syslog.host: logs.tw.ee
-
-eureka:
-  client:
-    enabled: true
-    register-with-eureka: true
-    serviceUrl.defaultZone: http://eureka:12345/eureka/
 
 slack.enabled: true
 ---
@@ -83,11 +82,5 @@ encrypt.keyStore:
   alias: ${spring.application.name}
 
 logging.syslog.host: logs.tw.ee
-
-eureka:
-  client:
-    enabled: true
-    register-with-eureka: true
-    serviceUrl.defaultZone: http://eureka1.tw.ee/eureka/,http://eureka2.tw.ee/eureka/
 
 slack.enabled: true
