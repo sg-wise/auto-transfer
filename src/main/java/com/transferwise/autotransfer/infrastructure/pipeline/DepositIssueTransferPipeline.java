@@ -103,14 +103,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     }
 
     private TransferMetadata getTransferMetadata() {
-        String transferPurpose = TransferClient.DEFAULT_TRANSFER_PURPOSE_NO_PAYMENT_ORDER; //Is this the right purpose for transfer as this field is populated by client(auto-transfer).
-
         TransferMetadata transferMetadata = new TransferMetadata();
-        transferMetadata.setTransferPurposes(transferPurpose);
         transferMetadata.setPaymentReferenceExplanation("Incoming balance deposit Auto Transfer");
-        transferMetadata.setUserAccountPurpose(transferPurpose);
         transferMetadata.setClientId("auto-transfer");
-        transferMetadata.setTransferPurposes(transferPurpose);
         return transferMetadata;
     }
 

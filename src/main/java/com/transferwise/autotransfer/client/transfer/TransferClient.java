@@ -12,7 +12,6 @@ import java.util.UUID;
 public interface TransferClient {
 	String DEFAULT_TRANSFER_PURPOSE_PRIVATE_RCPT = "MONEY_TO_FAMILY";
 	String DEFAULT_TRANSFER_PURPOSE_BUSINESS_RCPT = "P0101";
-	String DEFAULT_TRANSFER_PURPOSE_NO_PAYMENT_ORDER = "NO_PAYMENT_ORDER";
 	Long createTransfer(QuoteClient.QuoteResponse quoteResponse, Recipient recipient,
 	                    Long userId, UUID transferId);
 	Long createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId);
