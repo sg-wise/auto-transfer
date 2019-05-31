@@ -69,7 +69,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                         "Recipient %d\n" +
                         "Quote %s\n" +
                         "Deposit %s\n" +
-                        "Transaction %s\n" +
+                        "Transfer %s\n" +
                         "Amount %s From-%s - To-%s",
                 NotificationService.getFriendlyUserString(userId),
                 profileId,
