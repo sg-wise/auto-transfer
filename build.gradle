@@ -30,7 +30,7 @@ buildscript {
 		maven { url "https://repo.spring.io/milestone" }
 		maven { url "http://52north.org/maven/repo/releases"}
 		jcenter()
-		maven { url "http://artifacts.tw.ee/artifactory/libs-release-local" }
+		maven { url "https://arti.tw.ee/artifactory/libs-release-local" }
 	}
 	dependencies {
 		classpath("org.springframework.boot:spring-boot-gradle-plugin:${springBootVersion}")
