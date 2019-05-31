@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Duration;
 
 public class DepositIssueTaskHandler implements ITaskHandler {
+
     @Autowired
     DepositIssueTaskProcessor processor;
 
