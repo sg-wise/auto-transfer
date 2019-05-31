@@ -3,7 +3,6 @@ package com.transferwise.autotransfer.client.transfer;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.ninjas.interfaces.Recipient;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
-import com.transferwise.transfer.api.command.CreateTransferCommand;
 import lombok.Builder;
 import lombok.Data;
 

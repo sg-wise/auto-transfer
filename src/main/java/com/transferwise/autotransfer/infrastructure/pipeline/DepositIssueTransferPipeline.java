@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
@@ -21,7 +20,6 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
-
 
 @Slf4j
 @Component
@@ -44,38 +42,40 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Autowired
     TransferClient transferClient;
 
-    @Autowired
-    PayinServiceClient payinServiceClient;
-
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId) {
-        log.info("processing message ... " + event.toString());
+        log.info("processing message: " + event.toString());
 
         Profile profile = profileClient.getProfileById(event.getSenderProfileId());
         SiteCurrency sourceCurrency = SiteCurrency.valueOf(event.getCurrency());
         SiteCurrency targetCurrency = SiteCurrency.valueOf(event.getCurrency());
-        Optional<AccountResponse> account = balanceClient.getAccountsByProfileId(profile.getId()).stream().filter(x -> x.isActive()).findFirst();
+        Optional<AccountResponse> account = balanceClient.getAccountsByProfileId(profile.getId()).stream().filter(AccountResponse::isActive).findFirst();
         if (account.isPresent()) {
             Optional<BalanceWithBankDetailsValue> targetBalance = account.get().getBalances().stream().filter(x -> x.getCurrency().equals(targetCurrency)).findFirst();
             if (targetBalance.isPresent() && targetBalance.get().isVisible()) {
                 QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(sourceCurrency, targetCurrency, BigDecimal.valueOf(event.getAmount()), profile);
-                Long createdTransferId = transferClient.createTransfer(createTransferCommand(profile.getId(), quoteResponse.getId(), account.get().getRecipientId(), profile.getUserId(),
-                        event, sourceCurrency, targetCurrency), event.getEventId());
+                Long createdTransferId = transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), account.get().getRecipientId(), profile.getUserId()), eventId);
                 notifyOnSlack(profile.getUserId(), profile.getId(), account.get().getRecipientId(),
-                        quoteResponse.getId(), eventId, createdTransferId, event.getAmount(), sourceCurrency, targetCurrency);
+                        quoteResponse.getId(), event.getBankTransactionId(), createdTransferId, event.getAmount(), sourceCurrency, targetCurrency);
             }
         }
+        log.info("message processed: " + event.toString());
     }
 
-    private void notifyOnSlack(long userId, long profileId, Long recipiendId, String quoteId, UUID eventId, Long createdTransferId,
+    private void notifyOnSlack(long userId, long profileId, Long recipiendId, String quoteId, Long bankTransactionId, Long createdTransferId,
                                Double amount, SiteCurrency sourceCurrency, SiteCurrency targetCurrency) {
-        String slackMessage = String.format("Balance top-up successfully created for User %s\nProfile %d\nRecipient %d\n Quote %s\n" +
-                        "Transfer Id %s\n Transaction %s\nAmount %s From-%s - To-%s",
+        String slackMessage = String.format("Balance top-up successfully created for User %s\n" +
+                        "Profile %d\n" +
+                        "Recipient %d\n" +
+                        "Quote %s\n" +
+                        "Deposit %s\n" +
+                        "Transaction %s\n" +
+                        "Amount %s From-%s - To-%s",
                 NotificationService.getFriendlyUserString(userId),
                 profileId,
                 recipiendId,
                 quoteId,
-                eventId,
+                NotificationService.getFriendlyBankTransactionString(bankTransactionId),
                 NotificationService.getFriendlyTransferString(createdTransferId),
                 amount,
                 sourceCurrency,
@@ -83,8 +83,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         notificationService.notify(slackMessage);
     }
 
-    private TransferCreationCommand createTransferCommand(Long profileId, String quoteId, Long recipientId, Long userId, DepositIssueFoundEvent event, SiteCurrency src, SiteCurrency target) {
-
+    private TransferCreationCommand createTransferCommand(String quoteId, Long recipientId, Long userId) {
         TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
         transferCreationCommand.setPaymentReference("auto-transfer");
         transferCreationCommand.setRecipientId(recipientId);
@@ -97,7 +96,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private TransferMetadata getTransferMetadata() {
         TransferMetadata transferMetadata = new TransferMetadata();
-        transferMetadata.setPaymentReferenceExplanation("Incoming balance deposit Auto Transfer");
         transferMetadata.setClientId("auto-transfer");
         return transferMetadata;
     }

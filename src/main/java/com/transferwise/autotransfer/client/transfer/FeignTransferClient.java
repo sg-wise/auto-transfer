@@ -3,8 +3,6 @@ package com.transferwise.autotransfer.client.transfer;
 import com.transferwise.autotransfer.config.security.FeignJwtClientConfiguration;
 import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
-import com.transferwise.transfer.api.command.CreateTransferCommand;
-import com.transferwise.transfer.api.entity.TransferDto;
 import feign.Headers;
 import feign.Param;
 import feign.RequestLine;
