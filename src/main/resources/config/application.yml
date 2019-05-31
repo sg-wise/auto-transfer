@@ -108,12 +108,6 @@ management:
       exposure:
         include: "*"
       base-path: /
-  endpoint:
-    health:
-      enabled: true
-    info:
-      enabled: true
-
 
 feign:
   okhttp.enabled: true
