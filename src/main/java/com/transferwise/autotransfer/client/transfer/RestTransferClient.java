@@ -6,8 +6,6 @@ import com.transferwise.ninjas.interfaces.Recipient;
 import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
-import com.transferwise.transfer.api.command.CreateTransferCommand;
-import com.transferwise.transfer.api.entity.TransferDto;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
