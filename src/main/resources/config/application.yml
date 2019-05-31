@@ -111,7 +111,6 @@ management:
   endpoint:
     health:
       enabled: true
-      show-details: when_authorized
     info:
       enabled: true
 
