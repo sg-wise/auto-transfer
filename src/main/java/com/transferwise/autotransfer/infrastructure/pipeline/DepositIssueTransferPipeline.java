@@ -18,8 +18,10 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -44,14 +46,25 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId) {
-        log.info("processing message: " + event.toString());
+        log.info("[DEPO NO ORDER] processing message: " + event.toString());
 
         Profile profile = profileClient.getProfileById(event.getSenderProfileId());
         SiteCurrency sourceCurrency = SiteCurrency.valueOf(event.getCurrency());
         SiteCurrency targetCurrency = SiteCurrency.valueOf(event.getCurrency());
         Optional<AccountResponse> account = balanceClient.getAccountsByProfileId(profile.getId()).stream().filter(AccountResponse::isActive).findFirst();
+        log.info("[DEPO NO ORDER] account found: {}", account.isPresent());
         if (account.isPresent()) {
             Optional<BalanceWithBankDetailsValue> targetBalance = account.get().getBalances().stream().filter(x -> x.getCurrency().equals(targetCurrency)).findFirst();
+
+            String availableCcys = account.get().getBalances().stream()
+                    .map(BalanceWithBankDetailsValue::getCurrency).map(Objects::toString)
+                    .collect(Collectors.joining(", ", "[", "]"));
+
+            log.info("[DEPO NO ORDER] available ccys: {} - targetBalance: {}", availableCcys, targetBalance.isPresent());
+            if (targetBalance.isPresent()) {
+                log.info("[DEPO NO ORDER] targetBalance visible: {}", targetBalance.get().isVisible());
+            }
+
             if (targetBalance.isPresent() && targetBalance.get().isVisible()) {
                 QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(sourceCurrency, targetCurrency, BigDecimal.valueOf(event.getAmount()), profile);
                 Long createdTransferId = transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), account.get().getRecipientId(), profile.getUserId()), eventId);
@@ -59,7 +72,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                         quoteResponse.getId(), event.getBankTransactionId(), createdTransferId, event.getAmount(), sourceCurrency, targetCurrency);
             }
         }
-        log.info("message processed: " + event.toString());
+        log.info("[DEPO NO ORDER] message processed: " + event.toString());
     }
 
     private void notifyOnSlack(long userId, long profileId, Long recipiendId, String quoteId, Long bankTransactionId, Long createdTransferId,
@@ -85,7 +98,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private TransferCreationCommand createTransferCommand(String quoteId, Long recipientId, Long userId) {
         TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
-        transferCreationCommand.setPaymentReference("auto-transfer");
+        transferCreationCommand.setPaymentReference("AutoCredit");
         transferCreationCommand.setRecipientId(recipientId);
         transferCreationCommand.setTransferMetadata(getTransferMetadata());
         transferCreationCommand.setQuoteUuid(quoteId);

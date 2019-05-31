@@ -30,6 +30,7 @@ public class DepositIssueFoundEventConsumer extends KafkaToTaskConsumer<DepositI
             taskRequest.setDataString(record.value())
                     .setTaskId(event.eventId)
                     .setType(TaskType.DEPOSIT_ISSUE.name())
+                    .setKey(event.getIssueType() + "-" + event.getBankTransactionId())
                     .setSubType(event.getBankTransactionId().toString());
             return true;
         }else{
