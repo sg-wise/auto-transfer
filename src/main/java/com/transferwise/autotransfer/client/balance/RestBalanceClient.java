@@ -6,14 +6,10 @@ import com.transferwise.balance.api.vo.AccountTypeValue;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.ResponseEntity;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
-import java.util.List;
 import java.util.Optional;
 
 import static java.util.Optional.ofNullable;
@@ -43,22 +39,13 @@ public class RestBalanceClient implements BalanceClient {
     @Retryable(value = {Exception.class})
     public Optional<AccountResponse> getActiveAccount(Long profileId) {
         try {
-            ResponseEntity<List<AccountResponse>> response = restTemplate.exchange(
-                    "/v2/borderless-accounts?profileId={profileId}",
-                    HttpMethod.GET,
-                    null,
-                    new ParameterizedTypeReference<List<AccountResponse>>() {},
-                    profileId);
-
-            return response.getBody().stream().filter(AccountResponse::isActive).findFirst();
+            return ofNullable(restTemplate.getForObject("/v2/profiles/{profileId}/account", AccountResponse.class, profileId))
+                    .filter(AccountResponse::isActive);
         } catch (Exception e) {
             log.error("[DEPO NO ORDER] Exception during balance call", e);
             throw new BalanceClientException(e);
         }
     }
 
-    public Optional<AccountResponse> getAccount(Long profileId) {
-        return ofNullable(restTemplate.getForObject("/v2/profiles/{profileId}/account", AccountResponse.class, profileId));
-    }
 
 }

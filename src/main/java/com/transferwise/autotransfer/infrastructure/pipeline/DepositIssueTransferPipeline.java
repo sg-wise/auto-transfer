@@ -68,13 +68,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     }
 
     private Optional<Long> getBalanceRecipientIfAvailable(Long profileId, SiteCurrency currency) {
-        Optional<AccountResponse> borderlessAccount;
-        try {
-            borderlessAccount = balanceClient.getActiveAccount(profileId);
-        } catch(Exception e) {
-            log.info("[DEPO NO ORDER] Falling back to alternative endpoint");
-            borderlessAccount = balanceClient.getAccount(profileId);
-        }
+        Optional<AccountResponse> borderlessAccount = balanceClient.getActiveAccount(profileId);
 
         log.info("[DEPO NO ORDER] borderless account exists: {}", borderlessAccount.isPresent());
         if (borderlessAccount.isPresent()) {

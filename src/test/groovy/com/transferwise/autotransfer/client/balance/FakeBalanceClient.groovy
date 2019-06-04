@@ -16,8 +16,4 @@ class FakeBalanceClient implements BalanceClient {
 		return empty();
 	}
 
-	@Override
-	Optional<AccountResponse> getAccount(Long profileId) {
-		return empty();
-	}
 }
