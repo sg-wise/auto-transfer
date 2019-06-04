@@ -23,6 +23,9 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import static java.util.Optional.empty;
+import static java.util.Optional.of;
+
 @Slf4j
 @Component
 public class DepositIssueTransferPipeline implements AutoTransferPipeline<DepositIssueFoundEvent> {
@@ -49,17 +52,37 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
 
         Profile profile = profileClient.getProfileById(event.getSenderProfileId());
-        SiteCurrency sourceCurrency = SiteCurrency.valueOf(event.getCurrency());
-        SiteCurrency targetCurrency = SiteCurrency.valueOf(event.getCurrency());
+        SiteCurrency currency = SiteCurrency.valueOf(event.getCurrency());
 
-        Optional<AccountResponse> borderlessAccount = balanceClient.getAccountsByProfileId(profile.getId()).stream().filter(AccountResponse::isActive).findFirst();
+        log.info("[DEPO NO ORDER] {}", profile);
+
+        getBalanceRecipientIfAvailable(profile.getId(), SiteCurrency.valueOf(event.getCurrency())).ifPresent(balanceRecipientId -> {
+            QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(currency, currency, BigDecimal.valueOf(event.getAmount()), profile);
+            log.info("[DEPO NO ORDER] QuoteResponse: id={}, fee={}", quoteResponse.getId(), quoteResponse.getFee());
+            Long createdTransferId = transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), balanceRecipientId, profile.getUserId()), eventId);
+            notifyOnSlack(profile.getUserId(), profile.getId(), balanceRecipientId,
+                    quoteResponse.getId(), event.getBankTransactionId(), createdTransferId, event.getAmount(), currency, currency);
+        });
+
+        log.info("[DEPO NO ORDER] message processed: {}", event.toString());
+    }
+
+    private Optional<Long> getBalanceRecipientIfAvailable(Long profileId, SiteCurrency currency) {
+        Optional<AccountResponse> borderlessAccount;
+        try {
+            borderlessAccount = balanceClient.getActiveAccount(profileId);
+        } catch(Exception e) {
+            log.info("[DEPO NO ORDER] Falling back to alternative endpoint");
+            borderlessAccount = balanceClient.getAccount(profileId);
+        }
+
         log.info("[DEPO NO ORDER] borderless account exists: {}", borderlessAccount.isPresent());
         if (borderlessAccount.isPresent()) {
             AccountResponse account = borderlessAccount.get();
             Optional<SiteCurrency> targetBalance = account.getBalances().stream()
                     .filter(BalanceValue::isVisible)
                     .map(BalanceValue::getCurrency)
-                    .filter(targetCurrency::equals).findFirst();
+                    .filter(currency::equals).findFirst();
 
             String availableCcys = account.getBalances().stream()
                     .filter(BalanceValue::isVisible)
@@ -68,14 +91,10 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
             log.info("[DEPO NO ORDER] available balances: {} - target balance: {}", availableCcys, targetBalance.orElse(null));
 
-            if (targetBalance.isPresent()) {
-                QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(sourceCurrency, targetCurrency, BigDecimal.valueOf(event.getAmount()), profile);
-                Long createdTransferId = transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), account.getRecipientId(), profile.getUserId()), eventId);
-                notifyOnSlack(profile.getUserId(), profile.getId(), account.getRecipientId(),
-                        quoteResponse.getId(), event.getBankTransactionId(), createdTransferId, event.getAmount(), sourceCurrency, targetCurrency);
-            }
+            return targetBalance.isPresent() ? of(account.getRecipientId()) : empty();
+        } else {
+            return empty();
         }
-        log.info("[DEPO NO ORDER] message processed: {}", event.toString());
     }
 
     private void notifyOnSlack(long userId, long profileId, Long recipiendId, String quoteId, Long bankTransactionId, Long createdTransferId,

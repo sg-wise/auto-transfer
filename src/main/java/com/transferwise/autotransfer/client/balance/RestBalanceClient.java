@@ -14,6 +14,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.List;
+import java.util.Optional;
+
+import static java.util.Optional.ofNullable;
 
 @Component
 @Slf4j
@@ -37,8 +40,8 @@ public class RestBalanceClient implements BalanceClient {
         }
     }
 
-    @Override
-    public List<AccountResponse> getAccountsByProfileId(Long profileId) {
+    @Retryable(value = {Exception.class})
+    public Optional<AccountResponse> getActiveAccount(Long profileId) {
         try {
             ResponseEntity<List<AccountResponse>> response = restTemplate.exchange(
                     "/v2/borderless-accounts?profileId={profileId}",
@@ -47,9 +50,15 @@ public class RestBalanceClient implements BalanceClient {
                     new ParameterizedTypeReference<List<AccountResponse>>() {},
                     profileId);
 
-            return response.getBody();
+            return response.getBody().stream().filter(AccountResponse::isActive).findFirst();
         } catch (Exception e) {
+            log.error("[DEPO NO ORDER] Exception during balance call", e);
             throw new BalanceClientException(e);
         }
     }
+
+    public Optional<AccountResponse> getAccount(Long profileId) {
+        return ofNullable(restTemplate.getForObject("/v2/profiles/{profileId}/account", AccountResponse.class, profileId));
+    }
+
 }

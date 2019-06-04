@@ -10,7 +10,7 @@ class FakeBalanceClient implements BalanceClient {
 	}
 
 	@Override
-	List<AccountResponse> getAccountsByProfileId(Long profileId) {
+	List<AccountResponse> getActiveAccount(Long profileId) {
 		return Collections.emptyList()
 	}
 }
