@@ -7,6 +7,10 @@ public interface NotificationService {
 		return String.format("<https://ninjas.transferwise.com/ninjas2/#/account/%d|%d>", userId, userId);
 	}
 
+	static String getPrefString(long userId) {
+		return String.format("<https://ninjas.transferwise.com/ninjas2/#/account/%d|%d>", userId, "P" + (userId + 10_000));
+	}
+
 	static String getFriendlyTransferString(long transferId) {
 		return String.format("<https://ninjas.transferwise.com/ninjas2/#/transfer/%d|%d>", transferId, transferId);
 	}

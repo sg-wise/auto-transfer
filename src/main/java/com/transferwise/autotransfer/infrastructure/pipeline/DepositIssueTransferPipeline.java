@@ -17,7 +17,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -56,13 +55,16 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
         log.info("[DEPO NO ORDER] {}", profile);
 
-        getBalanceRecipientIfAvailable(profile.getId(), SiteCurrency.valueOf(event.getCurrency())).ifPresent(balanceRecipientId -> {
-            QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(currency, currency, BigDecimal.valueOf(event.getAmount()), profile);
-            log.info("[DEPO NO ORDER] QuoteResponse: id={}, fee={}", quoteResponse.getId(), quoteResponse.getFee());
-            Long createdTransferId = transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), balanceRecipientId, profile.getUserId()), eventId);
-            notifyOnSlack(profile.getUserId(), profile.getId(), balanceRecipientId,
-                    quoteResponse.getId(), event.getBankTransactionId(), createdTransferId, event.getAmount(), currency, currency);
-        });
+        getBalanceRecipientIfAvailable(profile.getId(), currency).ifPresent(balanceRecipientId ->
+            matchNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), currency)
+        );
+
+        //getBalanceRecipientIfAvailable(profile.getId(), currency).ifPresent(balanceRecipientId -> {
+        //    QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(currency, currency, BigDecimal.valueOf(event.getAmount()), profile);
+        //    Long createdTransferId = transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), balanceRecipientId, profile.getUserId()), eventId);
+        //    transferNotify(profile.getUserId(), profile.getId(), balanceRecipientId,
+        //            quoteResponse.getId(), event.getBankTransactionId(), createdTransferId, event.getAmount(), currency, currency);
+        //});
 
         log.info("[DEPO NO ORDER] message processed: {}", event.toString());
     }
@@ -91,7 +93,20 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
     }
 
-    private void notifyOnSlack(long userId, long profileId, Long recipiendId, String quoteId, Long bankTransactionId, Long createdTransferId,
+    private void matchNotify(long userId, long profileId, Long bankTransactionId, SiteCurrency sourceCurrency) {
+        String slackMessage = String.format("*[Depo no order]*\n" +
+                        "*From %s*\n" +
+                        "Balance top-up match successfully found for %s\n" +
+                        "Profile %d\n" +
+                        "Deposit %s",
+                sourceCurrency,
+                NotificationService.getPrefString(userId),
+                profileId,
+                NotificationService.getFriendlyBankTransactionString(bankTransactionId));
+        notificationService.notify(slackMessage);
+    }
+
+    private void transferNotify(long userId, long profileId, Long recipiendId, String quoteId, Long bankTransactionId, Long createdTransferId,
                                Double amount, SiteCurrency sourceCurrency, SiteCurrency targetCurrency) {
         String slackMessage = String.format("Balance top-up successfully created for User %s\n" +
                         "Profile %d\n" +
