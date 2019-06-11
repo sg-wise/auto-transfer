@@ -6,12 +6,15 @@ import com.transferwise.balance.api.vo.AccountTypeValue;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Optional;
 
+import static java.util.Optional.empty;
 import static java.util.Optional.ofNullable;
 
 @Component
@@ -39,13 +42,16 @@ public class RestBalanceClient implements BalanceClient {
     @Retryable(value = {Exception.class})
     public Optional<AccountResponse> getActiveAccount(Long profileId) {
         try {
-            return ofNullable(restTemplate.getForObject("/v2/profiles/{profileId}/account", AccountResponse.class, profileId))
-                    .filter(AccountResponse::isActive);
+            ResponseEntity<AccountResponse> response = restTemplate.getForEntity("/v2/profiles/{profileId}/account", AccountResponse.class, profileId);
+            if (response.getStatusCode().equals(HttpStatus.NOT_FOUND)) {
+                return empty();
+            } else {
+                return ofNullable(response.getBody()).filter(AccountResponse::isActive);
+            }
         } catch (Exception e) {
             log.error("[DEPO NO ORDER] Exception during balance call", e);
             throw new BalanceClientException(e);
         }
     }
-
 
 }
