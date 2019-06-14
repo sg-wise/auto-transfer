@@ -53,8 +53,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         Profile profile = profileClient.getProfileById(event.getSenderProfileId());
         SiteCurrency currency = SiteCurrency.valueOf(event.getCurrency());
 
-        log.info("[DEPO NO ORDER] {}", profile);
-
         getBalanceRecipientIfAvailable(profile.getId(), currency).ifPresent(balanceRecipientId ->
             matchNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), currency)
         );
