@@ -29,6 +29,9 @@ public class ClientConfiguration
 	@Value("${transferwise.payin.baseUri:http://payin-service.envoy.tw.ee:10101}")
 	private String payinBaseUri;
 
+	@Value("${transferwise.deposit-account.baseUri:http://deposit-account.envoy.tw.ee:10101}")
+	private String depositAccountBaseUri;
+
 	@Value("${transferwise.account-details.baseUri:http://account-details.envoy.tw.ee:10101}")
 	private String accountDetailsBaseUri;
 
@@ -100,6 +103,17 @@ public class ClientConfiguration
 				.withInterceptor(new XRequestIdInterceptor())
 				.withOauth(ClientSecurityConfiguration.bouncerJwtProtectedResource(bouncerOauth2Properties))
 				.withBaseUrl(payinBaseUri)
+				.build();
+	}
+
+	@Bean
+	@Qualifier("depositAccountRestTemplate")
+	RestTemplate depositAccountRestTemplate() {
+		return RestTemplateBuilder.aBuilder()
+				.withHttpClient(httpClientBuilder().build())
+				.withInterceptor(new XRequestIdInterceptor())
+				.withOauth(ClientSecurityConfiguration.bouncerJwtProtectedResource(bouncerOauth2Properties))
+				.withBaseUrl(depositAccountBaseUri)
 				.build();
 	}
 

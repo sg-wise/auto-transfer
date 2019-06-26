@@ -6,6 +6,7 @@ import com.transferwise.account.interfaces.v2.LegalEntityType;
 import com.transferwise.account.interfaces.v2.Name;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
@@ -13,6 +14,8 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient;
 import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.vo.BalanceValue;
+import com.transferwise.balance.api.vo.BalanceWithBankDetailsValue;
+import com.transferwise.deposit.api.vo.DepositAccount;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
 import com.transferwise.profile.interfaces.Profile;
@@ -25,6 +28,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -59,6 +63,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     @Autowired
     TransferClient transferClient;
+
+    @Autowired
+    DepositAccountClient depositAccountClient;
 
     @Autowired
     AsyncTransferClient asyncTransferClient;
@@ -109,21 +116,32 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private Optional<Long> getBalanceRecipientIfAvailable(Long profileId, SiteCurrency currency) {
         Optional<AccountResponse> borderlessAccount = balanceClient.getActiveAccount(profileId);
-
         log.info("[DEPO NO ORDER] borderless account exists: {}", borderlessAccount.isPresent());
         if (borderlessAccount.isPresent()) {
             AccountResponse account = borderlessAccount.get();
-            Optional<SiteCurrency> targetBalance = account.getBalances().stream()
+            Optional<BalanceWithBankDetailsValue> targetBalance = account.getBalances().stream()
                     .filter(BalanceValue::isVisible)
-                    .map(BalanceValue::getCurrency)
                     .filter(currency::equals).findFirst();
 
-            log.info("[DEPO NO ORDER] target balance: {}", targetBalance.orElse(null));
+            boolean isActive = borderLessAccountActive(profileId, targetBalance.orElse(null));
 
-            return targetBalance.isPresent() ? of(account.getRecipientId()) : empty();
+            log.info("[DEPO NO ORDER] target balance: {}, isActive: {}", targetBalance.orElse(null), isActive);
+
+            return (targetBalance.isPresent() && isActive) ? of(account.getRecipientId()) : empty();
         } else {
             return empty();
         }
+    }
+
+    private boolean borderLessAccountActive(Long profileId, BalanceWithBankDetailsValue targetBalance) {
+        if (targetBalance == null) {
+            return false;
+        }
+        List<DepositAccount> accounts = depositAccountClient.getBalanceDepositAccounts(profileId);
+        if (accounts != null) {
+            return accounts.stream().anyMatch(a -> a.getActive() && a.getBank().getCurrency().equals(targetBalance.getCurrency()));
+        }
+        return false;
     }
 
     private Account getOrCreateEmptyRecipient(Profile profile) {

@@ -85,6 +85,7 @@ dependencies {
 	compile('org.springframework.security:spring-security-jwt')
 
 	// TW Services
+	compile("com.transferwise:deposit-account-api:5.0.5")
 	compile("com.transferwise:balance-api:${balanceApiVersion}")
 	compile("com.transferwise:profile-client:${profileClientVersion}")
 	compile "com.transferwise:account-details-interface:1.1.17"
