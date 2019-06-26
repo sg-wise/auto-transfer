@@ -1,15 +1,22 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
+import com.transferwise.account.interfaces.v2.Account;
+import com.transferwise.account.interfaces.v2.AccountDetailsType;
+import com.transferwise.account.interfaces.v2.LegalEntityType;
+import com.transferwise.account.interfaces.v2.Name;
+import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
+import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient;
 import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.vo.BalanceValue;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
 import com.transferwise.profile.interfaces.Profile;
+import com.transferwise.profile.interfaces.ProfileType;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
 import lombok.extern.slf4j.Slf4j;
@@ -17,10 +24,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-import java.util.Objects;
+import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
@@ -28,6 +34,11 @@ import static java.util.Optional.of;
 @Slf4j
 @Component
 public class DepositIssueTransferPipeline implements AutoTransferPipeline<DepositIssueFoundEvent> {
+
+    private final static String ACTOR = "auto-transfer";
+    private final static String RECIPIENT_NAME = "Transferwise";
+    private final static String TOPUP_REFERENCE = "AutoCredit";
+    private final static String REFUND_REFERENCE = "AutoRefund";
 
     @Autowired
     @Qualifier("non-cached")
@@ -38,6 +49,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     ProfileClient profileClient;
 
     @Autowired
+    AccountDetailsClient accountDetailsClient;
+
+    @Autowired
     QuoteClient quoteClient;
 
     @Autowired
@@ -46,25 +60,51 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Autowired
     TransferClient transferClient;
 
+    @Autowired
+    AsyncTransferClient asyncTransferClient;
+
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
 
         Profile profile = profileClient.getProfileById(event.getSenderProfileId());
         SiteCurrency currency = SiteCurrency.valueOf(event.getCurrency());
+        BigDecimal amount = BigDecimal.valueOf(event.getAmount());
 
-        getBalanceRecipientIfAvailable(profile.getId(), currency).ifPresent(balanceRecipientId ->
-            matchNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), currency)
-        );
+        Long recipientId = getBalanceRecipientIfAvailable(profile.getId(), currency).orElse(null);
+        boolean balanceTopup = recipientId != null;
 
-        //getBalanceRecipientIfAvailable(profile.getId(), currency).ifPresent(balanceRecipientId -> {
-        //    QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(currency, currency, BigDecimal.valueOf(event.getAmount()), profile);
-        //    Long createdTransferId = transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), balanceRecipientId, profile.getUserId()), eventId);
-        //    transferNotify(profile.getUserId(), profile.getId(), balanceRecipientId,
-        //            quoteResponse.getId(), event.getBankTransactionId(), createdTransferId, event.getAmount(), currency, currency);
-        //});
+        //*** LOG ONLY
+		//matchNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), currency, balanceTopup);
+		//***
+        if (recipientId == null) {
+            recipientId = getOrCreateEmptyRecipient(profile).getId();
+        }
+
+        long createdTransferId = createTransferWithQoute(profile, currency, amount, recipientId, eventId, balanceTopup);
+        transferNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, balanceTopup);
+
+        if (!balanceTopup) {
+            asyncTransferClient.publishCancelInitiatedEvent(createdTransferId, ACTOR);
+        }
+
+        /*getBalanceRecipientIfAvailable(profile.getId(), currency).ifPresentOrElse(balanceRecipientId -> {
+                    long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true);
+                    transferNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, true);
+                },
+                () -> {
+                    long createdTransferId = createTransferWithQoute(profile, currency, amount, getOrCreateEmptyRecipient().getId(), eventId, false);
+                    transferNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, false);
+                    asyncTransferClient.publishCancelInitiatedEvent(createdTransferId, ACTOR);
+                }
+        );*/
 
         log.info("[DEPO NO ORDER] message processed: {}", event.toString());
+    }
+
+    private long createTransferWithQoute(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup) {
+        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(currency, currency, amount, profile);
+        return transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), balanceTopup), eventId);
     }
 
     private Optional<Long> getBalanceRecipientIfAvailable(Long profileId, SiteCurrency currency) {
@@ -78,12 +118,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                     .map(BalanceValue::getCurrency)
                     .filter(currency::equals).findFirst();
 
-            String availableCcys = account.getBalances().stream()
-                    .filter(BalanceValue::isVisible)
-                    .map(BalanceValue::getCurrency).map(Objects::toString)
-                    .collect(Collectors.joining(", ", "[", "]"));
-
-            log.info("[DEPO NO ORDER] available balances: {} - target balance: {}", availableCcys, targetBalance.orElse(null));
+            log.info("[DEPO NO ORDER] target balance: {}", targetBalance.orElse(null));
 
             return targetBalance.isPresent() ? of(account.getRecipientId()) : empty();
         } else {
@@ -91,10 +126,24 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
     }
 
-    private void matchNotify(long userId, long profileId, Long bankTransactionId, SiteCurrency sourceCurrency) {
+    private Account getOrCreateEmptyRecipient(Profile profile) {
+        Account recipient = new Account();
+        Name name = new Name();
+        name.setFullName(RECIPIENT_NAME);
+        recipient.setType(AccountDetailsType.Empty.name());
+        recipient.setName(name);
+        recipient.setProfileId(profile.getId());
+        recipient.setCreatorId(profile.getUserId());
+        recipient.setLegalEntityType(ProfileType.BUSINESS == profile.getType() ? LegalEntityType.INSTITUTION : LegalEntityType.PERSON);
+        recipient.setCountry(profile.getAddress().getCountryIso2Code());
+        recipient.setOwnedByCustomer(true);
+        return accountDetailsClient.createAccount(recipient);
+    }
+
+    private void matchNotify(long userId, long profileId, Long bankTransactionId, SiteCurrency sourceCurrency, boolean balanceTopup) {
         String slackMessage = String.format("*[Depo no order]*\n" +
                         "*From %s*\n" +
-                        "Balance top-up match successfully found for %s\n" +
+                        (balanceTopup ? "Balance top-up" : "Refund transfer") + " match successfully found for %s\n" +
                         "Profile %d\n" +
                         "Deposit %s",
                 sourceCurrency,
@@ -104,30 +153,25 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         notificationService.notify(slackMessage);
     }
 
-    private void transferNotify(long userId, long profileId, Long recipiendId, String quoteId, Long bankTransactionId, Long createdTransferId,
-                               Double amount, SiteCurrency sourceCurrency, SiteCurrency targetCurrency) {
-        String slackMessage = String.format("Balance top-up successfully created for User %s\n" +
+    private void transferNotify(long userId, long profileId, Long bankTransactionId, Long createdTransferId,
+                                SiteCurrency sourceCurrency, boolean balanceTopup) {
+        String slackMessage = String.format("*[Depo no order]*\n" +
+                        "*From %s*\n" +
+                        (balanceTopup ? "Balance top-up" : "Refund transfer") + " successfully created for User %s\n" +
                         "Profile %d\n" +
-                        "Recipient %d\n" +
-                        "Quote %s\n" +
                         "Deposit %s\n" +
-                        "Transfer %s\n" +
-                        "Amount %s From-%s - To-%s",
-                NotificationService.getFriendlyUserString(userId),
-                profileId,
-                recipiendId,
-                quoteId,
-                NotificationService.getFriendlyBankTransactionString(bankTransactionId),
-                NotificationService.getFriendlyTransferString(createdTransferId),
-                amount,
+                        "Transfer %s\n",
                 sourceCurrency,
-                targetCurrency);
+                NotificationService.getPrefString(userId),
+                profileId,
+                NotificationService.getFriendlyBankTransactionString(bankTransactionId),
+                NotificationService.getFriendlyTransferString(createdTransferId));
         notificationService.notify(slackMessage);
     }
 
-    private TransferCreationCommand createTransferCommand(String quoteId, Long recipientId, Long userId) {
+    private TransferCreationCommand createTransferCommand(String quoteId, Long recipientId, Long userId, boolean balanceTopup) {
         TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
-        transferCreationCommand.setPaymentReference("AutoCredit");
+        transferCreationCommand.setPaymentReference(balanceTopup ? TOPUP_REFERENCE : REFUND_REFERENCE);
         transferCreationCommand.setRecipientId(recipientId);
         transferCreationCommand.setTransferMetadata(getTransferMetadata());
         transferCreationCommand.setQuoteUuid(quoteId);
@@ -137,7 +181,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private TransferMetadata getTransferMetadata() {
         TransferMetadata transferMetadata = new TransferMetadata();
-        transferMetadata.setClientId("auto-transfer");
+        transferMetadata.setClientId(ACTOR);
         return transferMetadata;
     }
 

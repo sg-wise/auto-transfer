@@ -1,5 +1,8 @@
 package com.transferwise.autotransfer.config
 
+
+import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient
+import com.transferwise.autotransfer.client.accountDetails.FakeAccountDetailsClient
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.balance.FakeBalanceClient
 import com.transferwise.autotransfer.client.ninjas.FakeNinjasClient
@@ -8,10 +11,17 @@ import com.transferwise.autotransfer.client.payin.FakePayinClient
 import com.transferwise.autotransfer.client.payin.PayinServiceClient
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
+import com.transferwise.autotransfer.client.quote.FakeQuoteClient
+import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.transfer.FakeTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositAutoTransferPipeline
+import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
+import com.transferwise.autotransfer.service.messaging.notification.LogNotificationService
+import com.transferwise.autotransfer.service.messaging.notification.NotificationService
+import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
+import com.transferwise.tasks.impl.tokafka.IToKafkaSenderService
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.MockClock
 import io.micrometer.core.instrument.simple.SimpleConfig
@@ -72,9 +82,49 @@ class TestServiceConfiguration {
 
 	@Bean
 	@Primary
+	AccountDetailsClient accountDetailsClient() {
+		return new FakeAccountDetailsClient()
+	}
+
+	@Bean
+	@Primary
+	QuoteClient quoteClient() {
+		return new FakeQuoteClient()
+	}
+
+	@Bean
+	@Primary
+	NotificationService notificationService() {
+		return new LogNotificationService()
+	}
+
+	@Bean
+	@Primary
+	AsyncTransferClient asyncTransferClient() {
+		return new AsyncTransferClient()
+	}
+
+	@Bean
+	@Primary
+	IToKafkaSenderService iToKafkaSenderService() {
+		return new IToKafkaSenderService() {
+			void sendMessage(IToKafkaSenderService.SendMessageRequest request) {}
+			void sendMessages(IToKafkaSenderService.SendMessagesRequest request) {}
+		}
+	}
+
+	@Bean
+	@Primary
 	@Qualifier("balance_deposit_pipeline")
 	AutoTransferPipeline depositAutoTransferPipeline() {
 		return new DepositAutoTransferPipeline()
+	}
+
+	@Bean
+	@Primary
+	@Qualifier("deposit_issue_pipeline")
+	AutoTransferPipeline depositIssueTransferPipeline() {
+		return new DepositIssueTransferPipeline()
 	}
 
 	@Bean

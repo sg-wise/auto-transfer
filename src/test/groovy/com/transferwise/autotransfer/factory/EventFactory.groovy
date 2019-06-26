@@ -5,6 +5,9 @@ import com.transferwise.balance.api.event.WithdrawalEvent
 import com.transferwise.balance.api.vo.BalanceTypeValue
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.linking.constant.DepositIssueType
+import com.transferwise.linking.constant.SenderIdentificationMethod
+import com.transferwise.linking.event.DepositIssueFoundEvent
 
 import java.time.Instant
 
@@ -38,5 +41,18 @@ class EventFactory {
 				.balanceType(BalanceTypeValue.AVAILABLE)
 				.availableBalancesAfter([new MoneyValue(100, SiteCurrency.USD)])
 				.build()
+	}
+
+	static aDepositIssueEvent() {
+		return new DepositIssueFoundEvent([
+				eventId: UUID.randomUUID(),
+				eventTimestamp: System.currentTimeMillis(),
+				bankTransactionId: 1000,
+				currency: "EUR",
+				amount: 11111d,
+				senderProfileId: 678d,
+				issueType: DepositIssueType.DEPOSIT_NO_ORDER,
+				identifiedBy: SenderIdentificationMethod.PREF
+		])
 	}
 }
