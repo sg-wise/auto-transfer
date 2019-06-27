@@ -9,6 +9,8 @@ import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient
 import com.transferwise.autotransfer.client.depositAccount.FakeDepositAccountClient
 import com.transferwise.autotransfer.client.ninjas.FakeNinjasClient
 import com.transferwise.autotransfer.client.ninjas.NinjasClient
+import com.transferwise.autotransfer.client.notification.FakeNotificationClient
+import com.transferwise.autotransfer.client.notification.NotificationClient
 import com.transferwise.autotransfer.client.payin.FakePayinClient
 import com.transferwise.autotransfer.client.payin.PayinServiceClient
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
@@ -104,6 +106,12 @@ class TestServiceConfiguration {
 	@Primary
 	NotificationService notificationService() {
 		return new LogNotificationService()
+	}
+
+	@Bean
+	@Primary
+	NotificationClient notificationClient() {
+		return new FakeNotificationClient();
 	}
 
 	@Bean

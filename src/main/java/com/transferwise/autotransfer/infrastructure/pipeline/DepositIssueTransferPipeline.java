@@ -7,6 +7,7 @@ import com.transferwise.account.interfaces.v2.Name;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient;
+import com.transferwise.autotransfer.client.notification.NotificationClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
@@ -67,6 +68,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Autowired
     AsyncTransferClient asyncTransferClient;
 
+    @Autowired
+    NotificationClient notificationClient;
+
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
@@ -92,18 +96,25 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         long createdTransferId = createTransferWithQoute(profile, currency, amount, targetRecipientId, eventId, balanceTopup);
         slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, balanceTopup);
 
+        String notificationId;
         if (!balanceTopup) {
+            notificationId = "admin-no-payment-refund";
             triggerRefundByCancellingTransfer(createdTransferId);
+        } else {
+            notificationId = "admin-depo-no-order-balance";
         }
+        notificationClient.sendNotification(notificationId, createdTransferId, profile.getId());
 
         /*getBalanceRecipientIfAvailable(profile.getId(), currency).ifPresentOrElse(balanceRecipientId -> {
                     long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true);
-                    transferNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, true);
+                    slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, true);
+                    notificationClient.sendNotification("admin-depo-no-order-balance", createdTransferId, profile.getId());
                 },
                 () -> {
                     long createdTransferId = createTransferWithQoute(profile, currency, amount, getOrCreateEmptyRecipient().getId(), eventId, false);
-                    transferNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, false);
-                    asyncTransferClient.publishCancelInitiatedEvent(createdTransferId, ACTOR);
+                    slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, false);
+                    triggerRefundByCancellingTransfer(createdTransferId);
+                    notificationClient.sendNotification("admin-no-payment-refund", createdTransferId, profile.getId());
                 }
         );*/
 

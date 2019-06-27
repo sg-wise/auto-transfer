@@ -103,6 +103,7 @@ transferwise.quote.baseUri: http://quote.envoy.tw.ee:10101
 transferwise.profile.baseUri: http://profile.envoy.tw.ee:10101
 transferwise.balance.baseUri: http://balance.envoy.tw.ee:10101
 transferwise.public-transfer.baseUri: http://public-transfer.envoy.tw.ee:10101
+transferwise.self-service.baseUri: http://self-service.envoy.tw.ee:10101
 
 management:
   endpoints:
