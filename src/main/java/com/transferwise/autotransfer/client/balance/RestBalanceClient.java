@@ -3,7 +3,6 @@ package com.transferwise.autotransfer.client.balance;
 import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.response.EligibilityResponse;
 import com.transferwise.balance.api.vo.AccountTypeValue;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
@@ -18,7 +17,6 @@ import static java.util.Optional.empty;
 import static java.util.Optional.ofNullable;
 
 @Component
-@Slf4j
 public class RestBalanceClient implements BalanceClient {
     protected RestTemplate restTemplate;
 
@@ -49,7 +47,6 @@ public class RestBalanceClient implements BalanceClient {
                 return ofNullable(response.getBody()).filter(AccountResponse::isActive);
             }
         } catch (Exception e) {
-            log.error("[DEPO NO ORDER] Exception during balance call", e);
             throw new BalanceClientException(e);
         }
     }

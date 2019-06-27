@@ -22,7 +22,7 @@ public class RestAccountDetailsClient implements AccountDetailsClient {
 
     @Override
     public Account createAccount(Account account) {
-        log.info("Creating {} refund account for profile {}", account.getType(), account.getProfileId());
+        log.info("Creating {} recipient for profile {}", account.getType(), account.getProfileId());
         String createAccountUrl = UriComponentsBuilder.fromPath(CREATE_ACCOUNT_URL).toUriString();
         return restTemplate.postForObject(createAccountUrl, account, Account.class);
     }

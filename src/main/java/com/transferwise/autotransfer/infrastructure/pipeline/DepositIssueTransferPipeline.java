@@ -19,7 +19,6 @@ import com.transferwise.deposit.api.vo.DepositAccount;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
 import com.transferwise.profile.interfaces.Profile;
-import com.transferwise.profile.interfaces.ProfileType;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
 import lombok.extern.slf4j.Slf4j;
@@ -28,9 +27,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
@@ -78,21 +75,25 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         SiteCurrency currency = SiteCurrency.valueOf(event.getCurrency());
         BigDecimal amount = BigDecimal.valueOf(event.getAmount());
 
-        Long recipientId = getBalanceRecipientIfAvailable(profile.getId(), currency).orElse(null);
-        boolean balanceTopup = recipientId != null;
+        Long balanceRecipientId = getBalanceRecipientIfAvailable(profile.getId(), currency).orElse(null);
+        boolean balanceTopup = balanceRecipientId != null;
 
         //*** LOG ONLY
-		//matchNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), currency, balanceTopup);
+		//  matchNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), currency, balanceTopup);
 		//***
-        if (recipientId == null) {
-            recipientId = getOrCreateEmptyRecipient(profile).getId();
+
+        Long targetRecipientId;
+        if (balanceRecipientId != null) {
+            targetRecipientId = balanceRecipientId;
+        } else {
+            targetRecipientId = getOrCreateEmptyRecipient(profile).getId();
         }
 
-        long createdTransferId = createTransferWithQoute(profile, currency, amount, recipientId, eventId, balanceTopup);
-        transferNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, balanceTopup);
+        long createdTransferId = createTransferWithQoute(profile, currency, amount, targetRecipientId, eventId, balanceTopup);
+        slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, balanceTopup);
 
         if (!balanceTopup) {
-            asyncTransferClient.publishCancelInitiatedEvent(createdTransferId, ACTOR);
+            triggerRefundByCancellingTransfer(createdTransferId);
         }
 
         /*getBalanceRecipientIfAvailable(profile.getId(), currency).ifPresentOrElse(balanceRecipientId -> {
@@ -114,6 +115,10 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), balanceTopup), eventId);
     }
 
+    private void triggerRefundByCancellingTransfer(Long transferId) {
+        asyncTransferClient.publishCancelInitiatedEvent(transferId, ACTOR);
+    }
+
     private Optional<Long> getBalanceRecipientIfAvailable(Long profileId, SiteCurrency currency) {
         Optional<AccountResponse> borderlessAccount = balanceClient.getActiveAccount(profileId);
         log.info("[DEPO NO ORDER] borderless account exists: {}", borderlessAccount.isPresent());
@@ -123,17 +128,17 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                     .filter(BalanceValue::isVisible)
                     .filter(currency::equals).findFirst();
 
-            boolean isActive = borderLessAccountActive(profileId, targetBalance.orElse(null));
+            boolean isActive = targetBalance.isPresent() && isBorderlessAccountActive(profileId, targetBalance.orElse(null));
 
             log.info("[DEPO NO ORDER] target balance: {}, isActive: {}", targetBalance.orElse(null), isActive);
 
-            return (targetBalance.isPresent() && isActive) ? of(account.getRecipientId()) : empty();
+            return isActive ? of(account.getRecipientId()) : empty();
         } else {
             return empty();
         }
     }
 
-    private boolean borderLessAccountActive(Long profileId, BalanceWithBankDetailsValue targetBalance) {
+    private boolean isBorderlessAccountActive(Long profileId, BalanceWithBankDetailsValue targetBalance) {
         if (targetBalance == null) {
             return false;
         }
@@ -152,9 +157,10 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         recipient.setName(name);
         recipient.setProfileId(profile.getId());
         recipient.setCreatorId(profile.getUserId());
-        recipient.setLegalEntityType(ProfileType.BUSINESS == profile.getType() ? LegalEntityType.INSTITUTION : LegalEntityType.PERSON);
-        recipient.setCountry(profile.getAddress().getCountryIso2Code());
-        recipient.setOwnedByCustomer(true);
+        recipient.setLegalEntityType(LegalEntityType.INSTITUTION);
+        recipient.setCountry("gb");
+        recipient.setCurrency("GBP");
+        log.info("[DEPO NO ORDER] Creating recipient: {}", recipient);
         return accountDetailsClient.createAccount(recipient);
     }
 
@@ -171,7 +177,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         notificationService.notify(slackMessage);
     }
 
-    private void transferNotify(long userId, long profileId, Long bankTransactionId, Long createdTransferId,
+    private void slackNotification(long userId, long profileId, Long bankTransactionId, Long createdTransferId,
                                 SiteCurrency sourceCurrency, boolean balanceTopup) {
         String slackMessage = String.format("*[Depo no order]*\n" +
                         "*From %s*\n" +

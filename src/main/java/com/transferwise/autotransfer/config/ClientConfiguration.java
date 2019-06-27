@@ -145,4 +145,5 @@ public class ClientConfiguration
 				.connectionTimeoutMs(httpConnectionTimeout)
 				.readTimeoutMs(httpRequestTimeout);
 	}
+
 }
