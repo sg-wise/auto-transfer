@@ -14,7 +14,7 @@ import org.springframework.security.oauth2.provider.token.ResourceServerTokenSer
 
 @Configuration
 @EnableResourceServer
-@EnableGlobalMethodSecurity
+@EnableGlobalMethodSecurity(securedEnabled = true)
 @Import(ClientSecurityConfiguration.class)
 @Order(SecurityProperties.IGNORED_ORDER)
 public class SecurityConfiguration extends ResourceServerConfigurerAdapter {
