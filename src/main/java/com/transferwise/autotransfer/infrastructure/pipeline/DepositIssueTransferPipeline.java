@@ -112,6 +112,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private long createTransferWithQoute(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup) {
         QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(currency, currency, amount, profile);
+        log.info("[DEPO NO ORDER] Quote id: {}", quoteResponse.getId());
         return transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), balanceTopup), eventId);
     }
 
@@ -124,8 +125,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         log.info("[DEPO NO ORDER] borderless account exists: {}", borderlessAccount.isPresent());
         if (borderlessAccount.isPresent()) {
             AccountResponse account = borderlessAccount.get();
-            Optional<BalanceWithBankDetailsValue> targetBalance = account.getBalances().stream()
+            Optional<SiteCurrency> targetBalance = account.getBalances().stream()
                     .filter(BalanceValue::isVisible)
+                    .map(BalanceValue::getCurrency)
                     .filter(currency::equals).findFirst();
 
             boolean isActive = targetBalance.isPresent() && isBorderlessAccountActive(profileId, targetBalance.orElse(null));
@@ -138,13 +140,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
     }
 
-    private boolean isBorderlessAccountActive(Long profileId, BalanceWithBankDetailsValue targetBalance) {
+    private boolean isBorderlessAccountActive(Long profileId, SiteCurrency targetBalance) {
         if (targetBalance == null) {
             return false;
         }
         List<DepositAccount> accounts = depositAccountClient.getBalanceDepositAccounts(profileId);
         if (accounts != null) {
-            return accounts.stream().anyMatch(a -> a.getActive() && a.getBank().getCurrency().equals(targetBalance.getCurrency()));
+            return accounts.stream().anyMatch(a -> a.getActive() && a.getBank().getCurrency().equals(targetBalance));
         }
         return false;
     }

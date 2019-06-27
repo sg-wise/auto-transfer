@@ -28,7 +28,6 @@ public class RestTransferClient implements TransferClient {
 		this.jsonConverter = jsonConverter;
 	}
 
-
 	@Override
 	public Long createTransfer(QuoteClient.QuoteResponse quoteResponse, Recipient recipient,
 	                           Long userId, UUID transferId) {
