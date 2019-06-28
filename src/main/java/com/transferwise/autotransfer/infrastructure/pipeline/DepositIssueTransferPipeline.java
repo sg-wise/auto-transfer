@@ -140,13 +140,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                     .map(BalanceValue::getCurrency)
                     .filter(currency::equals).findFirst();
 
-            boolean isActive = targetBalance.isPresent();// && isBorderlessAccountActive(profileId, targetBalance.orElse(null));
-
-            try {
-                isBorderlessAccountActive(profileId, targetBalance.orElse(null));
-            } catch (Exception e) {
-                log.error("Error ignored", e);
-            }
+            boolean isActive = targetBalance.isPresent() && isBorderlessAccountActive(profileId, targetBalance.orElse(null));
 
             log.info("[DEPO NO ORDER] target balance: {}, isActive: {}", targetBalance.orElse(null), isActive);
 
