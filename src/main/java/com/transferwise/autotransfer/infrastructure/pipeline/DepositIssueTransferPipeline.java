@@ -15,7 +15,6 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient;
 import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.vo.BalanceValue;
-import com.transferwise.balance.api.vo.BalanceWithBankDetailsValue;
 import com.transferwise.deposit.api.vo.DepositAccount;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
@@ -141,7 +140,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                     .map(BalanceValue::getCurrency)
                     .filter(currency::equals).findFirst();
 
-            boolean isActive = targetBalance.isPresent() && isBorderlessAccountActive(profileId, targetBalance.orElse(null));
+            boolean isActive = targetBalance.isPresent();// && isBorderlessAccountActive(profileId, targetBalance.orElse(null));
 
             log.info("[DEPO NO ORDER] target balance: {}, isActive: {}", targetBalance.orElse(null), isActive);
 
