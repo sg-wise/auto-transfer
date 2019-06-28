@@ -42,6 +42,6 @@ public class DepositIssueFoundEventConsumer extends KafkaToTaskConsumer<DepositI
     @Override
     public boolean isPreconditionSatisfied(DepositIssueFoundEvent event) {
         return event.getSenderProfileId() != null && event.getBankTransactionId() != null && event.getIssueType() == DEPOSIT_NO_ORDER
-                && event.getBankTransactionId().equals(167214124);
+                && event.getBankTransactionId().longValue() == 167214124L;
     }
 }
