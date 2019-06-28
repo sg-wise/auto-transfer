@@ -79,30 +79,14 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         BigDecimal amount = BigDecimal.valueOf(event.getAmount());
 
         Long balanceRecipientId = getBalanceRecipientIfAvailable(profile.getId(), currency).orElse(null);
-        boolean balanceTopup = balanceRecipientId != null;
 
-        //*** LOG ONLY
-		//  matchNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), currency, balanceTopup);
-		//***
-
-        Long targetRecipientId;
         if (balanceRecipientId != null) {
-            targetRecipientId = balanceRecipientId;
+            long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true);
+            slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, true);
+            notificationClient.sendNotification("admin-depo-no-order-balance", createdTransferId, profile.getId());
         } else {
-            targetRecipientId = getOrCreateEmptyRecipient(profile).getId();
+            matchNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), currency, false);
         }
-
-        long createdTransferId = createTransferWithQoute(profile, currency, amount, targetRecipientId, eventId, balanceTopup);
-        slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, balanceTopup);
-
-        String notificationId;
-        if (!balanceTopup) {
-            notificationId = "admin-no-payment-refund";
-            triggerRefundByCancellingTransfer(createdTransferId);
-        } else {
-            notificationId = "admin-depo-no-order-balance";
-        }
-        notificationClient.sendNotification(notificationId, createdTransferId, profile.getId());
 
         /*getBalanceRecipientIfAvailable(profile.getId(), currency).ifPresentOrElse(balanceRecipientId -> {
                     long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true);

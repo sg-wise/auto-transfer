@@ -30,7 +30,7 @@ public class DepositIssueFoundEventConsumer extends KafkaToTaskConsumer<DepositI
             taskRequest.setDataString(record.value())
                     .setTaskId(event.eventId)
                     .setType(TaskType.DEPOSIT_ISSUE.name())
-                    //.setKey(event.getIssueType() + "-" + event.getBankTransactionId())
+                    .setKey(event.getIssueType() + "-" + event.getBankTransactionId())
                     .setSubType(event.getBankTransactionId().toString());
             return true;
         } else {
@@ -41,7 +41,6 @@ public class DepositIssueFoundEventConsumer extends KafkaToTaskConsumer<DepositI
 
     @Override
     public boolean isPreconditionSatisfied(DepositIssueFoundEvent event) {
-        return event.getSenderProfileId() != null && event.getBankTransactionId() != null && event.getIssueType() == DEPOSIT_NO_ORDER
-                && event.getBankTransactionId().longValue() == 167214124L;
+        return event.getSenderProfileId() != null && event.getBankTransactionId() != null && event.getIssueType() == DEPOSIT_NO_ORDER;
     }
 }
