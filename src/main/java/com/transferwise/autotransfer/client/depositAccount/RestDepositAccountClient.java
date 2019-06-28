@@ -24,6 +24,9 @@ public class RestDepositAccountClient implements DepositAccountClient {
     @Retryable(value = {Exception.class}, maxAttempts = 3, backoff = @Backoff(delay = 300, multiplier = 10))
     public List<DepositAccount> getBalanceDepositAccounts(Long profileId) {
         try {
+            log.info("Reply: {}", restTemplate.getForObject("/v2/accounts?profileId={id}&settlementType=BALANCE", String.class,
+                    String.valueOf(profileId.longValue())));
+
             DepositAccountList account = restTemplate.getForObject("/v2/accounts?profileId={id}&settlementType=BALANCE", DepositAccountList.class,
                     String.valueOf(profileId.longValue()));
             return account.getAccounts();
