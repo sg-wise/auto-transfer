@@ -30,6 +30,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.util.*;
 
+import static com.transferwise.fx.payment.SiteCurrency.GBP;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
 
@@ -82,12 +83,12 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         Long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency).orElse(null);
 
         if (balanceRecipientId != null) {
-            long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true);
+            long createdTransferId = createTransferWithQoute(profile, currency, currency, amount, balanceRecipientId, eventId, true);
             slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, event.getIdentifiedBy(), true);
             notificationClient.sendNotification("admin-depo-no-order-balance", createdTransferId, profile.getId());
         } else if (event.getSenderProfileId().equals(976938L)) {
             log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}", event.getBankTransactionId(), event.getSenderProfileId());
-            long createdTransferId = createTransferWithQoute(profile, currency, amount, getOrCreateEmptyRecipient(profile).getId(), eventId, false);
+            long createdTransferId = createTransferWithQoute(profile, currency, GBP, amount, getOrCreateEmptyRecipient(profile).getId(), eventId, false);
             slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, event.getIdentifiedBy(), false);
             triggerRefundByCancellingTransfer(createdTransferId);
             notificationClient.sendNotification("admin-no-payment-refund", createdTransferId, profile.getId());
@@ -96,12 +97,12 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
 
         /*getBalanceRecipientIfAvailable(profile.getId(), currency).ifPresentOrElse(balanceRecipientId -> {
-                    long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true);
+                    long createdTransferId = createTransferWithQoute(profile, currency, currency, amount, balanceRecipientId, eventId, true);
                     slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, event.getIdentifiedBy(), true);
                     notificationClient.sendNotification("admin-depo-no-order-balance", createdTransferId, profile.getId());
                 },
                 () -> {
-                    long createdTransferId = createTransferWithQoute(profile, currency, amount, getOrCreateEmptyRecipient(profile).getId(), eventId, false);
+                    long createdTransferId = createTransferWithQoute(profile, currency, GBP, amount, getOrCreateEmptyRecipient(profile).getId(), eventId, false);
                     slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, event.getIdentifiedBy(), false);
                     triggerRefundByCancellingTransfer(createdTransferId);
                     notificationClient.sendNotification("admin-no-payment-refund", createdTransferId, profile.getId());
@@ -111,8 +112,8 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         log.info("[DEPO NO ORDER] message processed: {}", event.toString());
     }
 
-    private long createTransferWithQoute(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup) {
-        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(currency, currency, amount, profile);
+    private long createTransferWithQoute(Profile profile, SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup) {
+        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(sourceCurrency, targetCurrency, amount, profile);
         log.info("[DEPO NO ORDER] Quote id: {}", quoteResponse.getId());
         return transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), balanceTopup), eventId);
     }
