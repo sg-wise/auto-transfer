@@ -42,6 +42,7 @@ public class RestBalanceClient implements BalanceClient {
     @Retryable(value = {Exception.class})
     public Optional<AccountResponse> getActiveAccount(Long profileId) {
         try {
+            log.info("restTemplate {}, profileId {}", restTemplate == null ? "is null" : "exists", profileId);
             ResponseEntity<AccountResponse> response = restTemplate.getForEntity("/v2/profiles/{profileId}/account", AccountResponse.class, profileId);
             log.info("response {}, statuscode {}", response == null ? "is null" : "exists", response != null ? response.getStatusCode() : "null");
             if (response.getStatusCode().equals(HttpStatus.NOT_FOUND)) {
