@@ -89,12 +89,12 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         Long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency).orElse(null);
 
         if (balanceRecipientId != null) {
-            long createdTransferId = createTransferWithQoute(profile, currency, currency, amount, balanceRecipientId, eventId, true);
+            long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true);
             slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, event.getIdentifiedBy(), true);
             notificationClient.sendNotification("admin-depo-no-order-balance", createdTransferId, profile.getId());
         } else if (event.getSenderProfileId().equals(976938L)) {
             log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}", event.getBankTransactionId(), event.getSenderProfileId());
-            long createdTransferId = createTransferWithQoute(profile, currency, GBP, amount, getOrCreateEmptyRecipient(profile).getId(), eventId, false);
+            long createdTransferId = createTransferWithQoute(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency).getId(), eventId, false);
             slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, event.getIdentifiedBy(), false);
             triggerRefundByCancellingTransfer(createdTransferId);
             notificationClient.sendNotification("admin-no-payment-refund", createdTransferId, profile.getId());
@@ -103,12 +103,12 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
 
         /*getBalanceRecipientIfAvailable(profile.getId(), currency).ifPresentOrElse(balanceRecipientId -> {
-                    long createdTransferId = createTransferWithQoute(profile, currency, currency, amount, balanceRecipientId, eventId, true);
+                    long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true);
                     slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, event.getIdentifiedBy(), true);
                     notificationClient.sendNotification("admin-depo-no-order-balance", createdTransferId, profile.getId());
                 },
                 () -> {
-                    long createdTransferId = createTransferWithQoute(profile, currency, GBP, amount, getOrCreateEmptyRecipient(profile).getId(), eventId, false);
+                    long createdTransferId = createTransferWithQoute(profile, currency, amount, getOrCreateEmptyRecipient(profile).getId(), eventId, false);
                     slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, event.getIdentifiedBy(), false);
                     triggerRefundByCancellingTransfer(createdTransferId);
                     notificationClient.sendNotification("admin-no-payment-refund", createdTransferId, profile.getId());
@@ -118,8 +118,8 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         log.info("[DEPO NO ORDER] message processed: {}", event.toString());
     }
 
-    private long createTransferWithQoute(Profile profile, SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup) {
-        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(sourceCurrency, targetCurrency, amount, profile);
+    private long createTransferWithQoute(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup) {
+        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(currency, currency, amount, profile);
         log.info("[DEPO NO ORDER] Quote id: {}", quoteResponse.getId());
         return transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), balanceTopup), eventId);
     }
@@ -148,17 +148,16 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
     }
 
-    private Account getOrCreateEmptyRecipient(Profile profile) {
+    private Account getOrCreateEmptyRecipient(Profile profile, SiteCurrency currency) {
         Account recipient = new Account();
         Name name = new Name();
-        name.setFullName(RECIPIENT_NAME);
+        name.setFullName(RECIPIENT_NAME + " " + currency.getCode());
         recipient.setType(AccountDetailsType.Empty.name());
         recipient.setName(name);
         recipient.setProfileId(profile.getId());
         recipient.setCreatorId(profile.getUserId());
         recipient.setLegalEntityType(LegalEntityType.INSTITUTION);
-        recipient.setCountry("gb");
-        recipient.setCurrency("GBP");
+        recipient.setCurrency(currency.getCode());
         recipient.setActive(true);
         log.info("[DEPO NO ORDER] Creating recipient: {}", recipient);
         return accountDetailsClient.createAccount(recipient);
