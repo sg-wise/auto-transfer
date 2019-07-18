@@ -157,6 +157,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         recipient.setProfileId(profile.getId());
         recipient.setCreatorId(profile.getUserId());
         recipient.setLegalEntityType(LegalEntityType.INSTITUTION);
+        recipient.setCountry("gb");
         recipient.setCurrency(currency.getCode());
         recipient.setActive(true);
         log.info("[DEPO NO ORDER] Creating recipient: {}", recipient);
