@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
+import com.google.common.collect.ImmutableList;
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.account.interfaces.v2.AccountDetailsType;
 import com.transferwise.account.interfaces.v2.LegalEntityType;
@@ -20,8 +21,11 @@ import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
 import com.transferwise.profile.interfaces.Profile;
+import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -31,6 +35,8 @@ import java.math.BigDecimal;
 import java.util.*;
 
 import static com.transferwise.fx.payment.SiteCurrency.GBP;
+import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.INITIATION_FLOW;
+import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.TRANSACTION_REFUND;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
 
@@ -195,6 +201,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         transferCreationCommand.setTransferMetadata(getTransferMetadata());
         transferCreationCommand.setQuoteUuid(quoteId);
         transferCreationCommand.setUserId(userId);
+        if (!balanceTopup) {
+            transferCreationCommand.setTransferAttributes(
+                    ImmutableList.of(new TransferAttribute(INITIATION_FLOW.name(), TRANSACTION_REFUND.name()))
+            );
+        }
         return transferCreationCommand;
     }
 
