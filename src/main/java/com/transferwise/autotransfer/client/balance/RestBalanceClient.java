@@ -51,6 +51,7 @@ public class RestBalanceClient implements BalanceClient {
                 return ofNullable(response.getBody()).filter(AccountResponse::isActive);
             }
         } catch (Exception e) {
+            log.error("Exception during rest call", e);
             throw new BalanceClientException(e);
         }
     }

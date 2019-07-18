@@ -15,8 +15,7 @@ import org.springframework.web.client.RestTemplate;
 
 @Configuration
 @Import(ClientSecurityConfiguration.class)
-public class ClientConfiguration
-{
+public class ClientConfiguration {
 	@Value("${transferwise.http.request.timeout:6000000}")
 	private Integer httpRequestTimeout;
 
