@@ -125,7 +125,7 @@ dependencies {
 
 	//tw taskapp
 	compile 'com.transferwise:tw-tasks-executor:0.113'
-	compile 'com.transferwise:linking-service-interface:1.190527.080721-9ca438b'
+	compile 'com.transferwise:linking-service-interface:1.190719.094414-570e45b'
 
 	//datasource
 	compile "org.flywaydb:flyway-core:5.1.4"
