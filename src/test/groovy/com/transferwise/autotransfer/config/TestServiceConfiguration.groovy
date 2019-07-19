@@ -24,6 +24,7 @@ import com.transferwise.autotransfer.infrastructure.pipeline.DepositAutoTransfer
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.service.messaging.notification.LogNotificationService
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
+import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
 import com.transferwise.tasks.impl.tokafka.IToKafkaSenderService
 import io.micrometer.core.instrument.MeterRegistry
@@ -118,6 +119,12 @@ class TestServiceConfiguration {
 	@Primary
 	AsyncTransferClient asyncTransferClient() {
 		return new AsyncTransferClient()
+	}
+
+	@Bean
+	@Primary
+	AsyncLinkingClient asyncLinkingClient() {
+		return new AsyncLinkingClient()
 	}
 
 	@Bean
