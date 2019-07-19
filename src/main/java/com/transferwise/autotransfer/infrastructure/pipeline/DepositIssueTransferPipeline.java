@@ -16,7 +16,6 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient;
 import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.vo.BalanceValue;
-import com.transferwise.deposit.api.vo.DepositAccount;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
@@ -24,8 +23,6 @@ import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
-import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
-import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -34,7 +31,6 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.util.*;
 
-import static com.transferwise.fx.payment.SiteCurrency.GBP;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.INITIATION_FLOW;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.TRANSACTION_REFUND;
 import static java.util.Optional.empty;
@@ -43,6 +39,8 @@ import static java.util.Optional.of;
 @Slf4j
 @Component
 public class DepositIssueTransferPipeline implements AutoTransferPipeline<DepositIssueFoundEvent> {
+
+    private final static String ENABLED_REFUND_CCYS = "EUR,GBP,BGN,CHF,CZK,DKK,GEL,HRK,HUF,NOK,PLN,RON,RUB,SEK,UAH";
 
     private final static String ACTOR = "auto-transfer";
     private final static String RECIPIENT_NAME = "Transferwise";
@@ -92,7 +90,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true);
             slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, event.getIdentifiedBy(), true);
             notificationClient.sendNotification("admin-depo-no-order-balance", createdTransferId, profile.getId());
-        } else if (event.getSenderProfileId().equals(976938L)) {
+        } else if (ENABLED_REFUND_CCYS.contains(event.getCurrency())) {
             log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}", event.getBankTransactionId(), event.getSenderProfileId());
             long createdTransferId = createTransferWithQoute(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency).getId(), eventId, false);
             slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, event.getIdentifiedBy(), false);
@@ -166,11 +164,12 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private void matchNotify(long userId, long profileId, Long bankTransactionId, SiteCurrency sourceCurrency,
                              SenderIdentificationMethod identifiedBy, boolean balanceTopup) {
-        String slackMessage = String.format("*[Depo no order]* based on _" + identifiedBy.name() + "_\n" +
+        String slackMessage = String.format("*[Depo no order]* based on _%s_\n" +
                         "*From %s*\n" +
                         (balanceTopup ? "Balance top-up" : "Refund transfer") + " match successfully found for %s\n" +
                         "Profile %d\n" +
                         "Deposit %s",
+                identifiedBy.name(),
                 sourceCurrency,
                 NotificationService.getPrefString(userId),
                 profileId,
@@ -180,13 +179,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private void slackNotification(long userId, long profileId, Long bankTransactionId, Long createdTransferId,
                                 SiteCurrency sourceCurrency, SenderIdentificationMethod identifiedBy, boolean balanceTopup) {
-        String slackMessage = String.format("*[Depo no order]* based on _" + identifiedBy.name() + "_\n" +
-                        "*From %s*\n" +
+        String slackMessage = String.format("*[Depo no order]* From *%s* based on _%s_\n" +
                         (balanceTopup ? "Balance top-up" : "Refund transfer") + " successfully created for User %s " +
                         "Profile %d " +
                         "Deposit %s " +
                         "Transfer %s\n",
                 sourceCurrency,
+                identifiedBy.name(),
                 NotificationService.getPrefString(userId),
                 profileId,
                 NotificationService.getFriendlyBankTransactionString(bankTransactionId),
