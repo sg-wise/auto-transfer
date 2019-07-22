@@ -41,7 +41,8 @@ import static java.util.Optional.of;
 @Component
 public class DepositIssueTransferPipeline implements AutoTransferPipeline<DepositIssueFoundEvent> {
 
-    private final static String ENABLED_REFUND_CCYS = "EUR,GBP,BGN,CHF,CZK,DKK,GEL,HRK,HUF,NOK,PLN,RON,RUB,SEK,UAH";
+    private final static String ENABLED_REFUND_CCYS = "EUR,GBP,BGN,CHF,CZK,DKK,GEL,HRK,HUF,NOK,PLN,RON,RUB,SEK,UAH,AUD,NZD,JPY,SGD,HKD";
+    private final static String CCYS_WITH_SLACKLOG = "AUD,NZD,JPY,SGD,HKD";
 
     private final static String ACTOR = "auto-transfer";
     private final static String RECIPIENT_NAME = "Transferwise";
@@ -192,6 +193,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private void slackNotification(long userId, long profileId, Long bankTransactionId, Long createdTransferId,
                                 SiteCurrency sourceCurrency, SenderIdentificationMethod identifiedBy, boolean balanceTopup) {
+        if (!CCYS_WITH_SLACKLOG.contains(sourceCurrency.getCode())) {
+            return;
+        }
         String slackMessage = String.format("*[Depo no order]* From *%s* based on _%s_\n" +
                         (balanceTopup ? "Balance top-up" : "Refund transfer") + " successfully created for User %s " +
                         "Profile %d " +
