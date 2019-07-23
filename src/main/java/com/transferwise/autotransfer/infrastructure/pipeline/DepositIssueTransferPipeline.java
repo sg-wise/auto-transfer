@@ -41,8 +41,8 @@ import static java.util.Optional.of;
 @Component
 public class DepositIssueTransferPipeline implements AutoTransferPipeline<DepositIssueFoundEvent> {
 
-    private final static String ENABLED_REFUND_CCYS = "EUR,GBP,BGN,CHF,CZK,DKK,GEL,HRK,HUF,NOK,PLN,RON,RUB,SEK,UAH,AUD,NZD,JPY,SGD,HKD";
-    private final static String CCYS_WITH_SLACKLOG = "AUD,NZD,JPY,SGD,HKD";
+    private final static String ENABLED_REFUND_CCYS = "EUR,GBP,BGN,CHF,CZK,DKK,GEL,HRK,HUF,NOK,PLN,RON,RUB,SEK,UAH,AUD,NZD,JPY,SGD,HKD,USD,CAD";
+    private final static String CCYS_WITH_SLACKLOG = "AUD,NZD,JPY,SGD,HKD,USD,CAD";
 
     private final static String ACTOR = "auto-transfer";
     private final static String RECIPIENT_NAME = "Transferwise";
