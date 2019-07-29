@@ -25,6 +25,7 @@ public class RestIdentityClient implements IdentityClient {
 		log.info("[Identity] Get user id by email");
 		String url = fromPath("/api/v1/users/search").queryParam("email", email).toUriString();
 		Map userDto = restTemplate.exchange(url, GET, null, Map.class).getBody();
+		log.info("reply: {}", userDto);
 		return (Long) userDto.get("userId");
 	}
 
