@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.infrastructure.pipeline.OwnershipException;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.domain.Task;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -37,7 +38,9 @@ public class DepositTaskProcessor implements ISyncTaskProcessor {
 	NotificationService notificationService;
 
     @Override
-    public ProcessResult process(Task task) {
+    public ProcessResult process(ITask iTask) {
+
+    	Task task = (Task)iTask;
 
     	UUID transferId = getTransferIdFromTask(task);
 	    DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
@@ -69,7 +72,5 @@ public class DepositTaskProcessor implements ISyncTaskProcessor {
 	    return new ISyncTaskProcessor.ProcessResult().setResultCode(processResultCode);
     }
 
-	private UUID getTransferIdFromTask(Task task) {
-		return task.getId();
-	}
+	private UUID getTransferIdFromTask(Task task) { return task.getId(); }
 }

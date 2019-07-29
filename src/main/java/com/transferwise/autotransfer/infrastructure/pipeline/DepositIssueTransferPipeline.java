@@ -93,7 +93,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
         Long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency).orElse(null);
 
-        if (balanceRecipientId != null) {
+/*        if (balanceRecipientId != null) {
             long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true);
             slackNotification(profile.getUserId(), profile.getId(), event.getBankTransactionId(), createdTransferId, currency, event.getIdentifiedBy(), true);
             notificationClient.sendNotification("admin-depo-no-order-balance", createdTransferId, profile.getId());
@@ -105,6 +105,14 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             triggerRefundByCancellingTransfer(createdTransferId);
             notificationClient.sendNotification("admin-no-payment-refund", createdTransferId, profile.getId());
             triggerLinkCreateEvent(event, createdTransferId, false);
+        } else {
+            matchNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), currency, event.getIdentifiedBy(), false);
+        }
+*/
+
+        // DRY run only for k8s testing:
+        if (balanceRecipientId != null) {
+            matchNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), currency, event.getIdentifiedBy(), true);
         } else {
             matchNotify(profile.getUserId(), profile.getId(), event.getBankTransactionId(), currency, event.getIdentifiedBy(), false);
         }

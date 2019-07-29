@@ -1,6 +1,16 @@
 version: 2
+
+references:
+
+  set_artifact_version: &set_artifact_version
+    command: |
+      artifactJar=build/libs/auto-transfer.jar
+      version=$(zipgrep "Implementation-Version" ${artifactJar} META-INF/MANIFEST.MF | sed "s/.*: //" | sed 's/\r//g')
+      echo "export ARTIFACT_VERSION="${version}"" >> $BASH_ENV
+
 jobs:
-  test:
+  build_and_test:
+    working_directory: ~/auto-transfer
     docker:
     - image: arti.tw.ee/circle_oracle_jvm8:8u181
       user: circleci
@@ -16,78 +26,47 @@ jobs:
         keys:
         - gradle-cache-{{ checksum "build.gradle" }}
     - run:
-        name: Install dependencies
+        name: Preparing tests
         command: ./gradlew dependencies testClasses --console=plain
     - run:
-        name: Run tests
-        command: ./gradlew test --info --console=plain
+        name: Assemble
+        command: ./gradlew clean assemble --console=plain
+    - run:
+        name: Run the tests
+        command: ./gradlew test --info --console=plain --no-daemon
     - store_test_results:
-        path: build/test-results/
-    - store_artifacts:
-        path: build/test-results/
+        path: build/test-results
     - save_cache:
         # here we save the .gradle folder, so we can reuse it in the later steps and also later builds.
         key: gradle-cache-{{ checksum "build.gradle" }}
         paths:
         - "~/.gradle"
-  publish_snapshot:
+    - persist_to_workspace:
+        root: .
+        paths:
+        - '*'
+  upload-docker-and-release-staging:
+    working_directory: ~/auto-transfer
     docker:
-    - image: arti.tw.ee/circle_oracle_jvm8:8u181
-      user: circleci
-    resource_class: small
-    environment:
-      TERM: vt100
+    - image: docker.tw.ee/k8s-deployer:1.15
     steps:
-    - checkout
-    - restore_cache:
-        keys:
-        - gradle-cache-{{ checksum "build.gradle" }}
+    - setup_remote_docker
+    - attach_workspace:
+        at: ~/auto-transfer
     - run:
-        name: Publish snapshot
-        command: ./gradlew publish --console=plain
-  release:
-    docker:
-    - image: arti.tw.ee/circle_oracle_jvm8:8u181
-      user: circleci
-    resource_class: small
-    environment:
-      TERM: vt100
-    steps:
-    - checkout
-    - restore_cache:
-        keys:
-        - gradle-cache-{{ checksum "build.gradle" }}
-    - add_ssh_keys:
-        fingerprints:
-        # this is the deploy key we added in the project's settings.
-        # this enables write access to the repo for gradle to push version updates.
-        # you MUST replace it with your r/w key's fingerprint when reusing this template.
-        - "86:99:b7:73:cc:62:b5:5b:cb:9f:82:c4:3a:80:1e:72"
-    - run:
-        # this step is required for pushing to git, otherwise git push in the release plugin will fail
-        name: Set git config
-        command: git config --global user.name "TransferWise CircleCI" && git config --global user.email circle@circle.tw.ee
-    - run:
-        name: Publish release
-        command: ./gradlew release -Prelease.useAutomaticVersion=true --console=plain
+        name: Upload docker image
+        command: k8s-deployment docker-build docker-push octopus-deploy
+        environment:
+          DEPLOY_SLACK_CHANNEL: '#auto-transfer-service'
+          DEPLOY_DOCKERFILE: ./deployment/Dockerfile
+          DEPLOY_IMAGE_NAME: auto-transfer
+
 workflows:
   version: 2
   test_and_publish:
     jobs:
-    - test
-    - release:
-        # artifactory-deploy context contains ARTIFACTORY_USER and ARTIFACTORY_PASSWORD
-        # so that we can publish our stuff to artifactory
-        context: artifactory-deploy
+    - build_and_test
+    - upload-docker-and-release-staging:
+        context: kubernetes-staging
         requires:
-        - test
-        filters:
-          branches:
-            only: master
-    - publish_snapshot:
-        context: artifactory-deploy
-        requires:
-        - test
-        filters:
-          branches:
-            ignore: master
+        - build_and_test

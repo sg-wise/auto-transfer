@@ -17,18 +17,16 @@ public class StreamConfiguration {
 	@Qualifier("cached")
 	BalanceClient balanceClient;
 
+	@Autowired
+	DepositEventPrecondition depositEventPrecondition;
+
 	@Bean
 	public KafkaMessageToTaskConverter depositMesageToTaskConverter() {
-		return new DepositEventConsumer(depositEventPrecondition()).getMessageToTaskConverter();
+		return new DepositEventConsumer(depositEventPrecondition).getMessageToTaskConverter();
 	}
 
 	@Bean
 	public KafkaMessageToTaskConverter depositIssueToTaskConverter() {
 		return new DepositIssueFoundEventConsumer().getMessageToTaskConverter();
-	}
-
-	@Bean
-	DepositEventPrecondition depositEventPrecondition() {
-		return new DepositEventPrecondition(balanceClient);
 	}
 }

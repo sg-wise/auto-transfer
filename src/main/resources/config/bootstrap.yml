@@ -1,5 +1,4 @@
 # logging config should go here due to https://github.com/spring-cloud/spring-cloud-commons/issues/107
-# Disable Eureka and Cloud Config by default, enable in staging and production
 spring:
   application:
     name: auto-transfer
@@ -15,7 +14,7 @@ logging:
 
 rollbar:
   accessToken: f217d0ad557b44acb1caf360c1ebf36b
-  profiles: staging, production
+  profiles: staging, production, staging, staging-kubernetes, production-kubernetes
   environment: development
 
 server:
@@ -34,53 +33,29 @@ slack:
   channel: '#auto-transfer-service'
   user-name: 'auto-transfer'
 
-eureka:
-  client:
-    enabled: true
-    register-with-eureka: true
-    serviceUrl.defaultZone: http://eureka.envoy.tw.ee:10101/eureka/
-
 ---
 spring:
-  profiles: staging
+  profiles: staging, staging-kubernetes
   cloud:
     config:
-      enabled: true
+      enabled: false
       fail-fast: true
       discovery:
-        enabled: true
+        enabled: false
 
-rollbar.environment: development
-
-server.tomcat.accesslog.directory: /opt/app/service/logs
-
-encrypt.keyStore:
-  location: file:/opt/app/service/conf/config-keys.jks
-  password: letmein
-  alias: test-${spring.application.name}
-
-logging.syslog.host: logs.tw.ee
+rollbar.environment: staging
 
 slack.enabled: true
 ---
 spring:
-  profiles: production
+  profiles: production, production-kubernetes
   cloud:
     config:
-      enabled: true
+      enabled: false
       fail-fast: true
       discovery:
-        enabled: true
+        enabled: false
 
-rollbar.environment: development
-
-server.tomcat.accesslog.directory: /opt/app/service/logs
-
-encrypt.keyStore:
-  location: file:/opt/app/service/conf/config-keys.jks
-  password: letmein
-  alias: ${spring.application.name}
-
-logging.syslog.host: logs.tw.ee
+rollbar.environment: production
 
 slack.enabled: true

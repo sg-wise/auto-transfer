@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
-@Profile("!production")
 public class FakeNotificationClient implements NotificationClient {
 
 	public void sendNotification(String notificationId, Long transferId, Long profileId) {

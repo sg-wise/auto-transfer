@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.tasks.handler;
 
 import com.transferwise.autotransfer.tasks.DepositIssueTaskProcessor;
 import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.tasks.domain.IBaseTask;
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.SimpleTaskConcurrencyPolicy;
 import com.transferwise.tasks.handler.SimpleTaskProcessingPolicy;
@@ -19,12 +20,12 @@ public class DepositIssueTaskHandler implements ITaskHandler {
     private final ITaskProcessingPolicy processingPolicy = new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(1));
 
     @Override
-    public ITaskProcessor getProcessor() {
+    public ITaskProcessor getProcessor(IBaseTask task) {
         return processor;
     }
 
     @Override
-    public ITaskRetryPolicy getRetryPolicy() {
+    public ITaskRetryPolicy getRetryPolicy(IBaseTask task) {
         return new ExponentialTaskRetryPolicy()
                 .setDelay(Duration.ofSeconds(60))
                 .setMultiplier(2)
@@ -33,17 +34,17 @@ public class DepositIssueTaskHandler implements ITaskHandler {
     }
 
     @Override
-    public ITaskConcurrencyPolicy getConcurrencyPolicy() {
+    public ITaskConcurrencyPolicy getConcurrencyPolicy(IBaseTask task) {
         return concurrencyPolicy;
     }
 
     @Override
-    public ITaskProcessingPolicy getProcessingPolicy() {
+    public ITaskProcessingPolicy getProcessingPolicy(IBaseTask task) {
         return processingPolicy;
     }
 
     @Override
-    public boolean handles(String type) {
-        return TaskType.DEPOSIT_ISSUE.name().equals(type);
+    public boolean handles(IBaseTask task) {
+        return TaskType.DEPOSIT_ISSUE.name().equals(task.getType());
     }
 }

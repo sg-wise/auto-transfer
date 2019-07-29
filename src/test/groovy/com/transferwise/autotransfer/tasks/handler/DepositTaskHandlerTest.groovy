@@ -2,6 +2,8 @@ package com.transferwise.autotransfer.tasks.handler
 
 
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.tasks.domain.IBaseTask
+import com.transferwise.tasks.domain.ITaskVersionId
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy
 import com.transferwise.tasks.handler.interfaces.ITaskHandler
 import org.springframework.context.annotation.Configuration
@@ -20,8 +22,8 @@ class DepositTaskHandlerTest extends Specification {
 
 	def "should only handle process activity event tasks"() {
 		expect:
-			handler.handles(TaskType.DEPOSIT_TRANSACTION.name())
-			!handler.handles("not_deposit_transaction")
+			handler.handles(getBaseTaskWithType(TaskType.DEPOSIT_TRANSACTION.name()))
+			!handler.handles(getBaseTaskWithType("not_deposit_transaction"))
 	}
 
 	def "should only process tasks a maximum of 5 times"() {
@@ -30,4 +32,11 @@ class DepositTaskHandlerTest extends Specification {
 			retryPolicy.getMaxCount() == 5
 	}
 
+	def getBaseTaskWithType(String type) {
+		return new IBaseTask() {
+			@Override ITaskVersionId getVersionId() { return null }
+			@Override String getType() { return type }
+			@Override int getPriority() { return 0 }
+		}
+	}
 }

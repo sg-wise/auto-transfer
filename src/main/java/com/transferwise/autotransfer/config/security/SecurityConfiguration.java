@@ -13,13 +13,18 @@ import org.springframework.security.oauth2.config.annotation.web.configuration.R
 import org.springframework.security.oauth2.config.annotation.web.configurers.ResourceServerSecurityConfigurer;
 import org.springframework.security.oauth2.provider.token.ResourceServerTokenServices;
 
+import static com.transferwise.autotransfer.config.ManagementConfig.MANAGEMENT_PATH;
+
 @Configuration
 @EnableWebSecurity
 @EnableResourceServer
-@EnableGlobalMethodSecurity
+@EnableGlobalMethodSecurity(securedEnabled = true)
 @Import(ClientSecurityConfiguration.class)
 @Order(SecurityProperties.IGNORED_ORDER)
 public class SecurityConfiguration extends ResourceServerConfigurerAdapter {
+
+	private static final String DEVELOPER = "DEVEL";
+	private static final String EDIT_SYSTEM_OPTIONS = "EDIT_SYSTEM_OPTIONS";
 
 	@Autowired
 	ResourceServerTokenServices tokenServices;
@@ -27,6 +32,7 @@ public class SecurityConfiguration extends ResourceServerConfigurerAdapter {
 	@Override
 	public void configure(final HttpSecurity http) throws Exception {
 		http.authorizeRequests()
+				.antMatchers(MANAGEMENT_PATH + "**").permitAll() //.hasAnyRole(DEVELOPER, EDIT_SYSTEM_OPTIONS)
 				.regexMatchers("/health", "/(auto-transfer|autoTransfer)/ping", "/info").permitAll()
 				.antMatchers("/v*/twTasks/**").permitAll()
 				.and()
