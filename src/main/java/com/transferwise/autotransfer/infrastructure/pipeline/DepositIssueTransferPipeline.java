@@ -100,7 +100,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
         Long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency).orElse(null);
 
-/*
+
         if (balanceRecipientId != null) {
             long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true, manual);
             slackNotification(profile.getUserId(), event, createdTransferId, true);
@@ -114,14 +114,14 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             notificationClient.sendNotification("admin-no-payment-refund", createdTransferId, profile.getId());
             triggerLinkCreateEvent(event, createdTransferId, false, reviewerId);
         }
-*/
 
-        // DRY run only for k8s testing:
+
+        /* DRY run - if needed
         if (balanceRecipientId != null) {
             matchNotify(profile.getUserId(), event, true);
         } else {
             matchNotify(profile.getUserId(), event, false);
-        }
+        }*/
 
         log.info("[DEPO NO ORDER] message processed: {}", event.toString());
     }
@@ -194,7 +194,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private void slackNotification(long userId, DepositIssueFoundEvent event, long createdTransferId, boolean balanceTopup) {
         if (!CCYS_WITH_SLACKLOG.contains(event.getCurrency()) && event.getIdentifiedBy() != SenderIdentificationMethod.MANUAL) {
-            return;
+        //    return;
         }
         String slackMessage = String.format("*[Depo no order]* From *%s* based on _%s_\n" +
                         (balanceTopup ? "Balance top-up" : "Refund transfer") + " successfully created for User %s " +
