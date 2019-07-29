@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 
 import static com.transferwise.linking.constant.DepositIssueType.DEPOSIT_NO_ORDER;
+import static com.transferwise.linking.constant.SenderIdentificationMethod.MANUAL;
 
 
 @Slf4j
@@ -41,6 +42,7 @@ public class DepositIssueFoundEventConsumer extends KafkaToTaskConsumer<DepositI
 
     @Override
     public boolean isPreconditionSatisfied(DepositIssueFoundEvent event) {
-        return event.getSenderProfileId() != null && event.getBankTransactionId() != null && event.getIssueType() == DEPOSIT_NO_ORDER;
+        return event.getSenderProfileId() != null && event.getBankTransactionId() != null
+                && event.getIssueType() == DEPOSIT_NO_ORDER && event.getIdentifiedBy() != MANUAL;
     }
 }

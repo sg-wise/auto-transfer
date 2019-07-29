@@ -17,17 +17,18 @@ public class AsyncLinkingClient {
 	@Autowired
 	private IToKafkaSenderService messageSender;
 
-	public void publishCreateLinkEvent(long transferId, long bankTransactionId, double amount, String remark) {
+	public void publishCreateLinkEvent(long transferId, long transactionId, double amount, String remark, Long reviewerId, boolean confirm) {
 		CreateLinkEvent message = new CreateLinkEvent();
 		message.setLinkType(LinkType.RECEIVE);
 		message.setObjectId(transferId);
-		message.setTransactionId(bankTransactionId);
+		message.setTransactionId(transactionId);
 		message.setAmount(amount);
 		message.setRemarks(remark);
-		message.setIsConfirmed(false);
-		message.setProposedBy(ProposedBy.FAST_HASH_SEARCH);
+		message.setIsConfirmed(confirm);
+		message.setReviewerId(reviewerId);
+		message.setProposedBy(reviewerId != null ? ProposedBy.MANUAL : ProposedBy.FAST_HASH_SEARCH);
 		sendMessage(CREATE_LINK, message);
-		log.info("Published CancelInitiatedMessage for transfer #{}", transferId);
+		log.info("Published CreateLinkEvent {}", message);
 	}
 
 	private void sendMessage(String topic, CreateLinkEvent event) {

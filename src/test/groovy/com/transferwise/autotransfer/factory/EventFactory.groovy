@@ -52,7 +52,7 @@ class EventFactory {
 				amount: 11111d,
 				senderProfileId: 678d,
 				issueType: DepositIssueType.DEPOSIT_NO_ORDER,
-				identifiedBy: SenderIdentificationMethod.PREF
+				identifiedBy: SenderIdentificationMethod.MANUAL
 		])
 	}
 }

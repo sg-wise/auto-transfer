@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.client;
 
 import com.transferwise.autotransfer.client.profile.ProfileClient;
+import com.transferwise.autotransfer.infrastructure.service.AuthenticationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jmx.export.annotation.ManagedOperation;
@@ -19,6 +20,9 @@ public class ClientTesterJmx {
 	@Qualifier("cached")
 	ProfileClient profileClient;
 
+	@Autowired
+	AuthenticationService authenticationService;
+
 	@ManagedOperation
 	public String getUserIdByProfile(long profileId) {
 		return "UserId: " + profileClient.getProfileById(profileId).getUserId();
@@ -30,13 +34,14 @@ public class ClientTesterJmx {
 	}
 
 	@ManagedOperation
+	public String getMyUserId() {
+		return String.valueOf(authenticationService.currentUserId());
+	}
+
+	@ManagedOperation
 	public String getMyAuthorities() {
 		return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
 				.map(GrantedAuthority::getAuthority).collect(joining(","));
 	}
 
-	@ManagedOperation
-	public String getMyCredentials() {
-		return SecurityContextHolder.getContext().getAuthentication().getCredentials().toString();
-	}
 }

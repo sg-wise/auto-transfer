@@ -52,6 +52,9 @@ public class ClientConfiguration {
 	@Value("${transferwise.self-service.baseUri:http://self-service.envoy.tw.ee:10101}")
 	private String selfServiceBaseUri;
 
+	@Value("${transferwise.identity.baseUri}")
+	private String identityServiceBaseUri;
+
 	@Autowired
 	ClientSecurityConfiguration.BouncerOauth2Properties bouncerOauth2Properties;
 
@@ -116,6 +119,17 @@ public class ClientConfiguration {
 				.withInterceptor(new XRequestIdInterceptor())
 				.withOauth(ClientSecurityConfiguration.bouncerJwtProtectedResource(bouncerOauth2Properties))
 				.withBaseUrl(depositAccountBaseUri)
+				.build();
+	}
+
+	@Bean
+	@Qualifier("identityRestTemplate")
+	RestTemplate identityRestTemplate() {
+		return RestTemplateBuilder.aBuilder()
+				.withHttpClient(httpClientBuilder().build())
+				.withInterceptor(new XRequestIdInterceptor())
+				.withOauth(ClientSecurityConfiguration.bouncerJwtProtectedResource(bouncerOauth2Properties))
+				.withBaseUrl(identityServiceBaseUri)
 				.build();
 	}
 

@@ -91,7 +91,6 @@ curator:
   retry-timeout-ms: 5000
 
 transferwise.account-details.baseUri: http://account-details.envoy.tw.ee:10101
-transferwise.deposit-account.baseUri: http://deposit-account.envoy.tw.ee:10101
 transferwise.payin.baseUri: http://payin-service.envoy.tw.ee:10101
 transferwise.ninja.baseUri: http://ninjas.envoy.tw.ee:10101
 transferwise.quote.baseUri: http://quote.envoy.tw.ee:10101
@@ -99,6 +98,7 @@ transferwise.profile.baseUri: http://profile.envoy.tw.ee:10101
 transferwise.balance.baseUri: http://balance.envoy.tw.ee:10101
 transferwise.public-transfer.baseUri: http://public-transfer.envoy.tw.ee:10101
 transferwise.self-service.baseUri: http://self-service.envoy.tw.ee:10101
+transferwise.identity.baseUri: http://identity-service.envoy.tw.ee:10101
 
 management:
   endpoints:
