@@ -18,7 +18,7 @@ public class DepositIssueController {
 
 	private final DepositIssueTransferPipeline pipelineProcessor;
 
-	@PostMapping(consumes = "application/json")
+	@PostMapping(path="/", consumes = "application/json")
 	public String submitDepositIssue(@RequestBody DepositIssueFoundEvent event) {
 		if (event.getIdentifiedBy() != SenderIdentificationMethod.MANUAL) {
 			return "FAILURE - type:" + event.getIdentifiedBy() + " is not supported";
