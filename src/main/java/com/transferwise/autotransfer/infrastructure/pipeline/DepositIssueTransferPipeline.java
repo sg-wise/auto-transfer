@@ -194,7 +194,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private void slackNotification(long userId, DepositIssueFoundEvent event, long createdTransferId, boolean balanceTopup) {
         if (!CCYS_WITH_SLACKLOG.contains(event.getCurrency()) && event.getIdentifiedBy() != SenderIdentificationMethod.MANUAL) {
-        //    return;
+            return;
         }
         String slackMessage = String.format("*[Depo no order]* From *%s* based on _%s_\n" +
                         (balanceTopup ? "Balance top-up" : "Refund transfer") + " successfully created for User %s " +

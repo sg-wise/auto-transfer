@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping(path = {"/depositIssues"})
+@RequestMapping(path = {"/depositIssues", "/deposit-issues"})
 @AllArgsConstructor
 @Secured("ROLE_OPS_ACTIVITY_OWNER")
 public class DepositIssueController {
