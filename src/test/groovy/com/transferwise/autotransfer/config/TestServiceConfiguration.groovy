@@ -22,6 +22,7 @@ import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipelin
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositAutoTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService
+import com.transferwise.autotransfer.infrastructure.service.UserTagsService
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.service.messaging.notification.LogNotificationService
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
@@ -140,6 +141,12 @@ class TestServiceConfiguration {
 			void sendMessage(IToKafkaSenderService.SendMessageRequest request) {}
 			void sendMessages(IToKafkaSenderService.SendMessagesRequest request) {}
 		}
+	}
+
+	@Bean
+	@Primary
+	UserTagsService userTagsService() {
+		return new UserTagsService(ninjasClient());
 	}
 
 	@Bean

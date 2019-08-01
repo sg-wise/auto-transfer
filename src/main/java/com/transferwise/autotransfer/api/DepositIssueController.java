@@ -22,10 +22,7 @@ public class DepositIssueController {
 
 	@PostMapping(path="/", consumes = "application/json")
 	public String submitDepositIssue(@RequestBody DepositIssueFoundEvent event) {
-		if (event.getIdentifiedBy() != SenderIdentificationMethod.MANUAL) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-					"Type: " + event.getIdentifiedBy() + " is not supported");
-		}
+		validateParameters(event);
 		try {
 			pipelineProcessor.process(event, event.getEventId());
 			return "Transfer created successfully";
@@ -34,4 +31,10 @@ public class DepositIssueController {
 		}
 	}
 
+	private void validateParameters(DepositIssueFoundEvent event) {
+		if (event.getIdentifiedBy() != SenderIdentificationMethod.MANUAL) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"Type: " + event.getIdentifiedBy() + " is not supported");
+		}
+	}
 }

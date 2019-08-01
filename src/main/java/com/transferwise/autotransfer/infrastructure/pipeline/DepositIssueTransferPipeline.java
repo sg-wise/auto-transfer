@@ -12,6 +12,7 @@ import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService;
+import com.transferwise.autotransfer.infrastructure.service.UserTagsService;
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient;
@@ -84,6 +85,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Autowired
     AuthenticationService authenticationService;
 
+    @Autowired
+    UserTagsService userTagsService;
+
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
@@ -96,6 +100,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         if (manual && reviewerId == null) {
             log.error("[DEPO NO ORDER] This user cannot create transfer");
             throw new RuntimeException("This user cannot create transfer");
+        }
+        if (manual) {
+            if (userTagsService.hasUserAnyProblematicLossTag(profile.getUserId())) {
+                throw new RuntimeException("This customer has problematic tags.");
+            }
         }
 
         Long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency).orElse(null);
