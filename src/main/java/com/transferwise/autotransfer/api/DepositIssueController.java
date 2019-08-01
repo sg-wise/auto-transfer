@@ -4,14 +4,16 @@ import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransfe
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
 import lombok.AllArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
-@RequestMapping(path = {"/depositIssues", "/deposit-issues"})
+@RequestMapping(path = {"/deposit-issues"})
 @AllArgsConstructor
 @Secured("ROLE_OPS_ACTIVITY_OWNER")
 public class DepositIssueController {
@@ -21,13 +23,14 @@ public class DepositIssueController {
 	@PostMapping(path="/", consumes = "application/json")
 	public String submitDepositIssue(@RequestBody DepositIssueFoundEvent event) {
 		if (event.getIdentifiedBy() != SenderIdentificationMethod.MANUAL) {
-			return "FAILURE - type:" + event.getIdentifiedBy() + " is not supported";
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"Type: " + event.getIdentifiedBy() + " is not supported");
 		}
 		try {
 			pipelineProcessor.process(event, event.getEventId());
 			return "Transfer created successfully";
 		} catch (Exception e) {
-			return "FAILURE - " + e.getMessage();
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 

@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.client;
 
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService;
+import com.transferwise.autotransfer.infrastructure.service.UserTagsService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jmx.export.annotation.ManagedOperation;
@@ -22,6 +23,9 @@ public class ClientTesterJmx {
 
 	@Autowired
 	AuthenticationService authenticationService;
+
+	@Autowired
+	UserTagsService userTagsService;
 
 	@ManagedOperation
 	public String getUserIdByProfile(long profileId) {
@@ -44,4 +48,8 @@ public class ClientTesterJmx {
 				.map(GrantedAuthority::getAuthority).collect(joining(","));
 	}
 
+	@ManagedOperation
+	public String tagList(long userId) {
+		return userTagsService.getUserTags(userId).stream().collect(joining(","));
+	}
 }
