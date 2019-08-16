@@ -37,7 +37,7 @@ public class RestTransferClient implements TransferClient {
 			return transferDto.getId();
 		} catch (Exception e) {
 			log.error(e.getLocalizedMessage());
-			throw new TransferClientException();
+			throw new TransferClientException(e);
 		}
 	}
 
@@ -48,7 +48,7 @@ public class RestTransferClient implements TransferClient {
 			return transferDto.getId();
 		} catch (Exception e) {
 			log.error(e.getLocalizedMessage());
-			throw new TransferClientException();
+			throw new TransferClientException(e);
 		}
 	}
 
