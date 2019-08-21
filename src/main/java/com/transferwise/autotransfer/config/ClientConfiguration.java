@@ -74,7 +74,7 @@ public class ClientConfiguration {
 	RestTemplate profileRestTemplate() {
 		return RestTemplateBuilder.aBuilder()
 				.withHttpClient(httpClientBuilder().build())
-				.withOauth(ClientSecurityConfiguration.bouncerProtectedResource(bouncerOauth2Properties))
+				.withOauth(ClientSecurityConfiguration.bouncerJwtProtectedResource(bouncerOauth2Properties))
 				.withBaseUrl(profileBaseUri)
 				.build();
 	}
@@ -95,7 +95,7 @@ public class ClientConfiguration {
 	RestTemplate ninjasRestTemplate() {
 		return RestTemplateBuilder.aBuilder()
 				.withHttpClient(httpClientBuilder().build())
-				.withOauth(ClientSecurityConfiguration.bouncerProtectedResource(bouncerOauth2Properties))
+				.withOauth(ClientSecurityConfiguration.bouncerJwtProtectedResource(bouncerOauth2Properties))
 				.withBaseUrl(ninjasBaseUri)
 				.build();
 	}
