@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.client.transfer;
 
 import com.transferwise.autotransfer.client.quote.QuoteClient;
+import com.transferwise.autotransfer.config.security.ClientErrorException;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.ninjas.interfaces.Recipient;
 import com.transferwise.publictransfer.api.PublicTransferDto;
@@ -42,10 +43,13 @@ public class RestTransferClient implements TransferClient {
 	}
 
 	@Override
-	public Long createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId){
+	public Long createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId) {
 		try {
 			PublicTransferDto transferDto = feignTransferClient.createTransfer(transferId, transferCreationCommand);
 			return transferDto.getId();
+		} catch (ClientErrorException ce) {
+			log.info("Transfer creation failed, payload: {}", ce.getBody());
+			throw new TransferClientException(new RuntimeException(ce.getBody().toString()));
 		} catch (Exception e) {
 			log.error(e.getLocalizedMessage());
 			throw new TransferClientException(e);
