@@ -34,7 +34,7 @@ class DepositEventPreconditionTest extends Specification {
 
 	def "return true when balance client fails"() {
 		given:
-			balanceClient.isProfileReceiveOnlyEligible(_) >> new BalanceClientException()
+			balanceClient.isProfileReceiveOnlyEligible(_) >> new BalanceClientException(null)
 		when:
 			def satisfied = precondition.satisfied(EventFactory.aDepositEvent())
 		then:

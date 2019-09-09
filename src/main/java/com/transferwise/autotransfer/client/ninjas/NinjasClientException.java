@@ -5,11 +5,8 @@ import com.transferwise.autotransfer.client.ClientException;
 public class NinjasClientException extends ClientException  {
 	private static String CLIENT_NAME = "NINJAS_CLIENT";
 
-	NinjasClientException() {
-		this.clientName = CLIENT_NAME;
-	}
-
 	NinjasClientException(Exception e) {
+		super(e);
 		this.clientName = CLIENT_NAME;
 		this.e = e;
 	}

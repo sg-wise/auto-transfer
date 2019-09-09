@@ -12,6 +12,10 @@ public class ClientException extends RuntimeException {
 	@Nullable
 	protected String info;
 
+	public ClientException(Throwable t) {
+		super(t);
+	}
+
 	public void print() {
 		log.error("Error while calling client: {} \n With Exception: {} e:{}", clientName, e.getMessage(), e);
 	}

@@ -30,7 +30,7 @@ public class DepositIssueController {
 			return "Transfer created successfully";
 		} catch (Exception e) {
 			log.info("Exception: e={} e.getClass={} e.getMessage={}, e.getLocalisedMsg={}", e, e.getClass(), e.getMessage(), e.getLocalizedMessage());
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getLocalizedMessage());
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 
