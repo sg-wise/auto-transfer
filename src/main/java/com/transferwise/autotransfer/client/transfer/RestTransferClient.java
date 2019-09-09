@@ -53,7 +53,7 @@ public class RestTransferClient implements TransferClient {
 		} catch (ClientErrorException ce) {
 			String errorMessage = extractErrorMessageFromBody(ce.getBody());
 			log.info("Transfer creation failed, payload: {}", errorMessage);
-			throw new TransferClientException(new RuntimeException(errorMessage));
+			throw new TransferClientException(errorMessage);
 		} catch (Exception e) {
 			log.error(e.getLocalizedMessage());
 			throw new TransferClientException(e);
