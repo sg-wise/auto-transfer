@@ -4,6 +4,7 @@ import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransfe
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+@Slf4j
 @RestController
 @RequestMapping(path = {"/deposit-issues"})
 @AllArgsConstructor
@@ -27,7 +29,8 @@ public class DepositIssueController {
 			pipelineProcessor.process(event, event.getEventId());
 			return "Transfer created successfully";
 		} catch (Exception e) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+			log.info("Exception: e={} e.getClass={} e.getMessage={}, e.getLocalisedMsg={}", e, e.getClass(), e.getMessage(), e.getLocalizedMessage());
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getLocalizedMessage());
 		}
 	}
 
