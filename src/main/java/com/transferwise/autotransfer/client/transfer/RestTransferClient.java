@@ -12,7 +12,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -48,8 +51,9 @@ public class RestTransferClient implements TransferClient {
 			PublicTransferDto transferDto = feignTransferClient.createTransfer(transferId, transferCreationCommand);
 			return transferDto.getId();
 		} catch (ClientErrorException ce) {
-			log.info("Transfer creation failed, payload: {}", ce.getBody());
-			throw new TransferClientException(new RuntimeException(ce.getBody().toString()));
+			String errorMessage = extractErrorMessageFromBody(ce.getBody());
+			log.info("Transfer creation failed, payload: {}", errorMessage);
+			throw new TransferClientException(new RuntimeException(errorMessage));
 		} catch (Exception e) {
 			log.error(e.getLocalizedMessage());
 			throw new TransferClientException(e);
@@ -90,4 +94,9 @@ public class RestTransferClient implements TransferClient {
 		return jsonConverter.fromObject(Arrays.asList(transferPurpose));
 	}
 
+	private String extractErrorMessageFromBody(Map body) {
+		return ((Collection<Map>)body.get("errors")).stream()
+				.map(error -> error.get("code") + " - " + error.get("message"))
+				.collect(Collectors.joining(";", "", ""));
+	}
 }
