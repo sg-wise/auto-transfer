@@ -44,8 +44,6 @@ import static java.util.Optional.of;
 @Component
 public class DepositIssueTransferPipeline implements AutoTransferPipeline<DepositIssueFoundEvent> {
 
-    private final static String CCYS_WITH_SLACKLOG = "NONE";
-
     private final static String ACTOR = "auto-transfer";
     private final static String RECIPIENT_NAME = "Transferwise";
     private final static String TOPUP_REFERENCE = "AutoCredit";
@@ -111,13 +109,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
         if (balanceRecipientId != null) {
             long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true, manual);
-            slackNotification(profile.getUserId(), event, createdTransferId, true);
+            //slackNotification(profile.getUserId(), event, createdTransferId, true);
             notificationClient.sendNotification("admin-depo-no-order-balance", createdTransferId, profile.getId());
             triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
         } else {
             log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}", event.getBankTransactionId(), event.getSenderProfileId());
             long createdTransferId = createTransferWithQoute(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency).getId(), eventId, false, manual);
-            slackNotification(profile.getUserId(), event, createdTransferId, false);
+            //slackNotification(profile.getUserId(), event, createdTransferId, false);
             triggerRefundByCancellingTransfer(createdTransferId);
             notificationClient.sendNotification("admin-no-payment-refund", createdTransferId, profile.getId());
             triggerLinkCreateEvent(event, createdTransferId, false, reviewerId);
@@ -179,9 +177,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     }
 
     private void slackNotification(long userId, DepositIssueFoundEvent event, long createdTransferId, boolean balanceTopup) {
-        if (!CCYS_WITH_SLACKLOG.contains(event.getCurrency()) && event.getIdentifiedBy() != SenderIdentificationMethod.MANUAL) {
-            return;
-        }
         String slackMessage = String.format("*[Depo no order]* From *%s* based on _%s_\n" +
                         (balanceTopup ? "Balance top-up" : "Refund transfer") + " successfully created for User %s " +
                         "Profile %d " +
