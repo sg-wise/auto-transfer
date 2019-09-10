@@ -44,7 +44,7 @@ import static java.util.Optional.of;
 @Component
 public class DepositIssueTransferPipeline implements AutoTransferPipeline<DepositIssueFoundEvent> {
 
-    private final static String CCYS_WITH_SLACKLOG = "AUD,NZD,JPY,SGD,HKD,USD,CAD,ARS,TRY";
+    private final static String CCYS_WITH_SLACKLOG = "NONE";
 
     private final static String ACTOR = "auto-transfer";
     private final static String RECIPIENT_NAME = "Transferwise";
@@ -109,7 +109,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
         Long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency).orElse(null);
 
-
         if (balanceRecipientId != null) {
             long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true, manual);
             slackNotification(profile.getUserId(), event, createdTransferId, true);
@@ -123,14 +122,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             notificationClient.sendNotification("admin-no-payment-refund", createdTransferId, profile.getId());
             triggerLinkCreateEvent(event, createdTransferId, false, reviewerId);
         }
-
-
-        /* DRY run - if needed
-        if (balanceRecipientId != null) {
-            matchNotify(profile.getUserId(), event, true);
-        } else {
-            matchNotify(profile.getUserId(), event, false);
-        }*/
 
         log.info("[DEPO NO ORDER] message processed: {}", event.toString());
     }
@@ -185,20 +176,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         recipient.setActive(true);
         log.info("[DEPO NO ORDER] Creating recipient: {}", recipient.getName().getFullName());
         return accountDetailsClient.createAccount(recipient);
-    }
-
-    private void matchNotify(long userId, DepositIssueFoundEvent event, boolean balanceTopup) {
-        String slackMessage = String.format("*[Depo no order]* based on _%s_\n" +
-                        "*From %s*\n" +
-                        (balanceTopup ? "Balance top-up" : "Refund transfer") + " match successfully found for %s\n" +
-                        "Profile %d\n" +
-                        "Deposit %s",
-                event.getIdentifiedBy().name(),
-                SiteCurrency.valueOf(event.getCurrency()),
-                NotificationService.getPrefString(userId),
-                event.getSenderProfileId(),
-                NotificationService.getFriendlyBankTransactionString(event.getBankTransactionId()));
-        notificationService.notify(slackMessage);
     }
 
     private void slackNotification(long userId, DepositIssueFoundEvent event, long createdTransferId, boolean balanceTopup) {
