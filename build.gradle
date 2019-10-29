@@ -134,8 +134,8 @@ dependencies {
 	compile "com.transferwise:ninjas-interfaces:0.322"
 	compile "com.transferwise:transfer-service-interface:3.1.200"
 	compile "com.transferwise:public-transfer-interface:1.0.140"
-	compile 'com.transferwise:linking-service-interface:1.190917.181658-46802e5'
-
+	compile 'com.transferwise:linking-service-interface:1.191029.093406-22d9dbf'
+	
 	// TW Boot Modules
 	compile "com.transferwise.boot:tw-security:${twSecurityVersion}"
 	compile "com.transferwise.common:tw-graceful-shutdown:${twGracefulShutdownVersion}"
