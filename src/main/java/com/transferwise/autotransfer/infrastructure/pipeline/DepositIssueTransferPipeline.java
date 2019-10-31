@@ -19,6 +19,7 @@ import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferCli
 import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.vo.BalanceValue;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
 import com.transferwise.profile.interfaces.Profile;
@@ -44,12 +45,14 @@ import static java.util.Optional.of;
 @Component
 public class DepositIssueTransferPipeline implements AutoTransferPipeline<DepositIssueFoundEvent> {
 
-    private final static String ACTOR = "auto-transfer";
-    private final static String RECIPIENT_NAME = "Transferwise";
-    private final static String TOPUP_REFERENCE = "AutoCredit";
-    private final static String REFUND_REFERENCE = "AutoRefund";
-    private final static String BALANCE_TOPUP_REMARK = "Deposit no order - topup";
-    private final static String REFUND_TRANSFER_REMARK = "Deposit no order - refund";
+    private static final String ACTOR = "auto-transfer";
+    private static final String RECIPIENT_NAME = "Transferwise";
+    private static final String TOPUP_REFERENCE = "AutoCredit";
+    private static final String REFUND_REFERENCE = "AutoRefund";
+    private static final String BALANCE_TOPUP_REMARK = "Deposit no order - topup";
+    private static final String REFUND_TRANSFER_REMARK = "Deposit no order - refund";
+    private static final String ADMIN_NO_PAYMENT_REFUND = "admin-no-payment-refund";
+    private static final String ADMIN_DEPO_NO_ORDER_BALANCE = "admin-depo-no-order-balance";
 
     @Autowired
     @Qualifier("non-cached")
@@ -99,25 +102,24 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             log.error("[DEPO NO ORDER] This user cannot create transfer");
             throw new RuntimeException("This user cannot create transfer");
         }
-        if (manual) {
-            if (userTagsService.hasUserAnyProblematicLossTag(profile.getUserId())) {
-                throw new RuntimeException("This customer has problematic tags.");
-            }
+        if (manual && userTagsService.hasUserAnyProblematicLossTag(profile.getUserId())) {
+            throw new RuntimeException("This customer has problematic tags.");
         }
 
         Long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency).orElse(null);
+        Boolean isBRefIssueType = DepositIssueType.B_REF_MISMATCH.equals(event.getIssueType());
 
-        if (balanceRecipientId != null) {
+        if (!isBRefIssueType && balanceRecipientId != null) {
             long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true, manual);
             //slackNotification(profile.getUserId(), event, createdTransferId, true);
-            notificationClient.sendNotification("admin-depo-no-order-balance", createdTransferId, profile.getId());
+            notificationClient.sendNotification(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransferId, profile.getId());
             triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
         } else {
             log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}", event.getBankTransactionId(), event.getSenderProfileId());
             long createdTransferId = createTransferWithQoute(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency).getId(), eventId, false, manual);
             //slackNotification(profile.getUserId(), event, createdTransferId, false);
             triggerRefundByCancellingTransfer(createdTransferId);
-            notificationClient.sendNotification("admin-no-payment-refund", createdTransferId, profile.getId());
+            notificationClient.sendNotification(ADMIN_NO_PAYMENT_REFUND, createdTransferId, profile.getId());
             triggerLinkCreateEvent(event, createdTransferId, false, reviewerId);
         }
 
@@ -215,5 +217,4 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         transferMetadata.setClientId(ACTOR);
         return transferMetadata;
     }
-
 }

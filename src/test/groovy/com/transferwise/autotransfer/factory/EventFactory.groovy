@@ -43,7 +43,11 @@ class EventFactory {
 				.build()
 	}
 
-	static aDepositIssueEvent() {
+	static aDepositIssueFoundEventNoOrderManual() {
+		return aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.MANUAL)
+	}
+
+	static aDepositIssueFoundEvent(DepositIssueType depositIssueType, SenderIdentificationMethod senderIdentificationMethod) {
 		return new DepositIssueFoundEvent([
 				eventId: UUID.randomUUID(),
 				eventTimestamp: System.currentTimeMillis(),
@@ -51,8 +55,8 @@ class EventFactory {
 				currency: "EUR",
 				amount: 11111d,
 				senderProfileId: 678d,
-				issueType: DepositIssueType.DEPOSIT_NO_ORDER,
-				identifiedBy: SenderIdentificationMethod.MANUAL
+				issueType: depositIssueType,
+				identifiedBy: senderIdentificationMethod
 		])
 	}
 }

@@ -6,11 +6,13 @@ import com.transferwise.profile.interfaces.ProfileType
 
 import java.time.LocalDateTime
 
+import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_PROFILE_ID
+
 class FakeProfileClient implements ProfileClient {
 
 	@Override
 	Profile getProfileById(Long profileId) {
-		return new Profile(1000L, 1L, ProfileType.PERSONAL, AddressFactory.anInAddress(),
+		return new Profile(TEST_PROFILE_ID, 1L, ProfileType.PERSONAL, AddressFactory.anInAddress(),
 				"jane.doe@example.com", LocalDateTime.now(), LocalDateTime.now(), false
 		)
 	}
