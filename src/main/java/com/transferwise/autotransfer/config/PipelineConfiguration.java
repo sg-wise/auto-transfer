@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.config;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline;
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositAutoTransferPipeline;
+import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyTransferPipeline;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,5 +14,11 @@ public class PipelineConfiguration {
 	@Qualifier("balance_deposit_pipeline")
 	AutoTransferPipeline depositAutoTransferPipeline() {
 		return new DepositAutoTransferPipeline();
+	}
+
+	@Bean
+	@Qualifier("excess_money_transfer_pipeline")
+	AutoTransferPipeline excessMoneyTransferPipeline() {
+		return new ExcessMoneyTransferPipeline();
 	}
 }
