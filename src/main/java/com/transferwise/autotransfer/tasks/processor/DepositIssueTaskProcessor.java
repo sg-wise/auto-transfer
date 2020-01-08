@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.tasks;
+package com.transferwise.autotransfer.tasks.processor;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline;
 import com.transferwise.common.mapper.JsonConverter;

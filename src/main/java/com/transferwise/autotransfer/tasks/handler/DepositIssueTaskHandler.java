@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.tasks.handler;
 
-import com.transferwise.autotransfer.tasks.DepositIssueTaskProcessor;
+import com.transferwise.autotransfer.tasks.processor.DepositIssueTaskProcessor;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.tasks.domain.IBaseTask;
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
@@ -45,6 +45,6 @@ public class DepositIssueTaskHandler implements ITaskHandler {
 
     @Override
     public boolean handles(IBaseTask task) {
-        return TaskType.DEPOSIT_ISSUE.name().equals(task.getType());
+        return TaskType.RECEIVE_ONLY_DEPOSIT_ISSUE.name().equals(task.getType());
     }
 }

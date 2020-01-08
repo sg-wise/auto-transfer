@@ -3,42 +3,58 @@ package com.transferwise.autotransfer.tasks
 import com.transferwise.autotransfer.client.balance.BalanceClientException
 import com.transferwise.autotransfer.client.balance.CachedRestBalanceClient
 import com.transferwise.autotransfer.factory.EventFactory
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
 import spock.lang.Specification
+
 
 class DepositEventPreconditionTest extends Specification {
 	DepositEventPrecondition precondition
 	CachedRestBalanceClient balanceClient
+	ExcessMoneyConditionService excessMoneyConditionService
 
 	def setup() {
 		balanceClient = Mock(CachedRestBalanceClient.class)
-		precondition = new DepositEventPrecondition(balanceClient)
+		excessMoneyConditionService = Mock(ExcessMoneyConditionService.class)
+		precondition = new DepositEventPrecondition(balanceClient, excessMoneyConditionService)
 	}
 
-	def "return true when precondition is satisfied for DepositEvent"() {
+	def "return RECEIVE_ONLY_DEPOSIT_TRANSACTION when precondition is satisfied for DepositEvent"() {
 		given:
+			excessMoneyConditionService.isSingaporeProfile(_) >> false
 			balanceClient.isProfileReceiveOnlyEligible(_) >> true
 		when:
-			def satisfied = precondition.satisfied(EventFactory.aDepositEvent())
+			def taskType = precondition.getTaskType(EventFactory.aDepositEvent())
 		then:
-			satisfied == true
+			taskType == TaskType.RECEIVE_ONLY_DEPOSIT_TRANSACTION
 	}
 
-	def "return false when precondition is not satisfied for DepositEvent"() {
+	def "return NONE when precondition is not satisfied for DepositEvent"() {
 		given:
+			excessMoneyConditionService.isSingaporeProfile(_) >> false
 			balanceClient.isProfileReceiveOnlyEligible(_) >> false
 		when:
-			def satisfied = precondition.satisfied(EventFactory.aDepositEvent())
+			def taskType = precondition.getTaskType(EventFactory.aDepositEvent())
 		then:
-			satisfied == false
+			taskType == TaskType.NONE
 	}
 
-	def "return true when balance client fails"() {
+	def "return RECEIVE_ONLY_DEPOSIT_TRANSACTION when balance client fails"() {
 		given:
+			excessMoneyConditionService.isSingaporeProfile(_) >> false
 			balanceClient.isProfileReceiveOnlyEligible(_) >> new BalanceClientException(null)
 		when:
-			def satisfied = precondition.satisfied(EventFactory.aDepositEvent())
+			def taskType = precondition.getTaskType(EventFactory.aDepositEvent())
 		then:
-			satisfied == true
+			taskType == TaskType.RECEIVE_ONLY_DEPOSIT_TRANSACTION
+	}
+
+	def "return EXCESS_MONEY_TRANSFER for Singapore profiles"() {
+		given:
+			excessMoneyConditionService.isSingaporeProfile(_) >> true
+		when:
+			def taskType = precondition.getTaskType(EventFactory.aDepositEvent())
+		then:
+			taskType == TaskType.EXCESS_MONEY_TRANSFER
 	}
 
 }

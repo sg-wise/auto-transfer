@@ -28,19 +28,19 @@ class DepositEventConsumerTest extends Specification {
 			depositEventConsumer.getMessageType() == DepositEvent
 	}
 
-	def "should add task of type DEPOSIT_TRANSACTION"() {
+	def "should add task of type RECEIVE_ONLY_DEPOSIT_TRANSACTION"() {
 		given:
 			AddTaskRequest addTaskRequest = new AddTaskRequest()
 			DepositEvent depositEvent = EventFactory.aDepositEvent()
 			String depositEventPayload = new ObjectMapper().writeValueAsString(depositEvent)
 			ConsumerRecord consumerRecord = aConsumerRecord(BalanceServiceChannels.BALANCE_CHANNEL_NAME, depositEventPayload)
-			depositEventPrecondition.satisfied(depositEvent) >> true
+			depositEventPrecondition.getTaskType(depositEvent) >> TaskType.RECEIVE_ONLY_DEPOSIT_TRANSACTION
 		when:
 			boolean filterResult = depositEventConsumer.filterAndTransform(depositEvent, consumerRecord, addTaskRequest)
 		then:
 			filterResult
 		and:
-			addTaskRequest.type == TaskType.DEPOSIT_TRANSACTION.name()
+			addTaskRequest.type == TaskType.RECEIVE_ONLY_DEPOSIT_TRANSACTION.name()
 	}
 
 	def "should not add task if precondition fails"() {
@@ -49,14 +49,14 @@ class DepositEventConsumerTest extends Specification {
 			DepositEvent depositEvent = EventFactory.aDepositEvent()
 			String depositEventPayload = new ObjectMapper().writeValueAsString(depositEvent)
 			ConsumerRecord consumerRecord = aConsumerRecord(BalanceServiceChannels.BALANCE_CHANNEL_NAME, depositEventPayload)
-			depositEventPrecondition.satisfied(depositEvent) >> false
+			depositEventPrecondition.getTaskType(depositEvent) >> TaskType.NONE
 		when:
 			boolean filterResult = depositEventConsumer.filterAndTransform(depositEvent, consumerRecord, addTaskRequest)
 		then:
 			!filterResult
 		and:
 			0 * addTaskRequest.setDataString(_)
-			addTaskRequest.type != TaskType.DEPOSIT_TRANSACTION.name()
+			addTaskRequest.type != TaskType.RECEIVE_ONLY_DEPOSIT_TRANSACTION.name()
 	}
 
 	private static ConsumerRecord<String, String> aConsumerRecord(String topic, String value) {

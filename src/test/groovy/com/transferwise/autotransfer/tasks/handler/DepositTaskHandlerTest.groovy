@@ -22,7 +22,7 @@ class DepositTaskHandlerTest extends Specification {
 
 	def "should only handle process activity event tasks"() {
 		expect:
-			handler.handles(getBaseTaskWithType(TaskType.DEPOSIT_TRANSACTION.name()))
+			handler.handles(getBaseTaskWithType(TaskType.RECEIVE_ONLY_DEPOSIT_TRANSACTION.name()))
 			!handler.handles(getBaseTaskWithType("not_deposit_transaction"))
 	}
 

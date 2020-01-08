@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.tasks
 
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositAutoTransferPipeline
+import com.transferwise.autotransfer.tasks.processor.DepositTaskProcessor
 import com.transferwise.common.mapper.DefaultJsonConverter
 import com.transferwise.common.mapper.JsonConverter
 import org.springframework.beans.factory.annotation.Qualifier
@@ -14,7 +15,7 @@ import spock.lang.Specification
 class TestTaskConfiguration extends Specification {
 	@Bean
 	@Primary
-	DepositTaskProcessor taskProcessor() {
+    DepositTaskProcessor taskProcessor() {
 		return new DepositTaskProcessor()
 	}
 
