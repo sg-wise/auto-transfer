@@ -8,6 +8,7 @@ class AddressFactory {
 	static Address anAddress(Country country, String state = null) {
 		Address.builder()
 		.countryIso2Code(country.countryISO2code())
+		.countryIso3Code(country.countryISO3code())
 		.stateCode(state)
 		.build()
 	}

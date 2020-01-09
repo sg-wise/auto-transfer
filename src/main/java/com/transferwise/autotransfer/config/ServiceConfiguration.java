@@ -9,6 +9,7 @@ import com.transferwise.autotransfer.client.profile.RestProfileClient;
 import com.transferwise.autotransfer.client.transfer.FeignTransferClient;
 import com.transferwise.autotransfer.client.transfer.RestTransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.autotransfer.service.messaging.notification.SlackProperties;
 import com.transferwise.common.mapper.JsonConverter;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,4 +64,7 @@ public class ServiceConfiguration {
 	public ProfileClient restProfileClient() {
 		return new RestProfileClient(profileRestTemplate);
 	}
+
+	@Bean
+	public ExcessMoneyConditionService excessMoneyConditionService() { return new ExcessMoneyConditionService(cachedProfileClient()); }
 }

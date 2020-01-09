@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.service.messaging.balancedeposit;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline;
 import com.transferwise.balance.api.event.DepositEvent;
+import com.transferwise.feature.apiclient.client.FeatureServiceClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -21,7 +22,16 @@ public class BalanceDepositConsumer {
 
 	@Autowired
 	@Qualifier("balance_deposit_pipeline")
-	private AutoTransferPipeline pipiline;
+	private AutoTransferPipeline receiveOnlyAccountPipeline;
+
+	@Autowired
+	@Qualifier("excess_money_transfer_pipeline")
+	private AutoTransferPipeline excessMoneyPipeline;
+
+	@Autowired
+	private FeatureServiceClient featureServiceClient;
+
+	private static final String EXCESS_MONEY_FEATURE_FLAG_NAME  = "excess_money_transfers";
 
 	@StreamListener(BalanceServiceChannels.BALANCE_DEPOSIT_EVENT)
 	public void process(Message<DepositEvent> message) {
@@ -30,7 +40,9 @@ public class BalanceDepositConsumer {
 				DepositEvent event = message.getPayload();
 				log.info("Received balance deposit event with accNo {} amount {}  profileId{}", event.getAccountId(), event.getAmount(),
 						event.getProfileId());
-				pipiline.process(event, UUID.randomUUID());
+				receiveOnlyAccountPipeline.process(event, UUID.randomUUID());
+				if (event != null && event.getProfileId() != null && featureServiceClient.isEnabledForProfile(EXCESS_MONEY_FEATURE_FLAG_NAME, event.getProfileId()))
+					excessMoneyPipeline.process(event, UUID.randomUUID());
 
 		} catch (Exception ex) {
 			log.error("Exception while processing message Deposit Event", ex);

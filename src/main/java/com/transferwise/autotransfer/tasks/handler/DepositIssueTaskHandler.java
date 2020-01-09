@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.tasks.handler;
 
-import com.transferwise.autotransfer.tasks.DepositIssueTaskProcessor;
+import com.transferwise.autotransfer.tasks.processor.DepositIssueTaskProcessor;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.tasks.domain.IBaseTask;
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;

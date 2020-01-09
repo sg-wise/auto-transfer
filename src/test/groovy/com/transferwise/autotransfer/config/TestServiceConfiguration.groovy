@@ -21,6 +21,7 @@ import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositAutoTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
+import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyTransferPipeline
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
@@ -154,6 +155,13 @@ class TestServiceConfiguration {
 	@Qualifier("balance_deposit_pipeline")
 	AutoTransferPipeline depositAutoTransferPipeline() {
 		return new DepositAutoTransferPipeline()
+	}
+
+	@Bean
+	@Primary
+	@Qualifier("excess_money_transfer_pipeline")
+	AutoTransferPipeline excessMoneyTransferPipeline() {
+		return new ExcessMoneyTransferPipeline()
 	}
 
 	@Bean
