@@ -7,15 +7,15 @@ import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyCondition
 import spock.lang.Specification
 
 
-class DepositEventPreconditionTest extends Specification {
-	DepositEventPrecondition precondition
+class DepositEventTaskIdentifierTest extends Specification {
+	DepositEventTaskIdentifier precondition
 	CachedRestBalanceClient balanceClient
 	ExcessMoneyConditionService excessMoneyConditionService
 
 	def setup() {
 		balanceClient = Mock(CachedRestBalanceClient.class)
 		excessMoneyConditionService = Mock(ExcessMoneyConditionService.class)
-		precondition = new DepositEventPrecondition(balanceClient, excessMoneyConditionService)
+		precondition = new DepositEventTaskIdentifier(balanceClient, excessMoneyConditionService)
 	}
 
 	def "return RECEIVE_ONLY_DEPOSIT_TRANSACTION when precondition is satisfied for DepositEvent"() {

@@ -45,6 +45,6 @@ public class DepositIssueTaskHandler implements ITaskHandler {
 
     @Override
     public boolean handles(IBaseTask task) {
-        return TaskType.RECEIVE_ONLY_DEPOSIT_ISSUE.name().equals(task.getType());
+        return TaskType.DEPOSIT_ISSUE.name().equals(task.getType());
     }
 }

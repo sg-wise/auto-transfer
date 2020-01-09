@@ -2,7 +2,7 @@ package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.tasks.DepositEventConsumer;
-import com.transferwise.autotransfer.tasks.DepositEventPrecondition;
+import com.transferwise.autotransfer.tasks.DepositEventTaskIdentifier;
 import com.transferwise.autotransfer.tasks.DepositIssueFoundEventConsumer;
 import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConverter;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,11 +18,11 @@ public class StreamConfiguration {
 	BalanceClient balanceClient;
 
 	@Autowired
-	DepositEventPrecondition depositEventPrecondition;
+    DepositEventTaskIdentifier depositEventTaskIdentifier;
 
 	@Bean
 	public KafkaMessageToTaskConverter depositMesageToTaskConverter() {
-		return new DepositEventConsumer(depositEventPrecondition).getMessageToTaskConverter();
+		return new DepositEventConsumer(depositEventTaskIdentifier).getMessageToTaskConverter();
 	}
 
 	@Bean

@@ -1,9 +1,8 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
-import com.transferwise.autotransfer.client.profile.FakeProfileClient
+
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
-import com.transferwise.autotransfer.tasks.DepositEventPrecondition
 import com.transferwise.balance.api.event.DepositEvent
 import spock.lang.Specification
 

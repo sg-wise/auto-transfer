@@ -11,10 +11,10 @@ import static com.transferwise.tasks.ITasksService.AddTaskRequest
 
 class DepositEventConsumerTest extends Specification {
 	DepositEventConsumer depositEventConsumer
-	DepositEventPrecondition depositEventPrecondition
+	DepositEventTaskIdentifier depositEventPrecondition
 
 	def setup() {
-		depositEventPrecondition = Mock(DepositEventPrecondition.class)
+		depositEventPrecondition = Mock(DepositEventTaskIdentifier.class)
 		depositEventConsumer = new DepositEventConsumer(depositEventPrecondition)
 	}
 

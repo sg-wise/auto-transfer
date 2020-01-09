@@ -1,10 +1,8 @@
 package com.transferwise.autotransfer.tasks;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.balance.api.event.DepositEvent;
-import com.transferwise.profile.interfaces.Profile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -12,12 +10,12 @@ import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
-public class DepositEventPrecondition extends EventPrecondition {
+public class DepositEventTaskIdentifier {
 	BalanceClient balanceClient;
 	ExcessMoneyConditionService excessMoneyConditionService;
 
 	@Autowired
-	public DepositEventPrecondition(@Qualifier("cached") BalanceClient balanceClient, ExcessMoneyConditionService excessMoneyConditionService) {
+	public DepositEventTaskIdentifier(@Qualifier("cached") BalanceClient balanceClient, ExcessMoneyConditionService excessMoneyConditionService) {
 		this.balanceClient = balanceClient;
 		this.excessMoneyConditionService = excessMoneyConditionService;
 	}

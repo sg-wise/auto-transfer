@@ -3,7 +3,6 @@ package com.transferwise.autotransfer.tasks;
 import com.transferwise.autotransfer.service.messaging.balancedeposit.BalanceServiceChannels;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.tasks.ITasksService;
-import javafx.concurrent.Task;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.SerializationException;
@@ -17,7 +16,7 @@ import java.util.UUID;
 public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
 
 	@Autowired
-	DepositEventPrecondition depositEventPrecondition;
+    DepositEventTaskIdentifier depositEventTaskIdentifier;
 
 	@Override
 	public String getChannelName() {
@@ -33,7 +32,7 @@ public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
 	public boolean filterAndTransform(DepositEvent event, ConsumerRecord<String, String> record,
 	                                  ITasksService.AddTaskRequest taskRequest) {
 		try {
-			TaskType taskType = depositEventPrecondition.getTaskType(event);
+			TaskType taskType = depositEventTaskIdentifier.getTaskType(event);
 			if (taskType == TaskType.NONE) {
 				return false;
 			}
@@ -52,6 +51,6 @@ public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
 
 	@Override
 	public boolean isPreconditionSatisfied(DepositEvent event) {
-		return depositEventPrecondition.getTaskType(event) != TaskType.NONE;
+		return depositEventTaskIdentifier.getTaskType(event) != TaskType.NONE;
 	}
 }
