@@ -4,12 +4,10 @@ import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyCondition
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.balance.api.event.StepEvent;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 
 import java.util.UUID;
 
 @Slf4j
-@Component
 public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEvent> {
 
     private final ExcessMoneyConditionService excessMoneyConditionService;

@@ -64,7 +64,4 @@ public class ServiceConfiguration {
 	public ProfileClient restProfileClient() {
 		return new RestProfileClient(profileRestTemplate);
 	}
-
-	@Bean
-	public ExcessMoneyConditionService excessMoneyConditionService() { return new ExcessMoneyConditionService(cachedProfileClient()); }
 }
