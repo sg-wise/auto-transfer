@@ -1,7 +1,5 @@
 package com.transferwise.autotransfer.tasks.handler;
 
-import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyTransferPipeline;
-import com.transferwise.autotransfer.tasks.processor.DepositTaskProcessor;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.tasks.processor.ExcessMoneyTransferTaskProcessor;
 import com.transferwise.tasks.domain.IBaseTask;

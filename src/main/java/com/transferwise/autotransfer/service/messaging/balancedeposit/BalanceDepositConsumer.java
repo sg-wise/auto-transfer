@@ -24,15 +24,6 @@ public class BalanceDepositConsumer {
 	@Qualifier("balance_deposit_pipeline")
 	private AutoTransferPipeline receiveOnlyAccountPipeline;
 
-	@Autowired
-	@Qualifier("excess_money_transfer_pipeline")
-	private AutoTransferPipeline excessMoneyPipeline;
-
-	@Autowired
-	private FeatureServiceClient featureServiceClient;
-
-	private static final String EXCESS_MONEY_FEATURE_FLAG_NAME  = "excess_money_transfers";
-
 	@StreamListener(BalanceServiceChannels.BALANCE_DEPOSIT_EVENT)
 	public void process(Message<DepositEvent> message) {
 
@@ -41,8 +32,6 @@ public class BalanceDepositConsumer {
 				log.info("Received balance deposit event with accNo {} amount {}  profileId{}", event.getAccountId(), event.getAmount(),
 						event.getProfileId());
 				receiveOnlyAccountPipeline.process(event, UUID.randomUUID());
-				if (event != null && event.getProfileId() != null && featureServiceClient.isEnabledForProfile(EXCESS_MONEY_FEATURE_FLAG_NAME, event.getProfileId()))
-					excessMoneyPipeline.process(event, UUID.randomUUID());
 
 		} catch (Exception ex) {
 			log.error("Exception while processing message Deposit Event", ex);
