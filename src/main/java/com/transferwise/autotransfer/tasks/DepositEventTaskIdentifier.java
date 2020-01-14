@@ -3,10 +3,13 @@ package com.transferwise.autotransfer.tasks;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.balance.api.event.DepositEvent;
+import com.transferwise.balance.api.vo.MoneyValue;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
 
 @Component
 @Slf4j
@@ -26,9 +29,13 @@ public class DepositEventTaskIdentifier {
 			return TaskType.NONE;
 		}
 
-		// Check if it's a Singapore profile
+		// Check there is an excess of money
 		try {
-			if (excessMoneyConditionService.isSingaporeProfile(event.getProfileId()))
+			MoneyValue excessMoney = excessMoneyConditionService.getSingaporeExcessMoney(
+					event.getProfileId(),
+					event.getAmount().getCurrency(),
+					event.getAvailableBalancesAfter());
+			if (excessMoney.getValue().compareTo(BigDecimal.ZERO) > 0)
 				return TaskType.EXCESS_MONEY_TRANSFER;
 		} catch(Exception e) {
 			log.info("Unable to get profile for profile {} because of {} and {}",
