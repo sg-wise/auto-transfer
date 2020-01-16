@@ -132,7 +132,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline<StepEve
 
 	private void verifyRecipientOwnership(Recipient defaultRecipient, Profile profile) {
 		if(!defaultRecipient.getOwnerUserId().equals(profile.getUserId())) {
-			throw new OwnershipException(defaultRecipient, profile);
+			throw new OwnershipException(defaultRecipient.getId(), profile);
 		}
 	}
 

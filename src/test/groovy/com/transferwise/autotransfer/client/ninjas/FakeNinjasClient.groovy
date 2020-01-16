@@ -19,6 +19,17 @@ class FakeNinjasClient implements NinjasClient {
 	}
 
 	@Override
+	Recipient getRecipient(long recipientId) {
+		Recipient recipient = new Recipient()
+		recipient.id = recipientId
+		recipient.setCountryIso2Code(Country.SG.countryISO2code())
+		recipient.setOwnerProfileId(1000L)
+		recipient.setOwnerUserId(1L)
+		recipient.ownRecipient = true
+		return recipient
+	}
+
+	@Override
 	List<TagDto> getUserTags(long userId) {
 		return Lists.emptyList();
 	}

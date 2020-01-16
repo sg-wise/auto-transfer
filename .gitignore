@@ -1,6 +1,7 @@
 .gradle
 .gradle/
 /build/
+/bin/
 target/
 logs/
 !gradle/wrapper/gradle-wrapper.jar

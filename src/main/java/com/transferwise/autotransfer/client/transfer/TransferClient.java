@@ -13,6 +13,12 @@ public interface TransferClient {
 	String DEFAULT_TRANSFER_PURPOSE_BUSINESS_RCPT = "P0101";
 	Long createTransfer(QuoteClient.QuoteResponse quoteResponse, Recipient recipient,
 	                    Long userId, UUID transferId);
+	Long createTransfer(
+			QuoteClient.QuoteResponse quoteResponse,
+			Long recipientId,
+			Long userId,
+			String paymentReferenceExplanation,
+			UUID transferId);
 	Long createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId);
 
 	@Data

@@ -8,11 +8,11 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @AllArgsConstructor
 public class OwnershipException extends RuntimeException {
-	Recipient recipient;
+	Long recipientId;
 	Profile profile;
 
 	public void print() {
-		log.error("The recipient account with id:{} is not owned by user:{} and profile:{}", recipient.getId(),
+		log.error("The recipient account with id:{} is not owned by user:{} and profile:{}", recipientId,
 				profile.getUserId(), profile.getId());
 	}
 }
