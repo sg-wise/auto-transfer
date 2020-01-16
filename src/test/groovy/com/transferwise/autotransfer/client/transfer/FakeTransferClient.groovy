@@ -15,6 +15,16 @@ class FakeTransferClient implements TransferClient {
 	}
 
 	@Override
+	Long createTransfer(
+			QuoteClient.QuoteResponse quoteResponse,
+			Long recipientId,
+			Long userId,
+			String paymentReferenceExplanation,
+			UUID transferId) {
+		return TEST_TRANSFER_ID_2
+	}
+
+	@Override
 	Long createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId) {
 		return TEST_TRANSFER_ID_11
 	}

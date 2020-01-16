@@ -46,6 +46,27 @@ public class RestTransferClient implements TransferClient {
 	}
 
 	@Override
+	public Long createTransfer(
+			QuoteClient.QuoteResponse quoteResponse,
+			Long recipientId,
+			Long userId,
+			String paymentReferenceExplanation,
+			UUID transferId) {
+		try {
+			TransferCreationCommand transferCreationCommand = createTransferCommand(
+					quoteResponse,
+					recipientId,
+					userId,
+					paymentReferenceExplanation);
+			PublicTransferDto transferDto = feignTransferClient.createTransfer(transferId, transferCreationCommand);
+			return transferDto.getId();
+		} catch (Exception e) {
+			log.error(e.getLocalizedMessage());
+			throw new TransferClientException(e);
+		}
+	}
+
+	@Override
 	public Long createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId) {
 		try {
 			PublicTransferDto transferDto = feignTransferClient.createTransfer(transferId, transferCreationCommand);
@@ -60,16 +81,32 @@ public class RestTransferClient implements TransferClient {
 		}
 	}
 
-	private TransferCreationCommand createTransferCommand(QuoteClient.QuoteResponse quoteResponse, Recipient recipient,
-	                                                        Long userId) {
+	private TransferCreationCommand createTransferCommand(
+			QuoteClient.QuoteResponse quoteResponse,
+			Recipient recipient,
+			Long userId) {
 		// TODO: Check if there is a pending transfer which we can reuse
 
+		TransferCreationCommand transferCreationCommand = createTransferCommand(
+				quoteResponse,
+				recipient.getId(),
+				userId,
+				"");
+		transferCreationCommand.setTransferMetadata(getTransferMetadata(recipient));
+		return transferCreationCommand;
+	}
+
+	private TransferCreationCommand createTransferCommand(
+			QuoteClient.QuoteResponse quoteResponse,
+			Long recipientId,
+			Long userId,
+			String paymentReferenceExplanation) {
 		TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
 		transferCreationCommand.setPaymentReference("auto-transfer");
-		transferCreationCommand.setRecipientId(recipient.getId());
-		transferCreationCommand.setTransferMetadata(getTransferMetadata(recipient));
+		transferCreationCommand.setRecipientId(recipientId);
 		transferCreationCommand.setQuoteUuid(quoteResponse.getId());
 		transferCreationCommand.setUserId(userId);
+		transferCreationCommand.setTransferMetadata(getTransferMetadata(paymentReferenceExplanation));
 
 		return transferCreationCommand;
 	}
@@ -79,12 +116,17 @@ public class RestTransferClient implements TransferClient {
 		String transferPurpose = recipient.getReceiverType() == Recipient.ReceiverType.PRIVATE ?
 				DEFAULT_TRANSFER_PURPOSE_PRIVATE_RCPT : DEFAULT_TRANSFER_PURPOSE_BUSINESS_RCPT;
 
-		TransferMetadata transferMetadata = new TransferMetadata();
-		transferMetadata.setTransferPurposes(transferPurpose);
-		transferMetadata.setPaymentReferenceExplanation("Incoming balance deposit Auto Transfer");
+		TransferMetadata transferMetadata = getTransferMetadata("Incoming balance deposit Auto Transfer");
 		transferMetadata.setUserAccountPurpose(transferPurpose);
 		transferMetadata.setClientId("auto-transfer");
 		transferMetadata.setTransferPurposes(buildTransferPurposeForRecipient(recipient));
+		return transferMetadata;
+	}
+
+	private TransferMetadata getTransferMetadata(String paymentReferenceExplanation) {
+		TransferMetadata transferMetadata = new TransferMetadata();
+		transferMetadata.setClientId("auto-transfer");
+		transferMetadata.setPaymentReferenceExplanation(paymentReferenceExplanation);
 		return transferMetadata;
 	}
 

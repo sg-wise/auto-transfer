@@ -93,6 +93,7 @@ curator:
   retry-timeout-ms: 5000
 
 transferwise.account-details.baseUri: http://account-details.envoy.tw.ee:10101
+transferwise.asia-gateway.baseUri: http://asia-gateway.envoy.tw.ee:10101
 transferwise.payin.baseUri: http://payin-service.envoy.tw.ee:10101
 transferwise.ninja.baseUri: http://ninjas.envoy.tw.ee:10101
 transferwise.quote.baseUri: http://quote.envoy.tw.ee:10101

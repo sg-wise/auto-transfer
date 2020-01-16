@@ -33,7 +33,7 @@ jobs:
         command: ./gradlew clean assemble --console=plain
     - run:
         name: Run the tests
-        command: ./gradlew test --info --console=plain --no-daemon
+        command: ./gradlew test --info --console=plain --no-daemon --max-workers 2
     - store_test_results:
         path: build/test-results
     - save_cache:

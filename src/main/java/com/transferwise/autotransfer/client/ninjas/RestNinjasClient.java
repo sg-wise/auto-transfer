@@ -41,6 +41,19 @@ public class RestNinjasClient implements NinjasClient {
 		}
 	}
 
+	@Retryable(value = {Exception.class}, maxAttempts = 3, backoff = @Backoff(delay = 300, multiplier = 10))
+	public Recipient getRecipient(long recipientId) {
+		try {
+			return restTemplate.getForObject(
+					"/v1/recipients/{recipientId}",
+					Recipient.class,
+					String.valueOf(recipientId));
+		} catch (Exception e) {
+			log.info("Ninjas Service call failed: {}", e.toString());
+			throw new NinjasClientException(e);
+		}
+	}
+
 	@Override
 	public List<TagDto> getUserTags(long userId) {
 		try {
