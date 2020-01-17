@@ -44,8 +44,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         then:
             1 * excessMoneyTransferPipeline.excessMoneyConditionService.getSingaporeExcessMoney(
                     depositEvent.getProfileId(),
-                    depositEvent.getAmount().getCurrency(),
-                    depositEvent.getAvailableBalancesAfter()) >> new MoneyValue(BigDecimal.ZERO, SiteCurrency.SGD)
+                    depositEvent.getAmount().getCurrency()) >> new MoneyValue(BigDecimal.ZERO, SiteCurrency.SGD)
             0 * excessMoneyTransferPipeline.asiaGatewayClient.getExcessMoneyAccount(_)
     }
 
@@ -57,8 +56,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         then:
             1 * excessMoneyTransferPipeline.excessMoneyConditionService.getSingaporeExcessMoney(
                     depositEvent.getProfileId(),
-                    depositEvent.getAmount().getCurrency(),
-                    depositEvent.getAvailableBalancesAfter()) >> new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)
+                    depositEvent.getAmount().getCurrency()) >> new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)
             1 * excessMoneyTransferPipeline.asiaGatewayClient
                     .getExcessMoneyAccount(depositEvent.getProfileId()) >> new ExcessMoneyAccountModel(
                     userProfileId: depositEvent.getProfileId(),
@@ -91,8 +89,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         then:
             1 * excessMoneyTransferPipeline.excessMoneyConditionService.getSingaporeExcessMoney(
                     depositEvent.getProfileId(),
-                    depositEvent.getAmount().getCurrency(),
-                    depositEvent.getAvailableBalancesAfter()) >> new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)
+                    depositEvent.getAmount().getCurrency()) >> new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)
             1 * excessMoneyTransferPipeline.asiaGatewayClient
                     .getExcessMoneyAccount(depositEvent.getProfileId()) >> new ExcessMoneyAccountModel(
                     userProfileId: depositEvent.getProfileId(),

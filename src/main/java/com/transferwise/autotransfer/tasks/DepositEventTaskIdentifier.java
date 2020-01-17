@@ -33,8 +33,7 @@ public class DepositEventTaskIdentifier {
 		try {
 			MoneyValue excessMoney = excessMoneyConditionService.getSingaporeExcessMoney(
 					event.getProfileId(),
-					event.getAmount().getCurrency(),
-					event.getAvailableBalancesAfter());
+					event.getAmount().getCurrency());
 			if (excessMoney.getValue().compareTo(BigDecimal.ZERO) > 0)
 				return TaskType.EXCESS_MONEY_TRANSFER;
 		} catch(Exception e) {

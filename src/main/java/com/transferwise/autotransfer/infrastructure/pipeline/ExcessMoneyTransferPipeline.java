@@ -72,8 +72,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
     public void processDepositEvent(DepositEvent event, UUID uniqueTransferId) {
         MoneyValue excessMoney = excessMoneyConditionService.getSingaporeExcessMoney(
                 event.getProfileId(),
-                event.getAmount().getCurrency(),
-                event.getAvailableBalancesAfter());
+                event.getAmount().getCurrency());
         if (excessMoney.getValue().compareTo(BigDecimal.ZERO) <= 0) {
             log.info("[EXCESS MONEY] Balance for profile {} is below the threshold", event.getProfileId());
             return;
