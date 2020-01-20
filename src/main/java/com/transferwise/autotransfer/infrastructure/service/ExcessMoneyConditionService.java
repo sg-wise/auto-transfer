@@ -1,6 +1,8 @@
 package com.transferwise.autotransfer.infrastructure.service;
 
+import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
+import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
@@ -14,6 +16,8 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -23,6 +27,10 @@ public class ExcessMoneyConditionService {
     private ProfileClient profileClient;
 
     @Autowired
+    @Qualifier("cached")
+    private BalanceClient balanceClient;
+
+    @Autowired
     private SimpleRateClient rateClient;
 
     private static final String SINGAPORE_ISO3CODE = "SGP";
@@ -30,11 +38,11 @@ public class ExcessMoneyConditionService {
     private static final BigDecimal BALANCE_AFTER_EXCESS_MONEY_TRANSFER = BigDecimal.valueOf(5000);
     private static final BigDecimal SINGAPORE_BALANCE_LIMIT = BigDecimal.valueOf(5010);
 
-    public MoneyValue getSingaporeExcessMoney(Long profileId, SiteCurrency depositCurrency, List<MoneyValue> balanceList) {
+    public MoneyValue getSingaporeExcessMoney(Long profileId, SiteCurrency depositCurrency) {
         if (!isSingaporePersonalProfile(profileId))
             return new MoneyValue(BigDecimal.ZERO, SiteCurrency.SGD);
 
-        return getExcessMoney(profileId, depositCurrency, balanceList);
+        return getExcessMoney(profileId, depositCurrency);
     }
 
     private boolean isSingaporePersonalProfile(Long profileId) {
@@ -48,8 +56,16 @@ public class ExcessMoneyConditionService {
         }
     }
 
-    private MoneyValue getExcessMoney(Long profileId, SiteCurrency depositCurrency, List<MoneyValue> balanceList) {
+    private MoneyValue getExcessMoney(Long profileId, SiteCurrency depositCurrency) {
         try {
+            Optional<AccountResponse> accountResponse = balanceClient.getActiveAccount(profileId);
+            if (!accountResponse.isPresent()) {
+                log.warn("[EXCESS MONEY] Missing borderless account for profile {}", profileId);
+                return new MoneyValue(BigDecimal.ZERO, SiteCurrency.SGD);
+            }
+
+            List<MoneyValue> balanceList = accountResponse.get().getBalances().stream()
+                    .map(balance -> balance.getAmount()).collect(Collectors.toList());
             MoneyValue totalBalance = getTotalBalanceInSgd(balanceList);
             log.info("[EXCESS MONEY] Total SGD balance for profile " + profileId + " is " + totalBalance.getValue().toString());
             if (totalBalance.getValue().compareTo(SINGAPORE_BALANCE_LIMIT) <= 0)
