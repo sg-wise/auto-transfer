@@ -12,7 +12,7 @@ import org.springframework.web.client.RestTemplate;
 @Service
 public class RestAsiaGatewayClient implements AsiaGatewayClient {
 
-    private static final String GET_ACCOUNT_URL = "/v1/accounts/{profileId}/excess-money-account";
+    private static final String GET_ACCOUNT_URL = "/v1/profiles/{profileId}/excess-money-account";
 
     private final RestTemplate asiaGatewayRestTemplate;
 
