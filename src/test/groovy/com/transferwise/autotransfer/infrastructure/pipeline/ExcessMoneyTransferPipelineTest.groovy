@@ -100,7 +100,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             ) >> true
             1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
                     id: 1L,
-                    profileId:  depositEvent.getProfileId(),
+                    creatorId: 2L,
                     currency: SiteCurrency.USD
             )
             1 * excessMoneyTransferPipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
