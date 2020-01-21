@@ -38,7 +38,7 @@ public class ExcessMoneyTransferTaskHandler implements ITaskHandler {
         return new ExponentialTaskRetryPolicy()
                 .setDelay(Duration.ofSeconds(60))
                 .setMultiplier(2)
-                .setMaxCount(5)
+                .setMaxCount(2)
                 .setMaxDelay(Duration.ofMinutes(5));
     }
 
