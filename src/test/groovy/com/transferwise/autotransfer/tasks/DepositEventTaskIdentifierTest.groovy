@@ -50,13 +50,13 @@ class DepositEventTaskIdentifierTest extends Specification {
 			taskType == TaskType.RECEIVE_ONLY_DEPOSIT_TRANSACTION
 	}
 
-	def "return EXCESS_MONEY_TRANSFER for Singapore profiles"() {
+	def "return EXCESS_MONEY_CHECK for Singapore profiles"() {
 		given:
 			excessMoneyConditionService.getSingaporeExcessMoney(*_) >> new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)
 		when:
 			def taskType = precondition.getTaskType(EventFactory.aDepositEvent())
 		then:
-			taskType == TaskType.EXCESS_MONEY_TRANSFER
+			taskType == TaskType.EXCESS_MONEY_CHECK
 	}
 
 }

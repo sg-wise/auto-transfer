@@ -25,7 +25,7 @@ public class ExcessMoneyTransferTaskHandler implements ITaskHandler {
 
     @Autowired
     public ExcessMoneyTransferTaskProcessor processor;
-    private final ITaskConcurrencyPolicy concurrencyPolicy = new SimpleTaskConcurrencyPolicy(2);
+    private final ITaskConcurrencyPolicy concurrencyPolicy = new SimpleTaskConcurrencyPolicy(1);
     private final ITaskProcessingPolicy processingPolicy = new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(1));
 
     @Override
