@@ -35,7 +35,7 @@ public class DepositEventTaskIdentifier {
 					event.getProfileId(),
 					event.getAmount().getCurrency());
 			if (excessMoney.getValue().compareTo(BigDecimal.ZERO) > 0)
-				return TaskType.EXCESS_MONEY_TRANSFER;
+				return TaskType.EXCESS_MONEY_CHECK;
 		} catch(Exception e) {
 			log.info("Unable to get profile for profile {} because of {} and {}",
 					event.getProfileId(),
