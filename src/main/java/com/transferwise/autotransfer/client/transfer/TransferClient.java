@@ -17,6 +17,7 @@ public interface TransferClient {
 			QuoteClient.QuoteResponse quoteResponse,
 			Long recipientId,
 			Long userId,
+			String paymentReference,
 			String paymentReferenceExplanation,
 			UUID transferId);
 	Long createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId);

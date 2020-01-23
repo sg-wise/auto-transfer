@@ -50,6 +50,7 @@ public class RestTransferClient implements TransferClient {
 			QuoteClient.QuoteResponse quoteResponse,
 			Long recipientId,
 			Long userId,
+			String paymentReference,
 			String paymentReferenceExplanation,
 			UUID transferId) {
 		try {
@@ -57,6 +58,7 @@ public class RestTransferClient implements TransferClient {
 					quoteResponse,
 					recipientId,
 					userId,
+					paymentReference,
 					paymentReferenceExplanation);
 			PublicTransferDto transferDto = feignTransferClient.createTransfer(transferId, transferCreationCommand);
 			return transferDto.getId();
@@ -91,6 +93,7 @@ public class RestTransferClient implements TransferClient {
 				quoteResponse,
 				recipient.getId(),
 				userId,
+				"auto-transfer",
 				"");
 		transferCreationCommand.setTransferMetadata(getTransferMetadata(recipient));
 		return transferCreationCommand;
@@ -100,9 +103,10 @@ public class RestTransferClient implements TransferClient {
 			QuoteClient.QuoteResponse quoteResponse,
 			Long recipientId,
 			Long userId,
+			String paymentReference,
 			String paymentReferenceExplanation) {
 		TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
-		transferCreationCommand.setPaymentReference("auto-transfer");
+		transferCreationCommand.setPaymentReference(paymentReference);
 		transferCreationCommand.setRecipientId(recipientId);
 		transferCreationCommand.setQuoteUuid(quoteResponse.getId());
 		transferCreationCommand.setUserId(userId);
