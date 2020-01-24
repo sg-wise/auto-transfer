@@ -57,7 +57,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
                 .setTaskId(taskId)
                 .setData(event)
                 .setType(TaskType.EXCESS_MONEY_TRANSFER.name())
-                .setRunAfterTime(scheduledTime)); // The event is missing
+                .setRunAfterTime(scheduledTime));
     }
 
     private boolean shouldRunNow() {

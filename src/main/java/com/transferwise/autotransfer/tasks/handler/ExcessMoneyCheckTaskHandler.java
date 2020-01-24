@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.tasks.handler;
 
 import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.autotransfer.tasks.processor.ExcessMoneyTransferTaskProcessor;
+import com.transferwise.autotransfer.tasks.processor.ExcessMoneyCheckTaskProcessor;
 import com.transferwise.tasks.domain.IBaseTask;
 import com.transferwise.tasks.handler.NoRetryPolicy;
 import com.transferwise.tasks.handler.SimpleTaskConcurrencyPolicy;
@@ -24,7 +24,7 @@ import java.time.Duration;
 public class ExcessMoneyCheckTaskHandler implements ITaskHandler {
 
     @Autowired
-    public ExcessMoneyTransferTaskProcessor processor;
+    public ExcessMoneyCheckTaskProcessor processor;
     private final ITaskConcurrencyPolicy concurrencyPolicy = new SimpleTaskConcurrencyPolicy(10);
     private final ITaskProcessingPolicy processingPolicy = new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(1));
 
