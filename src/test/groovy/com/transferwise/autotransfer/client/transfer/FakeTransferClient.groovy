@@ -19,6 +19,7 @@ class FakeTransferClient implements TransferClient {
 			QuoteClient.QuoteResponse quoteResponse,
 			Long recipientId,
 			Long userId,
+			String paymentReference,
 			String paymentReferenceExplanation,
 			UUID transferId) {
 		return TEST_TRANSFER_ID_2

@@ -87,6 +87,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                     recipientId,
                     profile.getUserId(),
                     _,
+                    _,
                     uniqueTransferId
             ) >> 100L
             1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
