@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.infrastructure.pipeline;
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
+import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
@@ -12,14 +13,19 @@ import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.balance.api.event.StepEvent;
+import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
+import ee.tw.rate.api.RateException;
+import ee.tw.rate.api.SimpleRateClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -40,6 +46,13 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
 
     @Autowired
     private QuoteClient quoteClient;
+
+    @Autowired
+    @Qualifier("cached")
+    private BalanceClient balanceClient;
+
+    @Autowired
+    private SimpleRateClient rateClient;
 
     @Autowired
     @Qualifier("cached")
@@ -130,6 +143,27 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
                 excessMoney.getValue(),
                 profile);
 
+        // Retrieve and check the available balance
+        // If the customer has already moved her balance, we just a notification on Slack and don't need to create
+        // the excess money transfer. This can happen when a customer receives deposits in two currencies
+        // and moves money from one balance. When this happens, we don't need to create a transfer for the balance
+        // already moved and the deposit event on the other currency will trigger a transfer on the other balance.
+        BigDecimal availableBalance = checkAvailableBalance(excessMoney, event.getProfileId(), quote.getFee()).getValue();
+        if (availableBalance.compareTo(BigDecimal.ZERO) <= 0) {
+            return null;
+        }
+
+        // Recompute the quote if the balance is lower than the excess money
+        MoneyValue transferredMoney = excessMoney;
+        if (availableBalance.compareTo(excessMoney.getValue()) < 0) {
+            quote = quoteClient.newQuote(
+                    excessMoney.getCurrency(),
+                    SiteCurrency.findByCode(recipientAccount.getCurrency()),
+                    availableBalance,
+                    profile);
+            transferredMoney.setValue(availableBalance);
+        }
+
         // Create the transfer
         Long transferId = transferClient.createTransfer(
                 quote,
@@ -145,10 +179,47 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
         // Return the transfer id
         log.info("[EXCESS MONEY] Excess money transfer {} of {} {} to recipient {} created for profile {}",
                 transferId,
-                excessMoney.getValue(),
-                excessMoney.getCurrency(),
+                transferredMoney.getValue(),
+                transferredMoney.getCurrency(),
                 excessMoneyAccount.getRecipientId(),
                 event.getProfileId());
         return transferId;
+    }
+
+    private MoneyValue checkAvailableBalance(MoneyValue excessMoney, Long profileId, BigDecimal quoteFee) {
+        BigDecimal availableBalance = getAvailableBalance(excessMoney, profileId).getValue().subtract(quoteFee);
+        BigDecimal exchangeRate;
+        try {
+            exchangeRate = BigDecimal.valueOf(rateClient.getRate(excessMoney.getCurrency(), SiteCurrency.SGD).getValue());
+        } catch (RateException e) {
+            log.warn("[EXCESS MONEY] Failed to retrieve rate: {}", e);
+            exchangeRate = BigDecimal.ONE;
+        }
+        BigDecimal sgdAvailableBalance = availableBalance.multiply(exchangeRate);
+
+        // Check that the available balance is at least 10 SGD
+        if (sgdAvailableBalance.compareTo(BigDecimal.TEN) <= 0) {
+            log.info("[EXCESS MONEY] The {} balance is {}, which is too low for profile {}",
+                    excessMoney.getCurrency(),
+                    availableBalance,
+                    profileId);
+            return new MoneyValue(BigDecimal.ZERO, excessMoney.getCurrency());
+        }
+
+        // Return the available balance
+        return new MoneyValue(availableBalance, excessMoney.getCurrency());
+    }
+
+    private MoneyValue getAvailableBalance(MoneyValue excessMoney, Long profileId) {
+        Optional<AccountResponse> accountResponse = balanceClient.getActiveAccount(profileId);
+        Optional<MoneyValue> availableBalance = accountResponse.get().getBalances().stream()
+                .filter(balance -> balance.getAmount().getCurrency() == excessMoney.getCurrency())
+                .map(balance -> balance.getAmount())
+                .findFirst();
+        if (!availableBalance.isPresent()) {
+            return new MoneyValue(BigDecimal.ZERO, excessMoney.getCurrency());
+        }
+
+        return availableBalance.get();
     }
 }
