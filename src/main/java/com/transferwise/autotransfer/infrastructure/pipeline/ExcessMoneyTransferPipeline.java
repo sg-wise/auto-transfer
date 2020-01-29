@@ -25,6 +25,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -34,6 +36,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
 
     private static final String PAYMENT_REFERENCE = "Excess money transfer";
     private static final String PAYMENT_REFERENCE_EXPLANATION = "Transfer of your TransferWise balance excess";
+    private static final String BALANCE_PAY_METHOD = "BALANCE";
 
     @Autowired
     private ExcessMoneyTransferService excessMoneyTransferService;
@@ -148,7 +151,8 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
         // the excess money transfer. This can happen when a customer receives deposits in two currencies
         // and moves money from one balance. When this happens, we don't need to create a transfer for the balance
         // already moved and the deposit event on the other currency will trigger a transfer on the other balance.
-        BigDecimal availableBalance = checkAvailableBalance(excessMoney, event.getProfileId(), quote.getFee()).getValue();
+        BigDecimal quoteFee = getQuoteFee(quote);
+        BigDecimal availableBalance = checkAvailableBalance(excessMoney, event.getProfileId(), quoteFee).getValue();
         if (availableBalance.compareTo(BigDecimal.ZERO) <= 0) {
             return null;
         }
@@ -184,6 +188,23 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
                 excessMoneyAccount.getRecipientId(),
                 event.getProfileId());
         return transferId;
+    }
+
+    private BigDecimal getQuoteFee(QuoteClient.QuoteResponse quoteResponse) {
+        List<QuoteClient.PaymentOptionResponse> paymentOptions = Optional.ofNullable(quoteResponse)
+                .map(QuoteClient.QuoteResponse::getPaymentOptions).orElse(new ArrayList<>());
+
+        QuoteClient.PaymentOptionResponse paymentOption = paymentOptions.stream()
+                .filter(option -> option.getPayIn().equals(BALANCE_PAY_METHOD))
+                .findFirst()
+                .orElseThrow(() -> new PaymentOptionNotFoundException(
+                        "Paying with the balance is not valid for profile " + quoteResponse.getProfile()));
+
+        if (paymentOption.isDisabled()) {
+            throw new PaymentOptionNotFoundException(paymentOption.getDisabledReason().getMessage());
+        }
+
+        return Optional.ofNullable(paymentOption.getFee()).orElse(new QuoteClient.FeeResponse(BigDecimal.ZERO)).getTotal();
     }
 
     private MoneyValue checkAvailableBalance(MoneyValue excessMoney, Long profileId, BigDecimal quoteFee) {
