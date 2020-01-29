@@ -2,14 +2,11 @@ package com.transferwise.autotransfer.client.quote;
 
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
-import lombok.Builder;
-import lombok.Data;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 
 public interface QuoteClient {
 	QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile);
@@ -17,16 +14,49 @@ public interface QuoteClient {
 	@Getter
 	@Setter
 	@NoArgsConstructor
+	@AllArgsConstructor
 	class QuoteResponse {
 		private String id;
-		private String sourceCurrency;
-		private String targetCurrency;
-		private BigDecimal sourceAmount;
-		private BigDecimal targetAmount;
-		private BigDecimal rate;
-		private BigDecimal fee;
-		private String type;
 		private Instant createdTime;
+		private Long profile;
+		private BigDecimal rate;
+		private BigDecimal guaranteedTargetRateFluctuationBuffer;
+		private List<PaymentOptionResponse> paymentOptions;
+	}
+
+	@Getter
+	@Setter
+	@NoArgsConstructor
+	@AllArgsConstructor
+	class PaymentOptionResponse {
+		private boolean disabled;
+		private String payIn;
+		private String payOut;
+		private BigDecimal sourceAmount;
+		private SiteCurrency sourceCurrency;
+		private BigDecimal targetAmount;
+		private SiteCurrency targetCurrency;
+		private FeeResponse fee;
+		private ErrorResponse disabledReason;
+	}
+
+	@Getter
+	@Setter
+	@NoArgsConstructor
+	@AllArgsConstructor
+	class ErrorResponse {
+		private String code;
+		private String message;
+		private String path;
+		private List<Object> arguments;
+	}
+
+	@Getter
+	@Setter
+	@NoArgsConstructor
+	@AllArgsConstructor
+	class FeeResponse {
+		private BigDecimal total;
 	}
 
 	@Data

@@ -60,11 +60,19 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             )
             QuoteClient.QuoteResponse quote = new QuoteClient.QuoteResponse(
                     id: 1L,
-                    sourceAmount: BigDecimal.TEN,
-                    sourceCurrency: SiteCurrency.EUR,
-                    targetAmount: BigDecimal.valueOf(11),
-                    targetCurrency: SiteCurrency.USD,
-                    fee: BigDecimal.ONE
+                    profile: depositEvent.getProfileId(),
+                    paymentOptions: [
+                            new QuoteClient.PaymentOptionResponse(
+                                    disabled: false,
+                                    payIn: "BALANCE",
+                                    payOut: "BANK_TRANSFER",
+                                    sourceAmount: BigDecimal.TEN,
+                                    sourceCurrency: SiteCurrency.EUR,
+                                    targetAmount: BigDecimal.valueOf(11),
+                                    targetCurrency: SiteCurrency.USD,
+                                    fee: new QuoteClient.FeeResponse(BigDecimal.ONE)
+                            )
+                    ]
             )
             Long recipientId = 10L
             ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
@@ -126,11 +134,19 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                     recipientId)
             QuoteClient.QuoteResponse quote = new QuoteClient.QuoteResponse(
                     id: 1L,
-                    sourceAmount: excessMoneyTransfer.getExcessMoney().getValue(),
-                    sourceCurrency: excessMoneyTransfer.getExcessMoney().getCurrency(),
-                    targetAmount: BigDecimal.valueOf(1100),
-                    targetCurrency: SiteCurrency.USD,
-                    fee: BigDecimal.TEN
+                    profile: depositEvent.getProfileId(),
+                    paymentOptions: [
+                            new QuoteClient.PaymentOptionResponse(
+                                    disabled: false,
+                                    payIn: "BALANCE",
+                                    payOut: "BANK_TRANSFER",
+                                    sourceAmount: excessMoneyTransfer.getExcessMoney().getValue(),
+                                    sourceCurrency: excessMoneyTransfer.getExcessMoney().getCurrency(),
+                                    targetAmount: BigDecimal.valueOf(1100),
+                                    targetCurrency: SiteCurrency.USD,
+                                    fee: new QuoteClient.FeeResponse(BigDecimal.TEN)
+                            )
+                    ]
             )
             List<MoneyValue> balanceList = [ new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.EUR),
                                              new MoneyValue(BigDecimal.valueOf(5000), SiteCurrency.USD) ]
