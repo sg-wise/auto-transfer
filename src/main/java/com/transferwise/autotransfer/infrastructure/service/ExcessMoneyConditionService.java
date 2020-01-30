@@ -36,7 +36,7 @@ public class ExcessMoneyConditionService {
     private static final String SINGAPORE_ISO3CODE = "SGP";
 
     private static final BigDecimal BALANCE_AFTER_EXCESS_MONEY_TRANSFER = BigDecimal.valueOf(5000);
-    private static final BigDecimal SINGAPORE_BALANCE_LIMIT = BigDecimal.valueOf(5010);
+    private static final BigDecimal SINGAPORE_BALANCE_LIMIT = BigDecimal.valueOf(5020);
 
     public MoneyValue getSingaporeExcessMoney(Long profileId, SiteCurrency depositCurrency) {
         if (!isSingaporePersonalProfile(profileId))
