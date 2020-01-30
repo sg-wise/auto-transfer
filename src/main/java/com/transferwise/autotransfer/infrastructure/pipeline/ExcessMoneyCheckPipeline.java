@@ -16,7 +16,7 @@ import java.util.UUID;
 @Slf4j
 @Component
 public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent> {
-    private static final LocalTime transferStartTime = LocalTime.of(15, 0); // UTC time, 11pm Singapore time
+    private static final LocalTime transferStartTime = LocalTime.of(15, 30); // UTC time, 11:30pm Singapore time
     private static final LocalTime transferEndTime = LocalTime.of(16, 0);   // UTC time, Midnight Singapore time
     private static Clock clock = Clock.systemUTC();
 

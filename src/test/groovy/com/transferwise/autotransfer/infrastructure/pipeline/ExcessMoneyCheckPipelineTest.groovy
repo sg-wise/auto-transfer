@@ -59,7 +59,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             1 * excessCheckTransferPipeline.tasksService.addTask(_)
     }
 
-    def "getNextDailyTaskTime() returns 3pm UTC time"() {
+    def "getNextDailyTaskTime() returns 3:30pm UTC time"() {
         given:
             ZonedDateTime now = ZonedDateTime.now(ZoneId.of("UTC"))
         when:
@@ -67,7 +67,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
         then:
             nextDailyTaskTime
             nextDailyTaskTime.getHour() == 15
-            nextDailyTaskTime.getMinute() == 0
+            nextDailyTaskTime.getMinute() == 30
             nextDailyTaskTime.compareTo(now) > 0
     }
 
