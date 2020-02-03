@@ -126,8 +126,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         log.info("[DEPO NO ORDER] message processed: {}", event.toString());
     }
 
+    SiteCurrency getTargetCurrency(SiteCurrency sourceCurrency) {
+        return sourceCurrency == SiteCurrency.BRL ? SiteCurrency.USD : sourceCurrency;
+    }
+
     private long createTransferWithQoute(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup, boolean manual) {
-        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(currency, currency, amount, profile);
+        SiteCurrency targetCurrency = getTargetCurrency(currency);
+        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(currency, targetCurrency, amount, profile);
         log.info("[DEPO NO ORDER] Quote id: {}", quoteResponse.getId());
         return transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), balanceTopup, manual), eventId);
     }

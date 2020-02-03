@@ -13,6 +13,7 @@ import com.transferwise.autotransfer.infrastructure.service.AuthenticationServic
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
+import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
@@ -139,6 +140,12 @@ class DepositIssueTransferPipelineTest extends Specification {
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
 	}
 
+	def "only for BRL the targetCcy is USD, otherwise source"() {
+		expect:
+			depositIssueTransferPipeline.getTargetCurrency(currency) == (currency == SiteCurrency.BRL ? SiteCurrency.USD : currency)
+		where:
+			currency << SiteCurrency.values()
+	}
 }
 
 
