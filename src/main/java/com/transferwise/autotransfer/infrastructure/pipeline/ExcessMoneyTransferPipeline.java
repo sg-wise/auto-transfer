@@ -200,10 +200,6 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
                 .orElseThrow(() -> new PaymentOptionNotFoundException(
                         "Paying with the balance is not valid for profile " + quoteResponse.getProfile()));
 
-        if (paymentOption.isDisabled()) {
-            throw new PaymentOptionNotFoundException(paymentOption.getDisabledReason().getMessage());
-        }
-
         return Optional.ofNullable(paymentOption.getFee()).orElse(new QuoteClient.FeeResponse(BigDecimal.ZERO)).getTotal();
     }
 
