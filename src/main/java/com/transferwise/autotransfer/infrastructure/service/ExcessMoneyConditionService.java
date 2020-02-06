@@ -47,13 +47,18 @@ public class ExcessMoneyConditionService {
 
     private boolean isSingaporePersonalProfile(Long profileId) {
         try {
-            Profile profile = profileClient.getProfileById(profileId);
-            return profile != null && profile.getType() == ProfileType.PERSONAL && profile.getAddress() != null
-                    && SINGAPORE_ISO3CODE.equalsIgnoreCase(profile.getAddress().getCountryIso3Code());
+            return isSingaporePersonalProfile(profileClient.getProfileById(profileId));
         } catch (Exception exception) {
             log.warn("Failed to retrieve profile id " + profileId + ": " + exception.toString());
             return false;
         }
+    }
+
+    public boolean isSingaporePersonalProfile(Profile profile) {
+        return profile != null
+                && profile.getType() == ProfileType.PERSONAL
+                && profile.getAddress() != null
+                && SINGAPORE_ISO3CODE.equalsIgnoreCase(profile.getAddress().getCountryIso3Code());
     }
 
     private MoneyValue getExcessMoney(Long profileId, SiteCurrency depositCurrency) {

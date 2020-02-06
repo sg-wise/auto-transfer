@@ -2,6 +2,8 @@ package com.transferwise.autotransfer.config
 
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient
 import com.transferwise.autotransfer.client.accountDetails.FakeAccountDetailsClient
+import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
+import com.transferwise.autotransfer.client.asiagateway.FakeAsiaGatewayClient
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.balance.FakeBalanceClient
 import com.transferwise.autotransfer.client.identity.FakeIdentityClient
@@ -16,18 +18,21 @@ import com.transferwise.autotransfer.client.profile.FakeProfileClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.quote.FakeQuoteClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
+import com.transferwise.autotransfer.client.rate.FakeSimpleRateClient
 import com.transferwise.autotransfer.client.transfer.FakeTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositAutoTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.service.messaging.notification.LogNotificationService
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
 import com.transferwise.tasks.impl.tokafka.IToKafkaSenderService
+import ee.tw.rate.api.SimpleRateClient
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.MockClock
 import io.micrometer.core.instrument.simple.SimpleConfig
@@ -126,6 +131,24 @@ class TestServiceConfiguration {
 	@Primary
 	AsyncLinkingClient asyncLinkingClient() {
 		return new AsyncLinkingClient()
+	}
+
+	@Bean
+	@Primary
+	SimpleRateClient simpleRateClient() {
+		return new FakeSimpleRateClient()
+	}
+
+	@Bean
+	@Primary
+	AsiaGatewayClient asiaGatewayClient() {
+		return new FakeAsiaGatewayClient()
+	}
+
+	@Bean
+	@Primary
+	ExcessMoneyConditionService excessMoneyConditionService() {
+		return new ExcessMoneyConditionService()
 	}
 
 	@Bean

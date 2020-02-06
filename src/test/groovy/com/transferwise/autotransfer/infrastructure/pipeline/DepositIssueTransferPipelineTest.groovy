@@ -1,6 +1,8 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
 import com.transferwise.autotransfer.client.accountDetails.FakeAccountDetailsClient
+import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
+import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.helper.TestConstantsHelper
 import com.transferwise.autotransfer.client.notification.NotificationClient
@@ -10,6 +12,7 @@ import com.transferwise.autotransfer.client.transfer.FakeTransferClient
 import com.transferwise.autotransfer.factory.AccountFactory
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
@@ -17,6 +20,7 @@ import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
+import com.transferwise.profile.interfaces.Profile
 import spock.lang.Specification
 
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_REVIEWER_ID
@@ -31,6 +35,8 @@ class DepositIssueTransferPipelineTest extends Specification {
 	AuthenticationService authenticationService
 	UserTagsService userTagsService
 	DepositIssueTransferPipeline depositIssueTransferPipeline
+	AsiaGatewayClient asiaGatewayClient
+	ExcessMoneyConditionService excessMoneyConditionService
 
 	def setup() {
 		depositIssueTransferPipeline = new DepositIssueTransferPipeline()
@@ -53,6 +59,10 @@ class DepositIssueTransferPipelineTest extends Specification {
 		depositIssueTransferPipeline.asyncLinkingClient = asyncLinkingClient
 		notificationClient = Mock(NotificationClient.class)
 		depositIssueTransferPipeline.notificationClient = notificationClient
+		asiaGatewayClient = Mock(AsiaGatewayClient)
+		depositIssueTransferPipeline.asiaGatewayClient = asiaGatewayClient
+		excessMoneyConditionService = Mock(ExcessMoneyConditionService)
+		depositIssueTransferPipeline.excessMoneyConditionService = excessMoneyConditionService
 	}
 
 	def "auto transfer amount to account when no balance account found"() {
@@ -146,6 +156,32 @@ class DepositIssueTransferPipelineTest extends Specification {
 		where:
 			currency << SiteCurrency.values()
 	}
+
+	def "forced refund for Singaporean customers with balance but without excess account"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
+			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId)
+		then:
+			1 * excessMoneyConditionService.isSingaporePersonalProfile(_ as Profile) >> true
+			1 * asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> null
+			1 * asyncLinkingClient.publishCreateLinkEvent(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
+			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
+	}
+
+	def "topup for Singaporean customers with balance and excess account"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
+			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId)
+		then:
+			1 * excessMoneyConditionService.isSingaporePersonalProfile(_ as Profile) >> true
+			1 * asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> Mock(ExcessMoneyAccountModel)
+			1 * asyncLinkingClient.publishCreateLinkEvent(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
+			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
+	}
 }
-
-

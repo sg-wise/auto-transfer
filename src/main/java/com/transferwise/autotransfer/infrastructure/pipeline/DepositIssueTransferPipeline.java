@@ -6,12 +6,14 @@ import com.transferwise.account.interfaces.v2.AccountDetailsType;
 import com.transferwise.account.interfaces.v2.LegalEntityType;
 import com.transferwise.account.interfaces.v2.Name;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
+import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.notification.NotificationClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService;
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService;
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
@@ -89,6 +91,12 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Autowired
     UserTagsService userTagsService;
 
+    @Autowired
+    AsiaGatewayClient asiaGatewayClient;
+
+    @Autowired
+    ExcessMoneyConditionService excessMoneyConditionService;
+
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
@@ -148,6 +156,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     }
 
     private Optional<Long> getBalanceRecipientIfAvailable(Profile profile, SiteCurrency currency) {
+        if (isSingaporeanResidentWithoutExcessAccount(profile)) {
+            log.info("[DEPO NO ORDER] Forced {} refund for Singaporean customer profile {}", currency, profile.getId());
+            return empty();
+        }
+
         Optional<AccountResponse> borderlessAccount = balanceClient.getActiveAccount(profile.getId());
         log.info("[DEPO NO ORDER] borderless account exists: {}", borderlessAccount.isPresent());
         if (borderlessAccount.isPresent() && borderlessAccount.get().isActive()) {
@@ -165,6 +178,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         } else {
             return empty();
         }
+    }
+
+    private boolean isSingaporeanResidentWithoutExcessAccount(Profile profile) {
+        return excessMoneyConditionService.isSingaporePersonalProfile(profile)
+                && asiaGatewayClient.getExcessMoneyAccount(profile.getId()) == null;
     }
 
     private Account getOrCreateEmptyRecipient(Profile profile, SiteCurrency currency) {
