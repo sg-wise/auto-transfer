@@ -12,9 +12,9 @@ jobs:
   build_and_test:
     working_directory: ~/auto-transfer
     docker:
-    - image: arti.tw.ee/circle_oracle_jvm8:8u181
+    - image: arti.tw.ee/circle_openjdk8:latest
       user: circleci
-    resource_class: small
+    resource_class: medium
     environment:
       TERM: vt100
     steps:
