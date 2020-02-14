@@ -91,7 +91,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
             if (transferId != null)
                 notifySuccessSlack(excessMoney, event.getProfileId(), recipientId, transferId);
             else
-                notifyFailureSlack(excessMoney, event.getProfileId(), recipientId);
+                notifySkipSlack(excessMoney, event.getProfileId(), recipientId);
         } catch (Exception ex) {
             notifyFailureSlack(excessMoney, event.getProfileId(), recipientId);
             throw ex;
@@ -106,6 +106,16 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
                     excessMoney.getCurrency().getCode(),
                     recipientId,
                     profileId);
+        notificationService.notify(slackMessage);
+    }
+
+    private void notifySkipSlack(MoneyValue excessMoney, Long profileId, Long recipientId) {
+        String slackMessage = String.format(
+                "Skipping excess money transfer of %s %s to recipient %d for profile %d (money already moved)",
+                excessMoney.getValue().toString(),
+                excessMoney.getCurrency().getCode(),
+                recipientId,
+                profileId);
         notificationService.notify(slackMessage);
     }
 
