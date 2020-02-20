@@ -34,8 +34,7 @@ import java.util.UUID;
 @Component
 public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEvent> {
 
-    private static final String PAYMENT_REFERENCE = "Excess money transfer";
-    private static final String PAYMENT_REFERENCE_EXPLANATION = "Transfer of your TransferWise balance excess";
+    private static final String PAYMENT_REFERENCE = "Excess money";
     private static final String BALANCE_PAY_METHOD = "BALANCE";
 
     @Autowired
@@ -184,7 +183,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
                 excessMoneyAccount.getRecipientId(),
                 profile.getUserId(),
                 PAYMENT_REFERENCE,
-                PAYMENT_REFERENCE_EXPLANATION,
+                PAYMENT_REFERENCE,
                 uniqueTransferId);
 
         // Make the payment
