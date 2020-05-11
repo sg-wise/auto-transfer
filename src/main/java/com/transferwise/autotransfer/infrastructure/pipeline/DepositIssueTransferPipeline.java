@@ -34,9 +34,11 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.transferwise.fx.payment.SiteCurrency.*;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.INITIATION_FLOW;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.OPS_TRANSFER;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.TRANSACTION_REFUND;
@@ -46,6 +48,10 @@ import static java.util.Optional.of;
 @Slf4j
 @Component
 public class DepositIssueTransferPipeline implements AutoTransferPipeline<DepositIssueFoundEvent> {
+
+    private static final List<SiteCurrency> CURRENCIES_WITH_FORCED_REFUND = ImmutableList.of(
+            AED, BDT, CLP, CRC, EGP, HKD, GEL, IDR, ILS, INR, JPY, KES, MXN, LKR,
+            NGN, NPR, MAD, MYR, PEN, PHP, PKR, RUB, THB, UAH, VND, ZAR, CNY);
 
     private static final String ACTOR = "auto-transfer";
     private static final String RECIPIENT_NAME = "Transferwise";
@@ -158,6 +164,10 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private Optional<Long> getBalanceRecipientIfAvailable(Profile profile, SiteCurrency currency) {
         if (isSingaporeanResidentWithoutExcessAccount(profile)) {
             log.info("[DEPO NO ORDER] Forced {} refund for Singaporean customer profile {}", currency, profile.getId());
+            return empty();
+        }
+
+        if (CURRENCIES_WITH_FORCED_REFUND.contains(currency)) {
             return empty();
         }
 

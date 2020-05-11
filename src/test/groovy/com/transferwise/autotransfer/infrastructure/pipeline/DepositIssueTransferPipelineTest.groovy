@@ -22,7 +22,9 @@ import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
 import com.transferwise.profile.interfaces.Profile
 import spock.lang.Specification
+import spock.lang.Unroll
 
+import static com.transferwise.fx.payment.SiteCurrency.*
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_REVIEWER_ID
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_TRANSFER_ID_11
 
@@ -65,7 +67,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		depositIssueTransferPipeline.excessMoneyConditionService = excessMoneyConditionService
 	}
 
-	def "auto transfer amount to account when no balance account found"() {
+	def "auto refund amount to sender account when no balance account found"() {
 		given:
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
 			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
@@ -77,7 +79,23 @@ class DepositIssueTransferPipelineTest extends Specification {
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
 	}
 
-	def "auto transfer amount to balance account whe balance account found"() {
+	@Unroll
+	def "auto refund amount to sender account when credit to balance for #currency is not allowed"(SiteCurrency currency) {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
+			depositIssueFoundEvent.currency = currency
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId)
+		then:
+			0 * balanceClient.getActiveAccount(_ as Long)
+			1 * asyncLinkingClient.publishCreateLinkEvent(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
+			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
+		where:
+			currency << [AED, BDT, CLP, CRC, EGP, HKD, GEL, IDR, ILS, INR, JPY, KES, MXN, LKR, NGN, NPR, MAD, MYR, PEN, PHP, PKR, RUB, THB, UAH, VND, ZAR, CNY]
+	}
+
+	def "auto credit amount to balance account whe balance account found"() {
 		given:
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
 			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
