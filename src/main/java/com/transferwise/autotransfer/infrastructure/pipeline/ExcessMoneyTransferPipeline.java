@@ -35,6 +35,7 @@ import java.util.UUID;
 public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEvent> {
 
     private static final String PAYMENT_REFERENCE = "Excess money";
+    private static final String USD_PAYMENT_REFERENCE = "TW";
     private static final String BALANCE_PAY_METHOD = "BALANCE";
 
     @Autowired
@@ -178,12 +179,13 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
         }
 
         // Create the transfer
+        String paymentReference = recipientAccount.getCurrency().equals("USD") ? USD_PAYMENT_REFERENCE : PAYMENT_REFERENCE;
         Long transferId = transferClient.createTransfer(
                 quote,
                 excessMoneyAccount.getRecipientId(),
                 profile.getUserId(),
-                PAYMENT_REFERENCE,
-                PAYMENT_REFERENCE,
+                paymentReference,
+                paymentReference,
                 uniqueTransferId);
 
         // Make the payment
