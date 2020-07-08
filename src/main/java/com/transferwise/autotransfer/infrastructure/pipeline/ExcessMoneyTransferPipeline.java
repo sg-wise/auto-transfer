@@ -14,6 +14,7 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.balance.api.event.StepEvent;
 import com.transferwise.balance.api.response.AccountResponse;
+import com.transferwise.balance.api.vo.BalanceWithBankDetailsValue;
 import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
@@ -25,10 +26,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -149,39 +148,18 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
             throw new OwnershipException(recipientAccount.getId(), profile);
         }
 
-        // Retrieve the quote
-        QuoteClient.QuoteResponse quote = quoteClient.newQuote(
-                excessMoney.getCurrency(),
-                SiteCurrency.findByCode(recipientAccount.getCurrency()),
-                excessMoney.getValue(),
-                profile);
-
-        // Retrieve and check the available balance
-        // If the customer has already moved her balance, we just a notification on Slack and don't need to create
-        // the excess money transfer. This can happen when a customer receives deposits in two currencies
-        // and moves money from one balance. When this happens, we don't need to create a transfer for the balance
-        // already moved and the deposit event on the other currency will trigger a transfer on the other balance.
-        BigDecimal quoteFee = getQuoteFee(quote);
-        BigDecimal availableBalance = checkAvailableBalance(excessMoney, event.getProfileId(), quoteFee).getValue();
-        if (availableBalance.compareTo(BigDecimal.ZERO) <= 0) {
+        // Find the best available balance. It can be different from the deposit balance when the users converted
+        // their money and the balance of the deposit currency is too low.
+        SiteCurrency recipientCurrency = SiteCurrency.findByCode(recipientAccount.getCurrency());
+        QuoteClient.QuoteResponse bestQuote = findBestQuote(excessMoney, profile, recipientCurrency);
+        if (bestQuote == null) {
             return null;
-        }
-
-        // Recompute the quote if the balance is lower than the excess money
-        MoneyValue transferredMoney = excessMoney;
-        if (availableBalance.compareTo(excessMoney.getValue()) < 0) {
-            quote = quoteClient.newQuote(
-                    excessMoney.getCurrency(),
-                    SiteCurrency.findByCode(recipientAccount.getCurrency()),
-                    availableBalance,
-                    profile);
-            transferredMoney.setValue(availableBalance);
         }
 
         // Create the transfer
         String paymentReference = recipientAccount.getCurrency().equals("USD") ? USD_PAYMENT_REFERENCE : PAYMENT_REFERENCE;
         Long transferId = transferClient.createTransfer(
-                quote,
+                bestQuote,
                 excessMoneyAccount.getRecipientId(),
                 profile.getUserId(),
                 paymentReference,
@@ -192,62 +170,131 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
         payinServiceClient.makePayment(transferId);
 
         // Return the transfer id
+        MoneyValue source = getQuoteSource(bestQuote);
         log.info("[EXCESS MONEY] Excess money transfer {} of {} {} to recipient {} created for profile {}",
                 transferId,
-                transferredMoney.getValue(),
-                transferredMoney.getCurrency(),
+                source.getValue(),
+                source.getCurrency(),
                 excessMoneyAccount.getRecipientId(),
                 event.getProfileId());
         return transferId;
     }
 
-    private BigDecimal getQuoteFee(QuoteClient.QuoteResponse quoteResponse) {
+    private QuoteClient.PaymentOptionResponse getBalancePaymentOption(QuoteClient.QuoteResponse quoteResponse) {
         List<QuoteClient.PaymentOptionResponse> paymentOptions = Optional.ofNullable(quoteResponse)
                 .map(QuoteClient.QuoteResponse::getPaymentOptions).orElse(new ArrayList<>());
 
-        QuoteClient.PaymentOptionResponse paymentOption = paymentOptions.stream()
+        return paymentOptions.stream()
                 .filter(option -> option.getPayIn().equals(BALANCE_PAY_METHOD))
                 .findFirst()
                 .orElseThrow(() -> new PaymentOptionNotFoundException(
                         "Paying with the balance is not valid for profile " + quoteResponse.getProfile()));
-
-        return Optional.ofNullable(paymentOption.getFee()).orElse(new QuoteClient.FeeResponse(BigDecimal.ZERO)).getTotal();
     }
 
-    private MoneyValue checkAvailableBalance(MoneyValue excessMoney, Long profileId, BigDecimal quoteFee) {
-        BigDecimal availableBalance = getAvailableBalance(excessMoney, profileId).getValue().subtract(quoteFee);
-        BigDecimal exchangeRate;
-        try {
-            exchangeRate = BigDecimal.valueOf(rateClient.getRate(excessMoney.getCurrency(), SiteCurrency.SGD).getValue());
-        } catch (RateException e) {
-            log.warn("[EXCESS MONEY] Failed to retrieve rate: {}", e);
-            exchangeRate = BigDecimal.ONE;
-        }
-        BigDecimal sgdAvailableBalance = availableBalance.multiply(exchangeRate);
+    private BigDecimal getQuoteFee(QuoteClient.QuoteResponse quoteResponse) {
+        QuoteClient.PaymentOptionResponse paymentOptionResponse = getBalancePaymentOption(quoteResponse);
+        return Optional.ofNullable(paymentOptionResponse.getFee()).orElse(new QuoteClient.FeeResponse(BigDecimal.ZERO)).getTotal();
+    }
 
-        // Check that the available balance is at least 10 SGD
-        if (sgdAvailableBalance.compareTo(BigDecimal.TEN) <= 0) {
-            log.info("[EXCESS MONEY] The {} balance is {}, which is too low for profile {}",
-                    excessMoney.getCurrency(),
-                    availableBalance,
-                    profileId);
+    private MoneyValue getQuoteSource(QuoteClient.QuoteResponse quoteResponse) {
+        QuoteClient.PaymentOptionResponse paymentOptionResponse = getBalancePaymentOption(quoteResponse);
+        return new MoneyValue(paymentOptionResponse.getSourceAmount(), paymentOptionResponse.getSourceCurrency());
+    }
+
+    private QuoteClient.QuoteResponse findBestQuote(MoneyValue excessMoney, Profile profile, SiteCurrency recipientCurrency) {
+        // Compute the quote
+        QuoteClient.QuoteResponse quote = quoteClient.newQuote(
+                excessMoney.getCurrency(),
+                recipientCurrency,
+                excessMoney.getValue(),
+                profile);
+        BigDecimal quoteFee = getQuoteFee(quote);
+
+        // Check whether we can use the balance of the deposit currency
+        Optional<AccountResponse> accountResponse = balanceClient.getActiveAccount(profile.getId());
+        Map<SiteCurrency, MoneyValue> balanceMap = accountResponse.get().getBalances().stream()
+                .collect(Collectors.toMap(balance -> balance.getAmount().getCurrency(), BalanceWithBankDetailsValue::getAmount));
+        MoneyValue depositCurrencyBalance = balanceMap.get(excessMoney.getCurrency());
+        MoneyValue balanceAfterFee = getBalanceAfterFee(excessMoney, quoteFee, depositCurrencyBalance);
+        if (balanceAfterFee.getValue().compareTo(excessMoney.getValue()) > 0) {
+            return quote;
+        }
+
+        // Find which currencies have enough balance
+        BigDecimal excessMoneyWithFee = excessMoney.getValue().add(quoteFee);
+        List<Map.Entry<SiteCurrency, BigDecimal>> convertedBalanceList = new ArrayList<>();
+        Map<SiteCurrency, BigDecimal> excessMoneyMap = new HashMap<>();
+        Map<SiteCurrency, BigDecimal> exchangeRateMap = new HashMap<>();
+        List<SiteCurrency> bestBalanceCurrencyList = new ArrayList<>();
+        for (MoneyValue balance : balanceMap.values()) {
+            try {
+                BigDecimal exchangeRate = BigDecimal.valueOf(rateClient.getRate(balance.getCurrency(), excessMoney.getCurrency()).getValue());
+                BigDecimal convertedBalance = balance.getValue().multiply(exchangeRate);
+                exchangeRateMap.put(balance.getCurrency(), exchangeRate);
+                convertedBalanceList.add(new AbstractMap.SimpleEntry<>(balance.getCurrency(), convertedBalance));
+                excessMoneyMap.put(balance.getCurrency(), excessMoney.getValue().divide(exchangeRate));
+                if (convertedBalance.compareTo(excessMoneyWithFee) > 0) {
+                    bestBalanceCurrencyList.add(balance.getCurrency());
+                }
+            } catch (RateException e) {
+                log.warn("[EXCESS MONEY] Failed to retrieve rate: {}", e);
+            }
+        }
+
+        // Find the currency with the highest balance if all the balances are too low
+        if (bestBalanceCurrencyList.size() == 0) {
+            if (convertedBalanceList.size() == 0) {
+                return null;
+            }
+            Collections.sort(convertedBalanceList, Collections.reverseOrder(Map.Entry.comparingByValue()));
+            bestBalanceCurrencyList.add(convertedBalanceList.get(0).getKey());
+        }
+
+        // Find the currency with the lowest fee
+        MoneyValue lowestFee = new MoneyValue(BigDecimal.valueOf(-1), bestBalanceCurrencyList.get(0));
+        BigDecimal lowestFeeInExcessMoneyCurrency = BigDecimal.valueOf(-1);
+        QuoteClient.QuoteResponse bestQuote = null;
+        for (SiteCurrency currency : bestBalanceCurrencyList) {
+            quote = quoteClient.newQuote(
+                    currency,
+                    recipientCurrency,
+                    excessMoneyMap.get(currency),
+                    profile);
+            BigDecimal currencyQuoteFee = getQuoteFee(quote);
+            BigDecimal excessMoneyCurrencyQuoteFee = currencyQuoteFee.multiply(exchangeRateMap.get(currency));
+            if (lowestFee.getValue().compareTo(BigDecimal.ZERO) < 0
+                    || excessMoneyCurrencyQuoteFee.compareTo(lowestFeeInExcessMoneyCurrency) < 0) {
+                lowestFeeInExcessMoneyCurrency = excessMoneyCurrencyQuoteFee;
+                lowestFee = new MoneyValue(currencyQuoteFee, currency);
+                bestQuote = quote;
+            }
+        }
+
+        // Return the excess money in the currency with the lowest fee
+        MoneyValue availableBalance = balanceMap.get(lowestFee.getCurrency());
+        BigDecimal availableBalanceAfterFee = availableBalance.getValue().subtract(lowestFee.getValue());
+        if (availableBalanceAfterFee.compareTo(excessMoneyMap.get(lowestFee.getCurrency())) > 0) {
+            return bestQuote;
+        }
+        return quoteClient.newQuote(
+                    lowestFee.getCurrency(),
+                    recipientCurrency,
+                    availableBalanceAfterFee,
+                    profile);
+    }
+
+    private MoneyValue getBalanceAfterFee(MoneyValue excessMoney, BigDecimal quoteFee, MoneyValue availableBalance) {
+        // Check whether the balance of the deposit currency exists
+        if (availableBalance == null) {
             return new MoneyValue(BigDecimal.ZERO, excessMoney.getCurrency());
         }
 
-        // Return the available balance
-        return new MoneyValue(availableBalance, excessMoney.getCurrency());
-    }
-
-    private MoneyValue getAvailableBalance(MoneyValue excessMoney, Long profileId) {
-        Optional<AccountResponse> accountResponse = balanceClient.getActiveAccount(profileId);
-        Optional<MoneyValue> availableBalance = accountResponse.get().getBalances().stream()
-                .filter(balance -> balance.getAmount().getCurrency() == excessMoney.getCurrency())
-                .map(balance -> balance.getAmount())
-                .findFirst();
-        if (!availableBalance.isPresent()) {
-            return new MoneyValue(BigDecimal.ZERO, excessMoney.getCurrency());
+        // Check whether the available balance is larger the fee
+        BigDecimal availableBalanceAfterFee = availableBalance.getValue().subtract(quoteFee);
+        if (availableBalanceAfterFee.compareTo(excessMoney.getValue()) > 0) {
+            return new MoneyValue(availableBalanceAfterFee, excessMoney.getCurrency());
         }
 
-        return availableBalance.get();
+        return new MoneyValue(BigDecimal.ZERO, excessMoney.getCurrency());
     }
 }

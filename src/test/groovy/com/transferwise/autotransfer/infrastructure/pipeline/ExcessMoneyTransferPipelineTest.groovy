@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
+import com.hp.gagawa.java.elements.Big
 import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.autotransfer.client.accountDetails.RestAccountDetailsClient
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
@@ -22,6 +23,8 @@ import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
 import ee.tw.rate.api.SimpleRateClient
 import spock.lang.Specification
+
+import static com.transferwise.autotransfer.factory.QuoteResponseFactory.aQuoteResponse
 
 class ExcessMoneyTransferPipelineTest extends Specification {
 
@@ -58,21 +61,12 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                 id: depositEvent.getProfileId(),
                 userId: 2L
             )
-            QuoteClient.QuoteResponse quote = new QuoteClient.QuoteResponse(
-                    id: 1L,
-                    profile: depositEvent.getProfileId(),
-                    paymentOptions: [
-                            new QuoteClient.PaymentOptionResponse(
-                                    disabled: false,
-                                    payIn: "BALANCE",
-                                    payOut: "BANK_TRANSFER",
-                                    sourceAmount: BigDecimal.TEN,
-                                    sourceCurrency: SiteCurrency.EUR,
-                                    targetAmount: BigDecimal.valueOf(11),
-                                    targetCurrency: SiteCurrency.USD,
-                                    fee: new QuoteClient.FeeResponse(BigDecimal.ONE)
-                            )
-                    ]
+            QuoteClient.QuoteResponse quote = aQuoteResponse(
+                    1L,
+                    depositEvent.getProfileId(),
+                    new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR),
+                    new MoneyValue(BigDecimal.valueOf(11), SiteCurrency.USD),
+                    BigDecimal.ONE
             )
             Long recipientId = 10L
             ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
@@ -103,7 +97,6 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             1 * excessMoneyTransferPipeline.balanceClient.getActiveAccount(
                     depositEvent.getProfileId()
             ) >> getAccount(depositEvent.getProfileId(), balanceList)
-            1 * excessMoneyTransferPipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(1.0)
             1 * excessMoneyTransferPipeline.transferClient.createTransfer(
                     quote,
                     recipientId,
@@ -132,24 +125,15 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                     new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR),
                     excessMoneyAccountModel,
                     recipientId)
-            QuoteClient.QuoteResponse quote = new QuoteClient.QuoteResponse(
-                    id: 1L,
-                    profile: depositEvent.getProfileId(),
-                    paymentOptions: [
-                            new QuoteClient.PaymentOptionResponse(
-                                    disabled: false,
-                                    payIn: "BALANCE",
-                                    payOut: "BANK_TRANSFER",
-                                    sourceAmount: excessMoneyTransfer.getExcessMoney().getValue(),
-                                    sourceCurrency: excessMoneyTransfer.getExcessMoney().getCurrency(),
-                                    targetAmount: BigDecimal.valueOf(1100),
-                                    targetCurrency: SiteCurrency.USD,
-                                    fee: new QuoteClient.FeeResponse(BigDecimal.TEN)
-                            )
-                    ]
+            QuoteClient.QuoteResponse quote = aQuoteResponse(
+                    1L,
+                    depositEvent.getProfileId(),
+                    excessMoneyTransfer.getExcessMoney(),
+                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
+                    BigDecimal.TEN
             )
             List<MoneyValue> balanceList = [ new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.EUR),
-                                             new MoneyValue(BigDecimal.valueOf(5000), SiteCurrency.USD) ]
+                                             new MoneyValue(BigDecimal.valueOf(5), SiteCurrency.USD) ]
         when:
             excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId)
         then:
@@ -169,7 +153,14 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             1 * excessMoneyTransferPipeline.balanceClient.getActiveAccount(
                     depositEvent.getProfileId()
             ) >> getAccount(depositEvent.getProfileId(), balanceList)
-            1 * excessMoneyTransferPipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(1.0)
+            1 * excessMoneyTransferPipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.EUR) >> new SimpleRateImpl(1.0)
+            1 * excessMoneyTransferPipeline.rateClient.getRate(SiteCurrency.USD, SiteCurrency.EUR) >> new SimpleRateImpl(1.0)
+            1 * excessMoneyTransferPipeline.quoteClient.newQuote(
+                    SiteCurrency.EUR,
+                    SiteCurrency.USD,
+                    BigDecimal.valueOf(1000),
+                    profile
+            ) >> quote
             1 * excessMoneyTransferPipeline.quoteClient.newQuote(
                     excessMoneyTransfer.getExcessMoney().getCurrency(),
                     SiteCurrency.USD,
@@ -178,6 +169,161 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             ) >> quote
             1 * excessMoneyTransferPipeline.transferClient.createTransfer(
                     quote,
+                    recipientId,
+                    profile.getUserId(),
+                    _,
+                    _,
+                    uniqueTransferId
+            ) >> 100L
+            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
+            1 * excessMoneyTransferPipeline.notificationService.notify(_)
+    }
+
+    def "excess money transfer pipeline uses the currency with the largest balance"() {
+        given:
+        DepositEvent depositEvent = EventFactory.aDepositEvent()
+            UUID uniqueTransferId = UUID.randomUUID()
+            Profile profile = new Profile(
+                    id: depositEvent.getProfileId(),
+                    userId: 2L
+            )
+            Long recipientId = 10L
+            ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
+                    userProfileId: depositEvent.getProfileId(),
+                    recipientId: recipientId)
+            ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
+                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR),
+                    excessMoneyAccountModel,
+                    recipientId)
+            QuoteClient.QuoteResponse eurQuote = aQuoteResponse(
+                    1L,
+                    depositEvent.getProfileId(),
+                    excessMoneyTransfer.getExcessMoney(),
+                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
+                    BigDecimal.TEN
+            )
+            QuoteClient.QuoteResponse usdQuote = aQuoteResponse(
+                    2L,
+                    depositEvent.getProfileId(),
+                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
+                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
+                    BigDecimal.TEN
+            )
+            List<MoneyValue> balanceList = [ new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.EUR),
+                                             new MoneyValue(BigDecimal.valueOf(10000), SiteCurrency.USD) ]
+        when:
+            excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId)
+        then:
+            1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
+            1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
+                    id: 1L,
+                    creatorId: 2L,
+                    currency: SiteCurrency.USD
+            )
+            1 * excessMoneyTransferPipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
+            1 * excessMoneyTransferPipeline.quoteClient.newQuote(
+                    excessMoneyTransfer.getExcessMoney().getCurrency(),
+                    SiteCurrency.USD,
+                    excessMoneyTransfer.getExcessMoney().getValue(),
+                    profile
+            ) >> eurQuote
+            1 * excessMoneyTransferPipeline.balanceClient.getActiveAccount(
+                    depositEvent.getProfileId()
+            ) >> getAccount(depositEvent.getProfileId(), balanceList)
+            1 * excessMoneyTransferPipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.EUR) >> new SimpleRateImpl(1.0)
+            1 * excessMoneyTransferPipeline.rateClient.getRate(SiteCurrency.USD, SiteCurrency.EUR) >> new SimpleRateImpl(1.0)
+            1 * excessMoneyTransferPipeline.quoteClient.newQuote(
+                    SiteCurrency.USD,
+                    SiteCurrency.USD,
+                    BigDecimal.valueOf(1000),
+                    profile
+            ) >> usdQuote
+            1 * excessMoneyTransferPipeline.transferClient.createTransfer(
+                    usdQuote,
+                    recipientId,
+                    profile.getUserId(),
+                    _,
+                    _,
+                    uniqueTransferId
+            ) >> 100L
+            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
+            1 * excessMoneyTransferPipeline.notificationService.notify(_)
+    }
+
+    def "excess money transfer pipeline uses the currency with the smallest fee"() {
+        given:
+            DepositEvent depositEvent = EventFactory.aDepositEvent()
+            UUID uniqueTransferId = UUID.randomUUID()
+            Profile profile = new Profile(
+                    id: depositEvent.getProfileId(),
+                    userId: 2L
+            )
+            Long recipientId = 10L
+            ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
+                    userProfileId: depositEvent.getProfileId(),
+                    recipientId: recipientId)
+            ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
+                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR),
+                    excessMoneyAccountModel,
+                    recipientId)
+            QuoteClient.QuoteResponse eurQuote = aQuoteResponse(
+                    1L,
+                    depositEvent.getProfileId(),
+                    excessMoneyTransfer.getExcessMoney(),
+                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
+                    BigDecimal.TEN
+            )
+            QuoteClient.QuoteResponse sgdQuote = aQuoteResponse(
+                    2L,
+                    depositEvent.getProfileId(),
+                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD),
+                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
+                    BigDecimal.TEN
+            )
+            QuoteClient.QuoteResponse usdQuote = aQuoteResponse(
+                    3L,
+                    depositEvent.getProfileId(),
+                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
+                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
+                    BigDecimal.valueOf(5)
+            )
+            List<MoneyValue> balanceList = [ new MoneyValue(BigDecimal.valueOf(10000), SiteCurrency.SGD),
+                                             new MoneyValue(BigDecimal.valueOf(6000), SiteCurrency.USD) ]
+        when:
+            excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId)
+        then:
+            1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
+            1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
+                    id: 1L,
+                    creatorId: 2L,
+                    currency: SiteCurrency.USD
+            )
+            1 * excessMoneyTransferPipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
+            1 * excessMoneyTransferPipeline.quoteClient.newQuote(
+                    excessMoneyTransfer.getExcessMoney().getCurrency(),
+                    SiteCurrency.USD,
+                    excessMoneyTransfer.getExcessMoney().getValue(),
+                    profile
+            ) >> eurQuote
+            1 * excessMoneyTransferPipeline.balanceClient.getActiveAccount(
+                    depositEvent.getProfileId()
+            ) >> getAccount(depositEvent.getProfileId(), balanceList)
+            1 * excessMoneyTransferPipeline.rateClient.getRate(SiteCurrency.USD, SiteCurrency.EUR) >> new SimpleRateImpl(1.0)
+            1 * excessMoneyTransferPipeline.rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(1.0)
+            1 * excessMoneyTransferPipeline.quoteClient.newQuote(
+                    SiteCurrency.USD,
+                    SiteCurrency.USD,
+                    BigDecimal.valueOf(1000),
+                    profile
+            ) >> usdQuote
+            1 * excessMoneyTransferPipeline.quoteClient.newQuote(
+                    SiteCurrency.SGD,
+                    SiteCurrency.USD,
+                    BigDecimal.valueOf(1000),
+                    profile
+            ) >> sgdQuote
+            1 * excessMoneyTransferPipeline.transferClient.createTransfer(
+                    usdQuote,
                     recipientId,
                     profile.getUserId(),
                     _,
