@@ -334,6 +334,77 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             1 * excessMoneyTransferPipeline.notificationService.notify(_)
     }
 
+    def "excess money transfer pipeline skips zero exchange rates"() {
+        given:
+            DepositEvent depositEvent = EventFactory.aDepositEvent()
+            UUID uniqueTransferId = UUID.randomUUID()
+            Profile profile = new Profile(
+                    id: depositEvent.getProfileId(),
+                    userId: 2L
+            )
+            Long recipientId = 10L
+            ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
+                    userProfileId: depositEvent.getProfileId(),
+                    recipientId: recipientId)
+            ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
+                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR),
+                    excessMoneyAccountModel,
+                    recipientId)
+            QuoteClient.QuoteResponse eurQuote = aQuoteResponse(
+                    1L,
+                    depositEvent.getProfileId(),
+                    excessMoneyTransfer.getExcessMoney(),
+                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
+                    BigDecimal.TEN
+            )
+            QuoteClient.QuoteResponse sgdQuote = aQuoteResponse(
+                    2L,
+                    depositEvent.getProfileId(),
+                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD),
+                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
+                    BigDecimal.TEN
+            )
+            List<MoneyValue> balanceList = [ new MoneyValue(BigDecimal.valueOf(5000), SiteCurrency.SGD),
+                                             new MoneyValue(BigDecimal.valueOf(10000), SiteCurrency.USD) ]
+        when:
+            excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId)
+        then:
+            1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
+            1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
+                    id: 1L,
+                    creatorId: 2L,
+                    currency: SiteCurrency.USD
+            )
+            1 * excessMoneyTransferPipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
+            1 * excessMoneyTransferPipeline.quoteClient.newQuote(
+                    excessMoneyTransfer.getExcessMoney().getCurrency(),
+                    SiteCurrency.USD,
+                    excessMoneyTransfer.getExcessMoney().getValue(),
+                    profile
+            ) >> eurQuote
+            1 * excessMoneyTransferPipeline.balanceClient.getActiveAccount(
+                    depositEvent.getProfileId()
+            ) >> getAccount(depositEvent.getProfileId(), balanceList)
+            1 * excessMoneyTransferPipeline.rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(1.0)
+            1 * excessMoneyTransferPipeline.rateClient.getRate(SiteCurrency.USD, SiteCurrency.EUR) >> new SimpleRateImpl(0.0) // Zero rate to be skipped
+            1 * excessMoneyTransferPipeline.quoteClient.newQuote(
+                    SiteCurrency.SGD,
+                    SiteCurrency.USD,
+                    BigDecimal.valueOf(1000),
+                    profile
+            ) >> sgdQuote
+            1 * excessMoneyTransferPipeline.transferClient.createTransfer(
+                    sgdQuote,
+                    recipientId,
+                    profile.getUserId(),
+                    _,
+                    _,
+                    uniqueTransferId
+            ) >> 100L
+            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
+            1 * excessMoneyTransferPipeline.notificationService.notify(_)
+    }
+
     Optional<AccountResponse> getAccount(Long profileId, List<MoneyValue> balanceList) {
         List<BalanceWithBankDetailsValue> balances = balanceList.collect { it -> new BalanceWithBankDetailsValue(amount: it) }
         return Optional.of(new AccountResponse(
