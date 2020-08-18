@@ -229,6 +229,10 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
         for (MoneyValue balance : balanceMap.values()) {
             try {
                 BigDecimal exchangeRate = BigDecimal.valueOf(rateClient.getRate(balance.getCurrency(), excessMoney.getCurrency()).getValue());
+                if (exchangeRate.compareTo(BigDecimal.ZERO) == 0) {
+                    log.warn("[EXCESS MONEY] Exchange rate from {} to {} is zero", balance.getCurrency(), excessMoney.getCurrency());
+                    continue;
+                }
                 BigDecimal convertedBalance = balance.getValue().multiply(exchangeRate);
                 exchangeRateMap.put(balance.getCurrency(), exchangeRate);
                 convertedBalanceList.add(new AbstractMap.SimpleEntry<>(balance.getCurrency(), convertedBalance));
