@@ -24,6 +24,8 @@ import com.transferwise.profile.interfaces.Profile
 import ee.tw.rate.api.SimpleRateClient
 import spock.lang.Specification
 
+import java.math.MathContext
+
 import static com.transferwise.autotransfer.factory.QuoteResponseFactory.aQuoteResponse
 
 class ExcessMoneyTransferPipelineTest extends Specification {
@@ -334,7 +336,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             1 * excessMoneyTransferPipeline.notificationService.notify(_)
     }
 
-    def "excess money transfer pipeline skips zero exchange rates"() {
+    def "excess money transfer pipeline rounds numbers with an infinite number of decimals"() {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
             UUID uniqueTransferId = UUID.randomUUID()
@@ -360,12 +362,11 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             QuoteClient.QuoteResponse sgdQuote = aQuoteResponse(
                     2L,
                     depositEvent.getProfileId(),
-                    new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD),
+                    new MoneyValue(BigDecimal.valueOf(1000).divide(0.7, MathContext.DECIMAL32), SiteCurrency.SGD),
                     new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
                     BigDecimal.TEN
             )
-            List<MoneyValue> balanceList = [ new MoneyValue(BigDecimal.valueOf(5000), SiteCurrency.SGD),
-                                             new MoneyValue(BigDecimal.valueOf(10000), SiteCurrency.USD) ]
+            List<MoneyValue> balanceList = [ new MoneyValue(BigDecimal.valueOf(6000), SiteCurrency.SGD) ]
         when:
             excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId)
         then:
@@ -385,12 +386,11 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             1 * excessMoneyTransferPipeline.balanceClient.getActiveAccount(
                     depositEvent.getProfileId()
             ) >> getAccount(depositEvent.getProfileId(), balanceList)
-            1 * excessMoneyTransferPipeline.rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(1.0)
-            1 * excessMoneyTransferPipeline.rateClient.getRate(SiteCurrency.USD, SiteCurrency.EUR) >> new SimpleRateImpl(0.0) // Zero rate to be skipped
+            1 * excessMoneyTransferPipeline.rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.7)
             1 * excessMoneyTransferPipeline.quoteClient.newQuote(
                     SiteCurrency.SGD,
                     SiteCurrency.USD,
-                    BigDecimal.valueOf(1000),
+                    BigDecimal.valueOf(1000).divide(0.7, MathContext.DECIMAL32),
                     profile
             ) >> sgdQuote
             1 * excessMoneyTransferPipeline.transferClient.createTransfer(

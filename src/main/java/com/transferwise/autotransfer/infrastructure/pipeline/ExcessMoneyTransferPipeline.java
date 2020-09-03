@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -229,14 +230,10 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
         for (MoneyValue balance : balanceMap.values()) {
             try {
                 BigDecimal exchangeRate = BigDecimal.valueOf(rateClient.getRate(balance.getCurrency(), excessMoney.getCurrency()).getValue());
-                if (exchangeRate.compareTo(BigDecimal.ZERO) == 0) {
-                    log.warn("[EXCESS MONEY] Exchange rate from {} to {} is zero", balance.getCurrency(), excessMoney.getCurrency());
-                    continue;
-                }
                 BigDecimal convertedBalance = balance.getValue().multiply(exchangeRate);
                 exchangeRateMap.put(balance.getCurrency(), exchangeRate);
                 convertedBalanceList.add(new AbstractMap.SimpleEntry<>(balance.getCurrency(), convertedBalance));
-                excessMoneyMap.put(balance.getCurrency(), excessMoney.getValue().divide(exchangeRate));
+                excessMoneyMap.put(balance.getCurrency(), excessMoney.getValue().divide(exchangeRate, MathContext.DECIMAL32));
                 if (convertedBalance.compareTo(excessMoneyWithFee) > 0) {
                     bestBalanceCurrencyList.add(balance.getCurrency());
                 }
