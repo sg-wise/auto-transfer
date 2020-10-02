@@ -45,6 +45,21 @@ jobs:
         root: .
         paths:
         - '*'
+  upload-docker:
+    working_directory: ~/auto-transfer
+    docker:
+      - image: docker.tw.ee/k8s-deployer:2
+    steps:
+      - setup_remote_docker
+      - attach_workspace:
+          at: ~/auto-transfer
+      - run:
+          name: Upload docker image
+          command: k8s-deployment docker-build jfrog-cli-docker-push
+          environment:
+            DEPLOY_SLACK_CHANNEL: '#auto-transfer-service'
+            DEPLOY_DOCKERFILE: ./deployment/Dockerfile
+            DEPLOY_IMAGE_NAME: auto-transfer
   upload-docker-and-release-staging:
     working_directory: ~/auto-transfer
     docker:
@@ -80,10 +95,22 @@ workflows:
   test_and_publish:
     jobs:
     - build_and_test
+    - upload-docker:
+        context: kubernetes-staging
+        requires:
+          - build_and_test
+        filters:
+          branches:
+            ignore:
+              master
     - upload-docker-and-release-staging:
         context: kubernetes-staging
         requires:
         - build_and_test
+        filters:
+          branches:
+            only:
+              master
     - promote-docker-image:
         context: promote-build
         requires:
