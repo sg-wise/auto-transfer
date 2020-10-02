@@ -48,18 +48,32 @@ jobs:
   upload-docker-and-release-staging:
     working_directory: ~/auto-transfer
     docker:
-    - image: docker.tw.ee/k8s-deployer:1.23
+    - image: docker.tw.ee/k8s-deployer:2
     steps:
     - setup_remote_docker
     - attach_workspace:
         at: ~/auto-transfer
     - run:
         name: Upload docker image
-        command: k8s-deployment docker-build docker-push octopus-deploy
+        command: k8s-deployment docker-build jfrog-cli-docker-push octopus-deploy
         environment:
           DEPLOY_SLACK_CHANNEL: '#auto-transfer-service'
           DEPLOY_DOCKERFILE: ./deployment/Dockerfile
           DEPLOY_IMAGE_NAME: auto-transfer
+  promote-docker-image:
+    working_directory: ~/auto-transfer
+    docker:
+      - image: docker.tw.ee/k8s-deployer:2
+    steps:
+      - setup_remote_docker
+      - attach_workspace:
+          at: ~/auto-transfer
+      - run:
+          name: Promote built artifact
+          command: k8s-deployment trigger-image-promotion
+          environment:
+            DEPLOY_SLACK_CHANNEL: '#auto-transfer-service'
+            DEPLOY_IMAGE_NAME: auto-transfer
 
 workflows:
   version: 2
@@ -70,3 +84,11 @@ workflows:
         context: kubernetes-staging
         requires:
         - build_and_test
+    - promote-docker-image:
+        context: promote-build
+        requires:
+          - upload-docker-and-release-staging
+        filters:
+          branches:
+            only:
+              master
