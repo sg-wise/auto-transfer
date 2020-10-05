@@ -149,18 +149,18 @@ spring:
 ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
 ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101
 
-ENV_DATASOURCE_URL: jdbc:postgresql://localhost:5432/autotransferdb
+ENV_DATASOURCE_URL: jdbc:postgresql://localhost:15432/autotransferdb
 ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer
 ENV_DATASOURCE_FLYWAY_PASSWORD: password
 ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
 ENV_DATASOURCE_SERVICE_PASSWORD: password
 
-ENV_KAFKA_BOOTSTRAP_SERVERS: kafka.service.asia-dev3.twi.se:9092
-ENV_ZOOKEEPER_CONNECT_STRING: zookeeper.service.asia-dev3.twi.se
-ENV_KAFKA_ZOOKEEPER_CONNECT_STRING: zookeeper.service.asia-dev3.twi.se
+ENV_KAFKA_BOOTSTRAP_SERVERS: localhost:19092
+ENV_KAFKA_ZOOKEEPER_CONNECT_STRING: localhost:12181
+ENV_ZOOKEEPER_CONNECT_STRING: localhost:12181
 
-ENV_RATE_LIVE_URL: http://rate-live.envoy.tw.ee:10101
-ENV_RATE_HISTORICAL_URL: http://rate-historical.envoy.tw.ee:10101
+ENV_RATE_LIVE_URL: https://rate-live.services.main03.eu-central-1.staging.k8stw.com
+ENV_RATE_HISTORICAL_URL: https://rate-historical.services.main03.eu-central-1.staging.k8stw.com
 
 ---
 spring:

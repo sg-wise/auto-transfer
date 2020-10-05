@@ -4,3 +4,13 @@ Auto-Transfer listens to deposit events in balance and automatically transfers t
 Initially developed to support INR Receive product and then with scheduled transfers in the future. 
 
 ![alt text](https://github.com/transferwise/auto-transfer/blob/master/assets/general.jpg)
+
+## Running locally
+
+Launch postgres, zookeeper and kafka:
+
+```docker-compose -f ./docker/docker-compose.yml up```
+
+Launch application:
+
+```./gradlew bootRun```

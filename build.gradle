@@ -216,6 +216,9 @@ bootJar.finalizedBy(versionTxt)
 
 bootRun  {
 	systemProperties = System.properties // support passing properties as -D arguments
+	if (!systemProperties['spring.profiles.active']) {
+		systemProperties['spring.profiles.active'] = 'development'
+	}
 }
 
 
