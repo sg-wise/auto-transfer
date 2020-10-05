@@ -15,10 +15,10 @@ spring:
 
   kafka:
     bootstrap-servers: ${ENV_KAFKA_BOOTSTRAP_SERVERS}
-    client-id: ${tw-tasks.clientIdFromHostname}
+    client-id: ${tw-tasks.core.clientIdFromHostname}
     consumer:
       groupId: auto-transfer
-      client-id: ${tw-tasks.clientIdFromHostname}
+      client-id: ${tw-tasks.core.clientIdFromHostname}
       maxPollRecords: 2
       autoOffsetReset: earliest
       enableAutoCommit: false
@@ -76,7 +76,7 @@ transferwise:
 tw-tasks:
   core:
     group-id: auto-transfer
-    client-id: ${tw-tasks.clientIdFromHostname}
+    client-id: ${tw-tasks.core.clientIdFromHostname}
     stuck-tasks-polling-interval: PT1M
     waiting-tasks-polling-interval: PT5S
     db-type: POSTGRES
