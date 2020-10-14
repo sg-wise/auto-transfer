@@ -3,9 +3,12 @@ package com.transferwise.autotransfer.infrastructure.pipeline
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
+import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer
+import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.balance.api.event.DepositEvent
 import com.transferwise.balance.api.vo.MoneyValue
+import com.transferwise.feature.apiclient.client.FeatureServiceClient
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.tasks.ITasksService
 import spock.lang.Specification
@@ -20,11 +23,14 @@ import static java.time.Instant.*
 class ExcessMoneyCheckPipelineTest extends Specification {
 
     ExcessMoneyCheckPipeline excessCheckTransferPipeline
+    FeatureServiceClient featureServiceClient
+    String MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE = "missing_external_account_email_notification_feature";
 
     def setup() {
         excessCheckTransferPipeline = new ExcessMoneyCheckPipeline()
         excessCheckTransferPipeline.excessMoneyTransferService = Mock(ExcessMoneyTransferService)
         excessCheckTransferPipeline.tasksService = Mock(ITasksService)
+        excessCheckTransferPipeline.featureServiceClient = Mock(FeatureServiceClient)
     }
 
     def cleanup() {
@@ -35,13 +41,13 @@ class ExcessMoneyCheckPipelineTest extends Specification {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
         when:
-            excessCheckTransferPipeline.process(depositEvent, UUID.randomUUID())
+            excessCheckTransferPipeline.process(depositEvent, UUID.randomUUID(), 1L)
         then:
             1 * excessCheckTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> null
             0 * excessCheckTransferPipeline.tasksService.addTask(_)
     }
 
-    def "excess money check pipeline creates the transfer when needed"() {
+    def "excess money check pipeline creates the transfer when needed with external account and missing external account email notification feature on"() {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
             Long recipientId = 10L
@@ -52,11 +58,49 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                     new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR),
                     excessMoneyAccountModel,
                     recipientId)
+        and:
+            excessCheckTransferPipeline.featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
+                depositEvent.getProfileId()) >> true
         when:
-            excessCheckTransferPipeline.process(depositEvent, UUID.randomUUID())
+            excessCheckTransferPipeline.process(depositEvent, UUID.randomUUID(), 1L)
         then:
             1 * excessCheckTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
             1 * excessCheckTransferPipeline.tasksService.addTask(_)
+    }
+
+    def "excess money check pipeline creates the transfer when needed with external account and missing external account email notification feature off"() {
+        given:
+            DepositEvent depositEvent = EventFactory.aDepositEvent()
+            Long recipientId = 10L
+            ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
+                    userProfileId: depositEvent.getProfileId(),
+                    recipientId: recipientId)
+            ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
+                    new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR),
+                    excessMoneyAccountModel,
+                    recipientId)
+        and:
+            excessCheckTransferPipeline.featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
+                    depositEvent.getProfileId()) >> false
+        when:
+            excessCheckTransferPipeline.process(depositEvent, UUID.randomUUID(), 1L)
+        then:
+            1 * excessCheckTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
+            1 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name())})
+    }
+
+    def "excess money check pipeline schedules notification when missing excess money recipient exception is thrown"() {
+        given:
+            DepositEvent depositEvent = EventFactory.aDepositEvent()
+        and:
+            excessCheckTransferPipeline.featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
+                    depositEvent.getProfileId()) >> true
+        when:
+            excessCheckTransferPipeline.process(depositEvent, UUID.randomUUID(), 1L)
+        then:
+            1 * excessCheckTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), Mock(MoneyValue))}
+            1 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name())})
+
     }
 
     def "getNextDailyTaskTime() returns 3:30pm UTC time"() {

@@ -48,9 +48,7 @@ public class ExcessMoneyTransferService {
         Long recipientId = excessMoneyAccount == null ? null : excessMoneyAccount.getRecipientId();
 
         if (recipientId == null) {
-            log.info("[EXCESS MONEY] Missing excess money recipient for profile {}", event.getProfileId());
-            notifyMissingRecipientSlack(excessMoney, event.getProfileId());
-            return null;
+            throw new MissingExcessMoneyRecipientException(event.getProfileId(), excessMoney);
         }
 
         if (!featureServiceClient.isEnabledForProfile(EXCESS_MONEY_FEATURE, event.getProfileId())) {
@@ -60,15 +58,6 @@ public class ExcessMoneyTransferService {
         }
 
         return new ExcessMoneyTransfer(excessMoney, excessMoneyAccount, recipientId);
-    }
-
-    private void notifyMissingRecipientSlack(MoneyValue excessMoney, Long profileId) {
-        String slackMessage = String.format(
-                "Missing excess money recipient for excess money transfer of %s %s for profile %d",
-                excessMoney.getValue().toString(),
-                excessMoney.getCurrency().getCode(),
-                profileId);
-        notificationService.notify(slackMessage);
     }
 
     private void notifySkippedTransferSlack(MoneyValue excessMoney, Long profileId, Long recipientId) {

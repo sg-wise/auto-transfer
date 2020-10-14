@@ -8,9 +8,9 @@ import com.transferwise.balance.api.response.AccountResponse
 import com.transferwise.balance.api.vo.BalanceWithBankDetailsValue
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.common.domain.Country
-import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.profile.interfaces.PersonalProfile;
 import com.transferwise.profile.interfaces.Profile
-import com.transferwise.profile.interfaces.ProfileType
 import ee.tw.rate.api.SimpleRateClient
 import spock.lang.Specification
 
@@ -73,16 +73,15 @@ class ExcessMoneyConditionServiceTest extends Specification {
     }
 
     Profile getPersonalProfile(Country country) {
-        return new Profile(
-                10L,
-                1L,
-                ProfileType.PERSONAL,
-                AddressFactory.anAddress(country),
-                "jane.doe@example.com",
-                LocalDateTime.now(),
-                LocalDateTime.now(),
-                false
-        )
+        return PersonalProfile.builder()
+                .id(10L)
+                .userId(1L)
+                .address(AddressFactory.anAddress(country))
+                .email("jane.doe@example.com")
+                .firstName("Jane")
+                .lastName("Doe")
+                .build();
+
     }
 
     Optional<AccountResponse> getAccount(Long profileId, List<MoneyValue> balanceList) {

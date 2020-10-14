@@ -34,6 +34,22 @@ class ExcessMoneyTransferServiceTest extends Specification {
             0 * excessMoneyTransferService.asiaGatewayClient.getExcessMoneyAccount(_)
     }
 
+    def "excess money transfer service throws exception when excess money without recipient"() {
+        given:
+        DepositEvent depositEvent = EventFactory.aDepositEvent()
+        when:
+        excessMoneyTransferService.getExcessMoneyTransfer(depositEvent)
+        then:
+        1 * excessMoneyTransferService.excessMoneyConditionService.getSingaporeExcessMoney(
+                depositEvent.getProfileId(),
+                depositEvent.getAmount().getCurrency()) >> new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)
+        1 * excessMoneyTransferService.asiaGatewayClient
+                .getExcessMoneyAccount(depositEvent.getProfileId()) >> new ExcessMoneyAccountModel(
+                userProfileId: depositEvent.getProfileId(),
+                recipientId: null)
+        thrown(MissingExcessMoneyRecipientException)
+    }
+
     def "excess money transfer service sends a Slack notification"() {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
@@ -78,4 +94,5 @@ class ExcessMoneyTransferServiceTest extends Specification {
             excessMoneyTransfer.getRecipientId() == 10L
             excessMoneyTransfer.getExcessMoney() == excessMoney
     }
+
 }

@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.client.profile
 
 import com.transferwise.autotransfer.factory.AddressFactory
+import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.profile.interfaces.ProfileType
 
@@ -12,8 +13,13 @@ class FakeProfileClient implements ProfileClient {
 
 	@Override
 	Profile getProfileById(Long profileId) {
-		return new Profile(TEST_PROFILE_ID, 1L, ProfileType.PERSONAL, AddressFactory.anInAddress(),
-				"jane.doe@example.com", LocalDateTime.now(), LocalDateTime.now(), false
-		)
+		return PersonalProfile.builder()
+				.id(TEST_PROFILE_ID)
+				.userId(1L)
+				.address(AddressFactory.anInAddress())
+				.email("jane.doe@example.com")
+				.firstName("Jane")
+				.lastName("Doe")
+				.build();
 	}
 }

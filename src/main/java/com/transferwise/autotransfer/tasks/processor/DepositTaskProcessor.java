@@ -48,7 +48,7 @@ public class DepositTaskProcessor implements ISyncTaskProcessor {
 
 	    ProcessResult.ResultCode processResultCode = ProcessResult.ResultCode.DONE;
 	    try {
-		    pipelineProcessor.process(event, transferId);
+		    pipelineProcessor.process(event, transferId, task.getProcessingTriesCount());
 		    log.info("Completed task with id:{} and event for account:{}", task.getId(), event.getAccountId());
 		    meterRegistry.counter("deposit.success", "success", "true").increment();
 	    } catch (OwnershipException e) {

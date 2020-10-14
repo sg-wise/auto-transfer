@@ -130,6 +130,10 @@ flyway:
     username: ${ENV_DATASOURCE_FLYWAY_USERNAME}
     password: ${ENV_DATASOURCE_FLYWAY_PASSWORD}
 
+notifications.messages:
+  environment: ${ENV_NOTIFICATIONS_ENVIRONMENT}
+  awsToken: ${ENV_NOTIFICATION_SQS_ACCESS_TOKEN:#{null}}
+  awsSecret: ${ENV_NOTIFICATION_SQS_SECRET_TOKEN:#{null}}
 
 zookeeper:
   connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING}
@@ -162,6 +166,8 @@ ENV_ZOOKEEPER_CONNECT_STRING: localhost:12181
 ENV_RATE_LIVE_URL: https://rate-live.services.main03.eu-central-1.staging.k8stw.com
 ENV_RATE_HISTORICAL_URL: https://rate-historical.services.main03.eu-central-1.staging.k8stw.com
 
+ENV_NOTIFICATIONS_ENVIRONMENT: DEVELOPMENT
+
 ---
 spring:
   profiles: production,production-kubernetes
@@ -176,3 +182,7 @@ ENV_ZOOKEEPER_CONNECT_STRING: prod-zk-service-fra1.tw.ee:2181,prod-zk-service-fr
 
 ENV_RATE_LIVE_URL: http://rate-live.envoy.tw.ee:10101
 ENV_RATE_HISTORICAL_URL: http://rate-historical.envoy.tw.ee:10101
+
+ENV_NOTIFICATIONS_ENVIRONMENT: PRODUCTION
+ENV_NOTIFICATION_SQS_ACCESS_TOKEN: secret
+ENV_NOTIFICATION_SQS_SECRET_TOKEN: secret

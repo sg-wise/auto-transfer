@@ -9,6 +9,7 @@ import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
+import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.balance.api.event.DepositEvent;
@@ -68,7 +69,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
     private PayinServiceClient payinServiceClient;
 
     @Override
-    public void process(StepEvent event, UUID transferId) {
+    public void process(StepEvent event, UUID transferId, Long processingTriesCount) {
         if (event instanceof DepositEvent) {
             processDepositEvent((DepositEvent) event, transferId);
         } else {
@@ -77,24 +78,31 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
     }
 
     public void processDepositEvent(DepositEvent event, UUID uniqueTransferId) {
-        ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event);
-        if (excessMoneyTransfer == null) {
-            log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", event.getProfileId());
-            return;
-        }
-
-        MoneyValue excessMoney = excessMoneyTransfer.getExcessMoney();
-        ExcessMoneyAccountModel excessMoneyAccount = excessMoneyTransfer.getExcessMoneyAccount();
-        Long recipientId = excessMoneyTransfer.getRecipientId();
+        MoneyValue excessMoney = null;
         try {
-            Long transferId = transferExcessMoney(event, excessMoney, excessMoneyAccount, uniqueTransferId);
-            if (transferId != null)
-                notifySuccessSlack(excessMoney, event.getProfileId(), recipientId, transferId);
-            else
-                notifySkipSlack(excessMoney, event.getProfileId(), recipientId);
-        } catch (Exception ex) {
-            notifyFailureSlack(excessMoney, event.getProfileId(), recipientId);
-            throw ex;
+            ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event);
+            if (excessMoneyTransfer == null) {
+                log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", event.getProfileId());
+                return;
+            }
+
+            excessMoney = excessMoneyTransfer.getExcessMoney();
+            ExcessMoneyAccountModel excessMoneyAccount = excessMoneyTransfer.getExcessMoneyAccount();
+            Long recipientId = excessMoneyTransfer.getRecipientId();
+            try {
+                Long transferId = transferExcessMoney(event, excessMoney, excessMoneyAccount, uniqueTransferId);
+                if (transferId != null)
+                    notifySuccessSlack(excessMoney, event.getProfileId(), recipientId, transferId);
+                else
+                    notifySkipSlack(excessMoney, event.getProfileId(), recipientId);
+            } catch (Exception ex) {
+                notifyFailureSlack(excessMoney, event.getProfileId(), recipientId);
+                throw ex;
+            }
+        } catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException){
+            missingExcessMoneyRecipientException.print();
+            notifyMissingRecipientSlack(missingExcessMoneyRecipientException.getExcessMoney(), event.getProfileId());
+            return;
         }
     }
 
@@ -115,6 +123,15 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
                 excessMoney.getValue().toString(),
                 excessMoney.getCurrency().getCode(),
                 recipientId,
+                profileId);
+        notificationService.notify(slackMessage);
+    }
+
+    private void notifyMissingRecipientSlack(MoneyValue excessMoney, Long profileId) {
+        String slackMessage = String.format(
+                "Missing excess money recipient for excess money transfer of %s %s for profile %d",
+                excessMoney.getValue().toString(),
+                excessMoney.getCurrency().getCode(),
                 profileId);
         notificationService.notify(slackMessage);
     }

@@ -31,7 +31,7 @@ public class BalanceDepositConsumer {
 				DepositEvent event = message.getPayload();
 				log.info("Received balance deposit event with accNo {} amount {}  profileId{}", event.getAccountId(), event.getAmount(),
 						event.getProfileId());
-				receiveOnlyAccountPipeline.process(event, UUID.randomUUID());
+				receiveOnlyAccountPipeline.process(event, UUID.randomUUID(), null);
 
 		} catch (Exception ex) {
 			log.error("Exception while processing message Deposit Event", ex);

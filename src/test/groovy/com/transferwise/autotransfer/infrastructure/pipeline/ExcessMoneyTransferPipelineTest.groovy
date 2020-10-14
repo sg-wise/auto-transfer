@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
-import com.hp.gagawa.java.elements.Big
 import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.autotransfer.client.accountDetails.RestAccountDetailsClient
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
@@ -20,6 +19,7 @@ import com.transferwise.balance.api.response.AccountResponse
 import com.transferwise.balance.api.vo.BalanceWithBankDetailsValue
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
 import ee.tw.rate.api.SimpleRateClient
 import spock.lang.Specification
@@ -49,7 +49,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
         when:
-            excessMoneyTransferPipeline.process(depositEvent, UUID.randomUUID())
+            excessMoneyTransferPipeline.process(depositEvent, UUID.randomUUID(), 1L)
         then:
             1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> null
             0 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(_)
@@ -59,7 +59,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
             UUID uniqueTransferId = UUID.randomUUID()
-            Profile profile = new Profile(
+            Profile profile = new PersonalProfile(
                 id: depositEvent.getProfileId(),
                 userId: 2L
             )
@@ -81,7 +81,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             List<MoneyValue> balanceList = [ new MoneyValue(BigDecimal.valueOf(4000), SiteCurrency.EUR),
                                          new MoneyValue(BigDecimal.valueOf(3000), SiteCurrency.USD) ]
         when:
-            excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId)
+            excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId, 1L)
         then:
             1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
             1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
@@ -115,7 +115,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
             UUID uniqueTransferId = UUID.randomUUID()
-            Profile profile = new Profile(
+            Profile profile = new PersonalProfile(
                     id: depositEvent.getProfileId(),
                     userId: 2L
             )
@@ -137,7 +137,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             List<MoneyValue> balanceList = [ new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.EUR),
                                              new MoneyValue(BigDecimal.valueOf(5), SiteCurrency.USD) ]
         when:
-            excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId)
+            excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId,1L)
         then:
             1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
             1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
@@ -185,7 +185,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         given:
         DepositEvent depositEvent = EventFactory.aDepositEvent()
             UUID uniqueTransferId = UUID.randomUUID()
-            Profile profile = new Profile(
+            Profile profile = new PersonalProfile(
                     id: depositEvent.getProfileId(),
                     userId: 2L
             )
@@ -214,7 +214,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             List<MoneyValue> balanceList = [ new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.EUR),
                                              new MoneyValue(BigDecimal.valueOf(10000), SiteCurrency.USD) ]
         when:
-            excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId)
+            excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId, 1L)
         then:
             1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
             1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
@@ -256,7 +256,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
             UUID uniqueTransferId = UUID.randomUUID()
-            Profile profile = new Profile(
+            Profile profile = new PersonalProfile(
                     id: depositEvent.getProfileId(),
                     userId: 2L
             )
@@ -292,7 +292,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             List<MoneyValue> balanceList = [ new MoneyValue(BigDecimal.valueOf(10000), SiteCurrency.SGD),
                                              new MoneyValue(BigDecimal.valueOf(6000), SiteCurrency.USD) ]
         when:
-            excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId)
+            excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId, 1L)
         then:
             1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
             1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
@@ -340,7 +340,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
             UUID uniqueTransferId = UUID.randomUUID()
-            Profile profile = new Profile(
+            Profile profile = new PersonalProfile(
                     id: depositEvent.getProfileId(),
                     userId: 2L
             )
@@ -368,7 +368,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             )
             List<MoneyValue> balanceList = [ new MoneyValue(BigDecimal.valueOf(6000), SiteCurrency.SGD) ]
         when:
-            excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId)
+            excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId, 1L)
         then:
             1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
             1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(

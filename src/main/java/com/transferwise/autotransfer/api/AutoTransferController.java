@@ -34,7 +34,7 @@ public class AutoTransferController {
 	@PostMapping(path = "manual/transfer", consumes = "application/json")
 	public String deposit(@RequestBody DepositEvent event) {
 		try {
-			pipelineProcessor.process(event, UUID.randomUUID());
+			pipelineProcessor.process(event, UUID.randomUUID(), null);
 			return "SUCCESS";
 		} catch (Exception e) {
 			log.error("Error while processing pipeline e{}", e);

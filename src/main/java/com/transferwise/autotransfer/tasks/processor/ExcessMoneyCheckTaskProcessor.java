@@ -25,7 +25,7 @@ public class ExcessMoneyCheckTaskProcessor implements ISyncTaskProcessor {
         Task task = (Task)iTask;
         DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
         try {
-            excessMoneyCheckPipeline.process(event, task.getId());
+            excessMoneyCheckPipeline.process(event, task.getId(), task.getProcessingTriesCount());
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
         } catch (Exception ex) {
             log.error("Error occurred while processing. Will commit and retry. Exception: {}", ex);

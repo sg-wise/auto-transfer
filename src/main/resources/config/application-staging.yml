@@ -11,3 +11,5 @@ ENV_ZOOKEEPER_CONNECT_STRING: test-zk-service-fra1.tw.ee:2181,test-zk-service-fr
 
 ENV_RATE_LIVE_URL: http://rate-live.envoy.tw.ee:10101
 ENV_RATE_HISTORICAL_URL: http://rate-historical.envoy.tw.ee:10101
+
+ENV_NOTIFICATIONS_ENVIRONMENT: STAGING

@@ -25,7 +25,7 @@ class DepositIssuePipelineIntegrationTest extends Specification {
 		given:
 			initializeSecurityContext()
 		when:
-			depositIssuePipeline.process(EventFactory.aDepositIssueFoundEventNoOrderManual(), UUID.randomUUID())
+			depositIssuePipeline.process(EventFactory.aDepositIssueFoundEventNoOrderManual(), UUID.randomUUID(), null)
 		then:
 			noExceptionThrown()
 	}

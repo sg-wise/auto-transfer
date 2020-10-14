@@ -18,7 +18,7 @@ buildscript {
 
 // TW Services
 		balanceApiVersion = '17.1.0'
-		profileClientVersion = '5.8.0'
+		profileClientVersion = '12.12.1'
 
 // TW Boot Modules
 		twSecurityVersion = '1.20'
@@ -137,7 +137,9 @@ dependencies {
 	compile 'com.transferwise:linking-service-interface:1.200403.082504-9d8f7ab'
 	compile 'com.transferwise:feature-api-client:4.0'
 	compile 'com.transferwise:rate-api:1.191128.180907-e6c3af6'
-	
+	compile 'com.transferwise:notification-api-client:2.6.0'
+
+
 	// TW Boot Modules
 	compile "com.transferwise.boot:tw-security:${twSecurityVersion}"
 	compile "com.transferwise.common:tw-graceful-shutdown:${twGracefulShutdownVersion}"

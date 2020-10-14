@@ -104,7 +104,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     ExcessMoneyConditionService excessMoneyConditionService;
 
     @Override
-    public void process(DepositIssueFoundEvent event, UUID eventId) {
+    public void process(DepositIssueFoundEvent event, UUID eventId, Long processingTriesCount) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
 
         Profile profile = profileClient.getProfileById(event.getSenderProfileId());
