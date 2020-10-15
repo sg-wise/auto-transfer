@@ -158,7 +158,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
 
         // Verify the ownership
         Profile profile = profileClient.getProfileById(event.getProfileId());
-        if (recipientAccount.getCreatorId() != profile.getUserId()) {
+        if (!recipientAccount.getCreatorId().equals(profile.getUserId())) {
             log.warn("[EXCESS MONEY] Recipient {} belongs to user {} and not user {}",
                     excessMoneyAccount.getRecipientId(),
                     recipientAccount.getCreatorId(),
