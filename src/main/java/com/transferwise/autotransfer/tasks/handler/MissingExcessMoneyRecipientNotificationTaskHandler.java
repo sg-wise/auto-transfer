@@ -7,10 +7,16 @@ import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.SimpleTaskConcurrencyPolicy;
 import com.transferwise.tasks.handler.SimpleTaskProcessingPolicy;
 import com.transferwise.tasks.handler.interfaces.*;
+import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Duration;
 
+@RequiredArgsConstructor
+@AllArgsConstructor
+@Slf4j
 public class MissingExcessMoneyRecipientNotificationTaskHandler implements ITaskHandler {
 
     @Autowired
