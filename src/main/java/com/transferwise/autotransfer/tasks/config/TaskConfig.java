@@ -1,9 +1,6 @@
 package com.transferwise.autotransfer.tasks.config;
 
-import com.transferwise.autotransfer.tasks.handler.DepositIssueTaskHandler;
-import com.transferwise.autotransfer.tasks.handler.DepositTaskHandler;
-import com.transferwise.autotransfer.tasks.handler.ExcessMoneyCheckTaskHandler;
-import com.transferwise.autotransfer.tasks.handler.ExcessMoneyTransferTaskHandler;
+import com.transferwise.autotransfer.tasks.handler.*;
 import com.transferwise.tasks.TwTasksAutoConfiguration;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
 import org.springframework.context.annotation.Bean;
@@ -38,4 +35,10 @@ public class TaskConfig {
 	ITaskHandler depositIssueTaskHandler(){
 		return new DepositIssueTaskHandler();
 	}
+
+	@Bean
+	ITaskHandler missingExcessMoneyRecipientNotificationTaskHandler() {
+		return new MissingExcessMoneyRecipientNotificationTaskHandler();
+	}
+
 }
