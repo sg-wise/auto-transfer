@@ -132,8 +132,8 @@ flyway:
 
 notifications.messages:
   environment: ${ENV_NOTIFICATIONS_ENVIRONMENT}
-  awsToken: ${ENV_NOTIFICATION_SQS_ACCESS_TOKEN:#{null}}
-  awsSecret: ${ENV_NOTIFICATION_SQS_SECRET_TOKEN:#{null}}
+  awsToken: ${ENV_NOTIFICATION_SQS_ACCESS_TOKEN:'DUMMY_ACCESS_TOKEN'}
+  awsSecret: ${ENV_NOTIFICATION_SQS_SECRET_TOKEN:'DUMMY_SECRET_TOKEN'}
 
 zookeeper:
   connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING}

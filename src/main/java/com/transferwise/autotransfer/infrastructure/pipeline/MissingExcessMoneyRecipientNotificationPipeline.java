@@ -78,7 +78,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
             }
         } catch (Exception exception){
             log.info("[MISSING EXCESS MONEY RECIPIENT] - failed to send create external account notification for customer with profile id {} " +
-                    "try count {} exception message {}", event.getProfileId(), processingTriesCount, exception.getMessage());
+                    "try count {}", event.getProfileId(), processingTriesCount);
             notifyFailureSlack(event.getProfileId());
         }
     }
