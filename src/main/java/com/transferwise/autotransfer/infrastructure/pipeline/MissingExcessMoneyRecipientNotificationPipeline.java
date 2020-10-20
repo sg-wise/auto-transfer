@@ -41,9 +41,10 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
     @Override
     public void process(StepEvent event, UUID transferId, Long processingTriesCount) {
         if (event instanceof DepositEvent) {
+            log.info("[MISSING EXCESS MONEY RECIPIENT] Processing notification for profile {} try count {}", event.getProfileId(), processingTriesCount);
             processMissingExternalAccountNotificationEvent((DepositEvent) event, processingTriesCount);
         } else {
-            log.error("[EXCESS MONEY] Pipeline cannot process with this type of event");
+            log.error("[MISSING EXCESS MONEY RECIPIENT] Pipeline cannot process with this type of event for profile {} try count {} ", event.getProfileId(), processingTriesCount);
         }
     }
 
@@ -53,12 +54,15 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
             // check if excess money is still there and recipient is still missing
             excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event);
             if (excessMoneyTransfer == null) {
-                log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", event.getProfileId());
+                log.info("[MISSING EXCESS MONEY RECIPIENT] No excess money ready to be transferred for profile {}", event.getProfileId());
                 return;
             }
         } catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
+            log.info("[MISSING EXCESS MONEY RECIPIENT] start handle missingExcessMoneyRecipientException for profile {} " +
+                    "and excess money {}", event.getProfileId(), missingExcessMoneyRecipientException.getExcessMoney().getValue());
             handleMissingExcessMoneyRecipientEvent(event, missingExcessMoneyRecipientException.getExcessMoney().getValue(), processingTriesCount);
             if( processingTriesCount < 3L) {
+                log.info("[MISSING EXCESS MONEY RECIPIENT] throwing missingExcessMoneyRecipientException for profile {} for retry", event.getProfileId());
                 throw missingExcessMoneyRecipientException;
             }
         }
@@ -67,35 +71,36 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
     private void handleMissingExcessMoneyRecipientEvent(DepositEvent event, BigDecimal excessMoney, Long processingTriesCount){
         try {
             Profile profile = profileClient.getProfileById(event.getProfileId());
+            log.info("[MISSING EXCESS MONEY RECIPIENT] Start notification for profile {}, excess money {} try count {}", event.getProfileId(), excessMoney, processingTriesCount);
             notifyCustomerToCreateExternalAccount(profile, excessMoney, processingTriesCount);
             if( processingTriesCount == 3L) {
                 notifyMaxNotificationLimitReachedSlack(event.getProfileId(), processingTriesCount);
             }
         } catch (Exception exception){
-            log.info("Excess money - failed to send create external account notification " + processingTriesCount +
-                    " for customer with profile id {}", event.getProfileId());
+            log.info("[MISSING EXCESS MONEY RECIPIENT] - failed to send create external account notification for customer with profile id {} " +
+                    "try count {} exception message {}", event.getProfileId(), processingTriesCount, exception.getMessage());
             notifyFailureSlack(event.getProfileId());
         }
     }
 
     private void notifyMaxNotificationLimitReachedSlack(Long profileId, long processingTriesCount) {
         String slackMessage = String.format(
-                    "Excess money - create external account " + processingTriesCount + " notifications sent to customer with profile %d",
+                    "Missing Excess money Recipient - create external account. " + processingTriesCount + " notifications sent to customer with profile %d",
                     profileId);
         notificationService.notify(slackMessage);
+        log.info("[MISSING EXCESS MONEY RECIPIENT] slack notification event created for cs, for profile {} try count {}", profileId, processingTriesCount);
     }
 
 
     private void notifyFailureSlack(Long profileId) {
         String slackMessage = String.format(
-                "Failed to send excess money - create external account email & push notification for profile %d",
+                "Failed to send Missing excess money Recipient - create external account email & push notification for profile %d",
                 profileId);
         notificationService.notify(slackMessage);
     }
 
     private void notifyCustomerToCreateExternalAccount(Profile profile, BigDecimal excessMoneyValue, long processingTriesCount) {
-        log.info("Send excess money - create external account email & push notification " + processingTriesCount +
-                " for customer with profile id {}", profile);
+        log.info("[MISSING EXCESS MONEY RECIPIENT] - started - create external account email & push notification for customer with profile id {} try {}", profile.getId(), processingTriesCount);
 
         CreateMessageCommand command = new CreateMessageCommand(
                 generateUniqueID(NOTIFICATION_TEMPLATE_ID, profile.getId()),
@@ -109,7 +114,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
                 }
         );
         notificationServiceClient.createMessage(command);
-
+        log.info("[MISSING EXCESS MONEY RECIPIENT] - done - created external account email & push notification for customer with profile id {} try {}", profile.getId(), processingTriesCount);
     }
 
     private String generateUniqueID(String notificationTemplateId, Long profileId) {
