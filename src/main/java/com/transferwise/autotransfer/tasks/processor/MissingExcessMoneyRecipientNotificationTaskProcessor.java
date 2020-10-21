@@ -33,7 +33,7 @@ public class MissingExcessMoneyRecipientNotificationTaskProcessor implements ISy
             return new ProcessResult().setResultCode(ProcessResult.ResultCode.COMMIT_AND_RETRY);
         }
         catch (Exception ex) {
-            log.error("Error occurred while processing Missing excess money recipient task for profile" + event.getProfileId() + ". Will commit and retry. Exception: {}", ex);
+            log.error("Error occurred while processing Missing excess money recipient task for profile" + event.getProfileId() + ". Will commit and retry. Exception: {}", ex.getMessage());
             return new ProcessResult().setResultCode(ProcessResult.ResultCode.COMMIT_AND_RETRY);
         }
     }
