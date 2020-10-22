@@ -7,6 +7,7 @@ import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.balance.api.event.StepEvent;
+import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient;
 import com.transferwise.notifications.interfaces.command.message.CreateMessageCommand;
 import com.transferwise.profile.interfaces.Profile;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -60,7 +62,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
         } catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
             log.info("[MISSING EXCESS MONEY RECIPIENT] start handle missingExcessMoneyRecipientException for profile {} " +
                     "and excess money {}", event.getProfileId(), missingExcessMoneyRecipientException.getExcessMoney().getValue());
-            handleMissingExcessMoneyRecipientEvent(event, missingExcessMoneyRecipientException.getExcessMoney().getValue(), processingTriesCount);
+            handleMissingExcessMoneyRecipientEvent(event, missingExcessMoneyRecipientException.getExcessMoney(), processingTriesCount);
             if( processingTriesCount < 3L) {
                 log.info("[MISSING EXCESS MONEY RECIPIENT] throwing missingExcessMoneyRecipientException for profile {} for retry", event.getProfileId());
                 throw missingExcessMoneyRecipientException;
@@ -68,7 +70,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
         }
     }
 
-    private void handleMissingExcessMoneyRecipientEvent(DepositEvent event, BigDecimal excessMoney, Long processingTriesCount){
+    private void handleMissingExcessMoneyRecipientEvent(DepositEvent event, MoneyValue excessMoney, Long processingTriesCount){
         try {
             Profile profile = profileClient.getProfileById(event.getProfileId());
             log.info("[MISSING EXCESS MONEY RECIPIENT] Start notification for profile {}, excess money {} try count {}", event.getProfileId(), excessMoney, processingTriesCount);
@@ -99,8 +101,12 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
         notificationService.notify(slackMessage);
     }
 
-    private void notifyCustomerToCreateExternalAccount(Profile profile, BigDecimal excessMoneyValue, long processingTriesCount) {
+    private void notifyCustomerToCreateExternalAccount(Profile profile, MoneyValue excessMoneyValue, long processingTriesCount) {
         log.info("[MISSING EXCESS MONEY RECIPIENT] - started - create external account email & push notification for customer with profile id {} try {}", profile.getId(), processingTriesCount);
+
+        Map<String, Object> excessAmount = new HashMap();
+        excessAmount.put("amount", excessMoneyValue.getValue());
+        excessAmount.put("currency", excessMoneyValue.getCurrency().getCode());
 
         CreateMessageCommand command = new CreateMessageCommand(
                 generateUniqueID(NOTIFICATION_TEMPLATE_ID, profile.getId()),
@@ -109,7 +115,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
                 profile.getId(),
                 new HashMap<String, Object>() {
                     {
-                        put("amount",excessMoneyValue);
+                        put("excessAmount",excessAmount);
                     }
                 }
         );
