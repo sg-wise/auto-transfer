@@ -74,7 +74,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
 		then:
-			1 * asyncLinkingClient.publishCreateLinkEvent(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
 			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
 	}
@@ -88,7 +88,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
 		then:
 			0 * balanceClient.getActiveAccount(_ as Long)
-			1 * asyncLinkingClient.publishCreateLinkEvent(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, currency.name(), depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
 			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
 		where:
@@ -102,7 +102,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
 		then:
-			1 * asyncLinkingClient.publishCreateLinkEvent(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
 			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
 	}
@@ -114,7 +114,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
 		then:
-			1 * asyncLinkingClient.publishCreateLinkEvent(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
 			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
 	}
@@ -151,7 +151,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
 		then:
-			1 * asyncLinkingClient.publishCreateLinkEvent(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
 			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
 	}
@@ -163,7 +163,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
 		then:
-			1 * asyncLinkingClient.publishCreateLinkEvent(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
 			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
 	}
@@ -184,7 +184,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		then:
 			1 * excessMoneyConditionService.isSingaporePersonalProfile(_ as Profile) >> true
 			1 * asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> null
-			1 * asyncLinkingClient.publishCreateLinkEvent(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
 			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
 	}
@@ -198,7 +198,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		then:
 			1 * excessMoneyConditionService.isSingaporePersonalProfile(_ as Profile) >> true
 			1 * asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> Mock(ExcessMoneyAccountModel)
-			1 * asyncLinkingClient.publishCreateLinkEvent(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
 			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
 	}

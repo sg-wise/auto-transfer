@@ -129,8 +129,8 @@ class TestServiceConfiguration {
 
 	@Bean
 	@Primary
-	AsyncLinkingClient asyncLinkingClient() {
-		return new AsyncLinkingClient()
+	AsyncLinkingClient asyncLinkingClient(IToKafkaSenderService kafkaSenderService) {
+		return new AsyncLinkingClient(kafkaSenderService)
 	}
 
 	@Bean

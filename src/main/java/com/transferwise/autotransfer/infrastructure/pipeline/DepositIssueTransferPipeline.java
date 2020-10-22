@@ -158,7 +158,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private void triggerLinkCreateEvent(DepositIssueFoundEvent event, long transferId, boolean isBalanceTopup, Long reviewerId) {
         String remark = isBalanceTopup ? BALANCE_TOPUP_REMARK : REFUND_TRANSFER_REMARK;
         boolean confirmLink = event.getIdentifiedBy() != SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT;
-        asyncLinkingClient.publishCreateLinkEvent(transferId, event.getBankTransactionId(), event.getAmount(), remark, reviewerId, confirmLink);
+        asyncLinkingClient.publishCreateLinksCommand(transferId, event.getBankTransactionId(), event.getCurrency(), event.getAmount(), remark, reviewerId, confirmLink);
     }
 
     private Optional<Long> getBalanceRecipientIfAvailable(Profile profile, SiteCurrency currency) {
