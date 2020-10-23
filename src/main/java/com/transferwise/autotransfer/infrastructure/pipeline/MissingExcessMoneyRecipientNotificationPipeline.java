@@ -16,7 +16,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -108,17 +107,17 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
         excessAmount.put("amount", excessMoneyValue.getValue());
         excessAmount.put("currency", excessMoneyValue.getCurrency().getCode());
 
-        CreateMessageCommand command = new CreateMessageCommand(
-                generateUniqueID(NOTIFICATION_TEMPLATE_ID, profile.getId()),
-                NOTIFICATION_TEMPLATE_ID,
-                profile.getUserId(),
-                profile.getId(),
-                new HashMap<String, Object>() {
-                    {
-                        put("excessAmount",excessAmount);
-                    }
-                }
-        );
+        CreateMessageCommand command = CreateMessageCommand
+                .withRecipient(NOTIFICATION_TEMPLATE_ID, profile.getUserId())
+                .id(generateUniqueID(NOTIFICATION_TEMPLATE_ID, profile.getId()))
+                .profileId(profile.getId())
+                .payload(
+                        new HashMap<String, Object>() {
+                            {
+                                put("excessAmount",excessAmount);
+                            }
+                        }
+                ).build();
         notificationServiceClient.createMessage(command);
         log.info("[MISSING EXCESS MONEY RECIPIENT] - done - created external account email & push notification for customer with profile id {} try {}", profile.getId(), processingTriesCount);
     }
