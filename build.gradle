@@ -137,7 +137,7 @@ dependencies {
 	compile 'com.transferwise:linking-service-interface:1.200916.070942-5f33d5f'
 	compile 'com.transferwise:feature-api-client:4.0'
 	compile 'com.transferwise:rate-api:1.191128.180907-e6c3af6'
-	compile 'com.transferwise:notification-api-client:3.1.0'
+	compile 'com.transferwise:notification-api-client:2.6.0'
 
 
 	// TW Boot Modules
