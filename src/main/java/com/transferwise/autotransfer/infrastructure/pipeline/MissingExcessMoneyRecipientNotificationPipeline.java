@@ -108,17 +108,16 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
         excessAmount.put("amount", excessMoneyValue.getValue());
         excessAmount.put("currency", excessMoneyValue.getCurrency().getCode());
 
+        Map<String, Object> payload = new HashMap();
+        payload.put("excessAmount", excessAmount);
+
         CreateMessageCommand command = CreateMessageCommand
                 .withRecipient(NOTIFICATION_TEMPLATE_ID, profile.getUserId())
                 .id(generateUniqueID(NOTIFICATION_TEMPLATE_ID, profile.getId()))
                 .profileId(profile.getId())
-                .payload(
-                        new HashMap<String, Object>() {
-                            {
-                                put("excessAmount",excessAmount);
-                            }
-                        }
-                ).build();
+                .payload(payload)
+                .build();
+
         notificationServiceClient.createMessage(command);
         log.info("[MISSING EXCESS MONEY RECIPIENT] - done - created external account email & push notification for customer with profile id {} try {}", profile.getId(), processingTriesCount);
     }
