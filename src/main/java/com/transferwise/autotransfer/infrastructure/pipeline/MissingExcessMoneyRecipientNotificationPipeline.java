@@ -102,14 +102,15 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
     }
 
     private void notifyCustomerToCreateExternalAccount(Profile profile, MoneyValue excessMoneyValue, long processingTriesCount) {
-        log.info("[MISSING EXCESS MONEY RECIPIENT] - started - create external account email & push notification for customer with profile id {} try {}", profile.getId(), processingTriesCount);
-
         Map<String, Object> excessAmount = new HashMap();
         excessAmount.put("amount", excessMoneyValue.getValue());
         excessAmount.put("currency", excessMoneyValue.getCurrency().getCode());
 
         Map<String, Object> payload = new HashMap();
         payload.put("excessAmount", excessAmount);
+
+        log.info("[MISSING EXCESS MONEY RECIPIENT] - starting - create external account email & push notification for customer " +
+                "with profile id {} try {} payload {}", profile.getId(), processingTriesCount, payload);
 
         CreateMessageCommand command = CreateMessageCommand
                 .withRecipient(NOTIFICATION_TEMPLATE_ID, profile.getUserId())
@@ -119,7 +120,8 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
                 .build();
 
         notificationServiceClient.createMessage(command);
-        log.info("[MISSING EXCESS MONEY RECIPIENT] - done - created external account email & push notification for customer with profile id {} try {}", profile.getId(), processingTriesCount);
+        log.info("[MISSING EXCESS MONEY RECIPIENT] - done - created external account email & push notification for customer " +
+                "with profile id {} try {} payload {}", profile.getId(), processingTriesCount, command.getPayload());
     }
 
     private String generateUniqueID(String notificationTemplateId, Long profileId) {
