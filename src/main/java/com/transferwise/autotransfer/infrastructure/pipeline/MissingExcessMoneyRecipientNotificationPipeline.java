@@ -114,7 +114,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
 
         CreateMessageCommand command = CreateMessageCommand
                 .withRecipient(NOTIFICATION_TEMPLATE_ID, profile.getUserId())
-                .id(generateUniqueID(NOTIFICATION_TEMPLATE_ID, profile.getId()))
+                .id(UUID.randomUUID().toString())
                 .profileId(profile.getId())
                 .payload(payload)
                 .build();
@@ -122,11 +122,6 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
         notificationServiceClient.createMessage(command);
         log.info("[MISSING EXCESS MONEY RECIPIENT] - done - created external account email & push notification for customer " +
                 "with profile id {} try {} payload {}", profile.getId(), processingTriesCount, command.getPayload());
-    }
-
-    private String generateUniqueID(String notificationTemplateId, Long profileId) {
-        String seed = notificationTemplateId + "-" + profileId;
-        return UUID.nameUUIDFromBytes(seed.getBytes()).toString();
     }
 
 }
