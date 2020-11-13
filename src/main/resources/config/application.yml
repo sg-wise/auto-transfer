@@ -14,7 +14,7 @@ spring:
       connection-timeout: 2000
 
   kafka:
-    bootstrap-servers: ${ENV_KAFKA_BOOTSTRAP_SERVERS}
+    bootstrap-servers: ${ENV_SECURE_KAFKA_BOOTSTRAP_SERVERS}
     client-id: ${tw-tasks.core.clientIdFromHostname}
     consumer:
       groupId: auto-transfer
@@ -61,7 +61,7 @@ kafka:
     group: auto-transfer
     autoCommitOffset: false
   bootstrap:
-    servers: ${ENV_KAFKA_BOOTSTRAP_SERVERS}
+    servers: ${ENV_SECURE_KAFKA_BOOTSTRAP_SERVERS}
 
 transferwise:
   security.bouncer:
@@ -80,7 +80,7 @@ tw-tasks:
     stuck-tasks-polling-interval: PT1M
     waiting-tasks-polling-interval: PT5S
     db-type: POSTGRES
-    zookeeper-connect-string: ${ENV_KAFKA_ZOOKEEPER_CONNECT_STRING}
+    zookeeper-connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING}
     topic-replication-factor: 1
     max-node-count: 1
     trigger-same-task-in-all-nodes: false
@@ -159,8 +159,7 @@ ENV_DATASOURCE_FLYWAY_PASSWORD: password
 ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
 ENV_DATASOURCE_SERVICE_PASSWORD: password
 
-ENV_KAFKA_BOOTSTRAP_SERVERS: localhost:19092
-ENV_KAFKA_ZOOKEEPER_CONNECT_STRING: localhost:12181
+ENV_SECURE_KAFKA_BOOTSTRAP_SERVERS: localhost:19092
 ENV_ZOOKEEPER_CONNECT_STRING: localhost:12181
 
 ENV_RATE_LIVE_URL: https://rate-live.services.main03.eu-central-1.staging.k8stw.com
@@ -175,10 +174,6 @@ spring:
 ENV_DATASOURCE_URL: jdbc:postgresql://tw-prod-autotransfer.cowpdq4cmstm.eu-central-1.rds.amazonaws.com/db_autotransfer
 ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer_flyway
 ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
-
-ENV_KAFKA_BOOTSTRAP_SERVERS: kafka1.tw.ee:9092,kafka2.tw.ee:9092,kafka3.tw.ee:9092
-ENV_KAFKA_ZOOKEEPER_CONNECT_STRING: zk1.tw.ee:2181,zk2.tw.ee:2181,zk3.tw.ee:2181
-ENV_ZOOKEEPER_CONNECT_STRING: prod-zk-service-fra1.tw.ee:2181,prod-zk-service-fra2.tw.ee:2181,prod-zk-service-fra3.tw.ee:2181,prod-zk-service-fra4.tw.ee:2181,prod-zk-service-fra5.tw.ee:2181
 
 ENV_RATE_LIVE_URL: http://rate-live.envoy.tw.ee:10101
 ENV_RATE_HISTORICAL_URL: http://rate-historical.envoy.tw.ee:10101

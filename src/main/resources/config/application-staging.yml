@@ -5,10 +5,6 @@ ENV_DATASOURCE_URL: jdbc:postgresql://tw-staging-autotransfer.cw9mlsbpgbuj.eu-ce
 ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer_flyway
 ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
 
-ENV_KAFKA_BOOTSTRAP_SERVERS: test-kafka1.tw.ee:9092,test-kafka2.tw.ee:9092,test-kafka3.tw.ee:9092
-ENV_KAFKA_ZOOKEEPER_CONNECT_STRING: test-zk1.tw.ee:2181,test-zk2.tw.ee:2181,test-zk3.tw.ee:2181
-ENV_ZOOKEEPER_CONNECT_STRING: test-zk-service-fra1.tw.ee:2181,test-zk-service-fra2.tw.ee:2181,test-zk-service-fra3.tw.ee:2181,test-zk-service-fra4.tw.ee:2181,test-zk-service-fra5.tw.ee:2181
-
 ENV_RATE_LIVE_URL: http://rate-live.envoy.tw.ee:10101
 ENV_RATE_HISTORICAL_URL: http://rate-historical.envoy.tw.ee:10101
 
