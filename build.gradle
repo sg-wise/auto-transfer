@@ -134,7 +134,7 @@ dependencies {
 	compile "com.transferwise:ninjas-interfaces:0.322"
 	compile "com.transferwise:transfer-service-interface:3.6"
 	compile "com.transferwise:public-transfer-interface:1.0.140"
-	compile 'com.transferwise:linking-service-interface:1.200916.070942-5f33d5f'
+	compile 'com.transferwise:linking-service-interface:1.201116.132121-c6ea524'
 	compile 'com.transferwise:feature-api-client:4.0'
 	compile 'com.transferwise:rate-api:1.191128.180907-e6c3af6'
 	compile 'com.transferwise:notification-api-client:3.1.1'
