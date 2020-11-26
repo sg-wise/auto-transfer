@@ -1,0 +1,7 @@
+* @transferwise/asia-currencies @transferwise/problem-flow
+
+# Deposit no order flow
+src/main/java/com/transferwise/autotransfer/infrastructure/pipeline/DepositIssueTransferPipeline.java @transferwise/problem-flow @transferwise/gbp-team
+src/main/java/com/transferwise/autotransfer/api/DepositIssueController.java @transferwise/problem-flow @transferwise/gbp-team
+src/main/java/com/transferwise/autotransfer/tasks/DepositIssueFoundEventConsumer.java @transferwise/problem-flow @transferwise/gbp-team
+src/test/groovy/com/transferwise/autotransfer/infrastructure/pipeline/DepositIssueTransferPipelineTest.groovy @transferwise/problem-flow @transferwise/gbp-team
