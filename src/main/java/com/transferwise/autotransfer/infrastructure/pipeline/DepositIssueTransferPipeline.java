@@ -28,6 +28,8 @@ import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -39,7 +41,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static com.transferwise.fx.payment.SiteCurrency.*;
+import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.*;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.INITIATION_FLOW;
+import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.*;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.OPS_TRANSFER;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.TRANSACTION_REFUND;
 import static java.util.Optional.empty;
@@ -61,6 +65,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private static final String REFUND_TRANSFER_REMARK = "Deposit no order - refund";
     private static final String ADMIN_NO_PAYMENT_REFUND = "admin-no-payment-refund";
     private static final String ADMIN_DEPO_NO_ORDER_BALANCE = "admin-depo-no-order-balance";
+    private static final String BALANCE_FALLBACK_REFERENCE = "Balance topup";
 
     @Autowired
     @Qualifier("non-cached")
@@ -122,8 +127,12 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
         Long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency).orElse(null);
         Boolean isBRefIssueType = DepositIssueType.B_REF_MISMATCH.equals(event.getIssueType());
+        Boolean isBFallbackIssueType = DepositIssueType.BALANCE_FALLBACK.equals(event.getIssueType());
 
-        if (!isBRefIssueType && balanceRecipientId != null) {
+        if (isBFallbackIssueType && balanceRecipientId != null) {
+            long createdTransferId = createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, eventId);
+            triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
+        } else if (!isBRefIssueType && balanceRecipientId != null) {
             long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true, manual);
             //slackNotification(profile.getUserId(), event, createdTransferId, true);
             notificationClient.sendNotification(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransferId, profile.getId());
@@ -149,6 +158,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(currency, targetCurrency, amount, profile);
         log.info("[DEPO NO ORDER] Quote id: {}", quoteResponse.getId());
         return transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), balanceTopup, manual), eventId);
+    }
+
+    private long createBalanceFallbackTransfer(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId) {
+        SiteCurrency targetCurrency = getTargetCurrency(currency);
+        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(currency, targetCurrency, amount, profile);
+        log.info("[BALANCE FALLBACK] Quote id: {}", quoteResponse.getId());
+        return transferClient.createTransfer(createBalanceFallbackTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId()), eventId);
     }
 
     private void triggerRefundByCancellingTransfer(Long transferId) {
@@ -242,6 +258,20 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                     ImmutableList.of(new TransferAttribute(INITIATION_FLOW.name(), OPS_TRANSFER.name()))
             );
         }
+        return transferCreationCommand;
+    }
+
+    private TransferCreationCommand createBalanceFallbackTransferCommand(String quoteId, Long recipientId, Long userId) {
+        TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
+        transferCreationCommand.setPaymentReference(BALANCE_FALLBACK_REFERENCE);
+        transferCreationCommand.setRecipientId(recipientId);
+        transferCreationCommand.setTransferMetadata(getTransferMetadata());
+        transferCreationCommand.setQuoteUuid(quoteId);
+        transferCreationCommand.setUserId(userId);
+        transferCreationCommand.setTransferAttributes(ImmutableList.of(
+                new TransferAttribute(INITIATION_FLOW.name(), BALANCE_INCOMING_DEPOSIT.name()),
+                new TransferAttribute(TRANSFER_TYPE.name(), BALANCE_INCOMING_DEPOSIT.name()))
+        );
         return transferCreationCommand;
     }
 

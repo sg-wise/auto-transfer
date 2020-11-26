@@ -202,4 +202,15 @@ class DepositIssueTransferPipelineTest extends Specification {
 			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
 	}
+
+	def "balance fallback creates a balance topup"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
+			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
+		then:
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, DepositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
+			0 * notificationClient.sendNotification(_, _, _)
+	}
 }
