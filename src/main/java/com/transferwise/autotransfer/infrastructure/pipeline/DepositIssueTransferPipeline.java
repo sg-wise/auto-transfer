@@ -162,7 +162,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private long createBalanceFallbackTransfer(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId) {
         SiteCurrency targetCurrency = getTargetCurrency(currency);
-        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(currency, targetCurrency, amount, profile);
+        QuoteClient.QuoteResponse quoteResponse = quoteClient.newBalanceQuote(currency, targetCurrency, amount, profile, recipientId);
         log.info("[BALANCE FALLBACK] Quote id: {}", quoteResponse.getId());
         return transferClient.createTransfer(createBalanceFallbackTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId()), eventId);
     }

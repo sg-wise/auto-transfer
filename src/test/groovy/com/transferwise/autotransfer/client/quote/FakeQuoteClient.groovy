@@ -24,4 +24,27 @@ class FakeQuoteClient implements QuoteClient {
 		))
 		return response
 	}
+
+	@Override
+	QuoteResponse newBalanceQuote(
+			SiteCurrency sourceCurrency,
+			SiteCurrency targetCurrency,
+			BigDecimal amount,
+			Profile profile,
+			Long recipientId
+	) {
+		QuoteResponse response = new QuoteResponse()
+		response.id = new Random().nextInt(1000)
+		response.rate = 80
+		response.createdTime = Instant.now()
+		response.paymentOptions = new ArrayList<>();
+		response.paymentOptions.add(new PaymentOptionResponse(
+				sourceCurrency: sourceCurrency,
+				targetCurrency: targetCurrency,
+				sourceAmount: amount,
+				targetAmount: amount * 80,
+				fee: new FeeResponse(1),
+		))
+		return response
+	}
 }
