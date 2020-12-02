@@ -10,6 +10,7 @@ import java.util.List;
 
 public interface QuoteClient {
 	QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile);
+	QuoteResponse newBalanceQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, Long recipientId);
 
 	@Getter
 	@Setter

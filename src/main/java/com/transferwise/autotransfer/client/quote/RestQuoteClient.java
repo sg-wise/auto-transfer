@@ -37,4 +37,21 @@ class RestQuoteClient implements QuoteClient {
 			 throw new QuoteClientException(e);
 		}
 	}
+
+	@Override
+	public QuoteResponse newBalanceQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, Long recipientId) {
+		try {
+			QuoteRequest request = QuoteRequest.builder()
+					.profile(profile.getId())
+					.user(profile.getUserId())
+					.targetAccountId(recipientId)
+					.sourceCurrency(sourceCurrency.getCode())
+					.targetCurrency(targetCurrency.getCode())
+					.sourceAmount(amount)
+					.build();
+			return restTemplate.postForObject("/quote/v2/quotes", request, QuoteResponse.class);
+		} catch (Exception e) {
+			throw new QuoteClientException(e);
+		}
+	}
 }
