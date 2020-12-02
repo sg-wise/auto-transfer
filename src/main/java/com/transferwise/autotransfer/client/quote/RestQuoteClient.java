@@ -49,7 +49,7 @@ class RestQuoteClient implements QuoteClient {
 					.targetCurrency(targetCurrency.getCode())
 					.sourceAmount(amount)
 					.build();
-			return restTemplate.postForObject("/quote/v2/quotes", request, QuoteResponse.class);
+			return restTemplate.postForObject("/quote/v2/quotes/", request, QuoteResponse.class);
 		} catch (Exception e) {
 			throw new QuoteClientException(e);
 		}
