@@ -5,16 +5,16 @@ import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
 import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConverter;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 
-public abstract class KafkaToTaskConsumer<T>  {
+public abstract class KafkaToTaskConsumer<T> {
     public KafkaMessageToTaskConverter getMessageToTaskConverter() {
         return new KafkaMessageToTaskConverter<>(
             this.getMessageType(),
             this::filterAndTransform,
-            new IKafkaMessageHandler.Topic().setAddress(this.getChannelName())
+            new IKafkaMessageHandler.Topic().setAddress(this.getTopicName())
         );
     }
 
-    public abstract String getChannelName();
+    public abstract String getTopicName();
 
     public abstract Class<T> getMessageType();
 

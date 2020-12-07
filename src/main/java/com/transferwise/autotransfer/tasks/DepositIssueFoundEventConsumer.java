@@ -1,20 +1,19 @@
 package com.transferwise.autotransfer.tasks;
 
 import com.google.common.collect.ImmutableSet;
-import com.transferwise.autotransfer.service.messaging.linking.DepositIssueFoundChannels;
+import com.transferwise.linking.LinkingServiceMessagingQueue;
 import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
 import com.transferwise.tasks.ITasksService;
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 
 import static com.transferwise.linking.constant.DepositIssueType.*;
 import static com.transferwise.linking.constant.SenderIdentificationMethod.MANUAL;
 
-
 @Slf4j
-@AllArgsConstructor
+@RequiredArgsConstructor
 public class DepositIssueFoundEventConsumer extends KafkaToTaskConsumer<DepositIssueFoundEvent> {
 
     private static final ImmutableSet<DepositIssueType> SUPPORTED_EVENTS = ImmutableSet.of(
@@ -24,8 +23,8 @@ public class DepositIssueFoundEventConsumer extends KafkaToTaskConsumer<DepositI
     );
 
     @Override
-    public String getChannelName() {
-        return DepositIssueFoundChannels.DepositIssueFoundEvent;
+    public String getTopicName() {
+        return LinkingServiceMessagingQueue.DEPOSIT_ISSUE_FOUND;
     }
 
     @Override

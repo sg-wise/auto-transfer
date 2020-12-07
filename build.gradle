@@ -108,11 +108,6 @@ dependencies {
 		exclude module: "logback-classic"
 	}
 
-	// Spring Cloud Stream for Kafka
-	compile 'org.springframework.cloud:spring-cloud-stream'
-	compile 'org.springframework.cloud:spring-cloud-starter-stream-kafka'
-	compile "org.springframework.cloud:spring-cloud-function-context:2.1.1.RELEASE"
-
 	compile "com.netflix.ribbon:ribbon:${ribbonVersion}" // for notification-api-client
 
 	// DB

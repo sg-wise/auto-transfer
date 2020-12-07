@@ -1,13 +1,11 @@
 package com.transferwise.autotransfer.tasks;
 
-import com.transferwise.autotransfer.service.messaging.balancedeposit.BalanceServiceChannels;
 import com.transferwise.balance.api.event.DepositEvent;
 import com.transferwise.tasks.ITasksService;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.SerializationException;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.UUID;
 
@@ -15,12 +13,12 @@ import java.util.UUID;
 @AllArgsConstructor
 public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
 
-	@Autowired
-    DepositEventTaskIdentifier depositEventTaskIdentifier;
+	static final String BALANCE_DEPOSIT_EVENT_TOPIC = "balance.transactionStep.deposit";
+	private final DepositEventTaskIdentifier depositEventTaskIdentifier;
 
 	@Override
-	public String getChannelName() {
-		return BalanceServiceChannels.BALANCE_CHANNEL_NAME;
+	public String getTopicName() {
+		return BALANCE_DEPOSIT_EVENT_TOPIC;
 	}
 
 	@Override

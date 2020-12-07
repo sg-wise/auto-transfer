@@ -24,31 +24,12 @@ spring:
       enableAutoCommit: false
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-  jooq:
-    sqlDialect: POSTGRES
-
-  cloud:
-    stream:
-      binder:
-            configuration.auto.offset.reset: latest
-            autoCreateTopics: false
-            brokers: ${kafka.servers}
-    netflix:
-      metrics:
-        enabled: false
-      discovery:
-        client:
-          health-indicator:
-            enabled: false
-          composite-indicator:
-            enabled: false
   autoconfigure:
     exclude: org.springframework.cloud.openfeign.ribbon.FeignRibbonClientAutoConfiguration
+  cloud.config:
+    enabled: false
 
 ribbon.eureka.enabled: false
-eureka.client.enabled: false
-spring.cloud.config.discovery.enabled: false
-spring.cloud.config.enabled: false
 
 endpoints:
   health:

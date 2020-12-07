@@ -3,18 +3,18 @@ package com.transferwise.autotransfer.service.messaging.transfer;
 import com.transferwise.tasks.impl.tokafka.IToKafkaSenderService;
 import com.transferwise.transfer.api.CancelInitiatedMessage;
 import com.transferwise.transfer.api.TransferServiceMessage;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import static com.transferwise.transfer.api.TransferServiceInDestination.CANCEL_INITIATED;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class AsyncTransferClient {
 
-	@Autowired
-	private IToKafkaSenderService messageSender;
+	private final IToKafkaSenderService messageSender;
 
 	public void publishCancelInitiatedEvent(long transferId, String actor) {
 		CancelInitiatedMessage message = CancelInitiatedMessage.builder()

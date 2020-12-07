@@ -36,12 +36,6 @@ slack:
 ---
 spring:
   profiles: staging, staging-kubernetes
-  cloud:
-    config:
-      enabled: false
-      fail-fast: true
-      discovery:
-        enabled: false
 
 rollbar.environment: staging
 
@@ -49,12 +43,6 @@ slack.enabled: true
 ---
 spring:
   profiles: production, production-kubernetes
-  cloud:
-    config:
-      enabled: false
-      fail-fast: true
-      discovery:
-        enabled: false
 
 rollbar.environment: production
 

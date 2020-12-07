@@ -2,7 +2,6 @@ package com.transferwise.autotransfer.tasks
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.transferwise.autotransfer.factory.EventFactory
-import com.transferwise.autotransfer.service.messaging.balancedeposit.BalanceServiceChannels
 import com.transferwise.balance.api.event.DepositEvent
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import spock.lang.Specification
@@ -22,7 +21,7 @@ class DepositEventConsumerTest extends Specification {
 		given:
 			DepositEventConsumer depositEventConsumer = new DepositEventConsumer(depositEventPrecondition)
 		expect:
-			depositEventConsumer.getChannelName() == BalanceServiceChannels.BALANCE_CHANNEL_NAME
+			depositEventConsumer.getTopicName() == DepositEventConsumer.BALANCE_DEPOSIT_EVENT_TOPIC
 			depositEventConsumer instanceof KafkaToTaskConsumer
 		and:
 			depositEventConsumer.getMessageType() == DepositEvent
@@ -33,7 +32,7 @@ class DepositEventConsumerTest extends Specification {
 			AddTaskRequest addTaskRequest = new AddTaskRequest()
 			DepositEvent depositEvent = EventFactory.aDepositEvent()
 			String depositEventPayload = new ObjectMapper().writeValueAsString(depositEvent)
-			ConsumerRecord consumerRecord = aConsumerRecord(BalanceServiceChannels.BALANCE_CHANNEL_NAME, depositEventPayload)
+			ConsumerRecord consumerRecord = aConsumerRecord(DepositEventConsumer.BALANCE_DEPOSIT_EVENT_TOPIC, depositEventPayload)
 			depositEventPrecondition.getTaskType(depositEvent) >> TaskType.RECEIVE_ONLY_DEPOSIT_TRANSACTION
 		when:
 			boolean filterResult = depositEventConsumer.filterAndTransform(depositEvent, consumerRecord, addTaskRequest)
@@ -48,7 +47,7 @@ class DepositEventConsumerTest extends Specification {
 			AddTaskRequest addTaskRequest = new AddTaskRequest()
 			DepositEvent depositEvent = EventFactory.aDepositEvent()
 			String depositEventPayload = new ObjectMapper().writeValueAsString(depositEvent)
-			ConsumerRecord consumerRecord = aConsumerRecord(BalanceServiceChannels.BALANCE_CHANNEL_NAME, depositEventPayload)
+			ConsumerRecord consumerRecord = aConsumerRecord(DepositEventConsumer.BALANCE_DEPOSIT_EVENT_TOPIC, depositEventPayload)
 			depositEventPrecondition.getTaskType(depositEvent) >> TaskType.NONE
 		when:
 			boolean filterResult = depositEventConsumer.filterAndTransform(depositEvent, consumerRecord, addTaskRequest)

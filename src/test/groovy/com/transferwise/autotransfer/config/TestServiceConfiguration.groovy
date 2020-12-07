@@ -123,8 +123,8 @@ class TestServiceConfiguration {
 
 	@Bean
 	@Primary
-	AsyncTransferClient asyncTransferClient() {
-		return new AsyncTransferClient()
+	AsyncTransferClient asyncTransferClient(IToKafkaSenderService kafkaSenderService) {
+		return new AsyncTransferClient(kafkaSenderService)
 	}
 
 	@Bean
