@@ -29,16 +29,18 @@ class RestQuoteClient implements QuoteClient {
 	@Override
 	public QuoteResponse newQuoteWithRecipient(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, Long recipientId, QuoteType type) {
 		try {
-			QuoteRequest request = QuoteRequest.builder()
+			QuoteRequest.QuoteRequestBuilder requestBuilder = QuoteRequest.builder()
 					.profile(profile.getId())
 					.user(profile.getUserId())
-					.targetAccountId(recipientId)
 					.sourceCurrency(sourceCurrency.getCode())
 					.targetCurrency(targetCurrency.getCode())
-					.sourceAmount(amount)
-					.type(type)
-					.build();
-			return restTemplate.postForObject("/quote/v2/quotes/", request, QuoteResponse.class);
+					.sourceAmount(amount);
+			if (profile != null) {
+				requestBuilder
+					.targetAccountId(recipientId)
+					.type(type);
+			}
+			return restTemplate.postForObject("/quote/v2/quotes/", requestBuilder.build(), QuoteResponse.class);
 		} catch (Exception e) {
 			throw new QuoteClientException(e);
 		}
