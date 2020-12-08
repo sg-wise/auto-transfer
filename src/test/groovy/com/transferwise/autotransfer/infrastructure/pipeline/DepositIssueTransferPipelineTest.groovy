@@ -72,7 +72,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
 			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
 		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
 			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -85,7 +85,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
 			depositIssueFoundEvent.currency = currency
 		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
 			0 * balanceClient.getActiveAccount(_ as Long)
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, currency.name(), depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
@@ -95,24 +95,38 @@ class DepositIssueTransferPipelineTest extends Specification {
 			currency << [AED, BDT, CLP, CRC, EGP, HKD, GEL, IDR, ILS, INR, JPY, KES, MXN, LKR, NGN, NPR, MAD, MYR, PEN, PHP, PKR, RUB, THB, UAH, VND, ZAR, CNY]
 	}
 
-	def "auto credit amount to balance account whe balance account found"() {
+	def "auto credit amount to balance account when balance account found"() {
 		given:
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
+			depositIssueFoundEvent.setAmount(5.0) // the fee in mock quote response is 1.0
 			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
 		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
 			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
 	}
 
-	def "auto transfer amount to account when balance account found but event is for a batch transfer"() {
+	def "auto refund amount to sender account when balance quote fee is higher than 20% of the amount"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
+			depositIssueFoundEvent.setAmount(4.9) // the fee in mock quote response is 1.0
+			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
+		then:
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
+			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
+	}
+
+	def "auto refund amount to sender account when balance account found but event is for a batch transfer"() {
 		given:
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.B_REF_MISMATCH, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
 			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
 		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
 			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -125,7 +139,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
 			authenticationService.currentUserId() >> null
 		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
 			thrown RuntimeException
 	}
@@ -137,31 +151,31 @@ class DepositIssueTransferPipelineTest extends Specification {
 			authenticationService.currentUserId() >> TEST_REVIEWER_ID
 			userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> true
 		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
 			thrown RuntimeException
 	}
 
-	def "auto transfer amount to account when balance account found for manual request"() {
+	def "auto refund amount to sender account when balance account found for manual request"() {
 		given:
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEventNoOrderManual()
 			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
 			authenticationService.currentUserId() >> TEST_REVIEWER_ID
 			userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> false
 		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
 			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
 	}
 
-	def "auto transfer amount to account when no balance account found and event is for batch"() {
+	def "auto refund amount to sender account when no balance account found and event is for batch"() {
 		given:
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.B_REF_MISMATCH, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
 			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
 		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
 			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -180,7 +194,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
 			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
 		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
 			1 * excessMoneyConditionService.isSingaporePersonalProfile(_ as Profile) >> true
 			1 * asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> null
@@ -194,7 +208,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
 			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
 		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
 			1 * excessMoneyConditionService.isSingaporePersonalProfile(_ as Profile) >> true
 			1 * asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> Mock(ExcessMoneyAccountModel)
@@ -208,9 +222,18 @@ class DepositIssueTransferPipelineTest extends Specification {
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
 			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
 		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, null)
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, DepositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
 			0 * notificationClient.sendNotification(_, _, _)
+	}
+
+	def "silent fail for the 5th retry"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 5L)
+		then:
+			0 * excessMoneyConditionService.isSingaporePersonalProfile(_ as Profile)
 	}
 }

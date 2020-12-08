@@ -55,7 +55,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline<StepEve
 	MeterRegistry meterRegistry;
 
 	@Override
-	public void process(StepEvent event, UUID transferId, Long processingTriesCount) {
+	public void process(StepEvent event, UUID transferId, long processingTriesCount) {
 		if (event instanceof DepositEvent) {
 			processDepositEvent((DepositEvent) event, transferId);
 		} else {

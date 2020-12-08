@@ -10,7 +10,7 @@ import java.util.List;
 
 public interface QuoteClient {
 	QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile);
-	QuoteResponse newBalanceQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, Long recipientId);
+	QuoteResponse newQuoteWithRecipient(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, Long recipientId, QuoteType type);
 
 	@Getter
 	@Setter
@@ -60,6 +60,10 @@ public interface QuoteClient {
 		private BigDecimal total;
 	}
 
+	enum QuoteType {
+		REGULAR, OPS, RECEIVE
+	}
+
 	@Data
 	@Builder
 	class QuoteRequest {
@@ -69,5 +73,6 @@ public interface QuoteClient {
 		private String targetCurrency;
 		private BigDecimal sourceAmount;
 		private long targetAccountId;
+		private QuoteType type;
 	}
 }

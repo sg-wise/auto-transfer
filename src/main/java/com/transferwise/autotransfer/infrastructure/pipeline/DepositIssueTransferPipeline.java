@@ -11,6 +11,7 @@ import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.notification.NotificationClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
+import com.transferwise.autotransfer.client.quote.QuoteClient.QuoteType;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
@@ -28,8 +29,6 @@ import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
-import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
-import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -41,9 +40,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static com.transferwise.fx.payment.SiteCurrency.*;
-import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.*;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.INITIATION_FLOW;
-import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.*;
+import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.TRANSFER_TYPE;
+import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.BALANCE_INCOMING_DEPOSIT;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.OPS_TRANSFER;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.TRANSACTION_REFUND;
 import static java.util.Optional.empty;
@@ -66,6 +65,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private static final String ADMIN_NO_PAYMENT_REFUND = "admin-no-payment-refund";
     private static final String ADMIN_DEPO_NO_ORDER_BALANCE = "admin-depo-no-order-balance";
     private static final String BALANCE_FALLBACK_REFERENCE = "Balance topup";
+    private static final String PAYIN_CHANNEL = "BANK_TRANSFER";
 
     @Autowired
     @Qualifier("non-cached")
@@ -109,8 +109,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     ExcessMoneyConditionService excessMoneyConditionService;
 
     @Override
-    public void process(DepositIssueFoundEvent event, UUID eventId, Long processingTriesCount) {
+    public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
+
+        if (processingTriesCount > 4) {
+            log.info("[DEPO NO ORDER] Task {} for transaction #{} failed 4 times, mark as DONE", event, event.getBankTransactionId());
+            return;
+        }
 
         Profile profile = profileClient.getProfileById(event.getSenderProfileId());
         SiteCurrency currency = SiteCurrency.valueOf(event.getCurrency());
@@ -125,27 +130,30 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             throw new RuntimeException("This customer has problematic tags.");
         }
 
-        Long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency).orElse(null);
-        Boolean isBRefIssueType = DepositIssueType.B_REF_MISMATCH.equals(event.getIssueType());
-        Boolean isBFallbackIssueType = DepositIssueType.BALANCE_FALLBACK.equals(event.getIssueType());
+        boolean isBRefMismatch = DepositIssueType.B_REF_MISMATCH.equals(event.getIssueType());
+        boolean isBalanceFallback = DepositIssueType.BALANCE_FALLBACK.equals(event.getIssueType());
 
-        if (isBFallbackIssueType && balanceRecipientId != null) {
-            long createdTransferId = createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, eventId);
-            triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
-        } else if (!isBRefIssueType && balanceRecipientId != null) {
-            long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true, manual);
-            //slackNotification(profile.getUserId(), event, createdTransferId, true);
-            notificationClient.sendNotification(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransferId, profile.getId());
-            triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
-        } else {
-            log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}", event.getBankTransactionId(), event.getSenderProfileId());
-            long createdTransferId = createTransferWithQoute(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency).getId(), eventId, false, manual);
-            //slackNotification(profile.getUserId(), event, createdTransferId, false);
+        try {
+            long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency)
+                    .orElseThrow(() -> new BalanceTopupNotPossibleException("no active balance for this profile and currency"));
+
+            if (isBalanceFallback) {
+                long createdTransferId = createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, eventId);
+                triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
+            } else if (isBRefMismatch) {
+                throw new BalanceTopupNotPossibleException("forced refund for deposit with BREF");
+            } else {
+                long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true);
+                notificationClient.sendNotification(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransferId, profile.getId());
+                triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
+            }
+        } catch (BalanceTopupNotPossibleException e) {
+            log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}, because {}", event.getBankTransactionId(), event.getSenderProfileId(), e.getMessage());
+            long createdTransferId = createTransferWithQoute(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency).getId(), eventId, false);
             triggerRefundByCancellingTransfer(createdTransferId);
             notificationClient.sendNotification(ADMIN_NO_PAYMENT_REFUND, createdTransferId, profile.getId());
             triggerLinkCreateEvent(event, createdTransferId, false, reviewerId);
         }
-
         log.info("[DEPO NO ORDER] message processed: {}", event.toString());
     }
 
@@ -153,16 +161,48 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return sourceCurrency == SiteCurrency.BRL ? SiteCurrency.USD : sourceCurrency;
     }
 
-    private long createTransferWithQoute(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup, boolean manual) {
+    private long createTransferWithQoute(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup) {
         SiteCurrency targetCurrency = getTargetCurrency(currency);
-        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuote(currency, targetCurrency, amount, profile);
+        QuoteType quoteType = balanceTopup ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation
+        QuoteClient.QuoteResponse quoteResponse;
+        try {
+            quoteResponse = quoteClient.newQuoteWithRecipient(currency, targetCurrency, amount, profile, null, quoteType);
+            if (balanceTopup) {
+                validateQuoteAmountFeeRatio(quoteResponse, amount);
+            }
+        } catch (Exception e) {
+            if (balanceTopup) {
+                throw new BalanceTopupNotPossibleException("new quote request failed");
+            } else {
+                throw e;
+            }
+        }
         log.info("[DEPO NO ORDER] Quote id: {}", quoteResponse.getId());
-        return transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), balanceTopup, manual), eventId);
+        try {
+            return transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), balanceTopup), eventId);
+        } catch (Exception e) {
+            if (balanceTopup) {
+                throw new BalanceTopupNotPossibleException("balance transfer creation failed");
+            } else {
+                throw e;
+            }
+        }
+    }
+
+    private void validateQuoteAmountFeeRatio(QuoteClient.QuoteResponse quoteResponse, BigDecimal amount) {
+        BigDecimal totalFee = quoteResponse.getPaymentOptions().stream()
+                .filter(po -> po.getPayIn().equals(PAYIN_CHANNEL))
+                .map(po -> po.getFee().getTotal()).findFirst()
+                .orElse(BigDecimal.valueOf(0.0));
+        BigDecimal twentyPercentOfAmount = amount.divide(BigDecimal.valueOf(5.0));
+        if (totalFee.compareTo(twentyPercentOfAmount) > 0) {
+            throw new BalanceTopupNotPossibleException("fee would be relatively high");
+        }
     }
 
     private long createBalanceFallbackTransfer(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId) {
         SiteCurrency targetCurrency = getTargetCurrency(currency);
-        QuoteClient.QuoteResponse quoteResponse = quoteClient.newBalanceQuote(currency, targetCurrency, amount, profile, recipientId);
+        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuoteWithRecipient(currency, targetCurrency, amount, profile, recipientId, QuoteType.RECEIVE);
         log.info("[BALANCE FALLBACK] Quote id: {}", quoteResponse.getId());
         return transferClient.createTransfer(createBalanceFallbackTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId()), eventId);
     }
@@ -227,35 +267,20 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return accountDetailsClient.createAccount(recipient);
     }
 
-    private void slackNotification(long userId, DepositIssueFoundEvent event, long createdTransferId, boolean balanceTopup) {
-        String slackMessage = String.format("*[Depo no order]* From *%s* based on _%s_\n" +
-                        (balanceTopup ? "Balance top-up" : "Refund transfer") + " successfully created for User %s " +
-                        "Profile %d " +
-                        "Deposit %s " +
-                        "Transfer %s\n",
-                SiteCurrency.valueOf(event.getCurrency()),
-                event.getIdentifiedBy().name(),
-                NotificationService.getPrefString(userId),
-                event.getSenderProfileId(),
-                NotificationService.getFriendlyBankTransactionString(event.getBankTransactionId()),
-                NotificationService.getFriendlyTransferString(createdTransferId));
-        notificationService.notify(slackMessage);
-    }
-
-    private TransferCreationCommand createTransferCommand(String quoteId, Long recipientId, Long userId, boolean balanceTopup, boolean manual) {
+    private TransferCreationCommand createTransferCommand(String quoteId, Long recipientId, Long userId, boolean balanceTopup) {
         TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
         transferCreationCommand.setPaymentReference(balanceTopup ? TOPUP_REFERENCE : REFUND_REFERENCE);
         transferCreationCommand.setRecipientId(recipientId);
         transferCreationCommand.setTransferMetadata(getTransferMetadata());
         transferCreationCommand.setQuoteUuid(quoteId);
         transferCreationCommand.setUserId(userId);
-        if (!balanceTopup) {
-            transferCreationCommand.setTransferAttributes(
-                    ImmutableList.of(new TransferAttribute(INITIATION_FLOW.name(), TRANSACTION_REFUND.name()))
-            );
-        } else if (balanceTopup && manual){
+        if (balanceTopup) {
             transferCreationCommand.setTransferAttributes(
                     ImmutableList.of(new TransferAttribute(INITIATION_FLOW.name(), OPS_TRANSFER.name()))
+            );
+        } else {
+            transferCreationCommand.setTransferAttributes(
+                    ImmutableList.of(new TransferAttribute(INITIATION_FLOW.name(), TRANSACTION_REFUND.name()))
             );
         }
         return transferCreationCommand;

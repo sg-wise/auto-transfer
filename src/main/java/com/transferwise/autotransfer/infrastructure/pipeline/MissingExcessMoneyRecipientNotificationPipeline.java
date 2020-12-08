@@ -41,7 +41,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
     private ProfileClient profileClient;
 
     @Override
-    public void process(StepEvent event, UUID transferId, Long processingTriesCount) {
+    public void process(StepEvent event, UUID transferId, long processingTriesCount) {
         if (event instanceof DepositEvent) {
             log.info("[MISSING EXCESS MONEY RECIPIENT] Processing notification for profile {} try count {}", event.getProfileId(), processingTriesCount);
             processMissingExternalAccountNotificationEvent((DepositEvent) event, processingTriesCount);

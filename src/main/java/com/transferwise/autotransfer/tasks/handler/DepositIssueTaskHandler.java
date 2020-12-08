@@ -1,21 +1,20 @@
 package com.transferwise.autotransfer.tasks.handler;
 
-import com.transferwise.autotransfer.tasks.processor.DepositIssueTaskProcessor;
 import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.autotransfer.tasks.processor.DepositIssueTaskProcessor;
 import com.transferwise.tasks.domain.IBaseTask;
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.SimpleTaskConcurrencyPolicy;
 import com.transferwise.tasks.handler.SimpleTaskProcessingPolicy;
 import com.transferwise.tasks.handler.interfaces.*;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 
 import java.time.Duration;
 
+@RequiredArgsConstructor
 public class DepositIssueTaskHandler implements ITaskHandler {
 
-    @Autowired
-    DepositIssueTaskProcessor processor;
-
+    private final DepositIssueTaskProcessor processor;
     private final ITaskConcurrencyPolicy concurrencyPolicy = new SimpleTaskConcurrencyPolicy(2);
     private final ITaskProcessingPolicy processingPolicy = new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(1));
 

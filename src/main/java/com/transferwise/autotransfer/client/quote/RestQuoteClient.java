@@ -23,23 +23,11 @@ class RestQuoteClient implements QuoteClient {
 
 	@Override
 	public QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile) {
-		try {
-			QuoteRequest request = QuoteRequest.builder().sourceCurrency(sourceCurrency.getCode())
-					.targetCurrency(targetCurrency.getCode())
-					.sourceAmount(amount)
-					.user(profile.getUserId())
-					.profile(profile.getId())
-					.build();
-
-			QuoteResponse quoteReponse = restTemplate.postForObject("/quote/v2/quotes/", request, QuoteResponse.class);
-			return quoteReponse;
-		} catch (Exception e) {
-			 throw new QuoteClientException(e);
-		}
+		return newQuoteWithRecipient(sourceCurrency, targetCurrency, amount, profile, null, null);
 	}
 
 	@Override
-	public QuoteResponse newBalanceQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, Long recipientId) {
+	public QuoteResponse newQuoteWithRecipient(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, Long recipientId, QuoteType type) {
 		try {
 			QuoteRequest request = QuoteRequest.builder()
 					.profile(profile.getId())
@@ -48,6 +36,7 @@ class RestQuoteClient implements QuoteClient {
 					.sourceCurrency(sourceCurrency.getCode())
 					.targetCurrency(targetCurrency.getCode())
 					.sourceAmount(amount)
+					.type(type)
 					.build();
 			return restTemplate.postForObject("/quote/v2/quotes/", request, QuoteResponse.class);
 		} catch (Exception e) {

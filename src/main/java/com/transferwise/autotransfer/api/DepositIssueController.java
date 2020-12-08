@@ -24,7 +24,7 @@ public class DepositIssueController {
 	public String submitDepositIssue(@RequestBody DepositIssueFoundEvent event) {
 		validateParameters(event);
 		try {
-			pipelineProcessor.process(event, event.getEventId(), null);
+			pipelineProcessor.process(event, event.getEventId(), 0L);
 			return "Transfer created successfully";
 		} catch (Exception e) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());

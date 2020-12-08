@@ -69,7 +69,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
     private PayinServiceClient payinServiceClient;
 
     @Override
-    public void process(StepEvent event, UUID transferId, Long processingTriesCount) {
+    public void process(StepEvent event, UUID transferId, long processingTriesCount) {
         if (event instanceof DepositEvent) {
             processDepositEvent((DepositEvent) event, transferId);
         } else {

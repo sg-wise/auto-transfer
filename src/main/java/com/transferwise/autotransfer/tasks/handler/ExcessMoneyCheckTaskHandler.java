@@ -6,25 +6,15 @@ import com.transferwise.tasks.domain.IBaseTask;
 import com.transferwise.tasks.handler.NoRetryPolicy;
 import com.transferwise.tasks.handler.SimpleTaskConcurrencyPolicy;
 import com.transferwise.tasks.handler.SimpleTaskProcessingPolicy;
-import com.transferwise.tasks.handler.interfaces.ITaskConcurrencyPolicy;
-import com.transferwise.tasks.handler.interfaces.ITaskHandler;
-import com.transferwise.tasks.handler.interfaces.ITaskProcessingPolicy;
-import com.transferwise.tasks.handler.interfaces.ITaskProcessor;
-import com.transferwise.tasks.handler.interfaces.ITaskRetryPolicy;
-import lombok.AllArgsConstructor;
+import com.transferwise.tasks.handler.interfaces.*;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Duration;
 
 @RequiredArgsConstructor
-@AllArgsConstructor
-@Slf4j
 public class ExcessMoneyCheckTaskHandler implements ITaskHandler {
 
-    @Autowired
-    public ExcessMoneyCheckTaskProcessor processor;
+    private final ExcessMoneyCheckTaskProcessor processor;
     private final ITaskConcurrencyPolicy concurrencyPolicy = new SimpleTaskConcurrencyPolicy(10);
     private final ITaskProcessingPolicy processingPolicy = new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(1));
 
