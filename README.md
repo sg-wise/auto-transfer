@@ -58,7 +58,7 @@ Trigger event: `DepositIssueFoundEvent` with type `BALANCE_FALLBACK` from linkin
 Action: Create a 3rd party balance topup transfer and move the money to balance.
 
 ### Daily refunds of excess money from balance
-Owner: @timothee.ledure
+Owner: INR team
 
 Scenario: Customers with Singaporean address cannot hold money on their balance above a certain limit by the end of the day and must define an excess money refund account.
 

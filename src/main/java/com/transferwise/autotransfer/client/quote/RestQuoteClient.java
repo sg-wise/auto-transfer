@@ -35,10 +35,11 @@ class RestQuoteClient implements QuoteClient {
 					.sourceCurrency(sourceCurrency.getCode())
 					.targetCurrency(targetCurrency.getCode())
 					.sourceAmount(amount);
-			if (profile != null) {
-				requestBuilder
-					.targetAccountId(recipientId)
-					.type(type);
+			if (recipientId != null) {
+				requestBuilder.targetAccountId(recipientId);
+			}
+			if (type != null) {
+				requestBuilder.type(type);
 			}
 			return restTemplate.postForObject("/quote/v2/quotes/", requestBuilder.build(), QuoteResponse.class);
 		} catch (Exception e) {
