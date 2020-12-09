@@ -21,7 +21,6 @@ Action: Create a same currency transfer that auto credits to customer's balance 
 - Currency is not excluded from balance topup
 - Topup fee is not higher than 20% of the deposit
 - Quote and transfer creation is successful (there can be regional validations)
-- BRL transfers use USD as target currency (BRL->BRL is not supported)
 
 ##### Refund
 Refund is the fallback if balance crediting is not possible. It is free of fee and skips all validations.

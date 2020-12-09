@@ -41,7 +41,9 @@ class RestQuoteClient implements QuoteClient {
 			if (type != null) {
 				requestBuilder.type(type);
 			}
-			return restTemplate.postForObject("/quote/v2/quotes/", requestBuilder.build(), QuoteResponse.class);
+			QuoteRequest quoteRequest = requestBuilder.build();
+			log.info("QuoteRequest: {}", quoteRequest);
+			return restTemplate.postForObject("/quote/v2/quotes/", quoteRequest, QuoteResponse.class);
 		} catch (Exception e) {
 			throw new QuoteClientException(e);
 		}

@@ -45,6 +45,7 @@ import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.T
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.BALANCE_INCOMING_DEPOSIT;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.OPS_TRANSFER;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.TRANSACTION_REFUND;
+import static java.lang.String.format;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
 
@@ -143,13 +144,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             } else if (isBRefMismatch) {
                 throw new BalanceTopupNotPossibleException("forced refund for deposit with BREF");
             } else {
-                long createdTransferId = createTransferWithQoute(profile, currency, amount, balanceRecipientId, eventId, true);
+                long createdTransferId = createTransferWithQuote(profile, currency, amount, balanceRecipientId, eventId, true);
                 notificationClient.sendNotification(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransferId, profile.getId());
                 triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
             }
         } catch (BalanceTopupNotPossibleException e) {
             log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}, because {}", event.getBankTransactionId(), event.getSenderProfileId(), e.getMessage());
-            long createdTransferId = createTransferWithQoute(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency).getId(), eventId, false);
+            long createdTransferId = createTransferWithQuote(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency).getId(), eventId, false);
             triggerRefundByCancellingTransfer(createdTransferId);
             notificationClient.sendNotification(ADMIN_NO_PAYMENT_REFUND, createdTransferId, profile.getId());
             triggerLinkCreateEvent(event, createdTransferId, false, reviewerId);
@@ -157,22 +158,17 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         log.info("[DEPO NO ORDER] message processed: {}", event.toString());
     }
 
-    SiteCurrency getTargetCurrency(SiteCurrency sourceCurrency) {
-        return sourceCurrency == SiteCurrency.BRL ? SiteCurrency.USD : sourceCurrency;
-    }
-
-    private long createTransferWithQoute(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup) {
-        SiteCurrency targetCurrency = getTargetCurrency(currency);
+    private long createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup) {
         QuoteType quoteType = balanceTopup ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation
         QuoteClient.QuoteResponse quoteResponse;
         try {
-            quoteResponse = quoteClient.newQuoteWithRecipient(currency, targetCurrency, amount, profile, null, quoteType);
+            quoteResponse = quoteClient.newQuoteWithRecipient(currency, currency, amount, profile, null, quoteType);
             if (balanceTopup) {
                 validateQuoteAmountFeeRatio(quoteResponse, amount);
             }
         } catch (Exception e) {
             if (balanceTopup) {
-                throw new BalanceTopupNotPossibleException("new quote request failed");
+                throw new BalanceTopupNotPossibleException(format("new quote request failed with '%s'", e.getMessage()));
             } else {
                 throw e;
             }
@@ -182,7 +178,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             return transferClient.createTransfer(createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), balanceTopup), eventId);
         } catch (Exception e) {
             if (balanceTopup) {
-                throw new BalanceTopupNotPossibleException("balance transfer creation failed");
+                throw new BalanceTopupNotPossibleException(format("balance transfer creation failed with '%s'", e.getMessage()));
             } else {
                 throw e;
             }
@@ -201,8 +197,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     }
 
     private long createBalanceFallbackTransfer(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId) {
-        SiteCurrency targetCurrency = getTargetCurrency(currency);
-        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuoteWithRecipient(currency, targetCurrency, amount, profile, recipientId, QuoteType.RECEIVE);
+        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuoteWithRecipient(currency, currency, amount, profile, recipientId, QuoteType.RECEIVE);
         log.info("[BALANCE FALLBACK] Quote id: {}", quoteResponse.getId());
         return transferClient.createTransfer(createBalanceFallbackTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId()), eventId);
     }
@@ -261,7 +256,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         recipient.setCreatorId(profile.getUserId());
         recipient.setLegalEntityType(LegalEntityType.INSTITUTION);
         recipient.setCountry("gb");
-        recipient.setCurrency(getTargetCurrency(currency).getCode());
+        recipient.setCurrency(currency.getCode());
         recipient.setActive(true);
         log.info("[DEPO NO ORDER] Creating recipient: {}", recipient.getName().getFullName());
         return accountDetailsClient.createAccount(recipient);
