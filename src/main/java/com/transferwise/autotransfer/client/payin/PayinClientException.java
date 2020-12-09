@@ -7,7 +7,7 @@ public class PayinClientException extends ClientException {
 
 	public PayinClientException(Exception e) {
 		super(e);
-		this.e = e;
+		this.originatorException = e;
 		this.clientName = PAYIN_CLIENT_NAME;
 	}
 }

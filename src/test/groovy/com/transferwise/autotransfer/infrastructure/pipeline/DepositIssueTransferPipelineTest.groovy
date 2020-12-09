@@ -182,6 +182,13 @@ class DepositIssueTransferPipelineTest extends Specification {
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
 	}
 
+	def "only for BRL the targetCcy is USD, otherwise source"() {
+		expect:
+			depositIssueTransferPipeline.getTargetCurrency(currency) == (currency == SiteCurrency.BRL ? SiteCurrency.USD : currency)
+		where:
+			currency << SiteCurrency.values()
+	}
+
 	def "forced refund for Singaporean customers with balance but without excess account"() {
 		given:
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)

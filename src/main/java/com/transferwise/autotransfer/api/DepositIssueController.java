@@ -27,7 +27,7 @@ public class DepositIssueController {
 			pipelineProcessor.process(event, event.getEventId(), 0L);
 			return "Transfer created successfully";
 		} catch (Exception e) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getLocalizedMessage());
 		}
 	}
 

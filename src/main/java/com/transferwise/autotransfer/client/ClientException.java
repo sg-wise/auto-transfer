@@ -6,7 +6,7 @@ import org.springframework.lang.Nullable;
 @Slf4j
 public class ClientException extends RuntimeException {
 	protected String clientName = "EXTERNAL_CLIENT";
-	protected Exception e;
+	protected Exception originatorException;
 	@Nullable
 	protected int errorCode;
 	@Nullable
@@ -21,10 +21,15 @@ public class ClientException extends RuntimeException {
 	}
 
 	public void print() {
-		log.error("Error while calling client: {} \n With Exception: {} e:{}", clientName, e.getMessage(), e);
+		log.error("Error while calling client: {} \n With Exception: {} e:{}", clientName, originatorException.getMessage(), originatorException);
 	}
 
 	public String getClient() {
 		return this.clientName;
+	}
+
+	@Override
+	public String getLocalizedMessage() {
+		return originatorException.getLocalizedMessage();
 	}
 }

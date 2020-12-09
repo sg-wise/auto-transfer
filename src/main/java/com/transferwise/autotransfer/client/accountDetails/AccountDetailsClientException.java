@@ -8,7 +8,7 @@ public class AccountDetailsClientException extends ClientException  {
 	public AccountDetailsClientException(Exception e) {
 		super(e);
 		this.clientName = CLIENT_NAME;
-		this.e = e;
+		this.originatorException = e;
 	}
 
 }

@@ -10,6 +10,6 @@ public class BalanceClientException extends ClientException {
 	public BalanceClientException(Exception e) {
 		super(e);
 		this.clientName = BALANCE_CLIENT;
-		this.e = e;
+		this.originatorException = e;
 	}
 }

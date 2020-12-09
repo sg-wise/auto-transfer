@@ -8,7 +8,7 @@ public class ProfileClientException extends ClientException  {
 	public ProfileClientException(Exception e) {
 		super(e);
 		this.clientName = CLIENT_NAME;
-		this.e = e;
+		this.originatorException = e;
 	}
 
 }

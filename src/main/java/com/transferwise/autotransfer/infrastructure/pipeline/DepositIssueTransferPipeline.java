@@ -158,11 +158,16 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         log.info("[DEPO NO ORDER] message processed: {}", event.toString());
     }
 
+    SiteCurrency getTargetCurrency(SiteCurrency sourceCurrency) {
+        return sourceCurrency == SiteCurrency.BRL ? SiteCurrency.USD : sourceCurrency;
+    }
+
     private long createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup) {
-        QuoteType quoteType = balanceTopup ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation
+        SiteCurrency targetCurrency = getTargetCurrency(currency);
+        QuoteType quoteType = (balanceTopup || currency != targetCurrency) ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation
         QuoteClient.QuoteResponse quoteResponse;
         try {
-            quoteResponse = quoteClient.newQuoteWithRecipient(currency, currency, amount, profile, null, quoteType);
+            quoteResponse = quoteClient.newQuoteWithRecipient(currency, targetCurrency, amount, profile, null, quoteType);
             if (balanceTopup) {
                 validateQuoteAmountFeeRatio(quoteResponse, amount);
             }
@@ -256,7 +261,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         recipient.setCreatorId(profile.getUserId());
         recipient.setLegalEntityType(LegalEntityType.INSTITUTION);
         recipient.setCountry("gb");
-        recipient.setCurrency(currency.getCode());
+        recipient.setCurrency(getTargetCurrency(currency).getCode());
         recipient.setActive(true);
         log.info("[DEPO NO ORDER] Creating recipient: {}", recipient.getName().getFullName());
         return accountDetailsClient.createAccount(recipient);
