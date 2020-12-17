@@ -67,6 +67,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private static final String ADMIN_DEPO_NO_ORDER_BALANCE = "admin-depo-no-order-balance";
     private static final String BALANCE_FALLBACK_REFERENCE = "Balance topup";
     private static final String PAYIN_CHANNEL = "BANK_TRANSFER";
+    private static final String VIA_ASA_REMARK = " via ASA";
 
     @Autowired
     @Qualifier("non-cached")
@@ -213,7 +214,10 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private void triggerLinkCreateEvent(DepositIssueFoundEvent event, long transferId, boolean isBalanceTopup, Long reviewerId) {
         String remark = isBalanceTopup ? BALANCE_TOPUP_REMARK : REFUND_TRANSFER_REMARK;
-        boolean confirmLink = event.getIdentifiedBy() != SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT;
+        boolean confirmLink = true;
+        if (event.getIdentifiedBy() == SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT) {
+            remark = remark + VIA_ASA_REMARK;
+        }
         asyncLinkingClient.publishCreateLinksCommand(transferId, event.getBankTransactionId(), event.getCurrency(), event.getAmount(), remark, reviewerId, confirmLink);
     }
 

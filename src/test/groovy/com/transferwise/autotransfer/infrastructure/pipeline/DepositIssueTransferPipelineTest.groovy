@@ -182,6 +182,16 @@ class DepositIssueTransferPipelineTest extends Specification {
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
 	}
 
+	def "autolink ASA based request with remark"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT)
+			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
+		then:
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK + depositIssueTransferPipeline.VIA_ASA_REMARK, null, true)
+	}
+
 	def "only for BRL the targetCcy is USD, otherwise source"() {
 		expect:
 			depositIssueTransferPipeline.getTargetCurrency(currency) == (currency == SiteCurrency.BRL ? SiteCurrency.USD : currency)
