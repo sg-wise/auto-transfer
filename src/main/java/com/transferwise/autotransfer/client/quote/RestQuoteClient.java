@@ -36,7 +36,7 @@ class RestQuoteClient implements QuoteClient {
 					.targetCurrency(targetCurrency.getCode())
 					.sourceAmount(amount);
 			if (recipientId != null) {
-				requestBuilder.targetAccountId(recipientId);
+				requestBuilder.targetAccount(recipientId);
 			}
 			if (type != null) {
 				requestBuilder.type(type);

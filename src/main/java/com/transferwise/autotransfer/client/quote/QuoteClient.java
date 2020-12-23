@@ -72,7 +72,7 @@ public interface QuoteClient {
 		private String sourceCurrency;
 		private String targetCurrency;
 		private BigDecimal sourceAmount;
-		private long targetAccountId;
+		private long targetAccount;
 		private QuoteType type;
 	}
 }
