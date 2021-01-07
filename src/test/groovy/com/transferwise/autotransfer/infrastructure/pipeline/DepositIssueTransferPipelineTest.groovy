@@ -4,6 +4,8 @@ import com.transferwise.autotransfer.client.accountDetails.FakeAccountDetailsCli
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.balance.BalanceClient
+import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient
+import com.transferwise.autotransfer.client.depositAccount.FakeDepositAccountClient
 import com.transferwise.autotransfer.client.helper.TestConstantsHelper
 import com.transferwise.autotransfer.client.notification.NotificationClient
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
@@ -39,6 +41,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 	DepositIssueTransferPipeline depositIssueTransferPipeline
 	AsiaGatewayClient asiaGatewayClient
 	ExcessMoneyConditionService excessMoneyConditionService
+	DepositAccountClient depositAccountClient
 
 	def setup() {
 		depositIssueTransferPipeline = new DepositIssueTransferPipeline()
@@ -65,6 +68,8 @@ class DepositIssueTransferPipelineTest extends Specification {
 		depositIssueTransferPipeline.asiaGatewayClient = asiaGatewayClient
 		excessMoneyConditionService = Mock(ExcessMoneyConditionService)
 		depositIssueTransferPipeline.excessMoneyConditionService = excessMoneyConditionService
+		depositAccountClient = Mock(DepositAccountClient)
+		depositIssueTransferPipeline.depositAccountClient = depositAccountClient
 	}
 
 	def "auto refund amount to sender account when no balance account found"() {
@@ -231,10 +236,23 @@ class DepositIssueTransferPipelineTest extends Specification {
 		given:
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
 			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+			depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> true
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, DepositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
+			0 * notificationClient.sendNotification(_, _, _)
+	}
+
+	def "balance fallback does not create a balance topup when balance details not found"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
+			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+			depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> false
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
+		then:
+			0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, DepositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
 			0 * notificationClient.sendNotification(_, _, _)
 	}
 

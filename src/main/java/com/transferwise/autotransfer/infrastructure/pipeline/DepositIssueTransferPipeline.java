@@ -8,6 +8,7 @@ import com.transferwise.account.interfaces.v2.Name;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient;
 import com.transferwise.autotransfer.client.notification.NotificationClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
@@ -110,6 +111,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Autowired
     ExcessMoneyConditionService excessMoneyConditionService;
 
+    @Autowired
+    DepositAccountClient depositAccountClient;
+
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
@@ -140,8 +144,12 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                     .orElseThrow(() -> new BalanceTopupNotPossibleException("no active balance for this profile and currency"));
 
             if (isBalanceFallback) {
-                long createdTransferId = createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, eventId);
-                triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
+                if (!depositAccountClient.hasActiveBalanceDetails(profile.getId(), currency)) {
+                    log.info("No active balance details for profile_id=%d and currency=%s, skipping BALANCE_FALLBACK");
+                } else {
+                    long createdTransferId = createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, eventId);
+                    triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
+                }
             } else if (isBRefMismatch) {
                 throw new BalanceTopupNotPossibleException("forced refund for deposit with BREF");
             } else {
