@@ -6,6 +6,8 @@ import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.asiagateway.FakeAsiaGatewayClient
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.balance.FakeBalanceClient
+import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient
+import com.transferwise.autotransfer.client.depositAccount.FakeDepositAccountClient
 import com.transferwise.autotransfer.client.identity.FakeIdentityClient
 import com.transferwise.autotransfer.client.identity.IdentityClient
 import com.transferwise.autotransfer.client.ninjas.FakeNinjasClient
@@ -190,5 +192,11 @@ class TestServiceConfiguration {
 	@Primary
 	MeterRegistry meterRegistry() {
 		return new SimpleMeterRegistry(SimpleConfig.DEFAULT, new MockClock())
+	}
+
+	@Bean
+	@Primary
+	DepositAccountClient depositAccountClient() {
+		return new FakeDepositAccountClient()
 	}
 }
