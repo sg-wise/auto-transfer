@@ -148,13 +148,18 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                     .orElseThrow(() -> new BalanceTopupNotPossibleException("no active balance for this profile and currency"));
 
             if (isBalanceFallback) {
-                if (!depositAccountClient.hasActiveBalanceDetails(profile.getId(), currency)) {
-                    log.info("No active balance details for profile_id=%d and currency=%s, skipping BALANCE_FALLBACK");
-                    meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip");
-                } else {
-                    long createdTransferId = createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, eventId);
-                    triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
-                    meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback");
+                try {
+                    if (!depositAccountClient.hasActiveBalanceDetails(profile.getId(), currency)) {
+                        log.info("No active balance details for profile_id=%d and currency=%s, skipping BALANCE_FALLBACK");
+                        meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip");
+                    } else {
+                        long createdTransferId = createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, eventId);
+                        triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
+                        meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback");
+                    }
+                } catch (Exception e) {
+                    meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackError");
+                    throw e;
                 }
             } else if (isBRefMismatch) {
                 throw new BalanceTopupNotPossibleException("forced refund for deposit with BREF");
