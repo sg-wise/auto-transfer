@@ -30,6 +30,7 @@ import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -114,6 +115,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Autowired
     DepositAccountClient depositAccountClient;
 
+    @Autowired
+    MeterRegistry meterRegistry;
+
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
@@ -146,9 +150,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             if (isBalanceFallback) {
                 if (!depositAccountClient.hasActiveBalanceDetails(profile.getId(), currency)) {
                     log.info("No active balance details for profile_id=%d and currency=%s, skipping BALANCE_FALLBACK");
+                    meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip");
                 } else {
                     long createdTransferId = createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, eventId);
                     triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
+                    meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback");
                 }
             } else if (isBRefMismatch) {
                 throw new BalanceTopupNotPossibleException("forced refund for deposit with BREF");

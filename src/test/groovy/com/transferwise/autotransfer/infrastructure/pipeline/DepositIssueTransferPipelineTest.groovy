@@ -23,6 +23,7 @@ import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
 import com.transferwise.profile.interfaces.Profile
+import io.micrometer.core.instrument.MeterRegistry
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -42,6 +43,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 	AsiaGatewayClient asiaGatewayClient
 	ExcessMoneyConditionService excessMoneyConditionService
 	DepositAccountClient depositAccountClient
+	MeterRegistry meterRegistry
 
 	def setup() {
 		depositIssueTransferPipeline = new DepositIssueTransferPipeline()
@@ -70,6 +72,8 @@ class DepositIssueTransferPipelineTest extends Specification {
 		depositIssueTransferPipeline.excessMoneyConditionService = excessMoneyConditionService
 		depositAccountClient = Mock(DepositAccountClient)
 		depositIssueTransferPipeline.depositAccountClient = depositAccountClient
+		meterRegistry = Mock(MeterRegistry)
+		depositIssueTransferPipeline.meterRegistry = meterRegistry
 	}
 
 	def "auto refund amount to sender account when no balance account found"() {
@@ -241,6 +245,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, DepositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
+			1 * meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback")
 			0 * notificationClient.sendNotification(_, _, _)
 	}
 
@@ -253,6 +258,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
 			0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, DepositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
+			1 * meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip")
 			0 * notificationClient.sendNotification(_, _, _)
 	}
 
