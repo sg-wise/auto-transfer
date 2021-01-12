@@ -6,6 +6,8 @@ import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.asiagateway.FakeAsiaGatewayClient
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.balance.FakeBalanceClient
+import com.transferwise.autotransfer.client.bss.BssClient
+import com.transferwise.autotransfer.client.bss.FakeBssClient
 import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient
 import com.transferwise.autotransfer.client.depositAccount.FakeDepositAccountClient
 import com.transferwise.autotransfer.client.identity.FakeIdentityClient
@@ -198,5 +200,11 @@ class TestServiceConfiguration {
 	@Primary
 	DepositAccountClient depositAccountClient() {
 		return new FakeDepositAccountClient()
+	}
+
+	@Bean
+	@Primary
+	BssClient bssClient() {
+		return new FakeBssClient()
 	}
 }

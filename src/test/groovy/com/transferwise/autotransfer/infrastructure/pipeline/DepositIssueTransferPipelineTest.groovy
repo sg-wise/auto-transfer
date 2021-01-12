@@ -4,6 +4,7 @@ import com.transferwise.autotransfer.client.accountDetails.FakeAccountDetailsCli
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.balance.BalanceClient
+import com.transferwise.autotransfer.client.bss.BssClient
 import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient
 import com.transferwise.autotransfer.client.depositAccount.FakeDepositAccountClient
 import com.transferwise.autotransfer.client.helper.TestConstantsHelper
@@ -44,6 +45,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 	ExcessMoneyConditionService excessMoneyConditionService
 	DepositAccountClient depositAccountClient
 	MeterRegistry meterRegistry
+	BssClient bssClient
 
 	def setup() {
 		depositIssueTransferPipeline = new DepositIssueTransferPipeline()
@@ -74,6 +76,8 @@ class DepositIssueTransferPipelineTest extends Specification {
 		depositIssueTransferPipeline.depositAccountClient = depositAccountClient
 		meterRegistry = Mock(MeterRegistry)
 		depositIssueTransferPipeline.meterRegistry = meterRegistry
+		bssClient = Mock(BssClient)
+		depositIssueTransferPipeline.bssClient = bssClient
 	}
 
 	def "auto refund amount to sender account when no balance account found"() {
@@ -241,6 +245,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
 			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
 			depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> true
+			bssClient.getReference(_ as Long) >> Optional.of("HELLOWORLD")
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
