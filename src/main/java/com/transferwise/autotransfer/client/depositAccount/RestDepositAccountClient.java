@@ -29,7 +29,7 @@ public class RestDepositAccountClient implements DepositAccountClient {
     public boolean hasActiveBalanceDetails(Long profileId, SiteCurrency currency) {
         try {
             UriComponentsBuilder builder = UriComponentsBuilder
-                    .fromHttpUrl("/v2/accounts")
+                    .fromPath("/v2/accounts")
                     .queryParam("profileId", profileId)
                     .queryParam("currency", currency)
                     .queryParam("settlementType", AccountSettlementType.BALANCE.name());
