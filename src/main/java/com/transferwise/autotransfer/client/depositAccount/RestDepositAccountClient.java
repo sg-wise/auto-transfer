@@ -35,7 +35,7 @@ public class RestDepositAccountClient implements DepositAccountClient {
                     .queryParam("settlementType", AccountSettlementType.BALANCE.name());
 
             ResponseEntity<DepositAccount[]> response = restTemplate
-                    .getForEntity(builder.build().toUri(), DepositAccount[].class);
+                    .getForEntity(builder.build().toUri().toString(), DepositAccount[].class);
 
             if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
                 return false;
