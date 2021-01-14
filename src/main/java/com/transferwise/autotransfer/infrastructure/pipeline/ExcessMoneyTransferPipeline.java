@@ -12,10 +12,10 @@ import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferS
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
-import com.transferwise.balance.api.event.DepositEvent;
-import com.transferwise.balance.api.event.StepEvent;
+import com.transferwise.balance.api.event.v2.DepositEvent;
+import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.balance.api.response.AccountResponse;
-import com.transferwise.balance.api.vo.BalanceWithBankDetailsValue;
+import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue;
 import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;

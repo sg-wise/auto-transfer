@@ -8,8 +8,8 @@ import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.utility.CountryCurrencyMap;
-import com.transferwise.balance.api.event.DepositEvent;
-import com.transferwise.balance.api.event.StepEvent;
+import com.transferwise.balance.api.event.v2.DepositEvent;
+import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.ninjas.interfaces.Recipient;
@@ -84,13 +84,13 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline<StepEve
 
 			verifyRecipientOwnership(defaultRecipient, userProfile);
 
-			QuoteResponse quoteResponse = getQuote(event.getAmount().getCurrency(),
-					targetCurrencyForProfile, event.getAmount().getValue(), userProfile);
+			QuoteResponse quoteResponse = getQuote(event.getTarget().getAmount().getCurrency(),
+					targetCurrencyForProfile, event.getTarget().getAmount().getValue(), userProfile);
 
 			log.info("Quote successfully created with id:{} created for amount:{} from:{} to:{} for profile:{}",
 					quoteResponse.getId(),
-					event.getAmount().getValue(),
-					event.getAmount().getCurrency().getCode(),
+					event.getTarget().getAmount().getValue(),
+					event.getTarget().getAmount().getCurrency().getCode(),
 					targetCurrencyForProfile.getCode(),
 					defaultRecipient.getId(), userProfile.getId());
 
@@ -103,7 +103,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline<StepEve
 			log.info("Auto Transfer has been successfully funded with balance for transferId:{}", createdTransferId);
 
 			notifyOnSlack(userProfile.getUserId(), userProfile.getId(), defaultRecipient.getId(), quoteResponse.getId(),
-					transferId, createdTransferId, event.getAmount().getValue(), event.getAmount().getCurrency(), targetCurrencyForProfile);
+					transferId, createdTransferId, event.getTarget().getAmount().getValue(), event.getTarget().getAmount().getCurrency(), targetCurrencyForProfile);
 			log.info("Auto Transfer has been successfully funded with balance for transferId:{}", transferId);
 
 			meterRegistry.counter("depositEvent", "processed", "true").increment();

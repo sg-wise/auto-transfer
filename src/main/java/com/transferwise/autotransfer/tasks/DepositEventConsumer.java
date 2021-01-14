@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.tasks;
 
-import com.transferwise.balance.api.event.DepositEvent;
+import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.tasks.ITasksService;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,7 +13,7 @@ import java.util.UUID;
 @AllArgsConstructor
 public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
 
-	static final String BALANCE_DEPOSIT_EVENT_TOPIC = "balance.transactionStep.deposit";
+	static final String BALANCE_DEPOSIT_EVENT_TOPIC = "balance.transactionStep.v2.deposit";
 	private final DepositEventTaskIdentifier depositEventTaskIdentifier;
 
 	@Override

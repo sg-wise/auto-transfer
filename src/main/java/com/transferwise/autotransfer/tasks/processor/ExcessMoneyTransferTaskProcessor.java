@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.tasks.processor;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyTransferPipeline;
-import com.transferwise.balance.api.event.DepositEvent;
+import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.domain.Task;

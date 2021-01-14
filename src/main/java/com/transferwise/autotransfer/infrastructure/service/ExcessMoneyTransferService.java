@@ -4,7 +4,7 @@ import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
-import com.transferwise.balance.api.event.DepositEvent;
+import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.feature.apiclient.client.FeatureServiceClient;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +33,7 @@ public class ExcessMoneyTransferService {
     public ExcessMoneyTransfer getExcessMoneyTransfer(DepositEvent event) {
         MoneyValue excessMoney = excessMoneyConditionService.getSingaporeExcessMoney(
                 event.getProfileId(),
-                event.getAmount().getCurrency());
+                event.getTarget().getAmount().getCurrency());
         if (excessMoney.getValue().compareTo(BigDecimal.ZERO) <= 0) {
             log.info("[EXCESS MONEY] Balance for profile {} is below the threshold", event.getProfileId());
             return null;

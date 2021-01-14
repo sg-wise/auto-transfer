@@ -21,7 +21,7 @@ import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClien
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient;
 import com.transferwise.balance.api.response.AccountResponse;
-import com.transferwise.balance.api.vo.BalanceValue;
+import com.transferwise.balance.api.vo.v2.BalanceValue;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;

@@ -4,7 +4,7 @@ import com.transferwise.autotransfer.client.ClientException;
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline;
 import com.transferwise.autotransfer.infrastructure.pipeline.OwnershipException;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
-import com.transferwise.balance.api.event.DepositEvent;
+import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.domain.Task;

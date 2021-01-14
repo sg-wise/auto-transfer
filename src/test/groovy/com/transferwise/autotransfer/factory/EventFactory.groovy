@@ -1,9 +1,13 @@
 package com.transferwise.autotransfer.factory
 
-import com.transferwise.balance.api.event.DepositEvent
-import com.transferwise.balance.api.event.WithdrawalEvent
+import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.BalanceTypeValue
+import com.transferwise.balance.api.vo.FeeInformationValue
+import com.transferwise.balance.api.vo.LedgerEntryValue
+import com.transferwise.balance.api.vo.LedgerTypeValue
 import com.transferwise.balance.api.vo.MoneyValue
+import com.transferwise.balance.api.vo.RateValue
+import com.transferwise.balance.api.vo.ChannelValue
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.SenderIdentificationMethod
@@ -13,35 +17,51 @@ import java.time.Instant
 
 class EventFactory {
 
-	static aDepositEvent() {
-		return DepositEvent.builder()
-				.stepId(1L)
-				.transactionId(1L)
-				.accountId(1L)
-				.profileId(1L)
-				.creationTime(Instant.now())
-				.amount(new MoneyValue(10, SiteCurrency.USD))
-				.balanceType(BalanceTypeValue.AVAILABLE)
-				.availableBalancesAfter([new MoneyValue(100, SiteCurrency.USD)])
-				.build()
+	static DepositEvent aDepositEvent() {
+		new DepositEvent(
+				stepId: 1,
+				transactionId: 1,
+				accountId: 2,
+				profileId: 3,
+				creationTime: Instant.now(),
+				channel: aChannelValue(),
+				rate: aRateValue(),
+				fee: aFeeInformationValue(),
+				source: anExternalLedgerEntryValue(),
+				target: aBalanceLedgerEntryValue()
+		)
 	}
 
-	static notADepositEvent() {
-		return WithdrawalEvent.builder().build()
+	static ChannelValue aChannelValue() {
+		new ChannelValue("TRANSFER", "REF")
 	}
 
-	static aDepositEvent(SiteCurrency currency) {
-		return DepositEvent.builder()
-				.stepId(1L)
-				.transactionId(1L)
-				.accountId(1L)
-				.profileId(1L)
-				.creationTime(Instant.now())
-				.amount(new MoneyValue(10, currency))
-				.balanceType(BalanceTypeValue.AVAILABLE)
-				.availableBalancesAfter([new MoneyValue(100, SiteCurrency.USD)])
-				.build()
+	static FeeInformationValue aFeeInformationValue() {
+		new FeeInformationValue(amount(new BigDecimal(10), SiteCurrency.GBP), amount(new BigDecimal(10), SiteCurrency.USD))
 	}
+
+	static LedgerEntryValue anExternalLedgerEntryValue() {
+		LedgerEntryValue.external(amount(new BigDecimal(10), SiteCurrency.GBP))
+	}
+
+	static RateValue aRateValue() {
+		new RateValue(BigDecimal.TEN, Instant.now())
+	}
+
+	static LedgerEntryValue aBalanceLedgerEntryValue() {
+		LedgerEntryValue.balance(
+				amount(new BigDecimal(10), SiteCurrency.GBP),
+				1,
+				BalanceTypeValue.STANDARD.name(),
+				LedgerTypeValue.AVAILABLE.name(),
+				amount(new BigDecimal(10), SiteCurrency.GBP)
+		)
+	}
+
+	static MoneyValue amount(BigDecimal amount, SiteCurrency currency) {
+		new MoneyValue(amount, currency)
+	}
+
 
 	static aDepositIssueFoundEventNoOrderManual() {
 		return aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.MANUAL)

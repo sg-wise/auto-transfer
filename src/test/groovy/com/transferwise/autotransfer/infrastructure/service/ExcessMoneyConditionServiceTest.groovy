@@ -5,7 +5,7 @@ import com.transferwise.autotransfer.client.profile.FakeProfileClient
 import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.utils.SimpleRateImpl
 import com.transferwise.balance.api.response.AccountResponse
-import com.transferwise.balance.api.vo.BalanceWithBankDetailsValue
+import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency

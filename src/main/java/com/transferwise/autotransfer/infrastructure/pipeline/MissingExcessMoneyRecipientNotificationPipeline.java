@@ -5,8 +5,8 @@ import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferS
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
-import com.transferwise.balance.api.event.DepositEvent;
-import com.transferwise.balance.api.event.StepEvent;
+import com.transferwise.balance.api.event.v2.DepositEvent;
+import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient;
 import com.transferwise.notifications.interfaces.command.message.CreateMessageCommand;

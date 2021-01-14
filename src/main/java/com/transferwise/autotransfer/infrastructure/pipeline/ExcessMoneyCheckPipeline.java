@@ -4,8 +4,8 @@ import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferS
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.balance.api.event.DepositEvent;
-import com.transferwise.balance.api.event.StepEvent;
+import com.transferwise.balance.api.event.v2.DepositEvent;
+import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.feature.apiclient.client.FeatureServiceClient;
 import com.transferwise.tasks.ITasksService;
 import lombok.extern.slf4j.Slf4j;

@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.factory
 
 import com.transferwise.balance.api.response.AccountResponse
-import com.transferwise.balance.api.vo.BalanceWithBankDetailsValue
+import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.fx.payment.SiteCurrency
 

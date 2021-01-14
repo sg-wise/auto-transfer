@@ -2,7 +2,7 @@ package com.transferwise.autotransfer.tasks;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
-import com.transferwise.balance.api.event.DepositEvent;
+import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +33,7 @@ public class DepositEventTaskIdentifier {
 		try {
 			MoneyValue excessMoney = excessMoneyConditionService.getSingaporeExcessMoney(
 					event.getProfileId(),
-					event.getAmount().getCurrency());
+					event.getTarget().getAmount().getCurrency());
 			if (excessMoney.getValue().compareTo(BigDecimal.ZERO) > 0)
 				return TaskType.EXCESS_MONEY_CHECK;
 		} catch(Exception e) {
