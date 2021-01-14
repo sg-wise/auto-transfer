@@ -8,6 +8,7 @@ import com.transferwise.account.interfaces.v2.Name;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.bss.BssClient;
 import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient;
 import com.transferwise.autotransfer.client.notification.NotificationClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
@@ -118,6 +119,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Autowired
     MeterRegistry meterRegistry;
 
+    @Autowired
+    BssClient bssClient;
+
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
@@ -153,7 +157,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                         log.info("No active balance details for profile_id=%d and currency=%s, skipping BALANCE_FALLBACK");
                         meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip");
                     } else {
-                        long createdTransferId = createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, eventId);
+                        long createdTransferId = createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, event.getBankTransactionId(), eventId);
                         triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
                         meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback");
                     }
@@ -221,10 +225,10 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
     }
 
-    private long createBalanceFallbackTransfer(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId) {
+    private long createBalanceFallbackTransfer(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, Long bankTransactionId, UUID eventId) {
         QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuoteWithRecipient(currency, currency, amount, profile, recipientId, QuoteType.RECEIVE);
         log.info("[BALANCE FALLBACK] Quote id: {}", quoteResponse.getId());
-        return transferClient.createTransfer(createBalanceFallbackTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId()), eventId);
+        return transferClient.createTransfer(createBalanceFallbackTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), bankTransactionId), eventId);
     }
 
     private void triggerRefundByCancellingTransfer(Long transferId) {
@@ -309,9 +313,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return transferCreationCommand;
     }
 
-    private TransferCreationCommand createBalanceFallbackTransferCommand(String quoteId, Long recipientId, Long userId) {
+    private TransferCreationCommand createBalanceFallbackTransferCommand(String quoteId, Long recipientId, Long userId, Long bankTransactionId) {
         TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
-        transferCreationCommand.setPaymentReference(BALANCE_FALLBACK_REFERENCE);
+        transferCreationCommand.setPaymentReference(bssClient.getReference(bankTransactionId).orElse(BALANCE_FALLBACK_REFERENCE));
         transferCreationCommand.setRecipientId(recipientId);
         transferCreationCommand.setTransferMetadata(getTransferMetadata());
         transferCreationCommand.setQuoteUuid(quoteId);
