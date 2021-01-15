@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Configuration;
 public class GrpcAuthTokenProviderConfiguration {
 
     @Bean
-    public GrpcAuthTokenProvider grpcAuthTokenProviderConfiguration(TokenHolder tokenHolder) {
+    public GrpcAuthTokenProvider grpcAuthTokenProvider(TokenHolder tokenHolder) {
         return () -> tokenHolder.getToken().getAccessToken();
     }
 }

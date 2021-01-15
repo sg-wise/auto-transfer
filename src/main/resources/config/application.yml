@@ -28,8 +28,6 @@ spring:
     exclude: org.springframework.cloud.openfeign.ribbon.FeignRibbonClientAutoConfiguration
   cloud.config:
     enabled: false
-  main:
-    allow-bean-definition-overriding: true
 ribbon.eureka.enabled: false
 
 endpoints:
