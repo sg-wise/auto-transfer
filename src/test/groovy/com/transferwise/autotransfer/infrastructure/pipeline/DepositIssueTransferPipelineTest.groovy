@@ -11,6 +11,7 @@ import com.transferwise.autotransfer.client.helper.TestConstantsHelper
 import com.transferwise.autotransfer.client.notification.NotificationClient
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
 import com.transferwise.autotransfer.client.quote.FakeQuoteClient
+import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.transfer.FakeTransferClient
 import com.transferwise.autotransfer.factory.AccountFactory
 import com.transferwise.autotransfer.factory.EventFactory
@@ -132,6 +133,21 @@ class DepositIssueTransferPipelineTest extends Specification {
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
 			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 			1 * notificationClient.sendNotification(depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND, TEST_TRANSFER_ID_11, TestConstantsHelper.TEST_PROFILE_ID)
+	}
+
+	def "balanceRecipientId is passed to quote when topup and not passed otherwise"() {
+		given:
+			def balanceRecipient = AccountFactory.aAccountResponse()
+			depositIssueTransferPipeline.quoteClient = Mock(QuoteClient)
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
+			balanceClient.getActiveAccount(_ as Long) >> Optional.of(balanceRecipient)
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
+		then:
+			1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(EUR, EUR, _, _, balanceRecipient.recipientId, QuoteClient.QuoteType.REGULAR) >> { throw new RuntimeException('balance quote failure') }
+			1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(EUR, EUR, _, _, null, QuoteClient.QuoteType.OPS) >> { throw new RuntimeException('ops quote failure') }
+		    def e = thrown(RuntimeException)
+			e.message == 'ops quote failure'
 	}
 
 	def "auto refund amount to sender account when balance account found but event is for a batch transfer"() {

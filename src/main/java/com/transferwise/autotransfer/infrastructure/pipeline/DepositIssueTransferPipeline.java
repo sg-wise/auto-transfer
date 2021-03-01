@@ -191,7 +191,8 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         QuoteType quoteType = (balanceTopup || currency != targetCurrency) ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation
         QuoteClient.QuoteResponse quoteResponse;
         try {
-            quoteResponse = quoteClient.newQuoteWithRecipient(currency, targetCurrency, amount, profile, null, quoteType);
+            Long recipientIdForQuote = balanceTopup ? recipientId : null;
+            quoteResponse = quoteClient.newQuoteWithRecipient(currency, targetCurrency, amount, profile, recipientIdForQuote, quoteType);
             if (balanceTopup) {
                 validateQuoteAmountFeeRatio(quoteResponse, amount);
             }
