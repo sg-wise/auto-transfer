@@ -274,7 +274,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     }
 
     private boolean isSingaporeanResidentWithoutExcessAccount(Profile profile) {
-        return excessMoneyConditionService.isSingaporePersonalProfile(profile)
+        return excessMoneyConditionService.isExcessMoneyRefundRulesApplicableForProfile(profile)
                 && asiaGatewayClient.getExcessMoneyAccount(profile.getId()) == null;
     }
 

@@ -30,21 +30,25 @@ import com.transferwise.autotransfer.infrastructure.pipeline.DepositAutoTransfer
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.service.messaging.notification.LogNotificationService
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
+import com.transferwise.feature.apiclient.client.FeatureServiceClient
 import com.transferwise.tasks.impl.tokafka.IToKafkaSenderService
 import ee.tw.rate.api.SimpleRateClient
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.MockClock
 import io.micrometer.core.instrument.simple.SimpleConfig
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
+import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
+import org.testcontainers.shaded.com.google.common.collect.ImmutableSet
 
 @TestConfiguration
 class TestServiceConfiguration {
@@ -152,7 +156,16 @@ class TestServiceConfiguration {
 	@Bean
 	@Primary
 	ExcessMoneyConditionService excessMoneyConditionService() {
-		return new ExcessMoneyConditionService()
+		return new ExcessMoneyConditionService(
+				cachedProfileClient(),
+				cachedBalanceClient(),
+				simpleRateClient(),
+				Mockito.mock(FeatureServiceClient),
+				ImmutableSet.of(
+					ExcessMoneyMockRules.defaultTestRuleForMalaysia,
+					ExcessMoneyMockRules.defaultTestRuleForSingapore
+				)
+		)
 	}
 
 	@Bean

@@ -28,9 +28,9 @@ class ExcessMoneyTransferServiceTest extends Specification {
         when:
             excessMoneyTransferService.getExcessMoneyTransfer(depositEvent)
         then:
-            1 * excessMoneyTransferService.excessMoneyConditionService.getSingaporeExcessMoney(
+            1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
                     depositEvent.getProfileId(),
-                    depositEvent.getTarget().getAmount().getCurrency()) >> new MoneyValue(BigDecimal.ZERO, SiteCurrency.SGD)
+                    depositEvent.getTarget().getAmount().getCurrency()) >> Optional.empty()
             0 * excessMoneyTransferService.asiaGatewayClient.getExcessMoneyAccount(_)
     }
 
@@ -40,9 +40,9 @@ class ExcessMoneyTransferServiceTest extends Specification {
         when:
         excessMoneyTransferService.getExcessMoneyTransfer(depositEvent)
         then:
-        1 * excessMoneyTransferService.excessMoneyConditionService.getSingaporeExcessMoney(
+        1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
                 depositEvent.getProfileId(),
-                depositEvent.getTarget().getAmount().getCurrency()) >> new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)
+                depositEvent.getTarget().getAmount().getCurrency()) >> Optional.of(new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD))
         1 * excessMoneyTransferService.asiaGatewayClient
                 .getExcessMoneyAccount(depositEvent.getProfileId()) >> new ExcessMoneyAccountModel(
                 userProfileId: depositEvent.getProfileId(),
@@ -56,9 +56,9 @@ class ExcessMoneyTransferServiceTest extends Specification {
         when:
             excessMoneyTransferService.getExcessMoneyTransfer(depositEvent)
         then:
-            1 * excessMoneyTransferService.excessMoneyConditionService.getSingaporeExcessMoney(
+            1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
                     depositEvent.getProfileId(),
-                    depositEvent.getTarget().getAmount().getCurrency()) >> new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)
+                    depositEvent.getTarget().getAmount().getCurrency()) >> Optional.of(new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD))
             1 * excessMoneyTransferService.asiaGatewayClient
                     .getExcessMoneyAccount(depositEvent.getProfileId()) >> new ExcessMoneyAccountModel(
                     userProfileId: depositEvent.getProfileId(),
@@ -80,9 +80,9 @@ class ExcessMoneyTransferServiceTest extends Specification {
         when:
             ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(depositEvent)
         then:
-            1 * excessMoneyTransferService.excessMoneyConditionService.getSingaporeExcessMoney(
+            1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
                     depositEvent.getProfileId(),
-                    depositEvent.getTarget().getAmount().getCurrency()) >> excessMoney
+                    depositEvent.getTarget().getAmount().getCurrency()) >> Optional.of(excessMoney)
             1 * excessMoneyTransferService.asiaGatewayClient
                     .getExcessMoneyAccount(depositEvent.getProfileId()) >> new ExcessMoneyAccountModel(
                     userProfileId: depositEvent.getProfileId(),
