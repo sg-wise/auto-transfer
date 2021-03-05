@@ -161,10 +161,7 @@ class TestServiceConfiguration {
 				cachedBalanceClient(),
 				simpleRateClient(),
 				Mockito.mock(FeatureServiceClient),
-				ImmutableSet.of(
-					ExcessMoneyMockRules.defaultTestRuleForMalaysia,
-					ExcessMoneyMockRules.defaultTestRuleForSingapore
-				)
+				BalancesExcessMoneyConfiguration.getExcessMoneyLimitRules()
 		)
 	}
 

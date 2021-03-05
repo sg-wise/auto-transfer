@@ -53,12 +53,12 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(*_) >> new SimpleRateImpl(1.0)
             balanceClient.getActiveAccount(10) >> getAccount(10, balanceList)
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoney(
+            def excessMoney = excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(
                     10L,
                     SiteCurrency.EUR).get()
         then:
-            excessMoney.currency == SiteCurrency.EUR
-            excessMoney.value == BigDecimal.valueOf(2000)
+            excessMoney.excessAmount.currency == SiteCurrency.EUR
+            excessMoney.excessAmount.value == BigDecimal.valueOf(2000)
     }
 
     def "excess money condition service return empty for Singapore profiles without an excess of money"() {
@@ -69,7 +69,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(*_) >> new SimpleRateImpl(1.0)
             balanceClient.getActiveAccount(10) >> getAccount(10, balanceList)
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoney(
+            def excessMoney = excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(
                     10L,
                     SiteCurrency.EUR)
         then:
@@ -83,7 +83,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
             profileClient.getProfileById(10) >> getPersonalProfile(Country.GB)
             balanceClient.getActiveAccount(10) >> getAccount(10, balanceList)
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoney(
+            def excessMoney = excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(
                     10L,
                     SiteCurrency.EUR)
         then:

@@ -23,7 +23,7 @@ class DepositEventTaskIdentifierTest extends Specification {
 
 	def "return RECEIVE_ONLY_DEPOSIT_TRANSACTION when precondition is satisfied for DepositEvent"() {
 		given:
-			excessMoneyConditionService.getExcessMoney(*_) >> Optional.empty()
+			excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(*_) >> Optional.empty()
 			balanceClient.isProfileReceiveOnlyEligible(_) >> true
 		when:
 			def taskType = precondition.getTaskType(EventFactory.aDepositEvent())
@@ -33,7 +33,7 @@ class DepositEventTaskIdentifierTest extends Specification {
 
 	def "return NONE when precondition is not satisfied for DepositEvent"() {
 		given:
-			excessMoneyConditionService.getExcessMoney(*_) >> Optional.empty()
+			excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(*_) >> Optional.empty()
 			balanceClient.isProfileReceiveOnlyEligible(_) >> false
 		when:
 			def taskType = precondition.getTaskType(EventFactory.aDepositEvent())
@@ -43,7 +43,7 @@ class DepositEventTaskIdentifierTest extends Specification {
 
 	def "return RECEIVE_ONLY_DEPOSIT_TRANSACTION when balance client fails"() {
 		given:
-			excessMoneyConditionService.getExcessMoney(*_) >> Optional.empty()
+			excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(*_) >> Optional.empty()
 			balanceClient.isProfileReceiveOnlyEligible(_) >> new BalanceClientException(null)
 		when:
 			def taskType = precondition.getTaskType(EventFactory.aDepositEvent())
@@ -53,11 +53,10 @@ class DepositEventTaskIdentifierTest extends Specification {
 
 	def "return EXCESS_MONEY_CHECK for Singapore profiles"() {
 		given:
-			excessMoneyConditionService.getExcessMoney(*_) >> Optional.of(Mock(ExcessMoney))
+			excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(*_) >> Optional.of(Mock(ExcessMoney))
 		when:
 			def taskType = precondition.getTaskType(EventFactory.aDepositEvent())
 		then:
 			taskType == TaskType.EXCESS_MONEY_CHECK
 	}
-
 }

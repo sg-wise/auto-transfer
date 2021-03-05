@@ -57,11 +57,6 @@ public class ExcessMoneyConditionService {
         }
     }
 
-    public Optional<MoneyValue> getExcessMoney(Long profileId, SiteCurrency depositCurrency) {
-        return getTriggeredExcessMoneyRefundRule(profileId, depositCurrency)
-            .map(ExcessMoney::getExcessAmount);
-    }
-
     private Predicate<ExcessMoneyRefundRule> isApplicableForProfile(Profile profile) {
         return (config) ->
             profile.getAddress() != null
