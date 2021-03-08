@@ -35,14 +35,14 @@ public class ExcessMoneyTransferService {
     public ExcessMoneyTransfer getExcessMoneyTransfer(DepositEvent event) {
 
         Optional<ExcessMoney> excessMoney = excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(
-                event.getProfileId(),
-                event.getTarget().getAmount().getCurrency());
+            event.getProfileId(),
+            event.getTarget().getAmount().getCurrency());
 
         if (!excessMoney.isPresent()) {
             log.info("[EXCESS MONEY] Balance for profile={} is below the threshold", event.getProfileId());
             return null;
         }
-;
+
         log.info("[EXCESS MONEY] Excess money for profile {} is {} {}",
                 event.getProfileId(),
                 excessMoney.get().getExcessAmount().getValue().toString(),
