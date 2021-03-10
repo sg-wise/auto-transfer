@@ -82,7 +82,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
 
     private void scheduleTransfer(DepositEvent event, RefundTime refundTime) {
 
-        ZonedDateTime scheduledTime = getNextDailyTaskTime(refundTime);
+        ZonedDateTime scheduledTime = getNextTaskRuntime(refundTime);
 
         UUID taskId = UUID.randomUUID();
         log.info("[EXCESS MONEY] Scheduling task {} to {}", taskId, scheduledTime);
@@ -95,17 +95,15 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
             .setRunAfterTime(scheduledTime));
     }
 
-    private ZonedDateTime getNextDailyTaskTime(RefundTime refundTime) {
+    private ZonedDateTime getNextTaskRuntime(RefundTime refundTime) {
 
-        LocalTime localTimeNow = Instant.now(ClockHolder.getClock()).atZone(refundTime.getRefundTimeZone()).toLocalTime();
+        ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock().withZone(refundTime.getRefundTimeZone()));
+        LocalTime localTimeNow = now.toLocalTime();
 
         if (refundTime.getRefundFrequency() == RefundFrequency.IMMEDIATE ||
             localTimeNow.compareTo(EOD_REFUND_WINDOW_START) >= 0) {
-
-            return ZonedDateTime.now(ClockHolder.getClock().withZone(refundTime.getRefundTimeZone()));
+            return now;
         }
-
-        ZonedDateTime now = ZonedDateTime.ofInstant(Instant.now(ClockHolder.getClock()), refundTime.getRefundTimeZone());
 
         return now
             .withHour(EOD_REFUND_WINDOW_START.getHour())

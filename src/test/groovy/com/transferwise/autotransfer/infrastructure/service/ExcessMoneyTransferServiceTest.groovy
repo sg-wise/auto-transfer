@@ -31,7 +31,7 @@ class ExcessMoneyTransferServiceTest extends Specification {
         when:
             excessMoneyTransferService.getExcessMoneyTransfer(depositEvent)
         then:
-            1 * excessMoneyTransferService.excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(
+            1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
                     depositEvent.getProfileId(),
                     depositEvent.getTarget().getAmount().getCurrency()) >> Optional.empty()
             0 * excessMoneyTransferService.asiaGatewayClient.getExcessMoneyAccount(_)
@@ -43,7 +43,7 @@ class ExcessMoneyTransferServiceTest extends Specification {
         when:
         excessMoneyTransferService.getExcessMoneyTransfer(depositEvent)
         then:
-        1 * excessMoneyTransferService.excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(
+        1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
                 depositEvent.getProfileId(),
                 depositEvent.getTarget().getAmount().getCurrency()) >> Optional.of(new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)))
         1 * excessMoneyTransferService.asiaGatewayClient
@@ -59,7 +59,7 @@ class ExcessMoneyTransferServiceTest extends Specification {
         when:
             excessMoneyTransferService.getExcessMoneyTransfer(depositEvent)
         then:
-            1 * excessMoneyTransferService.excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(
+            1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
                     depositEvent.getProfileId(),
                     depositEvent.getTarget().getAmount().getCurrency()) >> Optional.of(new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)))
             1 * excessMoneyTransferService.asiaGatewayClient
@@ -83,7 +83,7 @@ class ExcessMoneyTransferServiceTest extends Specification {
         when:
             ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(depositEvent)
         then:
-            1 * excessMoneyTransferService.excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(
+            1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
                     depositEvent.getProfileId(),
                     depositEvent.getTarget().getAmount().getCurrency()) >> Optional.of(new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount))
             1 * excessMoneyTransferService.asiaGatewayClient

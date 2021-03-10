@@ -112,11 +112,11 @@ class ExcessMoneyCheckPipelineTest extends Specification {
     }
 
     @Unroll
-    def "getNextDailyTaskTime() returns 11:30PM at refund TZ time"() {
+    def "getNextTaskRuntime() returns 11:30PM at refund TZ time"() {
         given:
             ClockHolder.setClock(Clock.fixed(LocalDateTime.of(LocalDate.of(2021, 3, 5), currentTimeOfDayUTC).toInstant(ZoneOffset.UTC), ZoneOffset.UTC))
         when:
-            def nextDailyTaskTime = excessCheckTransferPipeline.getNextDailyTaskTime(
+            def nextDailyTaskTime = excessCheckTransferPipeline.getNextTaskRuntime(
                     new ExcessMoneyRefundRule.RefundTime(refundFrequency, refundTz)
             )
         then:

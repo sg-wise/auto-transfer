@@ -53,7 +53,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(*_) >> new SimpleRateImpl(1.0)
             balanceClient.getActiveAccount(10) >> getAccount(10, balanceList)
         when:
-            def excessMoney = excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(
+            def excessMoney = excessMoneyConditionService.getExcessMoney(
                     10L,
                     SiteCurrency.EUR).get()
         then:
@@ -69,7 +69,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(*_) >> new SimpleRateImpl(1.0)
             balanceClient.getActiveAccount(10) >> getAccount(10, balanceList)
         when:
-            def excessMoney = excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(
+            def excessMoney = excessMoneyConditionService.getExcessMoney(
                     10L,
                     SiteCurrency.EUR)
         then:
@@ -83,7 +83,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
             profileClient.getProfileById(10) >> getPersonalProfile(Country.GB)
             balanceClient.getActiveAccount(10) >> getAccount(10, balanceList)
         when:
-            def excessMoney = excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(
+            def excessMoney = excessMoneyConditionService.getExcessMoney(
                     10L,
                     SiteCurrency.EUR)
         then:
@@ -95,7 +95,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
             def profileId = 10
 
         when:
-            def excessMoney = excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(
+            def excessMoney = excessMoneyConditionService.getExcessMoney(
                     10L,
                     SiteCurrency.EUR).get()
 
@@ -128,7 +128,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
             def profileId = 10
 
         when:
-            def result = excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(10L, SiteCurrency.EUR)
+            def result = excessMoneyConditionService.getExcessMoney(10L, SiteCurrency.EUR)
 
         then: "exclusion feature assignment takes priority & no excess money is returned"
             !result.isPresent()

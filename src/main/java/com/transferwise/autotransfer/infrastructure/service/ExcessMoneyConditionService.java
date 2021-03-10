@@ -32,12 +32,12 @@ public class ExcessMoneyConditionService {
     private final FeatureServiceClient featureServiceClient;
     private final Collection<ExcessMoneyRefundRule> excessMoneyConfigs;
 
-    public boolean isExcessMoneyRefundRulesApplicableForProfile(Profile profile) {
+    public boolean isApplicable(Profile profile) {
         return excessMoneyConfigs.stream()
             .anyMatch(isApplicableForProfile(profile));
     }
 
-    public Optional<ExcessMoney> getTriggeredExcessMoneyRefundRule(Long profileId, SiteCurrency depositCurrency) {
+    public Optional<ExcessMoney> getExcessMoney(Long profileId, SiteCurrency depositCurrency) {
         try {
             Profile profile = profileClient.getProfileById(profileId);
             Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);

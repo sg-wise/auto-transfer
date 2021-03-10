@@ -218,7 +218,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
-			1 * excessMoneyConditionService.isExcessMoneyRefundRulesApplicableForProfile(_ as Profile) >> true
+			1 * excessMoneyConditionService.isApplicable(_ as Profile) >> true
 			1 * asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> null
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
 			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -232,7 +232,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
-			1 * excessMoneyConditionService.isExcessMoneyRefundRulesApplicableForProfile(_ as Profile) >> true
+			1 * excessMoneyConditionService.isApplicable(_ as Profile) >> true
 			1 * asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> Mock(ExcessMoneyAccountModel)
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
 			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -272,6 +272,6 @@ class DepositIssueTransferPipelineTest extends Specification {
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 5L)
 		then:
-			0 * excessMoneyConditionService.isExcessMoneyRefundRulesApplicableForProfile(_ as Profile)
+			0 * excessMoneyConditionService.isApplicable(_ as Profile)
 	}
 }

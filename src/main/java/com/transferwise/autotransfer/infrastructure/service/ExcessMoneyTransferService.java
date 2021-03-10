@@ -6,13 +6,11 @@ import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.balance.api.event.v2.DepositEvent;
-import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.feature.apiclient.client.FeatureServiceClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.util.Optional;
 
 @Slf4j
@@ -34,7 +32,7 @@ public class ExcessMoneyTransferService {
 
     public ExcessMoneyTransfer getExcessMoneyTransfer(DepositEvent event) {
 
-        Optional<ExcessMoney> excessMoney = excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(
+        Optional<ExcessMoney> excessMoney = excessMoneyConditionService.getExcessMoney(
             event.getProfileId(),
             event.getTarget().getAmount().getCurrency());
 

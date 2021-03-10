@@ -92,6 +92,8 @@ class ExcessMoneyCheckPipelineIntegrationTest extends Specification {
 			excessMoneyCheckPipeline.process(depositEvent, UUID.randomUUID(), 0L)
 		and:
 			verify(tasksService, times(1)).addTask(argThat{arg -> arg.data == depositEvent && arg.runAfterTime != null && arg.type == TaskType.EXCESS_MONEY_TRANSFER.name()})
+		and:
+			verify(tasksService, times(0)).addTask(argThat{arg -> arg.type == TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name()})
 		then:
 			noExceptionThrown()
 	}

@@ -4,13 +4,11 @@ import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.balance.api.event.v2.DepositEvent;
-import com.transferwise.balance.api.vo.MoneyValue;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.util.Optional;
 
 @Component
@@ -33,7 +31,7 @@ public class DepositEventTaskIdentifier {
 
 		// Check there is an excess of money
 		try {
-			Optional<ExcessMoney> excessMoney = excessMoneyConditionService.getTriggeredExcessMoneyRefundRule(
+			Optional<ExcessMoney> excessMoney = excessMoneyConditionService.getExcessMoney(
 					event.getProfileId(),
 					event.getTarget().getAmount().getCurrency());
 			if (excessMoney.isPresent()) {

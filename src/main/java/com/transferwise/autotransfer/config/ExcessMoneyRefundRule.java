@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.config;
 
+import com.google.common.base.Preconditions;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.ProfileType;
@@ -15,7 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 
 @Data
-@Builder(toBuilder = true)
+@Builder
 public class ExcessMoneyRefundRule {
 
     @NonNull
@@ -64,6 +65,20 @@ public class ExcessMoneyRefundRule {
         public enum RefundFrequency {
             END_OF_DAY,
             IMMEDIATE
+        }
+    }
+
+    public static ExcessMoneyRefundRuleBuilder builder() {
+        return new ExcessMoneyRefundRuleBuilderWithValidation();
+    }
+
+    private static class ExcessMoneyRefundRuleBuilderWithValidation extends ExcessMoneyRefundRuleBuilder {
+        @Override
+        public ExcessMoneyRefundRule build() {
+            Preconditions.checkArgument(
+                super.limitAmount.compareTo(super.targetBalanceAmountAfterExcessRefund) >= 0,
+                "targetBalanceAmountAfterExcessRefund should be less than or equal to limitAmount");
+            return super.build();
         }
     }
 }
