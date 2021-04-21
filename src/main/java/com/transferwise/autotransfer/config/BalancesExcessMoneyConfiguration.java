@@ -75,7 +75,7 @@ public class BalancesExcessMoneyConfiguration {
                 .refundTime(RefundTime.refundImmediately())
                 .includeProfilesWithFeature(Optional.of("myr_mys_license_profiles")) // for new CSTs & testing
                 .excludeProfilesWithFeature(Optional.of("myr_ltd_license_offboarding_profiles")) // for ~200 CSTs who will be given 2 months to get their account within the limit & moved to mys license
-                .missingExcessRecipientNotificationId("mys-missing-excess-refund-recipient-auto-notification")
+                .missingExcessRecipientNotificationId("myr-balance-limit-exceed-add-recipient")
                 .build()
         );
     }
