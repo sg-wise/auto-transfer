@@ -2,14 +2,14 @@ package com.transferwise.autotransfer.tasks;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
+import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.balance.api.event.v2.DepositEvent;
-import com.transferwise.balance.api.vo.MoneyValue;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
+import java.util.Optional;
 
 @Component
 @Slf4j
@@ -25,17 +25,18 @@ public class DepositEventTaskIdentifier {
 
 	public TaskType getTaskType(DepositEvent event) {
 		if (event.getProfileId() == null) {
-			log.debug("Missing profile id");
+			log.debug("Deposit event is missing profile id");
 			return TaskType.NONE;
 		}
 
 		// Check there is an excess of money
 		try {
-			MoneyValue excessMoney = excessMoneyConditionService.getSingaporeExcessMoney(
+			Optional<ExcessMoney> excessMoney = excessMoneyConditionService.getExcessMoney(
 					event.getProfileId(),
 					event.getTarget().getAmount().getCurrency());
-			if (excessMoney.getValue().compareTo(BigDecimal.ZERO) > 0)
+			if (excessMoney.isPresent()) {
 				return TaskType.EXCESS_MONEY_CHECK;
+			}
 		} catch(Exception e) {
 			log.info("Unable to get profile for profile {} because of {} and {}",
 					event.getProfileId(),

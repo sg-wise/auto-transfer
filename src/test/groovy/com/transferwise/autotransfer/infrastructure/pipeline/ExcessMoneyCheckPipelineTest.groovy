@@ -1,29 +1,35 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
+import com.transferwise.autotransfer.config.ExcessMoneyRefundRule
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException
+import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.MoneyValue
+import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.feature.apiclient.client.FeatureServiceClient
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.tasks.ITasksService
 import spock.lang.Specification
+import spock.lang.Unroll
 
 import java.time.Clock
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
-import static java.time.Instant.*
+import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForSingapore
 
 class ExcessMoneyCheckPipelineTest extends Specification {
 
     ExcessMoneyCheckPipeline excessCheckTransferPipeline
-    FeatureServiceClient featureServiceClient
     String MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE = "missing_external_account_email_notification_feature";
 
     def setup() {
@@ -34,7 +40,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
     }
 
     def cleanup() {
-        excessCheckTransferPipeline.clock = Clock.systemUTC()
+        ClockHolder.setClock(Clock.systemUTC())
     }
 
     def "excess money check pipeline skips profiles without excess money"() {
@@ -55,12 +61,12 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                     userProfileId: depositEvent.getProfileId(),
                     recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR),
+                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
                     excessMoneyAccountModel,
                     recipientId)
         and:
             excessCheckTransferPipeline.featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
-                depositEvent.getProfileId()) >> true
+                    depositEvent.getProfileId()) >> true
         when:
             excessCheckTransferPipeline.process(depositEvent, UUID.randomUUID(), 1L)
         then:
@@ -76,7 +82,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                     userProfileId: depositEvent.getProfileId(),
                     recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR),
+                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
                     excessMoneyAccountModel,
                     recipientId)
         and:
@@ -86,7 +92,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             excessCheckTransferPipeline.process(depositEvent, UUID.randomUUID(), 1L)
         then:
             1 * excessCheckTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
-            1 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name())})
+            1 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
     }
 
     def "excess money check pipeline schedules notification when missing excess money recipient exception is thrown"() {
@@ -98,38 +104,36 @@ class ExcessMoneyCheckPipelineTest extends Specification {
         when:
             excessCheckTransferPipeline.process(depositEvent, UUID.randomUUID(), 1L)
         then:
-            1 * excessCheckTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), Mock(MoneyValue))}
-            1 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name())})
+            1 * excessCheckTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
+                throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), Mock(ExcessMoney))
+            }
+            1 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name()) })
 
     }
 
-    def "getNextDailyTaskTime() returns 3:30pm UTC time"() {
+    @Unroll
+    def "getNextTaskRuntime() returns 11:30PM at refund TZ time"() {
         given:
-            ZonedDateTime now = ZonedDateTime.now(ZoneId.of("UTC"))
+            ClockHolder.setClock(Clock.fixed(LocalDateTime.of(LocalDate.of(2021, 3, 5), currentTimeOfDayUTC).toInstant(ZoneOffset.UTC), ZoneOffset.UTC))
         when:
-            ZonedDateTime nextDailyTaskTime = excessCheckTransferPipeline.getNextDailyTaskTime()
+            def nextDailyTaskTime = excessCheckTransferPipeline.getNextTaskRuntime(
+                    new ExcessMoneyRefundRule.RefundTime(refundFrequency, refundTz)
+            )
         then:
-            nextDailyTaskTime
-            nextDailyTaskTime.getHour() == 15
-            nextDailyTaskTime.getMinute() == 30
-            nextDailyTaskTime.compareTo(now) > 0
-    }
+            nextDailyTaskTime == expectedNextRunTime
 
-    def "shouldRunNow() returns true before midnight Singapore time"() {
-        given:
-            excessCheckTransferPipeline.clock = Clock.fixed(parse("2020-01-01T15:55:00Z"), ZoneOffset.UTC)
-        when:
-            boolean shouldRunNow = excessCheckTransferPipeline.shouldRunNow()
-        then:
-            shouldRunNow
-    }
+        where:
+            refundFrequency                                             | refundTz                    | currentTimeOfDayUTC      || expectedNextRunTime
+            // utc 12PM, sgt 8PM - run immediately
+            ExcessMoneyRefundRule.RefundTime.RefundFrequency.IMMEDIATE  | ZoneId.of("Asia/Singapore") | LocalTime.of(12, 0)   || ZonedDateTime.of(2021, 3, 5, 20, 0, 0, 0, ZoneId.of("Asia/Singapore"))
 
-    def "shouldRunNow() returns false after midnight Singapore time"() {
-        given:
-            excessCheckTransferPipeline.clock = Clock.fixed(parse("2020-01-01T16:05:00Z"), ZoneOffset.UTC)
-        when:
-            boolean shouldRunNow = excessCheckTransferPipeline.shouldRunNow()
-        then:
-            !shouldRunNow
+            // utc 10AM, sgt 6PM - run at EOD 11:30PM SGT
+            ExcessMoneyRefundRule.RefundTime.RefundFrequency.END_OF_DAY | ZoneId.of("Asia/Singapore") | LocalTime.of(10, 0)   || ZonedDateTime.of(2021, 3, 5, 23, 30, 0, 0, ZoneId.of("Asia/Singapore"))
+
+            // utc 3:59PM, sgt 11:59PM - run immediately at 11:59PM SGT
+            ExcessMoneyRefundRule.RefundTime.RefundFrequency.END_OF_DAY | ZoneId.of("Asia/Singapore") | LocalTime.of(15, 59)  || ZonedDateTime.of(2021, 3, 5, 23, 59, 0, 0, ZoneId.of("Asia/Singapore"))
+
+            // utc 4PM, sgt T+1 00:00AM - run T+1 at 11:30PM SGT
+            ExcessMoneyRefundRule.RefundTime.RefundFrequency.END_OF_DAY | ZoneId.of("Asia/Singapore") | LocalTime.of(16, 0, 0) || ZonedDateTime.of(2021, 3, 6, 23, 30, 0, 0, ZoneId.of("Asia/Singapore"))
     }
 }

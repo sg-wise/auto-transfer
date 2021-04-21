@@ -4,8 +4,7 @@ import com.transferwise.autotransfer.client.balance.BalanceClientException
 import com.transferwise.autotransfer.client.balance.CachedRestBalanceClient
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
-import com.transferwise.balance.api.vo.MoneyValue
-import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.autotransfer.model.ExcessMoney
 import spock.lang.Specification
 
 
@@ -22,7 +21,7 @@ class DepositEventTaskIdentifierTest extends Specification {
 
 	def "return RECEIVE_ONLY_DEPOSIT_TRANSACTION when precondition is satisfied for DepositEvent"() {
 		given:
-			excessMoneyConditionService.getSingaporeExcessMoney(*_) >> new MoneyValue(BigDecimal.ZERO, SiteCurrency.SGD)
+			excessMoneyConditionService.getExcessMoney(*_) >> Optional.empty()
 			balanceClient.isProfileReceiveOnlyEligible(_) >> true
 		when:
 			def taskType = precondition.getTaskType(EventFactory.aDepositEvent())
@@ -32,7 +31,7 @@ class DepositEventTaskIdentifierTest extends Specification {
 
 	def "return NONE when precondition is not satisfied for DepositEvent"() {
 		given:
-			excessMoneyConditionService.getSingaporeExcessMoney(*_) >> new MoneyValue(BigDecimal.ZERO, SiteCurrency.SGD)
+			excessMoneyConditionService.getExcessMoney(*_) >> Optional.empty()
 			balanceClient.isProfileReceiveOnlyEligible(_) >> false
 		when:
 			def taskType = precondition.getTaskType(EventFactory.aDepositEvent())
@@ -42,7 +41,7 @@ class DepositEventTaskIdentifierTest extends Specification {
 
 	def "return RECEIVE_ONLY_DEPOSIT_TRANSACTION when balance client fails"() {
 		given:
-			excessMoneyConditionService.getSingaporeExcessMoney(*_) >> new MoneyValue(BigDecimal.ZERO, SiteCurrency.SGD)
+			excessMoneyConditionService.getExcessMoney(*_) >> Optional.empty()
 			balanceClient.isProfileReceiveOnlyEligible(_) >> new BalanceClientException(null)
 		when:
 			def taskType = precondition.getTaskType(EventFactory.aDepositEvent())
@@ -52,11 +51,10 @@ class DepositEventTaskIdentifierTest extends Specification {
 
 	def "return EXCESS_MONEY_CHECK for Singapore profiles"() {
 		given:
-			excessMoneyConditionService.getSingaporeExcessMoney(*_) >> new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)
+			excessMoneyConditionService.getExcessMoney(*_) >> Optional.of(Mock(ExcessMoney))
 		when:
 			def taskType = precondition.getTaskType(EventFactory.aDepositEvent())
 		then:
 			taskType == TaskType.EXCESS_MONEY_CHECK
 	}
-
 }

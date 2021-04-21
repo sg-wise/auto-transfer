@@ -16,4 +16,12 @@ class AddressFactory {
 	static Address anInAddress() {
 		anAddress(Country.IN)
 	}
+
+	static Address aSingaporeanAddress() {
+		anAddress(Country.SG)
+	}
+
+	static Address aMalaysianAddress() {
+		anAddress(Country.MY)
+	}
 }

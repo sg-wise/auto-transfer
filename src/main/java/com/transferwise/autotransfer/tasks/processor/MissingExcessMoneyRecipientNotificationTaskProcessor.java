@@ -22,18 +22,20 @@ public class MissingExcessMoneyRecipientNotificationTaskProcessor implements ISy
 
     @Override
     public ProcessResult process(ITask iTask) {
-        Task task = (Task)iTask;
+
+        Task task = (Task) iTask;
         DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
+
         try {
             missingExcessMoneyRecipientNotificationPipeline.process(event, task.getId(), task.getProcessingTriesCount());
             return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
-        }  catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
-            log.error("Missing excess money recipient for profile " + event.getProfileId() + "." +
-                    task.getProcessingTriesCount() + " notifications sent. Will commit and retry. Exception: {}", missingExcessMoneyRecipientException);
+
+        } catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
+            log.error("Missing excess money recipient for profile {}. {} notifications sent. Will commit and retry.",
+                event.getProfileId(), task.getProcessingTriesCount(), missingExcessMoneyRecipientException);
             return new ProcessResult().setResultCode(ProcessResult.ResultCode.COMMIT_AND_RETRY);
-        }
-        catch (Exception ex) {
-            log.error("Error occurred while processing Missing excess money recipient task for profile" + event.getProfileId() + ". Will commit and retry. Exception: {}", ex.getMessage());
+        } catch (Exception ex) {
+            log.error("Error occurred while processing Missing excess money recipient task for profile {}. Will commit and retry. Exception {}", event.getProfileId(), ex.getMessage(), ex);
             return new ProcessResult().setResultCode(ProcessResult.ResultCode.COMMIT_AND_RETRY);
         }
     }

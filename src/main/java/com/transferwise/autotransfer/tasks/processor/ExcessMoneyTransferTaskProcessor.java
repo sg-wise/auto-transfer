@@ -27,7 +27,7 @@ public class ExcessMoneyTransferTaskProcessor implements ISyncTaskProcessor {
             excessMoneyTransferPipeline.process(event, task.getId(), task.getProcessingTriesCount());
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
         } catch (Exception ex) {
-            log.error("Error occurred while processing. Will commit and retry. Exception: {}", ex);
+            log.error("Error occurred while processing. Will commit and retry. Exception: {}", ex.getMessage(), ex);
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.COMMIT_AND_RETRY);
         }
     }

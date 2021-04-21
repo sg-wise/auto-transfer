@@ -28,19 +28,27 @@ import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositAutoTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
+import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
+import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyTransferPipeline
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.service.messaging.notification.LogNotificationService
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
+import com.transferwise.autotransfer.tasks.TestTaskConfiguration
+import com.transferwise.feature.apiclient.client.FeatureServiceClient
+import com.transferwise.tasks.ITasksService
 import com.transferwise.tasks.impl.tokafka.IToKafkaSenderService
+import com.transferwise.tasks.test.TestTasksService
 import ee.tw.rate.api.SimpleRateClient
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.MockClock
 import io.micrometer.core.instrument.simple.SimpleConfig
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
+import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
@@ -52,21 +60,21 @@ class TestServiceConfiguration {
 	@Primary
 	@Qualifier("cached")
 	BalanceClient cachedBalanceClient() {
-		return new FakeBalanceClient()
+		return Mockito.spy(new FakeBalanceClient())
 	}
 
 	@Bean
 	@Primary
 	@Qualifier("non-cached")
 	BalanceClient restbalanceClient() {
-		return new FakeBalanceClient()
+		return Mockito.spy(new FakeBalanceClient())
 	}
 
 	@Bean
 	@Primary
 	@Qualifier("cached")
 	ProfileClient cachedProfileClient() {
-		return new FakeProfileClient()
+		return Mockito.spy(new FakeProfileClient())
 	}
 
 
@@ -74,13 +82,13 @@ class TestServiceConfiguration {
 	@Primary
 	@Qualifier("non-cached")
 	public ProfileClient restProfileClient() {
-		return new FakeProfileClient()
+		return Mockito.spy(new FakeProfileClient())
 	}
 
 	@Bean
 	@Primary
 	PayinServiceClient payinServiceClient() {
-		return new FakePayinClient()
+		return Mockito.spy(new FakePayinClient())
 	}
 
 	@Bean
@@ -92,19 +100,19 @@ class TestServiceConfiguration {
 	@Bean
 	@Primary
 	TransferClient transferClient() {
-		return new FakeTransferClient()
+		return Mockito.spy(new FakeTransferClient())
 	}
 
 	@Bean
 	@Primary
 	AccountDetailsClient accountDetailsClient() {
-		return new FakeAccountDetailsClient()
+		return Mockito.spy(new FakeAccountDetailsClient())
 	}
 
 	@Bean
 	@Primary
 	QuoteClient quoteClient() {
-		return new FakeQuoteClient()
+		return Mockito.spy(new FakeQuoteClient())
 	}
 
 	@Bean
@@ -140,19 +148,37 @@ class TestServiceConfiguration {
 	@Bean
 	@Primary
 	SimpleRateClient simpleRateClient() {
-		return new FakeSimpleRateClient()
+		return Mockito.spy(new FakeSimpleRateClient())
 	}
 
 	@Bean
 	@Primary
 	AsiaGatewayClient asiaGatewayClient() {
-		return new FakeAsiaGatewayClient()
+		return Mockito.spy(new FakeAsiaGatewayClient())
+	}
+
+	@Bean
+	@Primary
+	FeatureServiceClient featureServiceClient() {
+		return Mockito.mock(FeatureServiceClient)
 	}
 
 	@Bean
 	@Primary
 	ExcessMoneyConditionService excessMoneyConditionService() {
-		return new ExcessMoneyConditionService()
+		return new ExcessMoneyConditionService(
+				cachedProfileClient(),
+				cachedBalanceClient(),
+				simpleRateClient(),
+				featureServiceClient(),
+				BalancesExcessMoneyConfiguration.getExcessMoneyLimitRules()
+		)
+	}
+
+	@Bean
+	@Primary
+	ExcessMoneyTransferService excessMoneyTransferService() {
+		return new ExcessMoneyTransferService()
 	}
 
 	@Bean
@@ -192,6 +218,20 @@ class TestServiceConfiguration {
 
 	@Bean
 	@Primary
+	@Qualifier("excess_money_check_pipeline")
+	AutoTransferPipeline excessMoneyCheckPipeline() {
+		return new ExcessMoneyCheckPipeline()
+	}
+
+	@Bean
+	@Primary
+	@Qualifier("excess_money_transfer_pipeline")
+	AutoTransferPipeline excessMoneyTransferPipeline() {
+		return new ExcessMoneyTransferPipeline()
+	}
+
+	@Bean
+	@Primary
 	MeterRegistry meterRegistry() {
 		return new SimpleMeterRegistry(SimpleConfig.DEFAULT, new MockClock())
 	}
@@ -206,5 +246,11 @@ class TestServiceConfiguration {
 	@Primary
 	BssClient bssClient() {
 		return new FakeBssClient()
+	}
+
+	@Bean
+	@Primary
+	ITasksService mockTwTasksService() {
+		return Mockito.mock(ITasksService)
 	}
 }
