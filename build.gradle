@@ -67,7 +67,7 @@ ext {
 }
 
 group = 'com.transferwise'
-sourceCompatibility = 1.8
+sourceCompatibility = 13
 
 repositories {
 	mavenCentral()
@@ -226,8 +226,8 @@ bootRun  {
 allprojects {
 	group = 'com.transferwise'
 
-	sourceCompatibility = 1.8
-	targetCompatibility = 1.8
+	sourceCompatibility = 13
+	targetCompatibility = 13
 
 	apply plugin: 'java'
 	apply plugin: 'groovy'

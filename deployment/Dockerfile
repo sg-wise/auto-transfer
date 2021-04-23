@@ -1,3 +1,3 @@
-FROM docker.tw.ee/tw-base-java:11.0
+FROM docker.tw.ee/tw-base-java:13.0
 
 COPY build/libs/auto-transfer.jar ./service.jar
