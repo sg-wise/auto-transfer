@@ -10,6 +10,8 @@ import lombok.Data;
 import lombok.NonNull;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Period;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -37,8 +39,12 @@ public class ExcessMoneyRefundRule {
     @NonNull
     private RefundTime refundTime;
 
-    @NonNull
     private String missingExcessRecipientNotificationId;
+
+    private String excessMoneyNotificationId;
+
+    private Set<Duration> excessMoneyNotificationIntervals;
+
 
     // if includeProfilesWithFeature is present, only profiles tagged with the feature will be subjected to the limit
     // if both exclude & include features are present, exclude feature takes precedence.
@@ -53,18 +59,24 @@ public class ExcessMoneyRefundRule {
 
         private RefundTime.RefundFrequency refundFrequency;
         private ZoneId refundTimeZone;
+        private Period bufferPeriod;
 
         public static RefundTime refundImmediately() {
-            return new RefundTime(RefundTime.RefundFrequency.IMMEDIATE, ZoneOffset.UTC);
+            return new RefundTime(RefundTime.RefundFrequency.IMMEDIATE, ZoneOffset.UTC, null);
         }
 
         public static RefundTime refundAtEodAtTimezone(ZoneId tz) {
-            return new RefundTime(RefundTime.RefundFrequency.END_OF_DAY, tz);
+            return new RefundTime(RefundTime.RefundFrequency.END_OF_DAY, tz, null);
+        }
+
+        public static RefundTime refundAfterBufferPeriod(Period period, ZoneId tz) {
+            return new RefundTime(RefundFrequency.POST_BUFFER_PERIOD, tz, period);
         }
 
         public enum RefundFrequency {
             END_OF_DAY,
-            IMMEDIATE
+            IMMEDIATE,
+            POST_BUFFER_PERIOD
         }
     }
 

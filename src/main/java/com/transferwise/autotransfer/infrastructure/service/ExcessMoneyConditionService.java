@@ -79,17 +79,12 @@ public class ExcessMoneyConditionService {
     }
 
     private Optional<MoneyValue> getExcessMoney(ExcessMoneyRefundRule config, Long profileId, SiteCurrency depositCurrency) {
-        Optional<AccountResponse> accountResponse = balanceClient.getActiveAccount(profileId);
-        if (!accountResponse.isPresent()) {
+        Optional<MoneyValue> totalBalanceOptional = getTotalBalance(profileId, config.getLimitCurrency());
+        if (!totalBalanceOptional.isPresent()) {
             log.warn("[EXCESS MONEY] Missing borderless account for profile={}", profileId);
             return Optional.empty();
         }
-
-        List<MoneyValue> balanceList = accountResponse.get().getBalances().stream()
-            .map(BalanceValue::getAmount)
-            .collect(Collectors.toList());
-
-        MoneyValue totalBalance = getTotalBalance(balanceList, config.getLimitCurrency());
+        MoneyValue totalBalance = totalBalanceOptional.get();
         log.info("[EXCESS MONEY] Total balance for profile={} is={}{}", profileId, totalBalance.getValue(), totalBalance.getCurrency());
 
         if (totalBalance.getValue().compareTo(config.getLimitAmount()) <= 0) {
@@ -102,12 +97,19 @@ public class ExcessMoneyConditionService {
         return Optional.of(new MoneyValue(excessMoneyInDepositCurrency, depositCurrency));
     }
 
-    private MoneyValue getTotalBalance(List<MoneyValue> balanceList, SiteCurrency cumulativeCurrency) {
+    public Optional<MoneyValue> getTotalBalance(Long profileId, SiteCurrency cumulativeCurrency) {
+        Optional<AccountResponse> accountResponse = balanceClient.getActiveAccount(profileId);
+        if (!accountResponse.isPresent()) {
+            return Optional.empty();
+        }
+        List<MoneyValue> balanceList = accountResponse.get().getBalances().stream()
+                .map(BalanceValue::getAmount)
+                .collect(Collectors.toList());
         BigDecimal totalBalance = BigDecimal.ZERO;
         for (MoneyValue balance : balanceList) {
             totalBalance = totalBalance.add(balance.getValue().multiply(getRate(balance.getCurrency(), cumulativeCurrency)));
         }
-        return new MoneyValue(totalBalance, cumulativeCurrency);
+        return Optional.of(new MoneyValue(totalBalance, cumulativeCurrency));
     }
 
     private BigDecimal getRate(SiteCurrency fromCcy, SiteCurrency toCcy) {

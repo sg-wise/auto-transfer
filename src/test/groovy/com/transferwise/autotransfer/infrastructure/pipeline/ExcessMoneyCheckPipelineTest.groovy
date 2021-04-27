@@ -105,7 +105,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             excessCheckTransferPipeline.process(depositEvent, UUID.randomUUID(), 1L)
         then:
             1 * excessCheckTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
-                throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), Mock(ExcessMoney))
+                throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)))
             }
             1 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name()) })
 
@@ -117,7 +117,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             ClockHolder.setClock(Clock.fixed(LocalDateTime.of(LocalDate.of(2021, 3, 5), currentTimeOfDayUTC).toInstant(ZoneOffset.UTC), ZoneOffset.UTC))
         when:
             def nextDailyTaskTime = excessCheckTransferPipeline.getNextTaskRuntime(
-                    new ExcessMoneyRefundRule.RefundTime(refundFrequency, refundTz)
+                    new ExcessMoneyRefundRule.RefundTime(refundFrequency, refundTz, null)
             )
         then:
             nextDailyTaskTime == expectedNextRunTime
