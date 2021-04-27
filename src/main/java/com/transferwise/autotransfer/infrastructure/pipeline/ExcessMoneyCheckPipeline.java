@@ -83,18 +83,24 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
     }
 
     public void scheduleTransferIfRequired(DepositEvent event, ExcessMoneyRefundRule refundRule) {
-        if (refundRule.getRefundTime().getRefundFrequency() != RefundFrequency.POST_BUFFER_PERIOD) {
+        if (refundRule.getRefundTime().getRefundFrequency() == RefundFrequency.POST_BUFFER_PERIOD) {
+            if (!wasBalanceOverThresholdBeforeDeposit(event, refundRule.getLimitAmount(), refundRule.getLimitCurrency())) {
+                ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
+                UUID recurringExcessMoneyCheckTaskId = UUID.randomUUID();
+                log.info("[EXCESS MONEY] Scheduling task:{} task with id:{} at {}", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), recurringExcessMoneyCheckTaskId, now);
+                tasksService.addTask(new ITasksService
+                        .AddTaskRequest()
+                        .setTaskId(recurringExcessMoneyCheckTaskId)
+                        .setData(event)
+                        .setType(TaskType.RECURRING_EXCESS_MONEY_CHECK.name())
+                        .setRunAfterTime(now));
+            }
+            /*
+            No need for an else block here. Since the balance is already above the threshold, the assumption is that a previous deposit event would've triggered all the necessary tasks.
+            This doesn't handle the case where market movements pushed the account above the threshold prior to this event
+             */
+        } else {
             scheduleTransfer(event, refundRule.getRefundTime());
-        } else if (!wasBalanceOverThresholdBeforeDeposit(event, refundRule.getLimitAmount(), refundRule.getLimitCurrency())) {
-            ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
-            UUID recurringExcessMoneyCheckTaskId = UUID.randomUUID();
-            log.info("[EXCESS MONEY] Scheduling task:{} task with id:{} at {}", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), recurringExcessMoneyCheckTaskId, now);
-            tasksService.addTask(new ITasksService
-                    .AddTaskRequest()
-                    .setTaskId(recurringExcessMoneyCheckTaskId)
-                    .setData(event)
-                    .setType(TaskType.RECURRING_EXCESS_MONEY_CHECK.name())
-                    .setRunAfterTime(now));
         }
     }
 
