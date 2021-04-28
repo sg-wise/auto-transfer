@@ -91,7 +91,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		if (daysSinceEvent >= rule.getRefundTime().getBufferPeriod().getDays()) {
 			if (!hasExternalAccountSetup) {
 				log.info("[RECURRING EXCESS MONEY CHECK] Profile {} doesn't have external account set up. Notifying OPs via Slack", event.getProfileId());
-				notifyMissingExternalAccountSlack(event.getProfileId(), new MoneyValue(rule.getLimitAmount(), rule.getLimitCurrency()));
+				notifyMissingExternalAccountSlack(event.getProfileId(), excessMoney.getExcessAmount());
 			} else {
 				log.info("[RECURRING EXCESS MONEY CHECK] Profile {} has excess balance post buffer period. Scheduling refund transfer", event.getProfileId());
 				scheduleImmediateTransfer(event, rule);
@@ -177,7 +177,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 					profileId,
 					exception.getMessage());
 			notifyEmailFailureSlack(profileId, new MoneyValue(triggeredRule.getLimitAmount(), triggeredRule.getLimitCurrency()), daysLeftToReduceBalance);
-			throw exception;
+			throw exception; // so that the task is retried
 		}
 	}
 

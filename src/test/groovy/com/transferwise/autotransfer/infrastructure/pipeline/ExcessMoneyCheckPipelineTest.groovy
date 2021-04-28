@@ -3,17 +3,21 @@ package com.transferwise.autotransfer.infrastructure.pipeline
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule
 import com.transferwise.autotransfer.factory.EventFactory
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.utils.SimpleRateImpl
 import com.transferwise.balance.api.event.v2.DepositEvent
+import com.transferwise.balance.api.vo.LedgerEntryValue
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.feature.apiclient.client.FeatureServiceClient
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.tasks.ITasksService
+import ee.tw.rate.api.SimpleRateClient
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -25,6 +29,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
+import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForJapan
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForSingapore
 
 class ExcessMoneyCheckPipelineTest extends Specification {
@@ -35,8 +40,10 @@ class ExcessMoneyCheckPipelineTest extends Specification {
     def setup() {
         excessCheckTransferPipeline = new ExcessMoneyCheckPipeline()
         excessCheckTransferPipeline.excessMoneyTransferService = Mock(ExcessMoneyTransferService)
+        excessCheckTransferPipeline.excessMoneyConditionService = Mock(ExcessMoneyConditionService)
         excessCheckTransferPipeline.tasksService = Mock(ITasksService)
         excessCheckTransferPipeline.featureServiceClient = Mock(FeatureServiceClient)
+        excessCheckTransferPipeline.rateClient = Mock(SimpleRateClient)
     }
 
     def cleanup() {
@@ -93,6 +100,55 @@ class ExcessMoneyCheckPipelineTest extends Specification {
         then:
             1 * excessCheckTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
             1 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
+    }
+
+    def "excess money check pipeline creates recurring money check for buffer based RefundFrequency"() {
+        given:
+            DepositEvent depositEvent = EventFactory.aDepositEvent()
+            Long recipientId = 10L
+            ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
+                    userProfileId: depositEvent.getProfileId(),
+                    recipientId: recipientId)
+            ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
+                    new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
+                    excessMoneyAccountModel,
+                    recipientId)
+        and:
+            excessCheckTransferPipeline.excessMoneyConditionService.getTotalBalance(depositEvent.getProfileId(),
+                    SiteCurrency.JPY) >> Optional.of(new MoneyValue(new BigDecimal("70"), SiteCurrency.JPY))
+            excessCheckTransferPipeline.rateClient.getRate(SiteCurrency.GBP, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
+        when:
+            excessCheckTransferPipeline.process(depositEvent, UUID.randomUUID(), 1L)
+        then:
+            1 * excessCheckTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
+            1 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) })
+            0 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
+    }
+
+    def "excess money check pipeline doesn't create recurring money check if balance was already over limit"() {
+        given:
+            DepositEvent depositEvent = EventFactory.aDepositEvent()
+            LedgerEntryValue target = EventFactory.aBalanceLedgerEntryValue()
+            target.setAmount(new MoneyValue(new BigDecimal(100_000), SiteCurrency.GBP))
+            depositEvent.setTarget(target)
+            Long recipientId = 10L
+            ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
+                    userProfileId: depositEvent.getProfileId(),
+                    recipientId: recipientId)
+            ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
+                    new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
+                    excessMoneyAccountModel,
+                    recipientId)
+        and:
+            excessCheckTransferPipeline.excessMoneyConditionService.getTotalBalance(depositEvent.getProfileId(),
+                    SiteCurrency.JPY) >> Optional.of(new MoneyValue(new BigDecimal(1_200_001), SiteCurrency.JPY))
+            excessCheckTransferPipeline.rateClient.getRate(SiteCurrency.GBP, SiteCurrency.JPY) >> new SimpleRateImpl(2.0)
+        when:
+            excessCheckTransferPipeline.process(depositEvent, UUID.randomUUID(), 1L)
+        then:
+            1 * excessCheckTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
+            0 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) })
+            0 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
     }
 
     def "excess money check pipeline schedules notification when missing excess money recipient exception is thrown"() {
