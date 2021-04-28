@@ -34,15 +34,23 @@ public class ExcessMoneyRefundRule {
     private BigDecimal limitAmount;
 
     @NonNull
+    // Automatic transfers will be set up such that the balance reduces to this amount
     private BigDecimal targetBalanceAmountAfterExcessRefund;
 
     @NonNull
     private RefundTime refundTime;
 
+    // For customer notification if they do not have an external account setup
     private String missingExcessRecipientNotificationId;
 
+    // For customer notification about their excess balance and upcoming auto refund. The schedule of this email is controlled by excessMoneyNotificationIntervals
     private String excessMoneyNotificationId;
 
+    /*
+    Intervals in which excessMoneyNotification(s) are sent. Durations are relative to the time of the deposit event that
+    pushed the balance over the limit. The max duration allowed is the value of RefundTime.bufferPeriod, after which
+    the money will be refunded.
+     */
     private Set<Duration> excessMoneyNotificationIntervals;
 
 
