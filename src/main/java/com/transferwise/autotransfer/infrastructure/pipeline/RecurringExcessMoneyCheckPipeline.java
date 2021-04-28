@@ -108,6 +108,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 	private void scheduleImmediateTransfer(DepositEvent event, ExcessMoneyRefundRule rule) {
 		ZonedDateTime scheduledTime = ZonedDateTime.now(ClockHolder.getClock());
 		UUID taskId = UUID.randomUUID();
+		log.info("[RECURRING EXCESS MONEY CHECK] Scheduling {} task with id {} at {} for profile {}", TaskType.EXCESS_MONEY_TRANSFER.name(), taskId, scheduledTime, event.getProfileId());
 		try {
 			tasksService.addTask(new ITasksService
 					.AddTaskRequest()
@@ -170,7 +171,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 					.build();
 
 			notificationServiceClient.createMessage(command);
-			log.info("[RECURRING EXCESS MONEY CHECK] - Notification sent for profile {}" +
+			log.info("[RECURRING EXCESS MONEY CHECK] - Notification sent for profile {} " +
 					"with payload {}", profile.getId(), command.getPayload());
 		} catch (Exception exception) {
 			log.error("[RECURRING EXCESS MONEY CHECK] Failed to send notification for profile {} with exception {} ",

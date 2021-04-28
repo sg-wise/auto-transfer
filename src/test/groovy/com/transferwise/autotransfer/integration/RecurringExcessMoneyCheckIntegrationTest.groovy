@@ -118,7 +118,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 	def "Verify full pipeline for an account that's over the threshold beyond the buffer period" () {
 		given:
 			def depositEvent = EventFactory.aDepositEvent()
-			depositEvent.setCreationTime(Instant.parse("2021-01-20T09:59:00Z"))
+			depositEvent.setCreationTime(Instant.parse("2021-01-21T09:59:00Z"))
 			Instant now = Instant.parse("2021-02-20T10:00:00Z")
 			ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
 		and:
