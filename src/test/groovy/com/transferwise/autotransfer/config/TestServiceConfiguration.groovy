@@ -30,6 +30,7 @@ import com.transferwise.autotransfer.infrastructure.pipeline.DepositAutoTransfer
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyTransferPipeline
+import com.transferwise.autotransfer.infrastructure.pipeline.RecurringExcessMoneyCheckPipeline
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
@@ -40,6 +41,7 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
 import com.transferwise.autotransfer.tasks.TestTaskConfiguration
 import com.transferwise.feature.apiclient.client.FeatureServiceClient
+import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient
 import com.transferwise.tasks.ITasksService
 import com.transferwise.tasks.impl.tokafka.IToKafkaSenderService
 import com.transferwise.tasks.test.TestTasksService
@@ -225,6 +227,13 @@ class TestServiceConfiguration {
 
 	@Bean
 	@Primary
+	@Qualifier("recurring_excess_money_check_pipeline")
+	AutoTransferPipeline recurringExcessMoneyCheckPipeline() {
+		return new RecurringExcessMoneyCheckPipeline()
+	}
+
+	@Bean
+	@Primary
 	@Qualifier("excess_money_transfer_pipeline")
 	AutoTransferPipeline excessMoneyTransferPipeline() {
 		return new ExcessMoneyTransferPipeline()
@@ -252,5 +261,11 @@ class TestServiceConfiguration {
 	@Primary
 	ITasksService mockTwTasksService() {
 		return Mockito.mock(ITasksService)
+	}
+
+	@Bean
+	@Primary
+	NotificationServiceSQSClient mockNotificationServiceClient() {
+		return Mockito.mock(NotificationServiceSQSClient);
 	}
 }

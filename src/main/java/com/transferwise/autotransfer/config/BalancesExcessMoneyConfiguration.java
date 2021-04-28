@@ -88,7 +88,6 @@ public class BalancesExcessMoneyConfiguration {
                     .profileTypes(ImmutableSet.of(ProfileType.PERSONAL, ProfileType.BUSINESS))
                     .limitCurrency(SiteCurrency.JPY)
                     .limitAmount(BigDecimal.valueOf(1_000_000))
-                    // TODO - using a 1000JPY buffer, confirm this
                     .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(1_000_000))
                     .refundTime(RefundTime.refundAfterBufferPeriod(Period.ofDays(30), ZoneId.of("Asia/Tokyo")))
                     .includeProfilesWithFeature(Optional.of("jpn_profiles_with_type1_balance_limit")) // for new CSTs & testing

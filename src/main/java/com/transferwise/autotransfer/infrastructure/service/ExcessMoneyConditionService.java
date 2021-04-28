@@ -52,7 +52,7 @@ public class ExcessMoneyConditionService {
 
         } catch (Exception ex) {
             // todo: Should likely move this to reliable kafka to tw-task consumer & not swallow this error here
-            log.error("Failed to compute excess money for profile id={} [{}]" + profileId, ex.getMessage(), ex);
+            log.error("Failed to compute excess money for profile id={} [{}]", profileId, ex.getMessage(), ex);
             return Optional.empty();
         }
     }
