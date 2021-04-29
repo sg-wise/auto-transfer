@@ -4,8 +4,6 @@ apply plugin: 'maven-publish'
 apply plugin: 'org.springframework.boot'
 apply plugin: 'io.spring.dependency-management'
 
-apply from: 'https://arti.tw.ee/artifactory/ivy-release-local/com/transferwise/gradle-scripts/1.0.6/gitVersionPublish.gradle'
-
 buildscript {
 	ext {
 		lombok = 'org.projectlombok:lombok:1.18.10'
@@ -60,9 +58,13 @@ buildscript {
 	}
 }
 
+// needs to be defined before importing the gitVersionPublish script
+ext.artifactoryUser = "$System.env.ARTIFACTORY_USER"
+ext.artifactoryPassword = "$System.env.ARTIFACTORY_PASSWORD"
+
+apply from: 'https://arti.tw.ee/artifactory/ivy-release-local/com/transferwise/gradle-scripts/1.0.8/gitVersionPublish.gradle'
+
 ext {
-	artifactoryUser = System.getenv('ARTIFACTORY_USER')
-	artifactoryPassword = System.getenv('ARTIFACTORY_PASSWORD')
 	buildGroup = 'com.transferwise'
 	buildName = 'auto-transfer'
 	buildVersion = generateVersion()
