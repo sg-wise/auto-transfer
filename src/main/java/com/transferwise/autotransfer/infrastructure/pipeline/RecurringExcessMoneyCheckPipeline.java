@@ -87,8 +87,9 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 
 	private void processExcessMoney(DepositEvent event, ExcessMoney excessMoney, boolean hasExternalAccountSetup) {
 		ExcessMoneyRefundRule rule = excessMoney.getTriggeredRule();
-		long daysSinceEvent = ChronoUnit.DAYS.between(event.getCreationTime(), Instant.now(ClockHolder.getClock()));
-		if (daysSinceEvent >= rule.getRefundTime().getBufferPeriod().getDays()) {
+		Duration between = Duration.between(event.getCreationTime(), Instant.now(ClockHolder.getClock()));
+		long daysSinceEvent = between.toDays();
+		if (between.compareTo(rule.getRefundTime().getBufferPeriod()) >= 0) {
 			if (!hasExternalAccountSetup) {
 				log.info("[RECURRING EXCESS MONEY CHECK] Profile {} doesn't have external account set up. Notifying OPs via Slack", event.getProfileId());
 				notifyMissingExternalAccountSlack(event.getProfileId(), excessMoney.getExcessAmount());
@@ -98,7 +99,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 			}
 		} else {
 			if (isNotificationNeeded(rule, event.getCreationTime())) {
-				long daysLeftToReduceBalance = rule.getRefundTime().getBufferPeriod().getDays() - daysSinceEvent;
+				long daysLeftToReduceBalance = rule.getRefundTime().getBufferPeriod().toDays() - daysSinceEvent;
 				notifyCustomer(event.getProfileId(), excessMoney, daysLeftToReduceBalance, hasExternalAccountSetup);
 			}
 			scheduleNextExcessMoneyCheck(event, rule);

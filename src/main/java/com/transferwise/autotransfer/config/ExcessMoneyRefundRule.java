@@ -67,7 +67,7 @@ public class ExcessMoneyRefundRule {
 
         private RefundTime.RefundFrequency refundFrequency;
         private ZoneId refundTimeZone;
-        private Period bufferPeriod;
+        private Duration bufferPeriod;
 
         public static RefundTime refundImmediately() {
             return new RefundTime(RefundTime.RefundFrequency.IMMEDIATE, ZoneOffset.UTC, null);
@@ -77,7 +77,7 @@ public class ExcessMoneyRefundRule {
             return new RefundTime(RefundTime.RefundFrequency.END_OF_DAY, tz, null);
         }
 
-        public static RefundTime refundAfterBufferPeriod(Period period, ZoneId tz) {
+        public static RefundTime refundAfterBufferPeriod(Duration period, ZoneId tz) {
             return new RefundTime(RefundFrequency.POST_BUFFER_PERIOD, tz, period);
         }
 

@@ -110,7 +110,9 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 		and:
 			verify(tasksService, times(0)).addTask(argThat{arg -> arg.type == TaskType.EXCESS_MONEY_TRANSFER.name()})
 		and:
-			verify(notificationServiceSQSClient, times(1)).createMessage(argThat{arg -> arg.notificationId == "jpy_balance_over_threshold"})
+			verify(notificationServiceSQSClient, times(1)).createMessage(argThat{arg -> arg.notificationId == "jpy_balance_over_threshold" &&
+					arg.payload.get("daysLeftToReduce") == 30 && arg.payload.get("hasJpyExternalAccountSetup") == true
+			})
 		then:
 			noExceptionThrown()
 	}

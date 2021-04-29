@@ -89,7 +89,7 @@ public class BalancesExcessMoneyConfiguration {
                     .limitCurrency(SiteCurrency.JPY)
                     .limitAmount(BigDecimal.valueOf(1_000_000))
                     .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(1_000_000))
-                    .refundTime(RefundTime.refundAfterBufferPeriod(Period.ofDays(30), ZoneId.of("Asia/Tokyo")))
+                    .refundTime(RefundTime.refundAfterBufferPeriod(Duration.ofDays(30), ZoneId.of("Asia/Tokyo")))
                     .includeProfilesWithFeature(Optional.of("jpn_profiles_with_type1_balance_limit")) // for new CSTs & testing
                     .excludeProfilesWithFeature(Optional.of("jpn_profiles_excluded_from_type1_balance_limit"))
                     .missingExcessRecipientNotificationId(null)
