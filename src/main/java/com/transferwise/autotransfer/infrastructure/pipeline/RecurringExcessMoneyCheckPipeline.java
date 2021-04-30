@@ -52,7 +52,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 	private ITasksService tasksService;
 
 	@Override
-	public void process(StepEvent event, UUID transferId, long processingTriesCount) {
+	public void process(StepEvent event, UUID taskId, long processingTriesCount) {
 		Instant now = Instant.now(ClockHolder.getClock());
 		long hoursSinceEvent = ChronoUnit.HOURS.between(event.getCreationTime(), now);
 		if (event instanceof DepositEvent) {

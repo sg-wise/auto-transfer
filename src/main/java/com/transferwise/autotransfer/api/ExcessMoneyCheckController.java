@@ -1,0 +1,40 @@
+package com.transferwise.autotransfer.api;
+
+
+import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline;
+import com.transferwise.balance.api.event.v2.DepositEvent;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.annotation.Secured;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping(path = {"excess-money"})
+@Slf4j
+@Secured("ROLE_OPS_ACTIVITY_OWNER")
+public class ExcessMoneyCheckController {
+
+	@Autowired
+	private ExcessMoneyCheckPipeline excessMoneyCheckPipeline;
+
+	@RequestMapping("/")
+	public String index() {
+		return "Response from ExcessMoneyCheckController";
+	}
+
+	@PostMapping(path = "manual/check/excessmoney", consumes = "application/json")
+	public String deposit(@RequestBody DepositEvent event) {
+		try {
+			excessMoneyCheckPipeline.process(event, UUID.randomUUID(), 0L);
+			return "SUCCESS";
+		} catch (Exception e) {
+			log.error("Error while processing pipeline {}", e);
+			return "FAILURE";
+		}
+	}
+}

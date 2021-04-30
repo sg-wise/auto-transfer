@@ -56,17 +56,17 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
     private static final String MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE = "missing_external_account_email_notification_feature";
 
     @Override
-    public void process(StepEvent event, UUID transferId, long processingTriesCount) {
+    public void process(StepEvent event, UUID taskId, long processingTriesCount) {
         if (event instanceof DepositEvent) {
-            processDepositEvent((DepositEvent) event, transferId);
+            processDepositEvent((DepositEvent) event, taskId);
         } else {
             log.error("[EXCESS MONEY] Pipeline cannot process with this type of event");
         }
     }
 
-    public void processDepositEvent(DepositEvent event, UUID uniqueTransferId) {
+    public void processDepositEvent(DepositEvent event, UUID taskId) {
         try {
-            log.info("[EXCESS MONEY] Starting task {}", uniqueTransferId);
+            log.info("[EXCESS MONEY] Starting task {}", taskId);
             ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event);
             if (excessMoneyTransfer == null) {
                 log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", event.getProfileId());
