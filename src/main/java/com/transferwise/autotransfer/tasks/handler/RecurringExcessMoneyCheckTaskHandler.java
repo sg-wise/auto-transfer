@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.tasks.handler;
 
-import com.sun.tools.javac.util.List;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.tasks.processor.RecurringExcessMoneyCheckTaskProcessor;
 import com.transferwise.tasks.domain.IBaseTask;
@@ -16,6 +15,7 @@ import com.transferwise.tasks.handler.interfaces.ITaskRetryPolicy;
 import lombok.RequiredArgsConstructor;
 
 import java.time.Duration;
+import java.util.Arrays;
 
 @RequiredArgsConstructor
 public class RecurringExcessMoneyCheckTaskHandler  implements ITaskHandler {
@@ -44,7 +44,7 @@ public class RecurringExcessMoneyCheckTaskHandler  implements ITaskHandler {
 			public boolean resetTriesCountOnSuccess(IBaseTask task) {
 				return true;
 			}
-		}.setRetryPolicies(List.of(linearRetryPolicyOnSuccess, exponentialRetryPolicyOnFailure));
+		}.setRetryPolicies(Arrays.asList(linearRetryPolicyOnSuccess, exponentialRetryPolicyOnFailure));
 	}
 
 	@Override
