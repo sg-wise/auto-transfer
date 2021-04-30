@@ -8,6 +8,7 @@ import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRe
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
+import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.MoneyValue
@@ -23,7 +24,6 @@ import spock.lang.Unroll
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForJapan
 
@@ -44,7 +44,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 		ClockHolder.setClock(Clock.systemUTC())
 	}
 
-	def "recurring excess money check pipeline skips profiles without excess money"() {
+	def "recurring excess money check pipeline skips profiles without excess money rule defined"() {
 		given:
 			DepositEvent depositEvent = EventFactory.aDepositEvent()
 		when:
@@ -52,6 +52,8 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 		then:
 			1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> null
 			0 * pipeline.tasksService.addTask(_)
+		and:
+			noExceptionThrown()
 	}
 
 	@Unroll
@@ -61,32 +63,35 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			depositEvent.setCreationTime(creationTime)
 			Instant now = Instant.parse("2021-02-20T10:00:00Z")
 			ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
+			boolean retryExceptionThrown = false
 		and:
 			Profile profile = new PersonalProfile(
 					id: depositEvent.getProfileId(),
 					userId: 2L
 			)
 		when:
-			pipeline.process(depositEvent, UUID.randomUUID(), 1L)
+			try {
+				pipeline.process(depositEvent, UUID.randomUUID(), 1L)
+			} catch (PipelineTaskScheduledRetryException ignored) {
+				retryExceptionThrown = true
+			}
 		then:
 			1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
 				throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(new BigDecimal("13.08"), SiteCurrency.EUR)))
 			}
 			profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
-			excessMoneyCheckCalls * pipeline.tasksService.addTask({ task ->
-				task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) && task.getRunAfterTime().equals(now.plus(1, ChronoUnit.HOURS).atZone(ZoneId.of("Asia/Tokyo")))
-			})
 			notificationCalls * pipeline.notificationServiceClient.createMessage(_)
 			slackCalls * pipeline.notificationService.notify("Profile 3 is missing an external account. Profile has excess of 13.08EUR that needs to be transferred immediately")
+		and:
+			retryExceptionThrown == recurringCheckScheduled
 		where:
-			description                                | creationTime                          | notificationCalls | profileCalls | excessMoneyCheckCalls | slackCalls
-			"notification 1 day post deposit"          | Instant.parse("2021-02-19T10:01:00Z") | 1                 | 1            | 1                     | 0
-			"notification 7 days post deposit"         | Instant.parse("2021-02-13T10:01:00Z") | 1                 | 1            | 1                     | 0
-			"notification 21 days post deposit"        | Instant.parse("2021-01-30T10:59:59Z") | 1                 | 1            | 1                     | 0
-			"notification window falls later"          | Instant.parse("2021-01-30T11:01:00Z") | 0                 | 0            | 1                     | 0
-			"notification window falls before task"    | Instant.parse("2021-02-19T09:59:00Z") | 0                 | 0            | 1                     | 0
-
-			"30 days are up, sends slack notification" | Instant.parse("2021-01-20T09:59:59Z") | 0                 | 0            | 0                     | 1
+			description                                | creationTime                          | notificationCalls | profileCalls | recurringCheckScheduled | slackCalls
+			"notification 1 day post deposit"          | Instant.parse("2021-02-19T10:01:00Z") | 1                 | 1            | true                    | 0
+			"notification 7 days post deposit"         | Instant.parse("2021-02-13T10:01:00Z") | 1                 | 1            | true                    | 0
+			"notification 21 days post deposit"        | Instant.parse("2021-01-30T10:59:59Z") | 1                 | 1            | true                    | 0
+			"notification window falls later"          | Instant.parse("2021-01-30T11:01:00Z") | 0                 | 0            | true                    | 0
+			"notification window falls before task"    | Instant.parse("2021-02-19T09:59:00Z") | 0                 | 0            | true                    | 0
+			"30 days are up, sends slack notification" | Instant.parse("2021-01-20T09:59:59Z") | 0                 | 0            | false                   | 1
 	}
 
 	@Unroll
@@ -96,6 +101,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			depositEvent.setCreationTime(creationTime)
 			Instant now = Instant.parse("2021-02-20T10:00:00Z")
 			ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
+			boolean retryExceptionThrown = false
 		and:
 			Profile profile = new PersonalProfile(
 					id: depositEvent.getProfileId(),
@@ -110,13 +116,14 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 					excessMoneyAccountModel,
 					recipientId)
 		when:
-			pipeline.process(depositEvent, UUID.randomUUID(), 1L)
+			try {
+				pipeline.process(depositEvent, UUID.randomUUID(), 1L)
+			} catch (PipelineTaskScheduledRetryException ignored) {
+				retryExceptionThrown = true
+			}
 		then:
 			1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
 			profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
-			excessMoneyCheckCalls * pipeline.tasksService.addTask({ task ->
-				task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) && task.getRunAfterTime().equals(now.plus(1, ChronoUnit.HOURS).atZone(ZoneId.of("Asia/Tokyo")))
-			})
 			notificationCalls * pipeline.notificationServiceClient.createMessage({ command ->
 				command.getNotificationId().equals("jpy_balance_over_threshold")
 			})
@@ -124,15 +131,17 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 				task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) && task.getRunAfterTime().equals(now.atZone(ZoneId.of("Asia/Tokyo")))
 			})
 			0 * pipeline.notificationService.notify(_)
+		and:
+			retryExceptionThrown == recurringCheckScheduled
 		where:
-			description                                | creationTime                          | notificationCalls | profileCalls | excessMoneyCheckCalls | excessMoneyTransferCalls
-			"notification 1 day post deposit"          | Instant.parse("2021-02-19T10:01:00Z") | 1                 | 1            | 1                     | 0
-			"notification 7 days post deposit"         | Instant.parse("2021-02-13T10:01:00Z") | 1                 | 1            | 1                     | 0
-			"notification 21 days post deposit"        | Instant.parse("2021-01-30T10:59:59Z") | 1                 | 1            | 1                     | 0
-			"notification window falls later"          | Instant.parse("2021-01-30T11:01:00Z") | 0                 | 0            | 1                     | 0
-			"notification window falls before task"    | Instant.parse("2021-02-19T09:59:00Z") | 0                 | 0            | 1                     | 0
+			description                                | creationTime                          | notificationCalls | profileCalls | recurringCheckScheduled | excessMoneyTransferCalls
+			"notification 1 day post deposit"          | Instant.parse("2021-02-19T10:01:00Z") | 1                 | 1            | true                    | 0
+			"notification 7 days post deposit"         | Instant.parse("2021-02-13T10:01:00Z") | 1                 | 1            | true                    | 0
+			"notification 21 days post deposit"        | Instant.parse("2021-01-30T10:59:59Z") | 1                 | 1            | true                    | 0
+			"notification window falls later"          | Instant.parse("2021-01-30T11:01:00Z") | 0                 | 0            | true                    | 0
+			"notification window falls before task"    | Instant.parse("2021-02-19T09:59:00Z") | 0                 | 0            | true                    | 0
 
-			"30 days are up, sends slack notification" | Instant.parse("2021-01-20T09:59:59Z") | 0                 | 0            | 0                     | 1
+			"30 days are up, sends slack notification" | Instant.parse("2021-01-20T09:59:59Z") | 0                 | 0            | false                   | 1
 	}
 
 	@Unroll

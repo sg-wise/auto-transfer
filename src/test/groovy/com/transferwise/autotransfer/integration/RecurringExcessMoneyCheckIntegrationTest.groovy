@@ -9,6 +9,7 @@ import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.pipeline.RecurringExcessMoneyCheckPipeline
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
+import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.balance.api.response.AccountResponse
 import com.transferwise.balance.api.vo.MoneyValue
@@ -106,13 +107,11 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 		when:
 			pipeline.process(depositEvent, UUID.randomUUID(), 0L)
 		and:
-			verify(tasksService, times(1)).addTask(argThat{arg -> arg.data == depositEvent && arg.runAfterTime == now.plus(1, ChronoUnit.HOURS).atZone(ZoneId.of("Asia/Tokyo")) && arg.type == TaskType.RECURRING_EXCESS_MONEY_CHECK.name()})
-		and:
 			verify(tasksService, times(0)).addTask(argThat{arg -> arg.type == TaskType.EXCESS_MONEY_TRANSFER.name()})
 		and:
 			verify(notificationServiceSQSClient, times(1)).createMessage(argThat{arg -> arg.notificationId == "jpy_balance_over_threshold"})
 		then:
-			noExceptionThrown()
+			thrown(PipelineTaskScheduledRetryException)
 	}
 
 	def "Verify full pipeline for an account that's over the threshold beyond the buffer period" () {
@@ -132,8 +131,6 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 			doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClientSpy).getExcessMoneyAccount(depositEvent.getProfileId())
 		when:
 			pipeline.process(depositEvent, UUID.randomUUID(), 0L)
-		and:
-			verify(tasksService, times(0)).addTask(argThat{arg -> arg.type == TaskType.RECURRING_EXCESS_MONEY_CHECK.name()})
 		and:
 			verify(tasksService, times(1)).addTask(argThat{arg -> arg.data == depositEvent && arg.runAfterTime == now.atZone(ZoneId.of("Asia/Tokyo")) && arg.type == TaskType.EXCESS_MONEY_TRANSFER.name()})
 		and:
