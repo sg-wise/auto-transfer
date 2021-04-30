@@ -21,11 +21,11 @@
 		</appender>
 		<springProperty name="accessToken" source="rollbar.accessToken"/>
 		<springProperty name="environment" source="rollbar.environment"/>
-		<appender name="ROLLBAR" class="com.tapstream.rollbar.RollbarAppender">
+		<appender name="ROLLBAR" class="com.transferwise.common.rollbar.logback.RollbarAppender">
 			<apiKey>${accessToken}</apiKey>
 			<environment>${environment}</environment>
 			<filter class="ch.qos.logback.classic.filter.ThresholdFilter">
-				<level>ERROR</level>
+				<level>WARN</level>
 			</filter>
 		</appender>
 		<root level="INFO">
@@ -45,18 +45,6 @@
 		</appender>
 		<root level="INFO">
 			<appender-ref ref="SYSLOG"/>
-		</root>
-	</springProfile>
-	<springProfile name="production,staging">
-		<springProperty name="rollbarApiKey" source="rollbar.accessToken"/>
-		<springProperty name="rollbarEnvironment" source="rollbar.environment"/>
-		<appender name="ROLLBAR" class="com.tapstream.rollbar.RollbarAppender">
-			<apiKey>${rollbarApiKey}</apiKey>
-			<environment>${rollbarEnvironment}</environment>
-			<filter class="com.transferwise.autotransfer.infrastructure.logging.RollbarFilter"/>
-		</appender>
-		<root level="INFO">
-			<appender-ref ref="ROLLBAR"/>
 		</root>
 	</springProfile>
 	<!-- STDOUT in JSON for staging and production in Kubernetes -->
