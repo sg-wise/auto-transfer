@@ -27,7 +27,7 @@ buildscript {
 		twRollbarVersion = '3.2.9'
 		twBouncerJwtClientVersion = '0.13'
 		twBouncerClientVersion = '1.3.0'
-		twRestClientVersion = '0.56'
+		twRestClientVersion = '1.0.3'
 		twCommonLegacyVersion = '1.0.0'
 		twRestSpringCloudVersion = '1.8'
 		twTasksExecutorVersion = '1.0.7'

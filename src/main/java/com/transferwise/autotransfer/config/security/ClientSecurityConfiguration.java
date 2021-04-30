@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.config.security;
 
+import com.transferwise.rest.oauth2.ClientCredentialsResourceDetailsProvider;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -13,10 +14,10 @@ import static com.google.common.collect.Lists.newArrayList;
 @EnableConfigurationProperties(ClientSecurityConfiguration.BouncerOauth2Properties.class)
 public class ClientSecurityConfiguration {
 
-	public static ClientCredentialsResourceDetails bouncerJwtProtectedResource(BouncerOauth2Properties bouncerOauth2Properties) {
+	public static ClientCredentialsResourceDetailsProvider bouncerJwtProtectedResource(BouncerOauth2Properties bouncerOauth2Properties) {
 		ClientCredentialsResourceDetails jwtBouncerResource = bouncerProtectedResource(bouncerOauth2Properties);
 		jwtBouncerResource.setAccessTokenUri(bouncerOauth2Properties.getJwtTokenUrl());
-		return jwtBouncerResource;
+		return () -> jwtBouncerResource;
 	}
 
 	public static ClientCredentialsResourceDetails bouncerProtectedResource(BouncerOauth2Properties bouncerOauth2Properties) {
