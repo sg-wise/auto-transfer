@@ -100,7 +100,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 				long daysLeftToReduceBalance = rule.getRefundTime().getBufferPeriod().toDays() - daysSinceEvent;
 				notifyCustomer(event.getProfileId(), excessMoney, daysLeftToReduceBalance, hasExternalAccountSetup);
 			}
-			throw new PipelineTaskScheduledRetryException();
+			throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + "has time to withdraw excess. Scheduling retry..");
 		}
 	}
 

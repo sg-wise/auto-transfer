@@ -29,6 +29,7 @@ public class RecurringExcessMoneyCheckTaskProcessor implements ISyncTaskProcesso
 			pipeline.process(event, task.getId(), task.getProcessingTriesCount());
 			return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
 		} catch (PipelineTaskScheduledRetryException e1) {
+			log.info(e1.getMessage());
 			return new ProcessResult().setResultCode(ProcessResult.ResultCode.COMMIT_AND_RETRY);
 		} catch (Exception e2) {
 			log.error("Error occurred while processing {} task for profile {}.", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), event.getProfileId(), e2);
