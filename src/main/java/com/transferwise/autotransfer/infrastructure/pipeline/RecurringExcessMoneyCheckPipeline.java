@@ -8,7 +8,9 @@ import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRe
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
+import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException;
 import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.autotransfer.tasks.handler.RecurringExcessMoneyCheckTaskHandler;
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
@@ -48,10 +50,6 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 
 	@Autowired
 	private ITasksService tasksService;
-
-	private static final TaskType TASK_TYPE = TaskType.RECURRING_EXCESS_MONEY_CHECK;
-
-	private static final int TASK_FREQUENCY_HOURS = 1;
 
 	@Override
 	public void process(StepEvent event, UUID transferId, long processingTriesCount) {
@@ -102,7 +100,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 				long daysLeftToReduceBalance = rule.getRefundTime().getBufferPeriod().toDays() - daysSinceEvent;
 				notifyCustomer(event.getProfileId(), excessMoney, daysLeftToReduceBalance, hasExternalAccountSetup);
 			}
-			scheduleNextExcessMoneyCheck(event, rule);
+			throw new PipelineTaskScheduledRetryException();
 		}
 	}
 
@@ -119,27 +117,6 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 					.setRunAfterTime(scheduledTime));
 		} catch (Exception exception) {
 			log.error("[RECURRING EXCESS MONEY CHECK] Failed to schedule refund transfer for profile {} with exception {} ",
-					event.getProfileId(),
-					exception.getMessage());
-			notifyRefundFailureSlack(event.getProfileId(), new MoneyValue(rule.getLimitAmount(), rule.getLimitCurrency()));
-			throw exception; // so that the task is retried
-		}
-	}
-
-	private void scheduleNextExcessMoneyCheck(DepositEvent event, ExcessMoneyRefundRule rule) {
-		ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
-		ZonedDateTime nextMoneyCheckAt = now.plusHours(TASK_FREQUENCY_HOURS);
-		UUID taskId = UUID.randomUUID();
-		log.info("[RECURRING EXCESS MONEY CHECK] Scheduling {} task with id {} at {} for profile {}", TASK_TYPE.name(), taskId, nextMoneyCheckAt, event.getProfileId());
-		try {
-			tasksService.addTask(new ITasksService
-					.AddTaskRequest()
-					.setTaskId(taskId)
-					.setData(event)
-					.setType(TASK_TYPE.name())
-					.setRunAfterTime(nextMoneyCheckAt));
-		} catch (Exception exception) {
-			log.error("[RECURRING EXCESS MONEY CHECK] Failed to schedule subsequent excess money check for profile {} with exception {} ",
 					event.getProfileId(),
 					exception.getMessage());
 			notifyRefundFailureSlack(event.getProfileId(), new MoneyValue(rule.getLimitAmount(), rule.getLimitCurrency()));
@@ -192,7 +169,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 			return false;
 		}
 		Instant now = Instant.now(ClockHolder.getClock());
-		Instant taskNextScheduledAt = now.plus(Duration.ofHours(TASK_FREQUENCY_HOURS));
+		Instant taskNextScheduledAt = now.plus(Duration.ofHours(RecurringExcessMoneyCheckTaskHandler.SCHEDULED_RETRY_DELAY_HOURS));
 		return rule.getExcessMoneyNotificationIntervals().stream().anyMatch(i ->
 				depositCreationTime.plus(i).isAfter(now)
 						&& !depositCreationTime.plus(i).isAfter(taskNextScheduledAt));

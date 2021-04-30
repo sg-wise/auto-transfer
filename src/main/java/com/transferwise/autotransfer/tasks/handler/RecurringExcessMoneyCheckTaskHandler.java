@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.tasks.handler;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.tasks.processor.RecurringExcessMoneyCheckTaskProcessor;
 import com.transferwise.tasks.domain.IBaseTask;
+import com.transferwise.tasks.handler.ChainedTaskRetryPolicy;
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.SimpleTaskConcurrencyPolicy;
 import com.transferwise.tasks.handler.SimpleTaskProcessingPolicy;
@@ -14,9 +15,12 @@ import com.transferwise.tasks.handler.interfaces.ITaskRetryPolicy;
 import lombok.RequiredArgsConstructor;
 
 import java.time.Duration;
+import java.util.Arrays;
 
 @RequiredArgsConstructor
 public class RecurringExcessMoneyCheckTaskHandler  implements ITaskHandler {
+
+	public static final Long SCHEDULED_RETRY_DELAY_HOURS = 1L;
 
 	private final RecurringExcessMoneyCheckTaskProcessor processor;
 	private final ITaskConcurrencyPolicy concurrencyPolicy = new SimpleTaskConcurrencyPolicy(1);
@@ -27,9 +31,20 @@ public class RecurringExcessMoneyCheckTaskHandler  implements ITaskHandler {
 
 	@Override
 	public ITaskRetryPolicy getRetryPolicy(IBaseTask task) {
-		return new ExponentialTaskRetryPolicy()
+		ITaskRetryPolicy linearRetryPolicyOnSuccess = new ExponentialTaskRetryPolicy()
+				.setDelay(Duration.ofHours(1L))
+				.setMaxDelay(Duration.ofHours(1L)) // Use max delay to guard retry duration, shouldnt be needed
+				.setMultiplier(1.0) // An exponential policy with base power 1.0 is linear
+				.setMaxCount(1);
+		ITaskRetryPolicy exponentialRetryPolicyOnFailure = new ExponentialTaskRetryPolicy()
 				.setDelay(Duration.ofMinutes(5))
 				.setMaxCount(3);
+		return new ChainedTaskRetryPolicy(){
+			@Override
+			public boolean resetTriesCountOnSuccess(IBaseTask task) {
+				return true;
+			}
+		}.setRetryPolicies(Arrays.asList(linearRetryPolicyOnSuccess, exponentialRetryPolicyOnFailure));
 	}
 
 	@Override

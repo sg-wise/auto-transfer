@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.tasks.processor;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.RecurringExcessMoneyCheckPipeline;
+import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.common.mapper.JsonConverter;
@@ -22,15 +23,16 @@ public class RecurringExcessMoneyCheckTaskProcessor implements ISyncTaskProcesso
 
 	@Override
 	public ProcessResult process(ITask iTask) {
-
 		Task task = (Task) iTask;
 		DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
 		try {
 			pipeline.process(event, task.getId(), task.getProcessingTriesCount());
 			return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
-		} catch (Exception ex) {
-			log.error("Error occurred while processing {} task for profile {}. Will commit and retry. Exception {}", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), event.getProfileId(), ex.getMessage());
+		} catch (PipelineTaskScheduledRetryException e1) {
 			return new ProcessResult().setResultCode(ProcessResult.ResultCode.COMMIT_AND_RETRY);
+		} catch (Exception e2) {
+			log.error("Error occurred while processing {} task for profile {}.", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), event.getProfileId(), e2);
+			throw e2;
 		}
 	}
 }
