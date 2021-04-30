@@ -4,12 +4,12 @@ apply plugin: 'maven-publish'
 apply plugin: 'org.springframework.boot'
 apply plugin: 'io.spring.dependency-management'
 
-apply from: 'https://arti.tw.ee/artifactory/ivy-release-local/com/transferwise/gradle-scripts/1.0.6/gitVersionPublish.gradle'
-
 buildscript {
 	ext {
+		lombok = 'org.projectlombok:lombok:1.18.10'
 		springBootVersion = '2.1.6.RELEASE'
 		springCloudVersion = 'Greenwich.RELEASE'
+		curatorVersion = '5.1.0'
 
 		hibernateVersion = '5.2.9.Final'
 		ribbonVersion = '2.7.17'
@@ -24,10 +24,10 @@ buildscript {
 		twSecurityVersion = '1.20'
 		twGracefulShutdownVersion = '1.2.2'
 		twIncidentsVersion = '1.0.1'
-		twRollbarVersion = '2.12'
+		twRollbarVersion = '3.2.9'
 		twBouncerJwtClientVersion = '0.13'
 		twBouncerClientVersion = '1.3.0'
-		twRestClientVersion = '0.56'
+		twRestClientVersion = '1.0.3'
 		twCommonLegacyVersion = '1.0.0'
 		twRestSpringCloudVersion = '1.8'
 		twTasksExecutorVersion = '1.0.7'
@@ -58,9 +58,13 @@ buildscript {
 	}
 }
 
+// needs to be defined before importing the gitVersionPublish script
+ext.artifactoryUser = "$System.env.ARTIFACTORY_USER"
+ext.artifactoryPassword = "$System.env.ARTIFACTORY_PASSWORD"
+
+apply from: 'https://arti.tw.ee/artifactory/ivy-release-local/com/transferwise/gradle-scripts/1.0.6/gitVersionPublish.gradle'
+
 ext {
-	artifactoryUser = System.getenv('ARTIFACTORY_USER')
-	artifactoryPassword = System.getenv('ARTIFACTORY_PASSWORD')
 	buildGroup = 'com.transferwise'
 	buildName = 'auto-transfer'
 	buildVersion = generateVersion()
@@ -95,12 +99,19 @@ dependencyManagement {
 }
 
 dependencies {
+
+	compileOnly lombok
+	annotationProcessor lombok
+	testCompileOnly lombok
+	testAnnotationProcessor lombok
+
 	compile 'org.springframework.boot:spring-boot-starter-actuator'
 	compile 'org.springframework.boot:spring-boot-starter-web'
 	compile "org.springframework.cloud:spring-cloud-starter"
 	compile 'org.springframework.cloud:spring-cloud-starter-config'
 	compile "org.springframework.cloud:spring-cloud-starter-openfeign"
-
+	implementation 'org.springframework.retry:spring-retry'
+	implementation 'org.springframework.kafka:spring-kafka'
 
 	// Security
 	compile 'org.springframework.boot:spring-boot-starter-security'
@@ -155,9 +166,6 @@ dependencies {
 	compile 'org.springframework.boot:spring-boot-starter-cache'
 	compile "com.github.ben-manes.caffeine:caffeine"
 
-	// Clean and Sane Coding
-	compileOnly "org.projectlombok:lombok:1.18"
-
 	// Metrics and Monitoring
 	compile "com.newrelic.agent.java:newrelic-api:${newRelicVersion}"
 	compile "io.micrometer:micrometer-core:${micrometerVersion}"
@@ -168,6 +176,12 @@ dependencies {
 
 	//Tw Task
 	compile "com.transferwise.tasks:tw-tasks-executor:${twTasksExecutorVersion}"
+
+	implementation 'com.transferwise.common:tw-base-utils:1.3.2'
+
+	// curator
+	implementation "org.apache.curator:curator-framework:${curatorVersion}"
+	implementation "org.apache.curator:curator-recipes:${curatorVersion}"
 
 	// Tests
 	testCompile "org.springframework.boot:spring-boot-starter-test"
@@ -189,7 +203,6 @@ dependencies {
 	compile "com.sun.istack:istack-commons-runtime:3.0.7"
 	compile "com.sun.xml.bind:jaxb-impl:2.3.1"
 	compile "javax.xml.bind:jaxb-api:2.3.1"
-
 }
 
 
@@ -245,12 +258,7 @@ allprojects {
 		maven { url "http://52north.org/maven/repo/releases"}
 	}
 
-	dependencies {
-		compileOnly("org.projectlombok:lombok:1.18.2")
-	}
-
 	configurations {
-		runtime.exclude module: ':lombok'
 		all*.exclude module: 'slf4j-log4j12'
 	}
 }

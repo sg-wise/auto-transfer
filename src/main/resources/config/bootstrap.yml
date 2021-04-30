@@ -14,7 +14,6 @@ logging:
 
 rollbar:
   accessToken: f217d0ad557b44acb1caf360c1ebf36b
-  profiles: staging, production, staging, staging-kubernetes, production-kubernetes
   environment: development
 
 server:
