@@ -42,7 +42,7 @@ public class FeignJwtClientConfiguration {
 	public RequestInterceptor bouncerOauthInterceptor() {
 		return new OAuth2FeignRequestInterceptor(
 				JwtClientContextHolder.INSTANCE.getClientContext(),
-				bouncerJwtProtectedResource(bouncerOauth2Properties));
+				bouncerJwtProtectedResource(bouncerOauth2Properties).get());
 	}
 
 	enum JwtClientContextHolder {
