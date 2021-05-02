@@ -77,8 +77,9 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 				processExcessMoney(event, excessMoneyTransfer.getExcessMoney(), true);
 			}
 		} catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
-			log.info("[RECURRING EXCESS MONEY CHECK] handle missingExcessMoneyRecipientException for profile {} " +
-					"and excess money {}", event.getProfileId(), missingExcessMoneyRecipientException.getExcessMoney().getExcessAmount().getValue());
+			MoneyValue excessAmount = missingExcessMoneyRecipientException.getExcessMoney().getExcessAmount();
+			log.info("[RECURRING EXCESS MONEY CHECK] MissingExcessMoneyRecipientException thrown for profile {} " +
+					"and excess money {}{}", event.getProfileId(), excessAmount.getValue(), excessAmount.getCurrency().getCode());
 			processExcessMoney(event, missingExcessMoneyRecipientException.getExcessMoney(), false);
 		}
 	}
@@ -96,11 +97,11 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 				scheduleImmediateTransfer(event, rule);
 			}
 		} else {
+			long daysLeftToReduceBalance = rule.getRefundTime().getBufferPeriod().toDays() - daysSinceEvent;
 			if (isNotificationNeeded(rule, event.getCreationTime())) {
-				long daysLeftToReduceBalance = rule.getRefundTime().getBufferPeriod().toDays() - daysSinceEvent;
 				notifyCustomer(event.getProfileId(), excessMoney, daysLeftToReduceBalance, hasExternalAccountSetup);
 			}
-			throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + "has time to withdraw excess. Scheduling retry..");
+			throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + " has " + daysLeftToReduceBalance + " days to withdraw excess. Scheduling retry..");
 		}
 	}
 

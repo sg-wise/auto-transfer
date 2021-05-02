@@ -18,6 +18,7 @@ import ee.tw.rate.api.SimpleRateClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import sun.util.logging.resources.logging;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -80,6 +81,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
             }
         } catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
             // this block is reached if there is excess money but no recipient
+            log.info("[EXCESS MONEY] Missing excess money recipient for profile {}", event.getProfileId());
             if (isMissingExternalAccountTaskRequired(missingExcessMoneyRecipientException.getExcessMoney())) {
                 createTaskForMissingExternalAccount(event);
             }
@@ -185,7 +187,8 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
         }
         BigDecimal depositInThresholdCurrency = depositAmount.getValue().multiply(getRate(depositAmount.getCurrency(), thresholdCurrency));
         MoneyValue currentBalance = currentBalanceOptional.get();
-        return currentBalance.getValue().subtract(depositInThresholdCurrency).compareTo(threshold) > 0;
+        log.info("[EXCESS MONEY] Total balance for profile {} before recent deposit = {}", depositEvent.getProfileId(), currentBalance.getValue().subtract(depositInThresholdCurrency));
+        return (currentBalance.getValue().subtract(depositInThresholdCurrency)).compareTo(threshold) > 0;
     }
 
     private BigDecimal getRate(SiteCurrency fromCcy, SiteCurrency toCcy) {
