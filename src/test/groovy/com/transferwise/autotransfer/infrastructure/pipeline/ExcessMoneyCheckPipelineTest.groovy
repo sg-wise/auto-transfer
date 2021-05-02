@@ -125,6 +125,23 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             0 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
     }
 
+    def "excess money check pipeline creates recurring money check for buffer based RefundFrequency if external account is missing"() {
+        given:
+            DepositEvent depositEvent = EventFactory.aDepositEvent()
+        and:
+            excessCheckTransferPipeline.excessMoneyConditionService.getTotalBalance(depositEvent.getProfileId(),
+                    SiteCurrency.JPY) >> Optional.of(new MoneyValue(new BigDecimal("70"), SiteCurrency.JPY))
+            excessCheckTransferPipeline.rateClient.getRate(SiteCurrency.GBP, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
+        when:
+            excessCheckTransferPipeline.process(depositEvent, UUID.randomUUID(), 1L)
+        then:
+            1 * excessCheckTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
+                throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)))
+            }
+            1 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) })
+            0 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
+    }
+
     def "excess money check pipeline doesn't create recurring money check if balance was already over limit"() {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()

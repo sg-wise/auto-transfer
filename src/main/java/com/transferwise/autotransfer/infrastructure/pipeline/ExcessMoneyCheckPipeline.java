@@ -73,34 +73,20 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
                 return;
             }
             ExcessMoneyRefundRule triggeredRule = excessMoneyTransfer.getExcessMoney().getTriggeredRule();
-            scheduleTransferIfRequired(event, triggeredRule);
+            if (triggeredRule.getRefundTime().getRefundFrequency() == RefundFrequency.POST_BUFFER_PERIOD) {
+                scheduleRecurringExcessMoneyCheck(event, triggeredRule);
+            } else {
+                scheduleTransfer(event, triggeredRule.getRefundTime());
+            }
         } catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
             // this block is reached if there is excess money but no recipient
             if (isMissingExternalAccountTaskRequired(missingExcessMoneyRecipientException.getExcessMoney())) {
                 createTaskForMissingExternalAccount(event);
             }
-        }
-    }
-
-    public void scheduleTransferIfRequired(DepositEvent event, ExcessMoneyRefundRule refundRule) {
-        if (refundRule.getRefundTime().getRefundFrequency() == RefundFrequency.POST_BUFFER_PERIOD) {
-            if (!wasBalanceOverThresholdBeforeDeposit(event, refundRule.getLimitAmount(), refundRule.getLimitCurrency())) {
-                ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
-                UUID recurringExcessMoneyCheckTaskId = UUID.randomUUID();
-                log.info("[EXCESS MONEY] Scheduling task:{} task with id:{} at {}", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), recurringExcessMoneyCheckTaskId, now);
-                tasksService.addTask(new ITasksService
-                        .AddTaskRequest()
-                        .setTaskId(recurringExcessMoneyCheckTaskId)
-                        .setData(event)
-                        .setType(TaskType.RECURRING_EXCESS_MONEY_CHECK.name())
-                        .setRunAfterTime(now));
+            ExcessMoneyRefundRule triggeredRule = missingExcessMoneyRecipientException.getExcessMoney().getTriggeredRule();
+            if (triggeredRule.getRefundTime().getRefundFrequency() == RefundFrequency.POST_BUFFER_PERIOD) {
+                scheduleRecurringExcessMoneyCheck(event, triggeredRule);
             }
-            /*
-            No need for an else block here. Since the balance is already above the threshold, the assumption is that a previous deposit event would've triggered all the necessary tasks.
-            This doesn't handle the case where market movements pushed the account above the threshold prior to this event
-             */
-        } else {
-            scheduleTransfer(event, refundRule.getRefundTime());
         }
     }
 
@@ -120,6 +106,26 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
                 .setData(event)
                 .setRunAfterTime(scheduledTime)
                 .setType(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name()));
+        }
+    }
+
+    public void scheduleRecurringExcessMoneyCheck(DepositEvent event, ExcessMoneyRefundRule refundRule) {
+        if (!wasBalanceOverThresholdBeforeDeposit(event, refundRule.getLimitAmount(), refundRule.getLimitCurrency())) {
+            ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
+            UUID recurringExcessMoneyCheckTaskId = UUID.randomUUID();
+            log.info("[EXCESS MONEY] Scheduling task:{} task with id:{} at {}", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), recurringExcessMoneyCheckTaskId, now);
+            tasksService.addTask(new ITasksService
+                    .AddTaskRequest()
+                    .setTaskId(recurringExcessMoneyCheckTaskId)
+                    .setData(event)
+                    .setType(TaskType.RECURRING_EXCESS_MONEY_CHECK.name())
+                    .setRunAfterTime(now));
+        } else {
+            /*
+            There's no need to do anything else here. Since the balance is already above the threshold, the assumption is that a previous deposit event would've triggered all the necessary tasks.
+            This doesn't handle the case where market movements pushed the account above the threshold prior to this event
+             */
+            log.info("[EXCESS MONEY] Not scheduling {} task for profile {} as balance was already over threshold before deposit event", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), event.getProfileId());
         }
     }
 
