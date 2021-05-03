@@ -10,6 +10,8 @@ import lombok.Data;
 import lombok.NonNull;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Period;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -32,13 +34,25 @@ public class ExcessMoneyRefundRule {
     private BigDecimal limitAmount;
 
     @NonNull
+    // Automatic transfers will be set up such that the balance reduces to this amount
     private BigDecimal targetBalanceAmountAfterExcessRefund;
 
     @NonNull
     private RefundTime refundTime;
 
-    @NonNull
+    // For customer notification if they do not have an external account setup
     private String missingExcessRecipientNotificationId;
+
+    // For customer notification about their excess balance and upcoming auto refund. The schedule of this email is controlled by excessMoneyNotificationIntervals
+    private String excessMoneyNotificationId;
+
+    /*
+    Intervals in which excessMoneyNotification(s) are sent. Durations are relative to the time of the deposit event that
+    pushed the balance over the limit. The max duration allowed is the value of RefundTime.bufferPeriod, after which
+    the money will be refunded.
+     */
+    private Set<Duration> excessMoneyNotificationIntervals;
+
 
     // if includeProfilesWithFeature is present, only profiles tagged with the feature will be subjected to the limit
     // if both exclude & include features are present, exclude feature takes precedence.
@@ -53,18 +67,24 @@ public class ExcessMoneyRefundRule {
 
         private RefundTime.RefundFrequency refundFrequency;
         private ZoneId refundTimeZone;
+        private Duration bufferPeriod;
 
         public static RefundTime refundImmediately() {
-            return new RefundTime(RefundTime.RefundFrequency.IMMEDIATE, ZoneOffset.UTC);
+            return new RefundTime(RefundTime.RefundFrequency.IMMEDIATE, ZoneOffset.UTC, null);
         }
 
         public static RefundTime refundAtEodAtTimezone(ZoneId tz) {
-            return new RefundTime(RefundTime.RefundFrequency.END_OF_DAY, tz);
+            return new RefundTime(RefundTime.RefundFrequency.END_OF_DAY, tz, null);
+        }
+
+        public static RefundTime refundAfterBufferPeriod(Duration period, ZoneId tz) {
+            return new RefundTime(RefundFrequency.POST_BUFFER_PERIOD, tz, period);
         }
 
         public enum RefundFrequency {
             END_OF_DAY,
-            IMMEDIATE
+            IMMEDIATE,
+            POST_BUFFER_PERIOD
         }
     }
 

@@ -1,0 +1,209 @@
+package com.transferwise.autotransfer.infrastructure.pipeline;
+
+import com.google.common.collect.ImmutableMap;
+import com.transferwise.autotransfer.client.profile.ProfileClient;
+import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
+import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException;
+import com.transferwise.autotransfer.model.ExcessMoney;
+import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
+import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
+import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException;
+import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.autotransfer.tasks.handler.RecurringExcessMoneyCheckTaskHandler;
+import com.transferwise.balance.api.event.v2.DepositEvent;
+import com.transferwise.balance.api.event.v2.StepEvent;
+import com.transferwise.balance.api.vo.MoneyValue;
+import com.transferwise.common.baseutils.clock.ClockHolder;
+import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient;
+import com.transferwise.notifications.interfaces.command.message.CreateMessageCommand;
+import com.transferwise.profile.interfaces.Profile;
+import com.transferwise.tasks.ITasksService;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Map;
+import java.util.UUID;
+
+@Slf4j
+@Component
+public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent> {
+	@Autowired
+	private ExcessMoneyTransferService excessMoneyTransferService;
+
+	@Autowired
+	private NotificationService notificationService;
+
+	@Autowired
+	private NotificationServiceSQSClient notificationServiceClient;
+
+	@Autowired
+	@Qualifier("cached")
+	private ProfileClient profileClient;
+
+	@Autowired
+	private ITasksService tasksService;
+
+	@Override
+	public void process(StepEvent event, UUID transferId, long processingTriesCount) {
+		Instant now = Instant.now(ClockHolder.getClock());
+		long hoursSinceEvent = ChronoUnit.HOURS.between(event.getCreationTime(), now);
+		if (event instanceof DepositEvent) {
+			log.info("[RECURRING EXCESS MONEY CHECK] Running excess money check {}d{}h after deposit event for profile {} try count {}",
+					hoursSinceEvent/24L,
+					hoursSinceEvent % 24,
+					event.getProfileId(),
+					processingTriesCount);
+			processEvent((DepositEvent) event);
+		} else {
+			log.error("[RECURRING EXCESS MONEY CHECK] Pipeline cannot process with this type of event for profile {} try count {} ", event.getProfileId(), processingTriesCount);
+		}
+	}
+
+	private void processEvent(DepositEvent event) {
+		try {
+			// check if excess money is still there
+			ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event);
+			if (excessMoneyTransfer == null) {
+				log.info("[RECURRING EXCESS MONEY CHECK] No excess money ready to be transferred for profile {}", event.getProfileId());
+			} else {
+				processExcessMoney(event, excessMoneyTransfer.getExcessMoney(), true);
+			}
+		} catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
+			log.info("[RECURRING EXCESS MONEY CHECK] handle missingExcessMoneyRecipientException for profile {} " +
+					"and excess money {}", event.getProfileId(), missingExcessMoneyRecipientException.getExcessMoney().getExcessAmount().getValue());
+			processExcessMoney(event, missingExcessMoneyRecipientException.getExcessMoney(), false);
+		}
+	}
+
+	private void processExcessMoney(DepositEvent event, ExcessMoney excessMoney, boolean hasExternalAccountSetup) {
+		ExcessMoneyRefundRule rule = excessMoney.getTriggeredRule();
+		Duration between = Duration.between(event.getCreationTime(), Instant.now(ClockHolder.getClock()));
+		long daysSinceEvent = between.toDays();
+		if (between.compareTo(rule.getRefundTime().getBufferPeriod()) >= 0) {
+			if (!hasExternalAccountSetup) {
+				log.info("[RECURRING EXCESS MONEY CHECK] Profile {} doesn't have external account set up. Notifying OPs via Slack", event.getProfileId());
+				notifyMissingExternalAccountSlack(event.getProfileId(), excessMoney.getExcessAmount());
+			} else {
+				log.info("[RECURRING EXCESS MONEY CHECK] Profile {} has excess balance post buffer period. Scheduling refund transfer", event.getProfileId());
+				scheduleImmediateTransfer(event, rule);
+			}
+		} else {
+			if (isNotificationNeeded(rule, event.getCreationTime())) {
+				long daysLeftToReduceBalance = rule.getRefundTime().getBufferPeriod().toDays() - daysSinceEvent;
+				notifyCustomer(event.getProfileId(), excessMoney, daysLeftToReduceBalance, hasExternalAccountSetup);
+			}
+			throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + "has time to withdraw excess. Scheduling retry..");
+		}
+	}
+
+	private void scheduleImmediateTransfer(DepositEvent event, ExcessMoneyRefundRule rule) {
+		ZonedDateTime scheduledTime = ZonedDateTime.now(ClockHolder.getClock());
+		UUID taskId = UUID.randomUUID();
+		log.info("[RECURRING EXCESS MONEY CHECK] Scheduling {} task with id {} at {} for profile {}", TaskType.EXCESS_MONEY_TRANSFER.name(), taskId, scheduledTime, event.getProfileId());
+		try {
+			tasksService.addTask(new ITasksService
+					.AddTaskRequest()
+					.setTaskId(taskId)
+					.setData(event)
+					.setType(TaskType.EXCESS_MONEY_TRANSFER.name())
+					.setRunAfterTime(scheduledTime));
+		} catch (Exception exception) {
+			log.error("[RECURRING EXCESS MONEY CHECK] Failed to schedule refund transfer for profile {} with exception {} ",
+					event.getProfileId(),
+					exception.getMessage());
+			notifyRefundFailureSlack(event.getProfileId(), new MoneyValue(rule.getLimitAmount(), rule.getLimitCurrency()));
+			throw exception; // so that the task is retried
+		}
+	}
+
+	private void notifyCustomer(Long profileId, ExcessMoney excessMoney, long daysLeftToReduceBalance, boolean hasExternalAccountSetup) {
+		ExcessMoneyRefundRule triggeredRule = excessMoney.getTriggeredRule();
+		try {
+			Profile profile = profileClient.getProfileById(profileId);
+
+			Map<String, Object> payload = ImmutableMap.of(
+					"maxAllowedBalance", ImmutableMap.of(
+							"amount", triggeredRule.getLimitAmount(),
+							"currency", triggeredRule.getLimitCurrency().getCode()
+					),
+					"daysLeftToReduce", daysLeftToReduceBalance,
+					"hasJpyExternalAccountSetup", hasExternalAccountSetup
+			);
+
+			log.info("[RECURRING EXCESS MONEY CHECK] - Sending notification for profile {} " +
+					"with payload {}", profile.getId(), payload);
+
+			CreateMessageCommand command = CreateMessageCommand
+					.withRecipient(triggeredRule.getExcessMoneyNotificationId(), profile.getUserId())
+					.id(UUID.randomUUID().toString())
+					.profileId(profile.getId())
+					.payload(payload)
+					.build();
+
+			notificationServiceClient.createMessage(command);
+			log.info("[RECURRING EXCESS MONEY CHECK] - Notification sent for profile {} " +
+					"with payload {}", profile.getId(), command.getPayload());
+		} catch (Exception exception) {
+			log.error("[RECURRING EXCESS MONEY CHECK] Failed to send notification for profile {} with exception {} ",
+					profileId,
+					exception.getMessage());
+			notifyEmailFailureSlack(profileId, new MoneyValue(triggeredRule.getLimitAmount(), triggeredRule.getLimitCurrency()), daysLeftToReduceBalance);
+			throw exception; // so that the task is retried
+		}
+	}
+
+	private boolean isNotificationNeeded(ExcessMoneyRefundRule rule, Instant depositCreationTime) {
+		return StringUtils.isNotEmpty(rule.getExcessMoneyNotificationId()) && inNotificationWindow(depositCreationTime, rule);
+	}
+
+	private boolean inNotificationWindow(Instant depositCreationTime, ExcessMoneyRefundRule rule) {
+		if (rule.getExcessMoneyNotificationIntervals() == null || rule.getExcessMoneyNotificationIntervals().isEmpty()) {
+			return false;
+		}
+		Instant now = Instant.now(ClockHolder.getClock());
+		Instant taskNextScheduledAt = now.plus(Duration.ofHours(RecurringExcessMoneyCheckTaskHandler.SCHEDULED_RETRY_DELAY_HOURS));
+		return rule.getExcessMoneyNotificationIntervals().stream().anyMatch(i ->
+				depositCreationTime.plus(i).isAfter(now)
+						&& !depositCreationTime.plus(i).isAfter(taskNextScheduledAt));
+
+	}
+
+	private void notifyRefundFailureSlack(Long profileId, MoneyValue excess) {
+		String slackMessage = String.format(
+				"Failed to schedule refund transfer for profile %d. Profile has excess of %s%s that needs to be transferred immediately",
+				profileId,
+				excess.getValue(),
+				excess.getCurrency().getCode()
+		);
+		notificationService.notify(slackMessage);
+	}
+
+	private void notifyMissingExternalAccountSlack(Long profileId, MoneyValue excess) {
+		String slackMessage = String.format(
+				"Profile %d is missing an external account. Profile has excess of %s%s that needs to be transferred immediately",
+				profileId,
+				excess.getValue(),
+				excess.getCurrency().getCode()
+		);
+		notificationService.notify(slackMessage);
+	}
+
+	private void notifyEmailFailureSlack(Long profileId, MoneyValue excess, long days) {
+		String slackMessage = String.format(
+				"Failed to send balance over threshold notification for profile %d. Profile has excess of %s%s and %d days left to reduce balance",
+				profileId,
+				excess.getValue(),
+				excess.getCurrency().getCode(),
+				days
+		);
+		notificationService.notify(slackMessage);
+	}
+}

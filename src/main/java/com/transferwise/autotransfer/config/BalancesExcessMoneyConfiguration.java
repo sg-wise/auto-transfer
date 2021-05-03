@@ -15,9 +15,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Period;
 import java.time.ZoneId;
 import java.util.Collection;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import static com.transferwise.autotransfer.config.ExcessMoneyRefundRule.RefundTime;
 
@@ -76,7 +79,24 @@ public class BalancesExcessMoneyConfiguration {
                 .includeProfilesWithFeature(Optional.of("myr_mys_license_profiles")) // for new CSTs & testing
                 .excludeProfilesWithFeature(Optional.of("myr_ltd_license_offboarding_profiles")) // for ~200 CSTs who will be given 2 months to get their account within the limit & moved to mys license
                 .missingExcessRecipientNotificationId("myr-balance-limit-exceed-add-recipient")
-                .build()
+                .build(),
+
+            // For Japan, CST cannot hold more than 1M¥ for more than 30 days
+            // owner: #east-asia-currencies
+            ExcessMoneyRefundRule.builder()
+                    .profileCountry(Country.JP)
+                    .profileTypes(ImmutableSet.of(ProfileType.PERSONAL, ProfileType.BUSINESS))
+                    .limitCurrency(SiteCurrency.JPY)
+                    .limitAmount(BigDecimal.valueOf(1_000_000))
+                    .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(1_000_000))
+                    .refundTime(RefundTime.refundAfterBufferPeriod(Duration.ofDays(30), ZoneId.of("Asia/Tokyo")))
+                    .includeProfilesWithFeature(Optional.of("jpn_profiles_with_type1_balance_limit")) // for new CSTs & testing
+                    .excludeProfilesWithFeature(Optional.of("jpn_profiles_excluded_from_type1_balance_limit"))
+                    .missingExcessRecipientNotificationId(null)
+                    // TODO - confirm this
+                    .excessMoneyNotificationId("jpy_balance_over_threshold")
+                    .excessMoneyNotificationIntervals(ImmutableSet.of(1, 7, 14, 21, 28, 29).stream().map(Duration::ofDays).collect(Collectors.toSet()))
+                    .build()
         );
     }
 }

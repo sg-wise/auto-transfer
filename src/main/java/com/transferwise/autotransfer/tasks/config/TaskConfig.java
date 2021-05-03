@@ -42,4 +42,10 @@ public class TaskConfig {
 		return new MissingExcessMoneyRecipientNotificationTaskHandler(processor);
 	}
 
+	@Bean
+	ITaskHandler recurringExcessMoneyCheckTaskHandler(RecurringExcessMoneyCheckTaskProcessor processor) {
+		return new RecurringExcessMoneyCheckTaskHandler(processor);
+	}
+
+
 }

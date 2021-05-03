@@ -24,4 +24,8 @@ class AddressFactory {
 	static Address aMalaysianAddress() {
 		anAddress(Country.MY)
 	}
+
+	static Address aJapaneseAddress() {
+		anAddress(Country.JP)
+	}
 }
