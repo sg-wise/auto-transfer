@@ -18,6 +18,7 @@ import ee.tw.rate.api.SimpleRateClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import sun.util.logging.resources.logging;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -56,17 +57,17 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
     private static final String MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE = "missing_external_account_email_notification_feature";
 
     @Override
-    public void process(StepEvent event, UUID transferId, long processingTriesCount) {
+    public void process(StepEvent event, UUID taskId, long processingTriesCount) {
         if (event instanceof DepositEvent) {
-            processDepositEvent((DepositEvent) event, transferId);
+            processDepositEvent((DepositEvent) event, taskId);
         } else {
             log.error("[EXCESS MONEY] Pipeline cannot process with this type of event");
         }
     }
 
-    public void processDepositEvent(DepositEvent event, UUID uniqueTransferId) {
+    public void processDepositEvent(DepositEvent event, UUID taskId) {
         try {
-            log.info("[EXCESS MONEY] Starting task {}", uniqueTransferId);
+            log.info("[EXCESS MONEY] Starting task {}", taskId);
             ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event);
             if (excessMoneyTransfer == null) {
                 log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", event.getProfileId());
@@ -80,6 +81,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
             }
         } catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
             // this block is reached if there is excess money but no recipient
+            log.info("[EXCESS MONEY] Missing excess money recipient for profile {}", event.getProfileId());
             if (isMissingExternalAccountTaskRequired(missingExcessMoneyRecipientException.getExcessMoney())) {
                 createTaskForMissingExternalAccount(event);
             }
@@ -113,7 +115,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
         if (!wasBalanceOverThresholdBeforeDeposit(event, refundRule.getLimitAmount(), refundRule.getLimitCurrency())) {
             ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
             UUID recurringExcessMoneyCheckTaskId = UUID.randomUUID();
-            log.info("[EXCESS MONEY] Scheduling task:{} task with id:{} at {}", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), recurringExcessMoneyCheckTaskId, now);
+            log.info("[EXCESS MONEY] Scheduling task {} with id {} at {} for profile {}", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), recurringExcessMoneyCheckTaskId, now, event.getProfileId());
             tasksService.addTask(new ITasksService
                     .AddTaskRequest()
                     .setTaskId(recurringExcessMoneyCheckTaskId)
@@ -185,7 +187,8 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
         }
         BigDecimal depositInThresholdCurrency = depositAmount.getValue().multiply(getRate(depositAmount.getCurrency(), thresholdCurrency));
         MoneyValue currentBalance = currentBalanceOptional.get();
-        return currentBalance.getValue().subtract(depositInThresholdCurrency).compareTo(threshold) > 0;
+        log.info("[EXCESS MONEY] Total balance for profile {} before recent deposit = {}{}", depositEvent.getProfileId(), currentBalance.getValue().subtract(depositInThresholdCurrency), thresholdCurrency.getCode());
+        return (currentBalance.getValue().subtract(depositInThresholdCurrency)).compareTo(threshold) > 0;
     }
 
     private BigDecimal getRate(SiteCurrency fromCcy, SiteCurrency toCcy) {

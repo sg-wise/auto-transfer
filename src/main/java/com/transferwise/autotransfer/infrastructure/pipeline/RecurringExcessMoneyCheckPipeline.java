@@ -25,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
@@ -52,7 +53,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 	private ITasksService tasksService;
 
 	@Override
-	public void process(StepEvent event, UUID transferId, long processingTriesCount) {
+	public void process(StepEvent event, UUID taskId, long processingTriesCount) {
 		Instant now = Instant.now(ClockHolder.getClock());
 		long hoursSinceEvent = ChronoUnit.HOURS.between(event.getCreationTime(), now);
 		if (event instanceof DepositEvent) {
@@ -77,8 +78,9 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 				processExcessMoney(event, excessMoneyTransfer.getExcessMoney(), true);
 			}
 		} catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
-			log.info("[RECURRING EXCESS MONEY CHECK] handle missingExcessMoneyRecipientException for profile {} " +
-					"and excess money {}", event.getProfileId(), missingExcessMoneyRecipientException.getExcessMoney().getExcessAmount().getValue());
+			MoneyValue excessAmount = missingExcessMoneyRecipientException.getExcessMoney().getExcessAmount();
+			log.info("[RECURRING EXCESS MONEY CHECK] MissingExcessMoneyRecipientException thrown for profile {} " +
+					"and excess money {}{}", event.getProfileId(), excessAmount.getValue(), excessAmount.getCurrency().getCode());
 			processExcessMoney(event, missingExcessMoneyRecipientException.getExcessMoney(), false);
 		}
 	}
@@ -96,11 +98,11 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 				scheduleImmediateTransfer(event, rule);
 			}
 		} else {
+			long daysLeftToReduceBalance = rule.getRefundTime().getBufferPeriod().toDays() - daysSinceEvent;
 			if (isNotificationNeeded(rule, event.getCreationTime())) {
-				long daysLeftToReduceBalance = rule.getRefundTime().getBufferPeriod().toDays() - daysSinceEvent;
 				notifyCustomer(event.getProfileId(), excessMoney, daysLeftToReduceBalance, hasExternalAccountSetup);
 			}
-			throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + "has time to withdraw excess. Scheduling retry..");
+			throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + " has " + daysLeftToReduceBalance + " days to withdraw excess. Scheduling retry..");
 		}
 	}
 
@@ -155,7 +157,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 			log.error("[RECURRING EXCESS MONEY CHECK] Failed to send notification for profile {} with exception {} ",
 					profileId,
 					exception.getMessage());
-			notifyEmailFailureSlack(profileId, new MoneyValue(triggeredRule.getLimitAmount(), triggeredRule.getLimitCurrency()), daysLeftToReduceBalance);
+			notifyEmailFailureSlack(profileId, excessMoney.getExcessAmount(), daysLeftToReduceBalance);
 			throw exception; // so that the task is retried
 		}
 	}
@@ -180,7 +182,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		String slackMessage = String.format(
 				"Failed to schedule refund transfer for profile %d. Profile has excess of %s%s that needs to be transferred immediately",
 				profileId,
-				excess.getValue(),
+				excess.getValue().setScale(2, RoundingMode.HALF_EVEN),
 				excess.getCurrency().getCode()
 		);
 		notificationService.notify(slackMessage);
@@ -190,7 +192,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		String slackMessage = String.format(
 				"Profile %d is missing an external account. Profile has excess of %s%s that needs to be transferred immediately",
 				profileId,
-				excess.getValue(),
+				excess.getValue().setScale(2, RoundingMode.HALF_EVEN),
 				excess.getCurrency().getCode()
 		);
 		notificationService.notify(slackMessage);
@@ -200,7 +202,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		String slackMessage = String.format(
 				"Failed to send balance over threshold notification for profile %d. Profile has excess of %s%s and %d days left to reduce balance",
 				profileId,
-				excess.getValue(),
+				excess.getValue().setScale(2, RoundingMode.HALF_EVEN),
 				excess.getCurrency().getCode(),
 				days
 		);
