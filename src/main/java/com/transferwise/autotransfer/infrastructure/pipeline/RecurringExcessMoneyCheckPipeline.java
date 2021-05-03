@@ -156,7 +156,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 			log.error("[RECURRING EXCESS MONEY CHECK] Failed to send notification for profile {} with exception {} ",
 					profileId,
 					exception.getMessage());
-			notifyEmailFailureSlack(profileId, new MoneyValue(triggeredRule.getLimitAmount(), triggeredRule.getLimitCurrency()), daysLeftToReduceBalance);
+			notifyEmailFailureSlack(profileId, excessMoney.getExcessAmount(), daysLeftToReduceBalance);
 			throw exception; // so that the task is retried
 		}
 	}

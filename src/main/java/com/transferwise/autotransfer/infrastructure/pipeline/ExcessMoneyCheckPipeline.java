@@ -115,7 +115,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
         if (!wasBalanceOverThresholdBeforeDeposit(event, refundRule.getLimitAmount(), refundRule.getLimitCurrency())) {
             ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
             UUID recurringExcessMoneyCheckTaskId = UUID.randomUUID();
-            log.info("[EXCESS MONEY] Scheduling task:{} task with id:{} at {}", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), recurringExcessMoneyCheckTaskId, now);
+            log.info("[EXCESS MONEY] Scheduling task {} with id {} at {} for profile {}", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), recurringExcessMoneyCheckTaskId, now, event.getProfileId());
             tasksService.addTask(new ITasksService
                     .AddTaskRequest()
                     .setTaskId(recurringExcessMoneyCheckTaskId)
@@ -187,7 +187,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
         }
         BigDecimal depositInThresholdCurrency = depositAmount.getValue().multiply(getRate(depositAmount.getCurrency(), thresholdCurrency));
         MoneyValue currentBalance = currentBalanceOptional.get();
-        log.info("[EXCESS MONEY] Total balance for profile {} before recent deposit = {}", depositEvent.getProfileId(), currentBalance.getValue().subtract(depositInThresholdCurrency));
+        log.info("[EXCESS MONEY] Total balance for profile {} before recent deposit = {}{}", depositEvent.getProfileId(), currentBalance.getValue().subtract(depositInThresholdCurrency), thresholdCurrency.getCode());
         return (currentBalance.getValue().subtract(depositInThresholdCurrency)).compareTo(threshold) > 0;
     }
 
