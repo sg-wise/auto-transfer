@@ -25,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
@@ -181,7 +182,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		String slackMessage = String.format(
 				"Failed to schedule refund transfer for profile %d. Profile has excess of %s%s that needs to be transferred immediately",
 				profileId,
-				excess.getValue(),
+				excess.getValue().setScale(2, RoundingMode.HALF_EVEN),
 				excess.getCurrency().getCode()
 		);
 		notificationService.notify(slackMessage);
@@ -191,7 +192,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		String slackMessage = String.format(
 				"Profile %d is missing an external account. Profile has excess of %s%s that needs to be transferred immediately",
 				profileId,
-				excess.getValue(),
+				excess.getValue().setScale(2, RoundingMode.HALF_EVEN),
 				excess.getCurrency().getCode()
 		);
 		notificationService.notify(slackMessage);
@@ -201,7 +202,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		String slackMessage = String.format(
 				"Failed to send balance over threshold notification for profile %d. Profile has excess of %s%s and %d days left to reduce balance",
 				profileId,
-				excess.getValue(),
+				excess.getValue().setScale(2, RoundingMode.HALF_EVEN),
 				excess.getCurrency().getCode(),
 				days
 		);
