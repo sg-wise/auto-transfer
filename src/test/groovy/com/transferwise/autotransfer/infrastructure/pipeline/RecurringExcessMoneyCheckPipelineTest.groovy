@@ -167,10 +167,12 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			1 * pipeline.profileClient.getProfileById(1L) >> profile
 			1 * pipeline.notificationServiceClient.createMessage({ command ->
 				command.getNotificationId().equals("balance-limit-exceed-add-recipient") &&
-						command.getPayload().get("excessAmount") == "12 JPY" &&
+						command.getPayload().get("excessAmount").get("amount") == 12 &&
+						command.getPayload().get("excessAmount").get("currency") == "JPY" &&
 						command.getPayload().get("country") == "jpn" &&
 						command.getPayload().get("days") == 30 &&
-						command.getPayload().get("allowanceAmount") == "1000000 JPY"
+						command.getPayload().get("allowanceAmount").get("amount") == 100000 &&
+						command.getPayload().get("allowanceAmount").get("currency") == "JPY"
 			})
 	}
 }

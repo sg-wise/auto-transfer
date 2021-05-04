@@ -136,16 +136,20 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		ExcessMoneyRefundRule triggeredRule = excessMoney.getTriggeredRule();
 		MoneyValue excessAmount = excessMoney.getExcessAmount();
 		MoneyValue excessAmountInLimitCurrency = new MoneyValue(excessAmount.getValue().multiply(getRate(excessAmount.getCurrency(), triggeredRule.getLimitCurrency())), triggeredRule.getLimitCurrency());
-		String excessAmountString = formatExcessAmount(excessAmountInLimitCurrency.getValue()) + " " + excessAmountInLimitCurrency.getCurrency().getCode();
-		String allowanceAmountString = triggeredRule.getLimitAmount().setScale(0, RoundingMode.UP) + " " + triggeredRule.getLimitCurrency().getCode();
 		try {
 			Profile profile = profileClient.getProfileById(profileId);
 
 			Map<String, Object> payload = ImmutableMap.of(
-					"excessAmount", excessAmountString,
+					"excessAmount", ImmutableMap.of(
+							"amount", formatExcessAmount(excessAmountInLimitCurrency.getValue()),
+							"currency", excessAmountInLimitCurrency.getCurrency().getCode()
+					),
 					"country", triggeredRule.getProfileCountry().countryISO3code(),
 					"days", triggeredRule.getRefundTime().getBufferPeriod().toDays(),
-					"allowanceAmount", allowanceAmountString,
+					"allowanceAmount", ImmutableMap.of(
+							"amount", triggeredRule.getLimitAmount(),
+							"currency", triggeredRule.getLimitCurrency().getCode()
+					),
 					"externalAccountSetup", hasExternalAccountSetup
 			);
 

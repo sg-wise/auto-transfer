@@ -8,7 +8,6 @@ import com.transferwise.autotransfer.config.TestServiceConfiguration
 import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.pipeline.RecurringExcessMoneyCheckPipeline
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.balance.api.response.AccountResponse
@@ -18,10 +17,12 @@ import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.feature.apiclient.client.FeatureServiceClient
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient
+import com.transferwise.notifications.interfaces.command.message.CreateMessageCommand
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.tasks.ITasksService
 import ee.tw.rate.api.SimpleRateClient
 import ee.tw.rate.api.impl.ImmutableSimpleRate
+import org.mockito.ArgumentCaptor
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Configuration
@@ -105,16 +106,26 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 			doReturn(new ImmutableSimpleRate(SiteCurrency.GBP, SiteCurrency.JPY, 10, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.GBP), eq(SiteCurrency.JPY))
 			doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClientSpy).getExcessMoneyAccount(depositEvent.getProfileId())
 		when:
-			pipeline.process(depositEvent, UUID.randomUUID(), 0L)
+			boolean exceptionThrown = false
+			try {
+				pipeline.process(depositEvent, UUID.randomUUID(), 0L)
+			} catch (PipelineTaskScheduledRetryException e) {
+				exceptionThrown = true
+			} finally {
+				// Our application exception is asserted this way because we need a noExceptionThrown() block at the end to catch Mockito's argument match exceptions
+				assert exceptionThrown
+			}
 		and:
-			verify(tasksService, times(0)).addTask(argThat{arg -> arg.type == TaskType.EXCESS_MONEY_TRANSFER.name()})
+			verify(tasksService, times(0)).addTask(argThat { arg -> arg.type == TaskType.EXCESS_MONEY_TRANSFER.name() })
 		and:
-			verify(notificationServiceSQSClient, times(1)).createMessage(argThat{arg -> arg.notificationId == "balance-limit-exceed-add-recipient" &&
-					arg.payload.get("excessAmount") == "10002 JPY" && arg.payload.get("country") == "jpn" &&
-					arg.payload.get("days") == 30 && arg.payload.get("allowanceAmount") == "1000000 JPY"
-			})
+			ArgumentCaptor<CreateMessageCommand> argument = ArgumentCaptor.forClass(CreateMessageCommand.class);
+			verify(notificationServiceSQSClient, times(1)).createMessage(argument.capture())
+			CreateMessageCommand command = argument.getValue();
+			assert command.getNotificationId() == "balance-limit-exceed-add-recipient"
+			Map<String, Object> expectedEmailPayload = [excessAmount: [amount: 10002, currency: "JPY"], country: "jpn", days: 30, allowanceAmount: [amount: 1000000, currency: "JPY"], externalAccountSetup: true]
+			assert command.getPayload() == expectedEmailPayload
 		then:
-			thrown(PipelineTaskScheduledRetryException)
+			noExceptionThrown()
 	}
 
 	def "Verify full pipeline for an account that's over the threshold beyond the buffer period" () {
