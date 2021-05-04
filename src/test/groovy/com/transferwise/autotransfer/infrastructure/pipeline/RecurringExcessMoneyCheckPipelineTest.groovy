@@ -10,6 +10,7 @@ import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.utils.SimpleRateImpl
 import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.common.baseutils.clock.ClockHolder
@@ -18,6 +19,7 @@ import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceS
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.tasks.ITasksService
+import ee.tw.rate.api.SimpleRateClient
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -38,6 +40,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 		pipeline.notificationServiceClient = Mock(NotificationServiceSQSClient)
 		pipeline.profileClient = Mock(FakeProfileClient)
 		pipeline.notificationService = Mock(NotificationService)
+		pipeline.rateClient = Mock(SimpleRateClient)
 	}
 
 	def cleanup() {
@@ -77,11 +80,12 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			}
 		then:
 			1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
-				throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(new BigDecimal("13.08"), SiteCurrency.EUR)))
+				throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(new BigDecimal("13.02348"), SiteCurrency.EUR)))
 			}
 			profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
+			notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
 			notificationCalls * pipeline.notificationServiceClient.createMessage(_)
-			slackCalls * pipeline.notificationService.notify("Profile 3 is missing an external account. Profile has excess of 13.08EUR that needs to be transferred immediately")
+			slackCalls * pipeline.notificationService.notify("Profile 3 is missing an external account. Profile has excess of 14EUR that needs to be transferred immediately")
 		and:
 			retryExceptionThrown == recurringCheckScheduled
 		where:
@@ -124,8 +128,9 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 		then:
 			1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
 			profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
+			notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
 			notificationCalls * pipeline.notificationServiceClient.createMessage({ command ->
-				command.getNotificationId().equals("jpy_balance_over_threshold")
+				command.getNotificationId().equals("balance-limit-exceed-add-recipient")
 			})
 			excessMoneyTransferCalls * pipeline.tasksService.addTask({ task ->
 				task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) && task.getRunAfterTime().equals(now.atZone(ZoneId.of("Asia/Tokyo")))
@@ -156,13 +161,16 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			)
 			ExcessMoney excess = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR))
 		when:
+			pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
 			pipeline.notifyCustomer(1L, excess, 22, false)
 		then:
 			1 * pipeline.profileClient.getProfileById(1L) >> profile
 			1 * pipeline.notificationServiceClient.createMessage({ command ->
-				command.getNotificationId().equals("jpy_balance_over_threshold") &&
-						command.getPayload().get("daysLeftToReduce") == 22 &&
-						command.getPayload().get("hasJpyExternalAccountSetup") == false
+				command.getNotificationId().equals("balance-limit-exceed-add-recipient") &&
+						command.getPayload().get("excessAmount") == "12 JPY" &&
+						command.getPayload().get("country") == "jpn" &&
+						command.getPayload().get("days") == 30 &&
+						command.getPayload().get("allowanceAmount") == "1000000 JPY"
 			})
 	}
 }

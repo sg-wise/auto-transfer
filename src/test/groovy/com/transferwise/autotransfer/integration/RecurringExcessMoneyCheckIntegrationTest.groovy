@@ -102,14 +102,16 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 			doReturn(new ImmutableSimpleRate(SiteCurrency.JPY, SiteCurrency.JPY, 1.0, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.JPY), eq(SiteCurrency.JPY))
 			doReturn(new ImmutableSimpleRate(SiteCurrency.AUD, SiteCurrency.JPY, 2.0, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.AUD), eq(SiteCurrency.JPY))
 			doReturn(new ImmutableSimpleRate(SiteCurrency.JPY, SiteCurrency.GBP, 0.1, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.JPY), eq(SiteCurrency.GBP))
+			doReturn(new ImmutableSimpleRate(SiteCurrency.GBP, SiteCurrency.JPY, 10, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.GBP), eq(SiteCurrency.JPY))
 			doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClientSpy).getExcessMoneyAccount(depositEvent.getProfileId())
 		when:
 			pipeline.process(depositEvent, UUID.randomUUID(), 0L)
 		and:
 			verify(tasksService, times(0)).addTask(argThat{arg -> arg.type == TaskType.EXCESS_MONEY_TRANSFER.name()})
 		and:
-			verify(notificationServiceSQSClient, times(1)).createMessage(argThat{arg -> arg.notificationId == "jpy_balance_over_threshold" &&
-					arg.payload.get("daysLeftToReduce") == 30 && arg.payload.get("hasJpyExternalAccountSetup") == true
+			verify(notificationServiceSQSClient, times(1)).createMessage(argThat{arg -> arg.notificationId == "balance-limit-exceed-add-recipient" &&
+					arg.payload.get("excessAmount") == "10002 JPY" && arg.payload.get("country") == "jpn" &&
+					arg.payload.get("days") == 30 && arg.payload.get("allowanceAmount") == "1000000 JPY"
 			})
 		then:
 			thrown(PipelineTaskScheduledRetryException)
@@ -134,7 +136,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 		and:
 			verify(tasksService, times(1)).addTask(argThat{arg -> arg.data == depositEvent && arg.runAfterTime == now.atZone(ZoneId.of("Asia/Tokyo")) && arg.type == TaskType.EXCESS_MONEY_TRANSFER.name()})
 		and:
-			verify(notificationServiceSQSClient, times(0)).createMessage(argThat{arg -> arg.notificationId == "jpy_balance_over_threshold"})
+			verify(notificationServiceSQSClient, times(0)).createMessage(argThat{arg -> arg.notificationId == "balance-limit-exceed-add-recipient"})
 		then:
 			noExceptionThrown()
 	}
@@ -154,7 +156,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 		AccountResponse.builder()
 				.balances([
 						new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(900_000), SiteCurrency.JPY)),
-						new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(50_000.5), SiteCurrency.AUD))
+						new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(50_000.6), SiteCurrency.AUD))
 				])
 				.build()
 	}

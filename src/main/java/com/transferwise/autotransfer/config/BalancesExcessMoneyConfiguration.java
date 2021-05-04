@@ -88,13 +88,12 @@ public class BalancesExcessMoneyConfiguration {
                     .profileTypes(ImmutableSet.of(ProfileType.PERSONAL, ProfileType.BUSINESS))
                     .limitCurrency(SiteCurrency.JPY)
                     .limitAmount(BigDecimal.valueOf(1_000_000))
-                    .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(1_000_000))
+                    .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(990_000)) // 1% buffer for subsequent market movements
                     .refundTime(RefundTime.refundAfterBufferPeriod(Duration.ofDays(30), ZoneId.of("Asia/Tokyo")))
                     .includeProfilesWithFeature(Optional.of("jpn_profiles_with_type1_balance_limit")) // for new CSTs & testing
                     .excludeProfilesWithFeature(Optional.of("jpn_profiles_excluded_from_type1_balance_limit"))
                     .missingExcessRecipientNotificationId(null)
-                    // TODO - confirm this
-                    .excessMoneyNotificationId("jpy_balance_over_threshold")
+                    .excessMoneyNotificationId("balance-limit-exceed-add-recipient")
                     .excessMoneyNotificationIntervals(ImmutableSet.of(1, 7, 14, 21, 28, 29).stream().map(Duration::ofDays).collect(Collectors.toSet()))
                     .build()
         );

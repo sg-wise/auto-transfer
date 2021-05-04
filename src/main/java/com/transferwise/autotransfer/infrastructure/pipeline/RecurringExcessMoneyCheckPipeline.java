@@ -15,16 +15,19 @@ import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.common.baseutils.clock.ClockHolder;
+import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient;
 import com.transferwise.notifications.interfaces.command.message.CreateMessageCommand;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.tasks.ITasksService;
+import ee.tw.rate.api.SimpleRateClient;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
@@ -51,6 +54,9 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 
 	@Autowired
 	private ITasksService tasksService;
+
+	@Autowired
+	private SimpleRateClient rateClient;
 
 	@Override
 	public void process(StepEvent event, UUID taskId, long processingTriesCount) {
@@ -128,16 +134,19 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 
 	private void notifyCustomer(Long profileId, ExcessMoney excessMoney, long daysLeftToReduceBalance, boolean hasExternalAccountSetup) {
 		ExcessMoneyRefundRule triggeredRule = excessMoney.getTriggeredRule();
+		MoneyValue excessAmount = excessMoney.getExcessAmount();
+		MoneyValue excessAmountInLimitCurrency = new MoneyValue(excessAmount.getValue().multiply(getRate(excessAmount.getCurrency(), triggeredRule.getLimitCurrency())), triggeredRule.getLimitCurrency());
+		String excessAmountString = formatExcessAmount(excessAmountInLimitCurrency.getValue()) + " " + excessAmountInLimitCurrency.getCurrency().getCode();
+		String allowanceAmountString = triggeredRule.getLimitAmount().setScale(0, RoundingMode.UP) + " " + triggeredRule.getLimitCurrency().getCode();
 		try {
 			Profile profile = profileClient.getProfileById(profileId);
 
 			Map<String, Object> payload = ImmutableMap.of(
-					"maxAllowedBalance", ImmutableMap.of(
-							"amount", triggeredRule.getLimitAmount(),
-							"currency", triggeredRule.getLimitCurrency().getCode()
-					),
-					"daysLeftToReduce", daysLeftToReduceBalance,
-					"hasJpyExternalAccountSetup", hasExternalAccountSetup
+					"excessAmount", excessAmountString,
+					"country", triggeredRule.getProfileCountry().countryISO3code(),
+					"days", triggeredRule.getRefundTime().getBufferPeriod().toDays(),
+					"allowanceAmount", allowanceAmountString,
+					"externalAccountSetup", hasExternalAccountSetup
 			);
 
 			log.info("[RECURRING EXCESS MONEY CHECK] - Sending notification for profile {} " +
@@ -182,7 +191,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		String slackMessage = String.format(
 				"Failed to schedule refund transfer for profile %d. Profile has excess of %s%s that needs to be transferred immediately",
 				profileId,
-				excess.getValue().setScale(2, RoundingMode.HALF_EVEN),
+				formatExcessAmount(excess.getValue()),
 				excess.getCurrency().getCode()
 		);
 		notificationService.notify(slackMessage);
@@ -192,7 +201,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		String slackMessage = String.format(
 				"Profile %d is missing an external account. Profile has excess of %s%s that needs to be transferred immediately",
 				profileId,
-				excess.getValue().setScale(2, RoundingMode.HALF_EVEN),
+				formatExcessAmount(excess.getValue()),
 				excess.getCurrency().getCode()
 		);
 		notificationService.notify(slackMessage);
@@ -202,10 +211,22 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		String slackMessage = String.format(
 				"Failed to send balance over threshold notification for profile %d. Profile has excess of %s%s and %d days left to reduce balance",
 				profileId,
-				excess.getValue().setScale(2, RoundingMode.HALF_EVEN),
+				formatExcessAmount(excess.getValue()),
 				excess.getCurrency().getCode(),
 				days
 		);
 		notificationService.notify(slackMessage);
+	}
+
+	private BigDecimal getRate(SiteCurrency fromCcy, SiteCurrency toCcy) {
+		try {
+			return BigDecimal.valueOf(rateClient.getRate(fromCcy, toCcy).getValue());
+		} catch (Exception ex) {
+			throw new RuntimeException("Error fetching rate", ex);
+		}
+	}
+
+	private BigDecimal formatExcessAmount(BigDecimal value) {
+		return value.setScale(0, RoundingMode.UP);
 	}
 }
