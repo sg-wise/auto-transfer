@@ -6,7 +6,6 @@ import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.balance.api.event.v2.DepositEvent;
-import com.transferwise.feature.apiclient.client.FeatureServiceClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -16,13 +15,8 @@ import java.util.Optional;
 @Slf4j
 @Service
 public class ExcessMoneyTransferService {
-    private static final String EXCESS_MONEY_FEATURE = "excess_money_feature";
-
     @Autowired
     private ExcessMoneyConditionService excessMoneyConditionService;
-
-    @Autowired
-    private FeatureServiceClient featureServiceClient;
 
     @Autowired
     private NotificationService notificationService;
@@ -51,12 +45,6 @@ public class ExcessMoneyTransferService {
 
         if (recipientId == null) {
             throw new MissingExcessMoneyRecipientException(event.getProfileId(), excessMoney.get());
-        }
-
-        if (!featureServiceClient.isEnabledForProfile(EXCESS_MONEY_FEATURE, event.getProfileId())) {
-            log.info("[EXCESS MONEY] Excess money transfers are disabled for profile {}", event.getProfileId());
-            notifySkippedTransferSlack(excessMoney.get(), event.getProfileId(), recipientId);
-            return null;
         }
 
         return new ExcessMoneyTransfer(excessMoney.get(), excessMoneyAccount, recipientId);

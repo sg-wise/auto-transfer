@@ -98,7 +98,6 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 		and:
 			doReturn(aJapaneseProfile(depositEvent.getProfileId())).when(profileClientSpy).getProfileById(eq(depositEvent.getProfileId()))
 			doReturn(true).when(featureServiceClientMock).isEnabledForProfile(eq("jpn_profiles_with_type1_balance_limit"), eq(depositEvent.getProfileId()))
-			doReturn(true).when(featureServiceClientMock).isEnabledForProfile(eq(ExcessMoneyTransferService.EXCESS_MONEY_FEATURE), any())
 			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClientSpy).getActiveAccount(depositEvent.getProfileId())
 			doReturn(new ImmutableSimpleRate(SiteCurrency.JPY, SiteCurrency.JPY, 1.0, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.JPY), eq(SiteCurrency.JPY))
 			doReturn(new ImmutableSimpleRate(SiteCurrency.AUD, SiteCurrency.JPY, 2.0, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.AUD), eq(SiteCurrency.JPY))
@@ -125,7 +124,6 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 		and:
 			doReturn(aJapaneseProfile(depositEvent.getProfileId())).when(profileClientSpy).getProfileById(eq(depositEvent.getProfileId()))
 			doReturn(true).when(featureServiceClientMock).isEnabledForProfile(eq("jpn_profiles_with_type1_balance_limit"), eq(depositEvent.getProfileId()))
-			doReturn(true).when(featureServiceClientMock).isEnabledForProfile(eq(ExcessMoneyTransferService.EXCESS_MONEY_FEATURE), any())
 			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClientSpy).getActiveAccount(depositEvent.getProfileId())
 			doReturn(new ImmutableSimpleRate(SiteCurrency.JPY, SiteCurrency.JPY, 1.0, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.JPY), eq(SiteCurrency.JPY))
 			doReturn(new ImmutableSimpleRate(SiteCurrency.AUD, SiteCurrency.JPY, 2.0, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.AUD), eq(SiteCurrency.JPY))

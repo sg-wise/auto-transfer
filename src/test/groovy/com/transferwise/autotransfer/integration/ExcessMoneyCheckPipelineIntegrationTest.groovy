@@ -83,7 +83,6 @@ class ExcessMoneyCheckPipelineIntegrationTest extends Specification {
 		and:
 			doReturn(aMalaysianProfile(depositEvent.getProfileId())).when(profileClientSpy).getProfileById(eq(depositEvent.getProfileId()))
 			doReturn(true).when(featureServiceClientMock).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
-			doReturn(true).when(featureServiceClientMock).isEnabledForProfile(eq(ExcessMoneyTransferService.EXCESS_MONEY_FEATURE), any())
 			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClientSpy).getActiveAccount(depositEvent.getProfileId())
 			doReturn(new ImmutableSimpleRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.MYR), eq(SiteCurrency.MYR))
 			doReturn(new ImmutableSimpleRate(SiteCurrency.GBP, SiteCurrency.MYR, 0.20, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.MYR), eq(SiteCurrency.GBP))
@@ -104,7 +103,6 @@ class ExcessMoneyCheckPipelineIntegrationTest extends Specification {
 		and:
 			doReturn(aMalaysianProfile(depositEvent.getProfileId())).when(profileClientSpy).getProfileById(eq(depositEvent.getProfileId()))
 			doReturn(true).when(featureServiceClientMock).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
-			doReturn(true).when(featureServiceClientMock).isEnabledForProfile(eq(ExcessMoneyTransferService.EXCESS_MONEY_FEATURE), any())
 			doReturn(true).when(featureServiceClientMock).isEnabledForProfile(eq(ExcessMoneyCheckPipeline.MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), any())
 			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClientSpy).getActiveAccount(depositEvent.getProfileId())
 			doReturn(new ImmutableSimpleRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.MYR), eq(SiteCurrency.MYR))
