@@ -21,7 +21,6 @@ class ExcessMoneyTransferServiceTest extends Specification {
         excessMoneyTransferService = new ExcessMoneyTransferService()
         excessMoneyTransferService.excessMoneyConditionService = Mock(ExcessMoneyConditionService)
         excessMoneyTransferService.asiaGatewayClient = Mock(RestAsiaGatewayClient)
-        excessMoneyTransferService.featureServiceClient = Mock(FeatureServiceClient)
         excessMoneyTransferService.notificationService = Mock(NotificationService)
     }
 
@@ -53,26 +52,6 @@ class ExcessMoneyTransferServiceTest extends Specification {
         thrown(MissingExcessMoneyRecipientException)
     }
 
-    def "excess money transfer service sends a Slack notification"() {
-        given:
-            DepositEvent depositEvent = EventFactory.aDepositEvent()
-        when:
-            excessMoneyTransferService.getExcessMoneyTransfer(depositEvent)
-        then:
-            1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
-                    depositEvent.getProfileId(),
-                    depositEvent.getTarget().getAmount().getCurrency()) >> Optional.of(new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)))
-            1 * excessMoneyTransferService.asiaGatewayClient
-                    .getExcessMoneyAccount(depositEvent.getProfileId()) >> new ExcessMoneyAccountModel(
-                    userProfileId: depositEvent.getProfileId(),
-                    recipientId: 10L)
-            1 * excessMoneyTransferService.featureServiceClient.isEnabledForProfile(
-                    ExcessMoneyTransferService.EXCESS_MONEY_FEATURE,
-                    depositEvent.getProfileId()
-            ) >> false
-            1 * excessMoneyTransferService.notificationService.notify(_)
-    }
-
     def "excess money transfer service returns the excess money transfer"() {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
@@ -90,9 +69,6 @@ class ExcessMoneyTransferServiceTest extends Specification {
                     .getExcessMoneyAccount(depositEvent.getProfileId()) >> new ExcessMoneyAccountModel(
                     userProfileId: depositEvent.getProfileId(),
                     recipientId: 10L)
-            1 * excessMoneyTransferService.featureServiceClient.isEnabledForProfile(
-                    ExcessMoneyTransferService.EXCESS_MONEY_FEATURE,
-                    depositEvent.getProfileId()) >> true
             excessMoneyTransfer.getExcessMoneyAccount() == excessMoneyAccountModel
             excessMoneyTransfer.getRecipientId() == 10L
             excessMoneyTransfer.getExcessMoney().excessAmount == excessAmount

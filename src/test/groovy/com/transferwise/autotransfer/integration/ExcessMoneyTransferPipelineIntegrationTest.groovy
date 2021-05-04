@@ -100,7 +100,6 @@ class ExcessMoneyTransferPipelineIntegrationTest extends Specification {
 		and:
 			doReturn(profile).when(profileClientSpy).getProfileById(eq(profile.id))
 			doReturn(true).when(featureServiceClientMock).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
-			doReturn(true).when(featureServiceClientMock).isEnabledForProfile(eq(ExcessMoneyTransferService.EXCESS_MONEY_FEATURE), any())
 			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClientSpy).getActiveAccount(depositEvent.getProfileId())
 			doReturn(new ImmutableSimpleRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.MYR), eq(SiteCurrency.MYR))
 			doReturn(new ImmutableSimpleRate(SiteCurrency.GBP, SiteCurrency.MYR, 0.20, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.MYR), eq(SiteCurrency.GBP))
