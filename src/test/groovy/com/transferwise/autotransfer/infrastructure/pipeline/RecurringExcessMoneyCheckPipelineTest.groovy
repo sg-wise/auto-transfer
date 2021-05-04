@@ -171,7 +171,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 						command.getPayload().get("excessAmount").get("currency") == "JPY" &&
 						command.getPayload().get("country") == "jpn" &&
 						command.getPayload().get("days") == 30 &&
-						command.getPayload().get("allowanceAmount").get("amount") == 100000 &&
+						command.getPayload().get("allowanceAmount").get("amount") == 1000000 &&
 						command.getPayload().get("allowanceAmount").get("currency") == "JPY"
 			})
 	}
