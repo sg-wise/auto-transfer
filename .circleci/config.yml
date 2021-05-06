@@ -89,6 +89,26 @@ jobs:
           environment:
             DEPLOY_SLACK_CHANNEL: '#auto-transfer-service'
             DEPLOY_IMAGE_NAME: auto-transfer
+  static-analysis:
+    working_directory: ~/auto-transfer
+    docker:
+      - image: docker.tw.ee/k8s-deployer:2
+    steps:
+      - attach_workspace:
+          at: ~/auto-transfer
+      - restore_cache:
+          keys:
+            - auto-transfer-gradle-cache-{{ checksum "./build.gradle" }}
+      - run:
+          name: Run SonarQube Analysis
+          command: >
+            ./gradlew sonarqube
+            -Dspring.profiles.active=integration
+            -Dsonar.projectKey=auto-transfer
+            -Dsonar.projectName=auto-transfer
+            -Dsonar.host.url=$SONARQUBE_HOST
+            -Dsonar.login=$SONARQUBE_TOKEN
+            --info --console=plain --no-daemon
 
 workflows:
   version: 2
@@ -119,3 +139,11 @@ workflows:
           branches:
             only:
               master
+    - static-analysis:
+        context: sonarqube-analysis
+        requires:
+          - build_and_test
+        filters:
+          branches:
+            only:
+              master   
