@@ -38,6 +38,7 @@ import java.time.temporal.ChronoUnit
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
 
 import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.anyObject
 import static org.mockito.ArgumentMatchers.argThat
 import static org.mockito.ArgumentMatchers.eq
 
@@ -106,26 +107,16 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 			doReturn(new ImmutableSimpleRate(SiteCurrency.GBP, SiteCurrency.JPY, 10, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.GBP), eq(SiteCurrency.JPY))
 			doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClientSpy).getExcessMoneyAccount(depositEvent.getProfileId())
 		when:
-			boolean exceptionThrown = false
-			try {
-				pipeline.process(depositEvent, UUID.randomUUID(), 0L)
-			} catch (PipelineTaskScheduledRetryException e) {
-				exceptionThrown = true
-			} finally {
-				// Our application exception is asserted this way because we need a noExceptionThrown() block at the end to catch Mockito's argument match exceptions
-				assert exceptionThrown
-			}
-		and:
-			verify(tasksService, times(0)).addTask(argThat { arg -> arg.type == TaskType.EXCESS_MONEY_TRANSFER.name() })
-		and:
+			pipeline.process(depositEvent, UUID.randomUUID(), 0L)
+		then:
 			ArgumentCaptor<CreateMessageCommand> argument = ArgumentCaptor.forClass(CreateMessageCommand.class);
 			verify(notificationServiceSQSClient, times(1)).createMessage(argument.capture())
 			CreateMessageCommand command = argument.getValue();
 			assert command.getNotificationId() == "balance-limit-exceed-add-recipient"
 			Map<String, Object> expectedEmailPayload = [excessAmount: [amount: 10002, currency: "JPY"], country: "jpn", days: 30, allowanceAmount: [amount: 1000000, currency: "JPY"], externalAccountSetup: true]
 			assert command.getPayload() == expectedEmailPayload
-		then:
-			noExceptionThrown()
+		and:
+			thrown(PipelineTaskScheduledRetryException)
 	}
 
 	def "Verify full pipeline for an account that's over the threshold beyond the buffer period" () {
