@@ -11,7 +11,6 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.tasks.handler.RecurringExcessMoneyCheckTaskHandler;
-import com.transferwise.autotransfer.utility.Util;
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
@@ -33,6 +32,7 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
@@ -137,6 +137,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		MoneyValue excessAmountInLimitCurrency = new MoneyValue(excessAmount.getValue().multiply(getRate(excessAmount.getCurrency(), triggeredRule.getLimitCurrency())), triggeredRule.getLimitCurrency());
 		Duration lastNotificationOffset = triggeredRule.getExcessMoneyNotificationIntervals().get(triggeredRule.getExcessMoneyNotificationIntervals().size() - 1);
 		long daysToDeadlineFromLastNotification = triggeredRule.getRefundTime().getBufferPeriod().minus(lastNotificationOffset).toDays();
+		DateTimeFormatter formatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 		try {
 			Profile profile = profileClient.getProfileById(profileId);
 
@@ -152,8 +153,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 							"currency", triggeredRule.getLimitCurrency().getCode()
 					))
 					.put("externalAccountSetup", hasExternalAccountSetup)
-					.put("day", deadline.getDayOfMonth() + Util.getDayNumberSuffix(deadline.getDayOfMonth()))
-					.put("month", StringUtils.capitalize(deadline.getMonth().toString().toLowerCase()))
+					.put("expiryDate", formatter.format(deadline))
 					.build();
 
 			log.info("[RECURRING EXCESS MONEY CHECK] - Sending notification for profile {} " +
