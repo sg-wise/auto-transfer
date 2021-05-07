@@ -94,7 +94,7 @@ public class BalancesExcessMoneyConfiguration {
                     .excludeProfilesWithFeature(Optional.of("jpn_profiles_excluded_from_type1_balance_limit"))
                     .missingExcessRecipientNotificationId(null)
                     .excessMoneyNotificationId("balance-limit-exceed-add-recipient")
-                    .excessMoneyNotificationIntervals(ImmutableSet.of(1, 7, 14, 21, 28, 29).stream().map(Duration::ofDays).collect(Collectors.toSet()))
+                    .excessMoneyNotificationIntervals(ImmutableSet.of(1).stream().map(Duration::ofDays).collect(Collectors.toSet()))
                     .build()
         );
     }

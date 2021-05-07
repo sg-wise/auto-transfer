@@ -113,7 +113,14 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 			verify(notificationServiceSQSClient, times(1)).createMessage(argument.capture())
 			CreateMessageCommand command = argument.getValue();
 			assert command.getNotificationId() == "balance-limit-exceed-add-recipient"
-			Map<String, Object> expectedEmailPayload = [excessAmount: [amount: 10002, currency: "JPY"], country: "jpn", days: 30, allowanceAmount: [amount: 1000000, currency: "JPY"], externalAccountSetup: true]
+			Map<String, Object> expectedEmailPayload = [
+					excessAmount: [amount: 10002, currency: "JPY"],
+					country: "JP",
+					reminderDays: 5,
+					allowanceAmount: [amount: 1000000, currency: "JPY"],
+					externalAccountSetup: true,
+					day: "21st",
+					month: "March"]
 			assert command.getPayload() == expectedEmailPayload
 		and:
 			thrown(PipelineTaskScheduledRetryException)

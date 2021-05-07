@@ -26,6 +26,7 @@ import spock.lang.Unroll
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZonedDateTime
 
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForJapan
 
@@ -91,8 +92,6 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 		where:
 			description                                | creationTime                          | notificationCalls | profileCalls | recurringCheckScheduled | slackCalls
 			"notification 1 day post deposit"          | Instant.parse("2021-02-19T10:01:00Z") | 1                 | 1            | true                    | 0
-			"notification 7 days post deposit"         | Instant.parse("2021-02-13T10:01:00Z") | 1                 | 1            | true                    | 0
-			"notification 21 days post deposit"        | Instant.parse("2021-01-30T10:59:59Z") | 1                 | 1            | true                    | 0
 			"notification window falls later"          | Instant.parse("2021-01-30T11:01:00Z") | 0                 | 0            | true                    | 0
 			"notification window falls before task"    | Instant.parse("2021-02-19T09:59:00Z") | 0                 | 0            | true                    | 0
 			"30 days are up, sends slack notification" | Instant.parse("2021-01-20T09:59:59Z") | 0                 | 0            | false                   | 1
@@ -141,8 +140,6 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 		where:
 			description                                | creationTime                          | notificationCalls | profileCalls | recurringCheckScheduled | excessMoneyTransferCalls
 			"notification 1 day post deposit"          | Instant.parse("2021-02-19T10:01:00Z") | 1                 | 1            | true                    | 0
-			"notification 7 days post deposit"         | Instant.parse("2021-02-13T10:01:00Z") | 1                 | 1            | true                    | 0
-			"notification 21 days post deposit"        | Instant.parse("2021-01-30T10:59:59Z") | 1                 | 1            | true                    | 0
 			"notification window falls later"          | Instant.parse("2021-01-30T11:01:00Z") | 0                 | 0            | true                    | 0
 			"notification window falls before task"    | Instant.parse("2021-02-19T09:59:00Z") | 0                 | 0            | true                    | 0
 
@@ -162,15 +159,17 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			ExcessMoney excess = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR))
 		when:
 			pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
-			pipeline.notifyCustomer(1L, excess, 22, false)
+			pipeline.notifyCustomer(1L, excess, ZonedDateTime.of(2021, 3, 11, 0, 0, 0, 0, ZoneId.of("Asia/Tokyo")), false)
 		then:
 			1 * pipeline.profileClient.getProfileById(1L) >> profile
 			1 * pipeline.notificationServiceClient.createMessage({ command ->
 				command.getNotificationId().equals("balance-limit-exceed-add-recipient") &&
 						command.getPayload().get("excessAmount").get("amount") == 12 &&
 						command.getPayload().get("excessAmount").get("currency") == "JPY" &&
-						command.getPayload().get("country") == "jpn" &&
-						command.getPayload().get("days") == 30 &&
+						command.getPayload().get("country") == "JP" &&
+						command.getPayload().get("reminderDays") == 5 &&
+						command.getPayload().get("day") == "11th" &&
+						command.getPayload().get("month") == "March" &&
 						command.getPayload().get("allowanceAmount").get("amount") == 1000000 &&
 						command.getPayload().get("allowanceAmount").get("currency") == "JPY"
 			})

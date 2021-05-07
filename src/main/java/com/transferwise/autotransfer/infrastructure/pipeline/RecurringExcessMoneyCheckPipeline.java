@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
 import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
@@ -94,7 +95,6 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 	private void processExcessMoney(DepositEvent event, ExcessMoney excessMoney, boolean hasExternalAccountSetup) {
 		ExcessMoneyRefundRule rule = excessMoney.getTriggeredRule();
 		Duration between = Duration.between(event.getCreationTime(), Instant.now(ClockHolder.getClock()));
-		long daysSinceEvent = between.toDays();
 		if (between.compareTo(rule.getRefundTime().getBufferPeriod()) >= 0) {
 			if (!hasExternalAccountSetup) {
 				log.info("[RECURRING EXCESS MONEY CHECK] Profile {} doesn't have external account set up. Notifying OPs via Slack", event.getProfileId());
@@ -104,11 +104,11 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 				scheduleImmediateTransfer(event, rule);
 			}
 		} else {
-			long daysLeftToReduceBalance = rule.getRefundTime().getBufferPeriod().toDays() - daysSinceEvent;
+			ZonedDateTime deadline = event.getCreationTime().plus(rule.getRefundTime().getBufferPeriod()).atZone(rule.getRefundTime().getRefundTimeZone());
 			if (isNotificationNeeded(rule, event.getCreationTime())) {
-				notifyCustomer(event.getProfileId(), excessMoney, daysLeftToReduceBalance, hasExternalAccountSetup);
+				notifyCustomer(event.getProfileId(), excessMoney, deadline, hasExternalAccountSetup);
 			}
-			throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + " has " + daysLeftToReduceBalance + " days to withdraw excess. Scheduling retry..");
+			throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + " has until " + deadline + " to withdraw excess. Scheduling retry..");
 		}
 	}
 
@@ -132,26 +132,28 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		}
 	}
 
-	private void notifyCustomer(Long profileId, ExcessMoney excessMoney, long daysLeftToReduceBalance, boolean hasExternalAccountSetup) {
+	private void notifyCustomer(Long profileId, ExcessMoney excessMoney, ZonedDateTime deadline, boolean hasExternalAccountSetup) {
 		ExcessMoneyRefundRule triggeredRule = excessMoney.getTriggeredRule();
 		MoneyValue excessAmount = excessMoney.getExcessAmount();
 		MoneyValue excessAmountInLimitCurrency = new MoneyValue(excessAmount.getValue().multiply(getRate(excessAmount.getCurrency(), triggeredRule.getLimitCurrency())), triggeredRule.getLimitCurrency());
 		try {
 			Profile profile = profileClient.getProfileById(profileId);
 
-			Map<String, Object> payload = ImmutableMap.of(
-					"excessAmount", ImmutableMap.of(
+			ImmutableMap<String, Object> payload = ImmutableMap.<String, Object>builder()
+					.put("excessAmount", ImmutableMap.of(
 							"amount", formatExcessAmount(excessAmountInLimitCurrency.getValue()),
 							"currency", excessAmountInLimitCurrency.getCurrency().getCode()
-					),
-					"country", triggeredRule.getProfileCountry().countryISO3code(),
-					"days", triggeredRule.getRefundTime().getBufferPeriod().toDays(),
-					"allowanceAmount", ImmutableMap.of(
+					))
+					.put("country", triggeredRule.getProfileCountry().countryISO2code())
+					.put("reminderDays", 5) // TODO: This should be configurable
+					.put("allowanceAmount", ImmutableMap.of(
 							"amount", triggeredRule.getLimitAmount(),
 							"currency", triggeredRule.getLimitCurrency().getCode()
-					),
-					"externalAccountSetup", hasExternalAccountSetup
-			);
+					))
+					.put("externalAccountSetup", hasExternalAccountSetup)
+					.put("day", deadline.getDayOfMonth() + getDayNumberSuffix(deadline.getDayOfMonth()))
+					.put("month", StringUtils.capitalize(deadline.getMonth().toString().toLowerCase()))
+					.build();
 
 			log.info("[RECURRING EXCESS MONEY CHECK] - Sending notification for profile {} " +
 					"with payload {}", profile.getId(), payload);
@@ -170,7 +172,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 			log.error("[RECURRING EXCESS MONEY CHECK] Failed to send notification for profile {} with exception {} ",
 					profileId,
 					exception.getMessage());
-			notifyEmailFailureSlack(profileId, excessMoney.getExcessAmount(), daysLeftToReduceBalance);
+			notifyEmailFailureSlack(profileId, excessMoney.getExcessAmount(), deadline);
 			throw exception; // so that the task is retried
 		}
 	}
@@ -211,13 +213,13 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		notificationService.notify(slackMessage);
 	}
 
-	private void notifyEmailFailureSlack(Long profileId, MoneyValue excess, long days) {
+	private void notifyEmailFailureSlack(Long profileId, MoneyValue excess, ZonedDateTime deadline) {
 		String slackMessage = String.format(
-				"Failed to send balance over threshold notification for profile %d. Profile has excess of %s%s and %d days left to reduce balance",
+				"Failed to send balance over threshold notification for profile %d. Profile has excess of %s%s which needs to be reduced by %s",
 				profileId,
 				formatExcessAmount(excess.getValue()),
 				excess.getCurrency().getCode(),
-				days
+				deadline
 		);
 		notificationService.notify(slackMessage);
 	}
@@ -232,5 +234,21 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 
 	private BigDecimal formatExcessAmount(BigDecimal value) {
 		return value.setScale(0, RoundingMode.UP);
+	}
+
+	private String getDayNumberSuffix(int day) {
+		if (day >= 11 && day <= 13) {
+			return "th";
+		}
+		switch (day % 10) {
+			case 1:
+				return "st";
+			case 2:
+				return "nd";
+			case 3:
+				return "rd";
+			default:
+				return "th";
+		}
 	}
 }
