@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Period;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -51,7 +52,7 @@ public class ExcessMoneyRefundRule {
     pushed the balance over the limit. The max duration allowed is the value of RefundTime.bufferPeriod, after which
     the money will be refunded.
      */
-    private Set<Duration> excessMoneyNotificationIntervals;
+    private List<Duration> excessMoneyNotificationIntervals;
 
 
     // if includeProfilesWithFeature is present, only profiles tagged with the feature will be subjected to the limit

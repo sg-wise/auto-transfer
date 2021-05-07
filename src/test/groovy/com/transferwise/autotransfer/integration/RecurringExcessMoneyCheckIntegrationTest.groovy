@@ -116,7 +116,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 			Map<String, Object> expectedEmailPayload = [
 					excessAmount: [amount: 10002, currency: "JPY"],
 					country: "JP",
-					reminderDays: 5,
+					reminderDays: 2,
 					allowanceAmount: [amount: 1000000, currency: "JPY"],
 					externalAccountSetup: true,
 					day: "21st",

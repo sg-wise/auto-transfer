@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.config;
 
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
@@ -94,7 +95,7 @@ public class BalancesExcessMoneyConfiguration {
                     .excludeProfilesWithFeature(Optional.of("jpn_profiles_excluded_from_type1_balance_limit"))
                     .missingExcessRecipientNotificationId(null)
                     .excessMoneyNotificationId("balance-limit-exceed-add-recipient")
-                    .excessMoneyNotificationIntervals(ImmutableSet.of(1).stream().map(Duration::ofDays).collect(Collectors.toSet()))
+                    .excessMoneyNotificationIntervals(ImmutableList.of(1, 28).stream().map(Duration::ofDays).collect(Collectors.toList()))
                     .build()
         );
     }

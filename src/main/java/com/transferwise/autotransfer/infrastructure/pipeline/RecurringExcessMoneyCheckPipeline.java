@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
 import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.ImmutableSet;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
@@ -12,6 +11,7 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.tasks.handler.RecurringExcessMoneyCheckTaskHandler;
+import com.transferwise.autotransfer.utility.Util;
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
@@ -34,7 +34,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -136,6 +135,8 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		ExcessMoneyRefundRule triggeredRule = excessMoney.getTriggeredRule();
 		MoneyValue excessAmount = excessMoney.getExcessAmount();
 		MoneyValue excessAmountInLimitCurrency = new MoneyValue(excessAmount.getValue().multiply(getRate(excessAmount.getCurrency(), triggeredRule.getLimitCurrency())), triggeredRule.getLimitCurrency());
+		Duration lastNotificationOffset = triggeredRule.getExcessMoneyNotificationIntervals().get(triggeredRule.getExcessMoneyNotificationIntervals().size() - 1);
+		long daysToDeadlineFromLastNotification = triggeredRule.getRefundTime().getBufferPeriod().minus(lastNotificationOffset).toDays();
 		try {
 			Profile profile = profileClient.getProfileById(profileId);
 
@@ -145,13 +146,13 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 							"currency", excessAmountInLimitCurrency.getCurrency().getCode()
 					))
 					.put("country", triggeredRule.getProfileCountry().countryISO2code())
-					.put("reminderDays", 5) // TODO: This should be configurable
+					.put("reminderDays", daysToDeadlineFromLastNotification)
 					.put("allowanceAmount", ImmutableMap.of(
 							"amount", triggeredRule.getLimitAmount(),
 							"currency", triggeredRule.getLimitCurrency().getCode()
 					))
 					.put("externalAccountSetup", hasExternalAccountSetup)
-					.put("day", deadline.getDayOfMonth() + getDayNumberSuffix(deadline.getDayOfMonth()))
+					.put("day", deadline.getDayOfMonth() + Util.getDayNumberSuffix(deadline.getDayOfMonth()))
 					.put("month", StringUtils.capitalize(deadline.getMonth().toString().toLowerCase()))
 					.build();
 
@@ -234,21 +235,5 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 
 	private BigDecimal formatExcessAmount(BigDecimal value) {
 		return value.setScale(0, RoundingMode.UP);
-	}
-
-	private String getDayNumberSuffix(int day) {
-		if (day >= 11 && day <= 13) {
-			return "th";
-		}
-		switch (day % 10) {
-			case 1:
-				return "st";
-			case 2:
-				return "nd";
-			case 3:
-				return "rd";
-			default:
-				return "th";
-		}
 	}
 }
