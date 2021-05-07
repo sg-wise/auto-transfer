@@ -11,26 +11,29 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.tasks.handler.RecurringExcessMoneyCheckTaskHandler;
+import com.transferwise.autotransfer.utility.Util;
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.common.baseutils.clock.ClockHolder;
+import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient;
 import com.transferwise.notifications.interfaces.command.message.CreateMessageCommand;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.tasks.ITasksService;
+import ee.tw.rate.api.SimpleRateClient;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -51,6 +54,9 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 
 	@Autowired
 	private ITasksService tasksService;
+
+	@Autowired
+	private SimpleRateClient rateClient;
 
 	@Override
 	public void process(StepEvent event, UUID taskId, long processingTriesCount) {
@@ -88,7 +94,6 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 	private void processExcessMoney(DepositEvent event, ExcessMoney excessMoney, boolean hasExternalAccountSetup) {
 		ExcessMoneyRefundRule rule = excessMoney.getTriggeredRule();
 		Duration between = Duration.between(event.getCreationTime(), Instant.now(ClockHolder.getClock()));
-		long daysSinceEvent = between.toDays();
 		if (between.compareTo(rule.getRefundTime().getBufferPeriod()) >= 0) {
 			if (!hasExternalAccountSetup) {
 				log.info("[RECURRING EXCESS MONEY CHECK] Profile {} doesn't have external account set up. Notifying OPs via Slack", event.getProfileId());
@@ -98,11 +103,11 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 				scheduleImmediateTransfer(event, rule);
 			}
 		} else {
-			long daysLeftToReduceBalance = rule.getRefundTime().getBufferPeriod().toDays() - daysSinceEvent;
+			ZonedDateTime deadline = event.getCreationTime().plus(rule.getRefundTime().getBufferPeriod()).atZone(rule.getRefundTime().getRefundTimeZone());
 			if (isNotificationNeeded(rule, event.getCreationTime())) {
-				notifyCustomer(event.getProfileId(), excessMoney, daysLeftToReduceBalance, hasExternalAccountSetup);
+				notifyCustomer(event.getProfileId(), excessMoney, deadline, hasExternalAccountSetup);
 			}
-			throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + " has " + daysLeftToReduceBalance + " days to withdraw excess. Scheduling retry..");
+			throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + " has until " + deadline + " to withdraw excess. Scheduling retry..");
 		}
 	}
 
@@ -126,19 +131,30 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		}
 	}
 
-	private void notifyCustomer(Long profileId, ExcessMoney excessMoney, long daysLeftToReduceBalance, boolean hasExternalAccountSetup) {
+	private void notifyCustomer(Long profileId, ExcessMoney excessMoney, ZonedDateTime deadline, boolean hasExternalAccountSetup) {
 		ExcessMoneyRefundRule triggeredRule = excessMoney.getTriggeredRule();
+		MoneyValue excessAmount = excessMoney.getExcessAmount();
+		MoneyValue excessAmountInLimitCurrency = new MoneyValue(excessAmount.getValue().multiply(getRate(excessAmount.getCurrency(), triggeredRule.getLimitCurrency())), triggeredRule.getLimitCurrency());
+		Duration lastNotificationOffset = triggeredRule.getExcessMoneyNotificationIntervals().get(triggeredRule.getExcessMoneyNotificationIntervals().size() - 1);
+		long daysToDeadlineFromLastNotification = triggeredRule.getRefundTime().getBufferPeriod().minus(lastNotificationOffset).toDays();
 		try {
 			Profile profile = profileClient.getProfileById(profileId);
 
-			Map<String, Object> payload = ImmutableMap.of(
-					"maxAllowedBalance", ImmutableMap.of(
+			ImmutableMap<String, Object> payload = ImmutableMap.<String, Object>builder()
+					.put("excessAmount", ImmutableMap.of(
+							"amount", formatExcessAmount(excessAmountInLimitCurrency.getValue()),
+							"currency", excessAmountInLimitCurrency.getCurrency().getCode()
+					))
+					.put("country", triggeredRule.getProfileCountry().countryISO2code())
+					.put("reminderDays", daysToDeadlineFromLastNotification)
+					.put("allowanceAmount", ImmutableMap.of(
 							"amount", triggeredRule.getLimitAmount(),
 							"currency", triggeredRule.getLimitCurrency().getCode()
-					),
-					"daysLeftToReduce", daysLeftToReduceBalance,
-					"hasJpyExternalAccountSetup", hasExternalAccountSetup
-			);
+					))
+					.put("externalAccountSetup", hasExternalAccountSetup)
+					.put("day", deadline.getDayOfMonth() + Util.getDayNumberSuffix(deadline.getDayOfMonth()))
+					.put("month", StringUtils.capitalize(deadline.getMonth().toString().toLowerCase()))
+					.build();
 
 			log.info("[RECURRING EXCESS MONEY CHECK] - Sending notification for profile {} " +
 					"with payload {}", profile.getId(), payload);
@@ -157,7 +173,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 			log.error("[RECURRING EXCESS MONEY CHECK] Failed to send notification for profile {} with exception {} ",
 					profileId,
 					exception.getMessage());
-			notifyEmailFailureSlack(profileId, excessMoney.getExcessAmount(), daysLeftToReduceBalance);
+			notifyEmailFailureSlack(profileId, excessMoney.getExcessAmount(), deadline);
 			throw exception; // so that the task is retried
 		}
 	}
@@ -182,7 +198,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		String slackMessage = String.format(
 				"Failed to schedule refund transfer for profile %d. Profile has excess of %s%s that needs to be transferred immediately",
 				profileId,
-				excess.getValue().setScale(2, RoundingMode.HALF_EVEN),
+				formatExcessAmount(excess.getValue()),
 				excess.getCurrency().getCode()
 		);
 		notificationService.notify(slackMessage);
@@ -192,20 +208,32 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		String slackMessage = String.format(
 				"Profile %d is missing an external account. Profile has excess of %s%s that needs to be transferred immediately",
 				profileId,
-				excess.getValue().setScale(2, RoundingMode.HALF_EVEN),
+				formatExcessAmount(excess.getValue()),
 				excess.getCurrency().getCode()
 		);
 		notificationService.notify(slackMessage);
 	}
 
-	private void notifyEmailFailureSlack(Long profileId, MoneyValue excess, long days) {
+	private void notifyEmailFailureSlack(Long profileId, MoneyValue excess, ZonedDateTime deadline) {
 		String slackMessage = String.format(
-				"Failed to send balance over threshold notification for profile %d. Profile has excess of %s%s and %d days left to reduce balance",
+				"Failed to send balance over threshold notification for profile %d. Profile has excess of %s%s which needs to be reduced by %s",
 				profileId,
-				excess.getValue().setScale(2, RoundingMode.HALF_EVEN),
+				formatExcessAmount(excess.getValue()),
 				excess.getCurrency().getCode(),
-				days
+				deadline
 		);
 		notificationService.notify(slackMessage);
+	}
+
+	private BigDecimal getRate(SiteCurrency fromCcy, SiteCurrency toCcy) {
+		try {
+			return BigDecimal.valueOf(rateClient.getRate(fromCcy, toCcy).getValue());
+		} catch (Exception ex) {
+			throw new RuntimeException("Error fetching rate", ex);
+		}
+	}
+
+	private BigDecimal formatExcessAmount(BigDecimal value) {
+		return value.setScale(0, RoundingMode.UP);
 	}
 }

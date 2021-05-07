@@ -8,7 +8,6 @@ import com.transferwise.autotransfer.config.TestServiceConfiguration
 import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.pipeline.RecurringExcessMoneyCheckPipeline
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.balance.api.response.AccountResponse
@@ -18,10 +17,12 @@ import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.feature.apiclient.client.FeatureServiceClient
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient
+import com.transferwise.notifications.interfaces.command.message.CreateMessageCommand
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.tasks.ITasksService
 import ee.tw.rate.api.SimpleRateClient
 import ee.tw.rate.api.impl.ImmutableSimpleRate
+import org.mockito.ArgumentCaptor
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Configuration
@@ -37,6 +38,7 @@ import java.time.temporal.ChronoUnit
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
 
 import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.anyObject
 import static org.mockito.ArgumentMatchers.argThat
 import static org.mockito.ArgumentMatchers.eq
 
@@ -102,16 +104,25 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 			doReturn(new ImmutableSimpleRate(SiteCurrency.JPY, SiteCurrency.JPY, 1.0, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.JPY), eq(SiteCurrency.JPY))
 			doReturn(new ImmutableSimpleRate(SiteCurrency.AUD, SiteCurrency.JPY, 2.0, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.AUD), eq(SiteCurrency.JPY))
 			doReturn(new ImmutableSimpleRate(SiteCurrency.JPY, SiteCurrency.GBP, 0.1, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.JPY), eq(SiteCurrency.GBP))
+			doReturn(new ImmutableSimpleRate(SiteCurrency.GBP, SiteCurrency.JPY, 10, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.GBP), eq(SiteCurrency.JPY))
 			doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClientSpy).getExcessMoneyAccount(depositEvent.getProfileId())
 		when:
 			pipeline.process(depositEvent, UUID.randomUUID(), 0L)
-		and:
-			verify(tasksService, times(0)).addTask(argThat{arg -> arg.type == TaskType.EXCESS_MONEY_TRANSFER.name()})
-		and:
-			verify(notificationServiceSQSClient, times(1)).createMessage(argThat{arg -> arg.notificationId == "jpy_balance_over_threshold" &&
-					arg.payload.get("daysLeftToReduce") == 30 && arg.payload.get("hasJpyExternalAccountSetup") == true
-			})
 		then:
+			ArgumentCaptor<CreateMessageCommand> argument = ArgumentCaptor.forClass(CreateMessageCommand.class);
+			verify(notificationServiceSQSClient, times(1)).createMessage(argument.capture())
+			CreateMessageCommand command = argument.getValue();
+			assert command.getNotificationId() == "balance-limit-exceed-add-recipient"
+			Map<String, Object> expectedEmailPayload = [
+					excessAmount: [amount: 10002, currency: "JPY"],
+					country: "JP",
+					reminderDays: 2,
+					allowanceAmount: [amount: 1000000, currency: "JPY"],
+					externalAccountSetup: true,
+					day: "21st",
+					month: "March"]
+			assert command.getPayload() == expectedEmailPayload
+		and:
 			thrown(PipelineTaskScheduledRetryException)
 	}
 
@@ -134,7 +145,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 		and:
 			verify(tasksService, times(1)).addTask(argThat{arg -> arg.data == depositEvent && arg.runAfterTime == now.atZone(ZoneId.of("Asia/Tokyo")) && arg.type == TaskType.EXCESS_MONEY_TRANSFER.name()})
 		and:
-			verify(notificationServiceSQSClient, times(0)).createMessage(argThat{arg -> arg.notificationId == "jpy_balance_over_threshold"})
+			verify(notificationServiceSQSClient, times(0)).createMessage(argThat{arg -> arg.notificationId == "balance-limit-exceed-add-recipient"})
 		then:
 			noExceptionThrown()
 	}
@@ -154,7 +165,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 		AccountResponse.builder()
 				.balances([
 						new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(900_000), SiteCurrency.JPY)),
-						new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(50_000.5), SiteCurrency.AUD))
+						new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(50_000.6), SiteCurrency.AUD))
 				])
 				.build()
 	}

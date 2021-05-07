@@ -10,6 +10,7 @@ import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.utils.SimpleRateImpl
 import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.common.baseutils.clock.ClockHolder
@@ -18,12 +19,14 @@ import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceS
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.tasks.ITasksService
+import ee.tw.rate.api.SimpleRateClient
 import spock.lang.Specification
 import spock.lang.Unroll
 
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZonedDateTime
 
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForJapan
 
@@ -38,6 +41,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 		pipeline.notificationServiceClient = Mock(NotificationServiceSQSClient)
 		pipeline.profileClient = Mock(FakeProfileClient)
 		pipeline.notificationService = Mock(NotificationService)
+		pipeline.rateClient = Mock(SimpleRateClient)
 	}
 
 	def cleanup() {
@@ -77,18 +81,17 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			}
 		then:
 			1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
-				throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(new BigDecimal("13.08"), SiteCurrency.EUR)))
+				throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(new BigDecimal("13.02348"), SiteCurrency.EUR)))
 			}
 			profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
+			notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
 			notificationCalls * pipeline.notificationServiceClient.createMessage(_)
-			slackCalls * pipeline.notificationService.notify("Profile 3 is missing an external account. Profile has excess of 13.08EUR that needs to be transferred immediately")
+			slackCalls * pipeline.notificationService.notify("Profile 3 is missing an external account. Profile has excess of 14EUR that needs to be transferred immediately")
 		and:
 			retryExceptionThrown == recurringCheckScheduled
 		where:
 			description                                | creationTime                          | notificationCalls | profileCalls | recurringCheckScheduled | slackCalls
 			"notification 1 day post deposit"          | Instant.parse("2021-02-19T10:01:00Z") | 1                 | 1            | true                    | 0
-			"notification 7 days post deposit"         | Instant.parse("2021-02-13T10:01:00Z") | 1                 | 1            | true                    | 0
-			"notification 21 days post deposit"        | Instant.parse("2021-01-30T10:59:59Z") | 1                 | 1            | true                    | 0
 			"notification window falls later"          | Instant.parse("2021-01-30T11:01:00Z") | 0                 | 0            | true                    | 0
 			"notification window falls before task"    | Instant.parse("2021-02-19T09:59:00Z") | 0                 | 0            | true                    | 0
 			"30 days are up, sends slack notification" | Instant.parse("2021-01-20T09:59:59Z") | 0                 | 0            | false                   | 1
@@ -124,8 +127,9 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 		then:
 			1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
 			profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
+			notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
 			notificationCalls * pipeline.notificationServiceClient.createMessage({ command ->
-				command.getNotificationId().equals("jpy_balance_over_threshold")
+				command.getNotificationId().equals("balance-limit-exceed-add-recipient")
 			})
 			excessMoneyTransferCalls * pipeline.tasksService.addTask({ task ->
 				task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) && task.getRunAfterTime().equals(now.atZone(ZoneId.of("Asia/Tokyo")))
@@ -136,8 +140,6 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 		where:
 			description                                | creationTime                          | notificationCalls | profileCalls | recurringCheckScheduled | excessMoneyTransferCalls
 			"notification 1 day post deposit"          | Instant.parse("2021-02-19T10:01:00Z") | 1                 | 1            | true                    | 0
-			"notification 7 days post deposit"         | Instant.parse("2021-02-13T10:01:00Z") | 1                 | 1            | true                    | 0
-			"notification 21 days post deposit"        | Instant.parse("2021-01-30T10:59:59Z") | 1                 | 1            | true                    | 0
 			"notification window falls later"          | Instant.parse("2021-01-30T11:01:00Z") | 0                 | 0            | true                    | 0
 			"notification window falls before task"    | Instant.parse("2021-02-19T09:59:00Z") | 0                 | 0            | true                    | 0
 
@@ -156,13 +158,20 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			)
 			ExcessMoney excess = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR))
 		when:
-			pipeline.notifyCustomer(1L, excess, 22, false)
+			pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
+			pipeline.notifyCustomer(1L, excess, ZonedDateTime.of(2021, 3, 11, 0, 0, 0, 0, ZoneId.of("Asia/Tokyo")), false)
 		then:
 			1 * pipeline.profileClient.getProfileById(1L) >> profile
 			1 * pipeline.notificationServiceClient.createMessage({ command ->
-				command.getNotificationId().equals("jpy_balance_over_threshold") &&
-						command.getPayload().get("daysLeftToReduce") == 22 &&
-						command.getPayload().get("hasJpyExternalAccountSetup") == false
+				command.getNotificationId().equals("balance-limit-exceed-add-recipient") &&
+						command.getPayload().get("excessAmount").get("amount") == 12 &&
+						command.getPayload().get("excessAmount").get("currency") == "JPY" &&
+						command.getPayload().get("country") == "JP" &&
+						command.getPayload().get("reminderDays") == 2 &&
+						command.getPayload().get("day") == "11th" &&
+						command.getPayload().get("month") == "March" &&
+						command.getPayload().get("allowanceAmount").get("amount") == 1000000 &&
+						command.getPayload().get("allowanceAmount").get("currency") == "JPY"
 			})
 	}
 }
