@@ -119,8 +119,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 					reminderDays: 2,
 					allowanceAmount: [amount: 1000000, currency: "JPY"],
 					externalAccountSetup: true,
-					day: "21st",
-					month: "March"]
+					expiryDate: "2021-03-21T19:01:00+09:00"]
 			assert command.getPayload() == expectedEmailPayload
 		and:
 			thrown(PipelineTaskScheduledRetryException)
