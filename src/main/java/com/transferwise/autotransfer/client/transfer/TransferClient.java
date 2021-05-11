@@ -8,7 +8,6 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import lombok.Builder;
 import lombok.Data;
-import lombok.NonNull;
 
 import java.util.UUID;
 
@@ -26,7 +25,7 @@ public interface TransferClient {
 			UUID transferId);
 	Long createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId);
 
-	TransferAttributeDto createTransferAttribute(@NonNull Long transferId, @NonNull TransferAttributeType attributeType, @NonNull TransferAttributeValue attributeValue);
+	TransferAttributeDto createTransferAttribute(Long transferId, TransferAttributeType attributeType, TransferAttributeValue attributeValue);
 
 	@Data
 	@Builder

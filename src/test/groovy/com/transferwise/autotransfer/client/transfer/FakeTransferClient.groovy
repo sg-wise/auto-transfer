@@ -6,7 +6,6 @@ import com.transferwise.publictransfer.api.TransferCreationCommand
 import com.transferwise.transfer.api.entity.TransferAttributeDto
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
-import org.jetbrains.annotations.NotNull
 
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.*
 
@@ -35,7 +34,7 @@ class FakeTransferClient implements TransferClient {
 	}
 
 	@Override
-	TransferAttributeDto createTransferAttribute(@NotNull Long transferId, @NotNull TransferAttributeType attributeType, @NotNull TransferAttributeValue attributeValue) {
+	TransferAttributeDto createTransferAttribute(Long transferId, TransferAttributeType attributeType, TransferAttributeValue attributeValue) {
 		return TransferAttributeDto.builder().build() // not important for tests
 	}
 }
