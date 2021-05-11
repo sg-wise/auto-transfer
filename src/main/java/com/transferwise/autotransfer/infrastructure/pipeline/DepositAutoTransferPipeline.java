@@ -14,6 +14,8 @@ import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.ninjas.interfaces.Recipient;
 import com.transferwise.profile.interfaces.Profile;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import io.micrometer.core.annotation.Timed;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
@@ -87,7 +89,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline<StepEve
 			QuoteResponse quoteResponse = getQuote(event.getTarget().getAmount().getCurrency(),
 					targetCurrencyForProfile, event.getTarget().getAmount().getValue(), userProfile);
 
-			log.info("Quote successfully created with id:{} created for amount:{} from:{} to:{} for profile:{}",
+			log.info("Quote successfully created with id:{} created for amount:{} from:{} to:{} for recipient:{} profile:{}",
 					quoteResponse.getId(),
 					event.getTarget().getAmount().getValue(),
 					event.getTarget().getAmount().getCurrency().getCode(),
@@ -96,7 +98,9 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline<StepEve
 
 			Long createdTransferId = createTransferForDepositEvent(quoteResponse, defaultRecipient, userProfile.getUserId(), transferId);
 
-			log.info("New transfer created with id:{} for profile", createdTransferId, userProfile.getId());
+			log.info("New transfer created with id:{} for profile:{}", createdTransferId, userProfile.getId());
+
+			disallowCustomerCancellationOfTransfer(createdTransferId);
 
 			createPayinWithBalanceForTransfer(createdTransferId);
 
@@ -166,4 +170,12 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline<StepEve
 		restPayinServiceClient.makePayment(transferId);
 	}
 
+	private void disallowCustomerCancellationOfTransfer(Long transferId) {
+		try {
+			transferClient.createTransferAttribute(transferId, TransferAttributeType.USER_CANCELLATION, TransferAttributeValue.FORBIDDEN);
+		} catch (Exception ex) {
+			// this isnt a mandatory step, so logging & swallowing any exceptions
+			log.warn("Error occurred while adding USER_CANCELLATION=FORBIDDEN attribute to transfer={}", transferId, ex);
+		}
+	}
 }

@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.client.transfer;
 import com.transferwise.autotransfer.config.security.FeignJwtClientConfiguration;
 import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
+import com.transferwise.transfer.api.entity.TransferAttributeDto;
 import feign.Headers;
 import feign.Param;
 import feign.RequestLine;
@@ -25,4 +26,7 @@ public interface FeignTransferClient {
 	@Headers("X-idempotence-uuid: {uuid}")
 	PublicTransferDto createTransfer(@Param("uuid") UUID randomUuid,
 			TransferCreationCommand depositCommand);
+
+	@RequestLine("POST /v2/transfers/{transferId}/attributes")
+	TransferAttributeDto createTransferAttribute(@Param("transferId") Long transferId, TransferAttributeDto transferAttributeDto);
 }

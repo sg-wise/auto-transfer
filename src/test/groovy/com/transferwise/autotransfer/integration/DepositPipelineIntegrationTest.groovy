@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.integration
 
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.balance.FakeBalanceClient
+import com.transferwise.autotransfer.client.helper.TestConstantsHelper
 import com.transferwise.autotransfer.client.ninjas.FakeNinjasClient
 import com.transferwise.autotransfer.client.ninjas.NinjasClient
 import com.transferwise.autotransfer.client.payin.FakePayinClient
@@ -17,10 +18,14 @@ import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipelin
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositAutoTransferPipeline
 import com.transferwise.autotransfer.service.messaging.notification.LogNotificationService
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
+import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.transfer.api.entity.enums.TransferAttributeType
+import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.MockClock
 import io.micrometer.core.instrument.simple.SimpleConfig
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
+import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.TestConfiguration
@@ -31,6 +36,11 @@ import org.springframework.context.annotation.Primary
 import org.springframework.test.context.ContextConfiguration
 import spock.lang.Specification
 
+import static org.mockito.ArgumentMatchers.argThat
+import static org.mockito.ArgumentMatchers.eq
+import static org.mockito.Mockito.times
+import static org.mockito.Mockito.verify
+
 @Configuration
 @ContextConfiguration
 @Import(TestServiceConfiguration)
@@ -40,9 +50,18 @@ class DepositPipelineIntegrationTest extends Specification {
 	@Qualifier("balance_deposit_pipeline")
 	DepositAutoTransferPipeline depositPipeline
 
+	@Autowired
+	TransferClient transferClientSpy
+
 	def "Verify full pipeline for a deposit event" () {
 		when:
 			depositPipeline.process(EventFactory.aDepositEvent(), UUID.randomUUID(), 0L)
+		and:
+			verify(transferClientSpy, times(1)).createTransferAttribute(
+					eq(TestConstantsHelper.TEST_TRANSFER_ID_2),
+					eq(TransferAttributeType.USER_CANCELLATION),
+					eq(TransferAttributeValue.FORBIDDEN),
+			)
 		then:
 			noExceptionThrown()
 	}
@@ -99,7 +118,7 @@ class DepositPipelineIntegrationTest extends Specification {
 		@Bean
 		@Primary
 		TransferClient transferClient() {
-			return new FakeTransferClient()
+			return Mockito.spy(new FakeTransferClient())
 		}
 
 		@Bean

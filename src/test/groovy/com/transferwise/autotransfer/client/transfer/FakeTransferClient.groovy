@@ -3,6 +3,10 @@ package com.transferwise.autotransfer.client.transfer
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.ninjas.interfaces.Recipient
 import com.transferwise.publictransfer.api.TransferCreationCommand
+import com.transferwise.transfer.api.entity.TransferAttributeDto
+import com.transferwise.transfer.api.entity.enums.TransferAttributeType
+import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
+import org.jetbrains.annotations.NotNull
 
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.*
 
@@ -28,5 +32,10 @@ class FakeTransferClient implements TransferClient {
 	@Override
 	Long createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId) {
 		return TEST_TRANSFER_ID_11
+	}
+
+	@Override
+	TransferAttributeDto createTransferAttribute(@NotNull Long transferId, @NotNull TransferAttributeType attributeType, @NotNull TransferAttributeValue attributeValue) {
+		return TransferAttributeDto.builder().build() // not important for tests
 	}
 }

@@ -7,6 +7,10 @@ import com.transferwise.ninjas.interfaces.Recipient;
 import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
+import com.transferwise.transfer.api.entity.TransferAttributeDto;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
+import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -76,6 +80,27 @@ public class RestTransferClient implements TransferClient {
 		} catch (ClientErrorException ce) {
 			String errorMessage = extractErrorMessageFromBody(ce.getBody());
 			log.info("Transfer creation failed, payload: {}", errorMessage);
+			throw new TransferClientException(errorMessage);
+		} catch (Exception e) {
+			log.error(e.getLocalizedMessage());
+			throw new TransferClientException(e);
+		}
+	}
+
+	@Override
+	public TransferAttributeDto createTransferAttribute(@NonNull Long transferId, @NonNull TransferAttributeType attributeType, @NonNull TransferAttributeValue attributeValue) {
+		try {
+			TransferAttributeDto attribute =
+				TransferAttributeDto.builder()
+					.transferId(transferId)
+					.type(attributeType.name())
+					.value(attributeValue.name())
+					.active(true)
+					.build();
+			return feignTransferClient.createTransferAttribute(transferId, attribute);
+		} catch (ClientErrorException ce) {
+			String errorMessage = extractErrorMessageFromBody(ce.getBody());
+			log.info("Transfer attribute creation failed, payload: {}", errorMessage);
 			throw new TransferClientException(errorMessage);
 		} catch (Exception e) {
 			log.error(e.getLocalizedMessage());
