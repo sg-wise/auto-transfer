@@ -128,6 +128,9 @@ rate:
   live.url: ${ENV_RATE_LIVE_URL}
   historical.url: ${ENV_RATE_HISTORICAL_URL}
 
+japan-verification-service:
+  url: http://japan-verification-service.envoy.tw.ee:10101 # Only needed for japan-verification-service restTemplate (which isn't used, we're using webClient instead). can be removed once JVS client removes restTemplate
+
 ---
 spring:
   profiles: development
