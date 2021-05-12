@@ -3,6 +3,9 @@ package com.transferwise.autotransfer.client.transfer;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.ninjas.interfaces.Recipient;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
+import com.transferwise.transfer.api.entity.TransferAttributeDto;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import lombok.Builder;
 import lombok.Data;
 
@@ -21,6 +24,8 @@ public interface TransferClient {
 			String paymentReferenceExplanation,
 			UUID transferId);
 	Long createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId);
+
+	TransferAttributeDto createTransferAttribute(Long transferId, TransferAttributeType attributeType, TransferAttributeValue attributeValue);
 
 	@Data
 	@Builder
