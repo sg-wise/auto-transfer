@@ -16,8 +16,10 @@ import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.feature.apiclient.client.FeatureServiceClient
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.tasks.ITasksService
 import ee.tw.rate.api.SimpleRateClient
+import reactor.core.publisher.Mono
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -44,6 +46,8 @@ class ExcessMoneyCheckPipelineTest extends Specification {
         excessCheckTransferPipeline.tasksService = Mock(ITasksService)
         excessCheckTransferPipeline.featureServiceClient = Mock(FeatureServiceClient)
         excessCheckTransferPipeline.rateClient = Mock(SimpleRateClient)
+        excessCheckTransferPipeline.japanVerificationClient = Mock(JapanVerificationServiceClientV2)
+        excessCheckTransferPipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(_) >> Mono.empty()
     }
 
     def cleanup() {
@@ -123,6 +127,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             1 * excessCheckTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
             1 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) })
             0 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
+            1 * excessCheckTransferPipeline.japanVerificationClient.startBalanceLimitExcessForProfile(depositEvent.getProfileId(), _)
     }
 
     def "excess money check pipeline creates recurring money check for buffer based RefundFrequency if external account is missing"() {
@@ -140,6 +145,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             }
             1 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) })
             0 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
+            1 * excessCheckTransferPipeline.japanVerificationClient.startBalanceLimitExcessForProfile(depositEvent.getProfileId(), _)
     }
 
     def "excess money check pipeline doesn't create recurring money check if balance was already over limit"() {
@@ -166,6 +172,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             1 * excessCheckTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
             0 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) })
             0 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
+            0 * excessCheckTransferPipeline.japanVerificationClient.startBalanceLimitExcessForProfile(depositEvent.getProfileId(), _)
     }
 
     def "excess money check pipeline schedules notification when missing excess money recipient exception is thrown"() {

@@ -41,6 +41,7 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
 import com.transferwise.autotransfer.tasks.TestTaskConfiguration
 import com.transferwise.feature.apiclient.client.FeatureServiceClient
+import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient
 import com.transferwise.tasks.ITasksService
 import com.transferwise.tasks.impl.tokafka.IToKafkaSenderService
@@ -266,6 +267,12 @@ class TestServiceConfiguration {
 	@Bean
 	@Primary
 	NotificationServiceSQSClient mockNotificationServiceClient() {
-		return Mockito.mock(NotificationServiceSQSClient);
+		return Mockito.mock(NotificationServiceSQSClient)
+	}
+
+	@Bean
+	@Primary
+	JapanVerificationServiceClientV2 japanVerificationServiceClientV2() {
+		return Mockito.mock(JapanVerificationServiceClientV2)
 	}
 }
