@@ -113,7 +113,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 			if (isNotificationNeeded(rule, event.getCreationTime())) {
 				notifyCustomer(event.getProfileId(), excessMoney, deadline, hasExternalAccountSetup);
 			}
-			throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + " has until " + deadline + " to withdraw excess. Scheduling retry..");
+			throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + " has until " + deadline + " to withdraw excess, hasExternalAccount="+ hasExternalAccountSetup + ". Scheduling retry..");
 		}
 	}
 
