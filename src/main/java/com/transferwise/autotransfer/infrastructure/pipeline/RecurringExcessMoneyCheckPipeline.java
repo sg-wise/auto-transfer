@@ -16,6 +16,7 @@ import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.japan.balances.interfaces.BalanceLimitExcess;
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2;
 import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient;
 import com.transferwise.notifications.interfaces.command.message.CreateMessageCommand;
@@ -210,7 +211,10 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 	 */
 	private void startBalanceLimitExcessForProfileIfNeeded(Long userProfileId, UUID taskId, Instant eventOccurredAt) {
 		if (japanVerificationClient.getActiveBalanceLimitExcessForProfile(userProfileId).block() == null) {
-			japanVerificationClient.startBalanceLimitExcessForProfile(userProfileId, taskId.toString(), Optional.of(eventOccurredAt.atZone(ZoneOffset.UTC)));
+			BalanceLimitExcess result = japanVerificationClient.startBalanceLimitExcessForProfile(userProfileId, taskId.toString(), Optional.of(eventOccurredAt.atZone(ZoneOffset.UTC))).block();
+			if (result != null) {
+				log.info("Started BalanceLimitExcess {} for profile {} at {}", result.getId(), userProfileId, result.getExcessStartedAt());
+			}
 		}
 	}
 

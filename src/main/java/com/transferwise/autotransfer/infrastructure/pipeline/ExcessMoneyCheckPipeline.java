@@ -13,6 +13,7 @@ import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.feature.apiclient.client.FeatureServiceClient;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.japan.balances.interfaces.BalanceLimitExcess;
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2;
 import com.transferwise.tasks.ITasksService;
 import ee.tw.rate.api.SimpleRateClient;
@@ -123,7 +124,10 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
                     .setData(event)
                     .setType(TaskType.RECURRING_EXCESS_MONEY_CHECK.name())
                     .setRunAfterTime(now));
-            japanVerificationClient.startBalanceLimitExcessForProfile(event.getProfileId(), newRecurringExcessMoneyCheckTaskId.toString(), Optional.empty());
+            BalanceLimitExcess result = japanVerificationClient.startBalanceLimitExcessForProfile(event.getProfileId(), newRecurringExcessMoneyCheckTaskId.toString(), Optional.empty()).block();
+            if (result != null) {
+                log.info("Started BalanceLimitExcess {} for profile {} at {}", result.getId(), event.getProfileId(), result.getExcessStartedAt());
+            }
          } else {
             log.info("[EXCESS MONEY] Not scheduling {} task for profile {} as balance was already over threshold before deposit event", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), event.getProfileId());
         }

@@ -201,7 +201,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			}
 		then:
 			pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> balanceLimitExcess
-			startBalanceLimitExcess * pipeline.japanVerificationClient.startBalanceLimitExcessForProfile(depositEvent.getProfileId(), uuid.toString(), Optional.of(depositEvent.getCreationTime().atZone(ZoneOffset.UTC)))
+			startBalanceLimitExcess * pipeline.japanVerificationClient.startBalanceLimitExcessForProfile(depositEvent.getProfileId(), uuid.toString(), Optional.of(depositEvent.getCreationTime().atZone(ZoneOffset.UTC))) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
 		where:
 			description                                | hasActiveBalanceLimitExcess | startBalanceLimitExcess
 			"has active balance limit excess"          | true                        | 0
