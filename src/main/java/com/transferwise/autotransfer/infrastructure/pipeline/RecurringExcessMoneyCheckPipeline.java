@@ -32,9 +32,11 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -72,13 +74,13 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 					hoursSinceEvent % 24,
 					event.getProfileId(),
 					processingTriesCount);
-			processEvent((DepositEvent) event);
+			processEvent((DepositEvent) event, taskId);
 		} else {
 			log.error("[RECURRING EXCESS MONEY CHECK] Pipeline cannot process with this type of event for profile {} try count {} ", event.getProfileId(), processingTriesCount);
 		}
 	}
 
-	private void processEvent(DepositEvent event) {
+	private void processEvent(DepositEvent event, UUID taskId) {
 		try {
 			// check if excess money is still there
 			ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event);
@@ -86,17 +88,17 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 				log.info("[RECURRING EXCESS MONEY CHECK] No excess money ready to be transferred for profile {}", event.getProfileId());
 				japanVerificationClient.stopBalanceLimitExcessesForProfile(event.getProfileId());
 			} else {
-				processExcessMoney(event, excessMoneyTransfer.getExcessMoney(), true);
+				processExcessMoney(event, taskId, excessMoneyTransfer.getExcessMoney(), true);
 			}
 		} catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
 			MoneyValue excessAmount = missingExcessMoneyRecipientException.getExcessMoney().getExcessAmount();
 			log.info("[RECURRING EXCESS MONEY CHECK] MissingExcessMoneyRecipientException thrown for profile {} " +
 					"and excess money {}{}", event.getProfileId(), excessAmount.getValue(), excessAmount.getCurrency().getCode());
-			processExcessMoney(event, missingExcessMoneyRecipientException.getExcessMoney(), false);
+			processExcessMoney(event, taskId, missingExcessMoneyRecipientException.getExcessMoney(), false);
 		}
 	}
 
-	private void processExcessMoney(DepositEvent event, ExcessMoney excessMoney, boolean hasExternalAccountSetup) {
+	public void processExcessMoney(DepositEvent event, UUID taskId, ExcessMoney excessMoney, boolean hasExternalAccountSetup) {
 		ExcessMoneyRefundRule rule = excessMoney.getTriggeredRule();
 		Duration between = Duration.between(event.getCreationTime(), Instant.now(ClockHolder.getClock()));
 		if (between.compareTo(rule.getRefundTime().getBufferPeriod()) >= 0) {
@@ -113,6 +115,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 			if (isNotificationNeeded(rule, event.getCreationTime())) {
 				notifyCustomer(event.getProfileId(), excessMoney, deadline, hasExternalAccountSetup);
 			}
+			startBalanceLimitExcessForProfileIfNeeded(event.getProfileId(), taskId, event.getCreationTime());
 			throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + " has until " + deadline + " to withdraw excess, hasExternalAccount="+ hasExternalAccountSetup + ". Scheduling retry..");
 		}
 	}
@@ -198,6 +201,17 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 				depositCreationTime.plus(i).isAfter(now)
 						&& !depositCreationTime.plus(i).isAfter(taskNextScheduledAt));
 
+	}
+
+	/**
+	 * This function is only needed because by the time persistence was introduced, some profiles already had an ongoing RecurringExcessMoneyCheck
+	 * and we wanted to create a retro-entry for those profiles. For any new deposit events post the introduction of persistence, a record
+	 * is created via ExcessMoneyCheckPipeline
+	 */
+	private void startBalanceLimitExcessForProfileIfNeeded(Long userProfileId, UUID taskId, Instant eventOccurredAt) {
+		if (japanVerificationClient.getActiveBalanceLimitExcessForProfile(userProfileId).block() == null) {
+			japanVerificationClient.startBalanceLimitExcessForProfile(userProfileId, taskId.toString(), Optional.of(eventOccurredAt.atZone(ZoneOffset.UTC)));
+		}
 	}
 
 	private void notifyRefundFailureSlack(Long profileId, MoneyValue excess) {

@@ -16,6 +16,8 @@ import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.feature.apiclient.client.FeatureServiceClient
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.japan.balances.interfaces.BalanceLimitExcess
+import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient
 import com.transferwise.notifications.interfaces.command.message.CreateMessageCommand
 import com.transferwise.profile.interfaces.PersonalProfile
@@ -28,17 +30,15 @@ import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Import
 import org.springframework.test.context.ContextConfiguration
+import reactor.core.publisher.Mono
 import spock.lang.Specification
 
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
 
-import static org.mockito.ArgumentMatchers.any
-import static org.mockito.ArgumentMatchers.anyObject
 import static org.mockito.ArgumentMatchers.argThat
 import static org.mockito.ArgumentMatchers.eq
 
@@ -81,6 +81,9 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 	@Autowired
 	NotificationServiceSQSClient notificationServiceSQSClient
 
+	@Autowired
+	JapanVerificationServiceClientV2 japanVerificationServiceClientV2
+
 	def cleanup() {
 		reset(profileClientSpy)
 		reset(balanceClientSpy)
@@ -89,6 +92,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 		reset(asiaGatewayClientSpy)
 		reset(tasksService)
 		reset(notificationServiceSQSClient)
+		reset(japanVerificationServiceClientV2)
 	}
 
 	def "Verify full pipeline for a deposit event" () {
@@ -106,6 +110,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 			doReturn(new ImmutableSimpleRate(SiteCurrency.JPY, SiteCurrency.GBP, 0.1, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.JPY), eq(SiteCurrency.GBP))
 			doReturn(new ImmutableSimpleRate(SiteCurrency.GBP, SiteCurrency.JPY, 10, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.GBP), eq(SiteCurrency.JPY))
 			doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClientSpy).getExcessMoneyAccount(depositEvent.getProfileId())
+			doReturn(Mono.just(new BalanceLimitExcess(userProfileId: depositEvent.getProfileId()))).when(japanVerificationServiceClientV2).getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId())
 		when:
 			pipeline.process(depositEvent, UUID.randomUUID(), 0L)
 		then:
