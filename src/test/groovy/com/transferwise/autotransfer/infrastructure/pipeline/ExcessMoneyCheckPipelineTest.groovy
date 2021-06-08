@@ -127,7 +127,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             1 * excessCheckTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
             1 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) })
             0 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
-            1 * excessCheckTransferPipeline.japanVerificationClient.startBalanceLimitExcessForProfile(depositEvent.getProfileId(), _)
+            1 * excessCheckTransferPipeline.japanVerificationClient.startBalanceLimitExcessForProfile(depositEvent.getProfileId(), _, _)
     }
 
     def "excess money check pipeline creates recurring money check for buffer based RefundFrequency if external account is missing"() {
@@ -145,7 +145,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             }
             1 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) })
             0 * excessCheckTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
-            1 * excessCheckTransferPipeline.japanVerificationClient.startBalanceLimitExcessForProfile(depositEvent.getProfileId(), _)
+            1 * excessCheckTransferPipeline.japanVerificationClient.startBalanceLimitExcessForProfile(depositEvent.getProfileId(), _, _)
     }
 
     def "excess money check pipeline doesn't create recurring money check if balance was already over limit"() {
