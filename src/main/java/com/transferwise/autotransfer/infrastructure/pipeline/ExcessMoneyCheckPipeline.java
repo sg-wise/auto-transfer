@@ -124,7 +124,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
                     .setData(event)
                     .setType(TaskType.RECURRING_EXCESS_MONEY_CHECK.name())
                     .setRunAfterTime(now));
-            BalanceLimitExcess result = japanVerificationClient.startBalanceLimitExcessForProfile(event.getProfileId(), newRecurringExcessMoneyCheckTaskId.toString(), Optional.empty()).block();
+            BalanceLimitExcess result = japanVerificationClient.startBalanceLimitExcessForProfile(event.getProfileId(), newRecurringExcessMoneyCheckTaskId.toString(), Optional.of(event.getCreationTime().atZone(ZoneOffset.UTC))).block();
             if (result != null) {
                 log.info("Started BalanceLimitExcess {} for profile {} at {}", result.getId(), event.getProfileId(), result.getExcessStartedAt());
             }
