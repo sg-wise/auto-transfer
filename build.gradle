@@ -8,7 +8,7 @@ apply plugin: "org.sonarqube"
 buildscript {
 	ext {
 		lombok = 'org.projectlombok:lombok:1.18.10'
-		springBootVersion = '2.1.6.RELEASE'
+		springBootVersion = '2.1.12.RELEASE'
 		springCloudVersion = 'Greenwich.RELEASE'
 		curatorVersion = '5.1.0'
 
@@ -53,6 +53,7 @@ buildscript {
 		maven { url "http://52north.org/maven/repo/releases"}
 		jcenter()
 		maven { url "https://arti.tw.ee/artifactory/libs-release-local" }
+		maven { url "https://arti.tw.ee/artifactory/libs-snapshot-local" }
 	}
 	dependencies {
 		classpath("org.springframework.boot:spring-boot-gradle-plugin:${springBootVersion}")
@@ -109,6 +110,7 @@ dependencies {
 
 	compile 'org.springframework.boot:spring-boot-starter-actuator'
 	compile 'org.springframework.boot:spring-boot-starter-web'
+	compile 'org.springframework.boot:spring-boot-starter-webflux'
 	compile "org.springframework.cloud:spring-cloud-starter"
 	compile 'org.springframework.cloud:spring-cloud-starter-config'
 	compile "org.springframework.cloud:spring-cloud-starter-openfeign"
@@ -138,6 +140,7 @@ dependencies {
 	compile "com.transferwise:deposit-account-api:5.0.5"
 	compile "com.transferwise:balance-api:${balanceApiVersion}"
 	compile "com.transferwise:profile-client:${profileClientVersion}"
+	compile "com.transferwise.japan-verification-service:client:1.210608.061227-e762213-SNAPSHOT"
 	compile "com.transferwise:account-details-interface:1.1.17"
 	compile "com.transferwise:payin-interfaces:2.19"
 	compile "com.transferwise:ninjas-interfaces:0.322"
@@ -236,7 +239,6 @@ bootRun  {
 		systemProperties['spring.profiles.active'] = 'development'
 	}
 }
-
 
 allprojects {
 	group = 'com.transferwise'

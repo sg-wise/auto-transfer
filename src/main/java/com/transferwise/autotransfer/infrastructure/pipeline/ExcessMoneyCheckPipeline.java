@@ -13,6 +13,8 @@ import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.feature.apiclient.client.FeatureServiceClient;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.japan.balances.interfaces.BalanceLimitExcess;
+import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2;
 import com.transferwise.tasks.ITasksService;
 import ee.tw.rate.api.SimpleRateClient;
 import lombok.extern.slf4j.Slf4j;
@@ -37,19 +39,22 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
     private static final LocalTime EOD_REFUND_WINDOW_START = LocalTime.of(23, 30); // 11:30 PM at local TZ
 
     @Autowired
-    private ExcessMoneyTransferService excessMoneyTransferService;
+    protected ExcessMoneyTransferService excessMoneyTransferService;
 
     @Autowired
-    private ExcessMoneyConditionService excessMoneyConditionService;
+    protected ExcessMoneyConditionService excessMoneyConditionService;
 
     @Autowired
-    private ITasksService tasksService;
+    protected ITasksService tasksService;
 
     @Autowired
-    private FeatureServiceClient featureServiceClient;
+    protected FeatureServiceClient featureServiceClient;
 
     @Autowired
-    private SimpleRateClient rateClient;
+    protected SimpleRateClient rateClient;
+
+    @Autowired
+    protected JapanVerificationServiceClientV2 japanVerificationClient;
 
     private static final String MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE = "missing_external_account_email_notification_feature";
 
@@ -109,21 +114,21 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
     }
 
     public void scheduleRecurringExcessMoneyCheck(DepositEvent event, ExcessMoneyRefundRule refundRule) {
-        if (!wasBalanceOverThresholdBeforeDeposit(event, refundRule.getLimitAmount(), refundRule.getLimitCurrency())) {
+        if (shouldStartNewRecurringExcessCheckChain(event, refundRule.getLimitAmount(), refundRule.getLimitCurrency())) {
             ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
-            UUID recurringExcessMoneyCheckTaskId = UUID.randomUUID();
-            log.info("[EXCESS MONEY] Scheduling task {} with id {} at {} for profile {}", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), recurringExcessMoneyCheckTaskId, now, event.getProfileId());
+            UUID newRecurringExcessMoneyCheckTaskId = UUID.randomUUID();
+            log.info("[EXCESS MONEY] Scheduling task {} with id {} at {} for profile {}", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), newRecurringExcessMoneyCheckTaskId, now, event.getProfileId());
             tasksService.addTask(new ITasksService
                     .AddTaskRequest()
-                    .setTaskId(recurringExcessMoneyCheckTaskId)
+                    .setTaskId(newRecurringExcessMoneyCheckTaskId)
                     .setData(event)
                     .setType(TaskType.RECURRING_EXCESS_MONEY_CHECK.name())
                     .setRunAfterTime(now));
-        } else {
-            /*
-            There's no need to do anything else here. Since the balance is already above the threshold, the assumption is that a previous deposit event would've triggered all the necessary tasks.
-            This doesn't handle the case where market movements pushed the account above the threshold prior to this event
-             */
+            BalanceLimitExcess result = japanVerificationClient.startBalanceLimitExcessForProfile(event.getProfileId(), newRecurringExcessMoneyCheckTaskId.toString(), Optional.of(event.getCreationTime().atZone(ZoneOffset.UTC))).block();
+            if (result != null) {
+                log.info("Started BalanceLimitExcess {} for profile {} at {}", result.getId(), event.getProfileId(), result.getExcessStartedAt());
+            }
+         } else {
             log.info("[EXCESS MONEY] Not scheduling {} task for profile {} as balance was already over threshold before deposit event", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), event.getProfileId());
         }
     }
@@ -174,6 +179,21 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
         return taskTime;
     }
 
+    private boolean shouldStartNewRecurringExcessCheckChain(DepositEvent depositEvent, BigDecimal threshold, SiteCurrency thresholdCurrency) {
+        boolean inferredResult = !wasBalanceOverThresholdBeforeDeposit(depositEvent, threshold, thresholdCurrency);
+        // if it doesn't exist, we can start a new one.
+        boolean persistedResult = japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()).block() == null;
+
+        // shadow-mode for persistedResult.
+        if (inferredResult != persistedResult) {
+            log.warn("Inconsistency in recurring-excess decision trigger for profile " + depositEvent.getProfileId() + ". inferredResult " + inferredResult + " persistedResult " + persistedResult + ".");
+        }
+
+        return inferredResult; // stick with inferred result for now.
+    }
+
+    // If the balance is already above the threshold, the assumption is that a previous deposit event would've triggered all the necessary tasks.
+    // This doesn't handle the case where market movements pushed the account above the threshold prior to this event.
     private boolean wasBalanceOverThresholdBeforeDeposit(DepositEvent depositEvent, BigDecimal threshold, SiteCurrency thresholdCurrency) {
         Long profileId = depositEvent.getProfileId();
         MoneyValue depositAmount = depositEvent.getTarget().getAmount();

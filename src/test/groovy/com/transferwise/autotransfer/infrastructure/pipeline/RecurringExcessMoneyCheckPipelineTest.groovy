@@ -15,17 +15,21 @@ import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.japan.balances.interfaces.BalanceLimitExcess
+import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.tasks.ITasksService
 import ee.tw.rate.api.SimpleRateClient
+import reactor.core.publisher.Mono
 import spock.lang.Specification
 import spock.lang.Unroll
 
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForJapan
@@ -42,6 +46,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 		pipeline.profileClient = Mock(FakeProfileClient)
 		pipeline.notificationService = Mock(NotificationService)
 		pipeline.rateClient = Mock(SimpleRateClient)
+		pipeline.japanVerificationClient = Mock(JapanVerificationServiceClientV2)
 	}
 
 	def cleanup() {
@@ -83,18 +88,20 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
 				throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(new BigDecimal("13.02348"), SiteCurrency.EUR)))
 			}
+			pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
 			profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
 			notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
 			notificationCalls * pipeline.notificationServiceClient.createMessage(_)
 			slackCalls * pipeline.notificationService.notify("Profile 3 is missing an external account. Profile has excess of 14EUR that needs to be transferred immediately")
+			stopStateCalls * pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(depositEvent.getProfileId())
 		and:
 			retryExceptionThrown == recurringCheckScheduled
 		where:
-			description                                | creationTime                          | notificationCalls | profileCalls | recurringCheckScheduled | slackCalls
-			"notification 1 day post deposit"          | Instant.parse("2021-02-19T10:01:00Z") | 1                 | 1            | true                    | 0
-			"notification window falls later"          | Instant.parse("2021-01-30T11:01:00Z") | 0                 | 0            | true                    | 0
-			"notification window falls before task"    | Instant.parse("2021-02-19T09:59:00Z") | 0                 | 0            | true                    | 0
-			"30 days are up, sends slack notification" | Instant.parse("2021-01-20T09:59:59Z") | 0                 | 0            | false                   | 1
+			description                                | creationTime                          | notificationCalls | profileCalls | recurringCheckScheduled | slackCalls | stopStateCalls
+			"notification 1 day post deposit"          | Instant.parse("2021-02-19T10:01:00Z") | 1                 | 1            | true                    | 0          | 0
+			"notification window falls later"          | Instant.parse("2021-01-30T11:01:00Z") | 0                 | 0            | true                    | 0          | 0
+			"notification window falls before task"    | Instant.parse("2021-02-19T09:59:00Z") | 0                 | 0            | true                    | 0          | 0
+			"30 days are up, sends slack notification" | Instant.parse("2021-01-20T09:59:59Z") | 0                 | 0            | false                   | 1          | 1
 	}
 
 	@Unroll
@@ -126,6 +133,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			}
 		then:
 			1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
+			pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
 			profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
 			notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
 			notificationCalls * pipeline.notificationServiceClient.createMessage({ command ->
@@ -172,5 +180,31 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 						command.getPayload().get("allowanceAmount").get("amount") == 1000000 &&
 						command.getPayload().get("allowanceAmount").get("currency") == "JPY"
 			})
+	}
+
+	@Unroll
+	def "starts a BalanceLimitExcess if one doesn't exist for the profile"() {
+		given:
+			DepositEvent depositEvent = EventFactory.aDepositEvent()
+			depositEvent.setCreationTime(Instant.parse("2021-02-19T10:01:00Z"))
+			Instant now = Instant.parse("2021-02-24T10:00:00Z")
+			ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
+			UUID uuid = UUID.randomUUID()
+		and:
+			ExcessMoney excessMoney = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR))
+			Mono<BalanceLimitExcess> balanceLimitExcess = (hasActiveBalanceLimitExcess ? Mono.just(new BalanceLimitExcess(userProfileId: 1)) : Mono.empty()) as Mono<BalanceLimitExcess>
+		when:
+			try {
+				pipeline.processExcessMoney(depositEvent, uuid, excessMoney, true)
+			} catch (PipelineTaskScheduledRetryException ignored) {
+				// this exception can be ignored
+			}
+		then:
+			pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> balanceLimitExcess
+			startBalanceLimitExcess * pipeline.japanVerificationClient.startBalanceLimitExcessForProfile(depositEvent.getProfileId(), uuid.toString(), Optional.of(depositEvent.getCreationTime().atZone(ZoneOffset.UTC))) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
+		where:
+			description                                | hasActiveBalanceLimitExcess | startBalanceLimitExcess
+			"has active balance limit excess"          | true                        | 0
+			"no active balance limit excess"           | false                       | 1
 	}
 }

@@ -16,6 +16,8 @@ import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.japan.balances.interfaces.BalanceLimitExcess;
+import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2;
 import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient;
 import com.transferwise.notifications.interfaces.command.message.CreateMessageCommand;
 import com.transferwise.profile.interfaces.Profile;
@@ -31,32 +33,37 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
 @Component
 public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent> {
 	@Autowired
-	private ExcessMoneyTransferService excessMoneyTransferService;
+	protected ExcessMoneyTransferService excessMoneyTransferService;
 
 	@Autowired
-	private NotificationService notificationService;
+	protected NotificationService notificationService;
 
 	@Autowired
-	private NotificationServiceSQSClient notificationServiceClient;
+	protected NotificationServiceSQSClient notificationServiceClient;
 
 	@Autowired
 	@Qualifier("cached")
-	private ProfileClient profileClient;
+	protected ProfileClient profileClient;
 
 	@Autowired
-	private ITasksService tasksService;
+	protected ITasksService tasksService;
 
 	@Autowired
-	private SimpleRateClient rateClient;
+	protected SimpleRateClient rateClient;
+
+	@Autowired
+	protected JapanVerificationServiceClientV2 japanVerificationClient;
 
 	@Override
 	public void process(StepEvent event, UUID taskId, long processingTriesCount) {
@@ -68,30 +75,31 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 					hoursSinceEvent % 24,
 					event.getProfileId(),
 					processingTriesCount);
-			processEvent((DepositEvent) event);
+			processEvent((DepositEvent) event, taskId);
 		} else {
 			log.error("[RECURRING EXCESS MONEY CHECK] Pipeline cannot process with this type of event for profile {} try count {} ", event.getProfileId(), processingTriesCount);
 		}
 	}
 
-	private void processEvent(DepositEvent event) {
+	private void processEvent(DepositEvent event, UUID taskId) {
 		try {
 			// check if excess money is still there
 			ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event);
 			if (excessMoneyTransfer == null) {
 				log.info("[RECURRING EXCESS MONEY CHECK] No excess money ready to be transferred for profile {}", event.getProfileId());
+				japanVerificationClient.stopBalanceLimitExcessesForProfile(event.getProfileId());
 			} else {
-				processExcessMoney(event, excessMoneyTransfer.getExcessMoney(), true);
+				processExcessMoney(event, taskId, excessMoneyTransfer.getExcessMoney(), true);
 			}
 		} catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
 			MoneyValue excessAmount = missingExcessMoneyRecipientException.getExcessMoney().getExcessAmount();
 			log.info("[RECURRING EXCESS MONEY CHECK] MissingExcessMoneyRecipientException thrown for profile {} " +
 					"and excess money {}{}", event.getProfileId(), excessAmount.getValue(), excessAmount.getCurrency().getCode());
-			processExcessMoney(event, missingExcessMoneyRecipientException.getExcessMoney(), false);
+			processExcessMoney(event, taskId, missingExcessMoneyRecipientException.getExcessMoney(), false);
 		}
 	}
 
-	private void processExcessMoney(DepositEvent event, ExcessMoney excessMoney, boolean hasExternalAccountSetup) {
+	public void processExcessMoney(DepositEvent event, UUID taskId, ExcessMoney excessMoney, boolean hasExternalAccountSetup) {
 		ExcessMoneyRefundRule rule = excessMoney.getTriggeredRule();
 		Duration between = Duration.between(event.getCreationTime(), Instant.now(ClockHolder.getClock()));
 		if (between.compareTo(rule.getRefundTime().getBufferPeriod()) >= 0) {
@@ -102,12 +110,14 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 				log.info("[RECURRING EXCESS MONEY CHECK] Profile {} has excess balance post buffer period. Scheduling refund transfer", event.getProfileId());
 				scheduleImmediateTransfer(event, rule);
 			}
+			japanVerificationClient.stopBalanceLimitExcessesForProfile(event.getProfileId());
 		} else {
 			ZonedDateTime deadline = event.getCreationTime().plus(rule.getRefundTime().getBufferPeriod()).atZone(rule.getRefundTime().getRefundTimeZone());
 			if (isNotificationNeeded(rule, event.getCreationTime())) {
 				notifyCustomer(event.getProfileId(), excessMoney, deadline, hasExternalAccountSetup);
 			}
-			throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + " has until " + deadline + " to withdraw excess. Scheduling retry..");
+			startBalanceLimitExcessForProfileIfNeeded(event.getProfileId(), taskId, event.getCreationTime());
+			throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + " has until " + deadline + " to withdraw excess, hasExternalAccount="+ hasExternalAccountSetup + ". Scheduling retry..");
 		}
 	}
 
@@ -192,6 +202,20 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 				depositCreationTime.plus(i).isAfter(now)
 						&& !depositCreationTime.plus(i).isAfter(taskNextScheduledAt));
 
+	}
+
+	/**
+	 * This function is only needed because by the time persistence was introduced, some profiles already had an ongoing RecurringExcessMoneyCheck
+	 * and we wanted to create a retro-entry for those profiles. For any new deposit events post the introduction of persistence, a record
+	 * is created via ExcessMoneyCheckPipeline
+	 */
+	private void startBalanceLimitExcessForProfileIfNeeded(Long userProfileId, UUID taskId, Instant eventOccurredAt) {
+		if (japanVerificationClient.getActiveBalanceLimitExcessForProfile(userProfileId).block() == null) {
+			BalanceLimitExcess result = japanVerificationClient.startBalanceLimitExcessForProfile(userProfileId, taskId.toString(), Optional.of(eventOccurredAt.atZone(ZoneOffset.UTC))).block();
+			if (result != null) {
+				log.info("Started BalanceLimitExcess {} for profile {} at {}", result.getId(), userProfileId, result.getExcessStartedAt());
+			}
+		}
 	}
 
 	private void notifyRefundFailureSlack(Long profileId, MoneyValue excess) {

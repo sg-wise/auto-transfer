@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.client.profile;
 
-
 import com.transferwise.profile.interfaces.Profile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
