@@ -57,6 +57,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 		given:
 			DepositEvent depositEvent = EventFactory.aDepositEvent()
 		when:
+			pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(depositEvent.getProfileId()) >> Mono.empty()
 			pipeline.process(depositEvent, UUID.randomUUID(), 1L)
 		then:
 			1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> null
@@ -93,7 +94,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
 			notificationCalls * pipeline.notificationServiceClient.createMessage(_)
 			slackCalls * pipeline.notificationService.notify("Profile 3 is missing an external account. Profile has excess of 14EUR that needs to be transferred immediately")
-			stopStateCalls * pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(depositEvent.getProfileId())
+			stopStateCalls * pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(depositEvent.getProfileId()) >> Mono.empty()
 		and:
 			retryExceptionThrown == recurringCheckScheduled
 		where:
@@ -133,6 +134,8 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			}
 		then:
 			1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
+			pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
+			pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(depositEvent.getProfileId()) >> Mono.empty()
 			pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
 			profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
 			notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)

@@ -87,7 +87,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 			ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event);
 			if (excessMoneyTransfer == null) {
 				log.info("[RECURRING EXCESS MONEY CHECK] No excess money ready to be transferred for profile {}", event.getProfileId());
-				japanVerificationClient.stopBalanceLimitExcessesForProfile(event.getProfileId());
+				japanVerificationClient.stopBalanceLimitExcessesForProfile(event.getProfileId()).block();
 			} else {
 				processExcessMoney(event, taskId, excessMoneyTransfer.getExcessMoney(), true);
 			}
@@ -110,7 +110,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 				log.info("[RECURRING EXCESS MONEY CHECK] Profile {} has excess balance post buffer period. Scheduling refund transfer", event.getProfileId());
 				scheduleImmediateTransfer(event, rule);
 			}
-			japanVerificationClient.stopBalanceLimitExcessesForProfile(event.getProfileId());
+			japanVerificationClient.stopBalanceLimitExcessesForProfile(event.getProfileId()).block();
 		} else {
 			ZonedDateTime deadline = event.getCreationTime().plus(rule.getRefundTime().getBufferPeriod()).atZone(rule.getRefundTime().getRefundTimeZone());
 			if (isNotificationNeeded(rule, event.getCreationTime())) {

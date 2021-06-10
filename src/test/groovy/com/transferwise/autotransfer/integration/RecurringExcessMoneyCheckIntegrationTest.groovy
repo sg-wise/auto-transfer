@@ -144,6 +144,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends Specification {
 			doReturn(new ImmutableSimpleRate(SiteCurrency.AUD, SiteCurrency.JPY, 2.0, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.AUD), eq(SiteCurrency.JPY))
 			doReturn(new ImmutableSimpleRate(SiteCurrency.JPY, SiteCurrency.GBP, 0.1, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.JPY), eq(SiteCurrency.GBP))
 			doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClientSpy).getExcessMoneyAccount(depositEvent.getProfileId())
+			doReturn(Mono.empty()).when(japanVerificationServiceClientV2).stopBalanceLimitExcessesForProfile(depositEvent.getProfileId())
 		when:
 			pipeline.process(depositEvent, UUID.randomUUID(), 0L)
 		and:
