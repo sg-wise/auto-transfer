@@ -140,7 +140,7 @@ dependencies {
 	compile "com.transferwise:deposit-account-api:5.0.5"
 	compile "com.transferwise:balance-api:${balanceApiVersion}"
 	compile "com.transferwise:profile-client:${profileClientVersion}"
-	compile "com.transferwise.japan-verification-service:client:1.210608.061227-e762213-SNAPSHOT"
+	compile "com.transferwise.japan-verification-service:client:1.210608.095858-7eb4298"
 	compile "com.transferwise:account-details-interface:1.1.17"
 	compile "com.transferwise:payin-interfaces:2.19"
 	compile "com.transferwise:ninjas-interfaces:0.322"
