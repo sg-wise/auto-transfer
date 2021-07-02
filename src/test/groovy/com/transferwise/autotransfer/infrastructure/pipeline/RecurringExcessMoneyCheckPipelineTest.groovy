@@ -93,7 +93,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
 			notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
 			notificationCalls * pipeline.notificationServiceClient.createMessage(_)
-			slackCalls * pipeline.notificationService.notify("Profile 3 is missing an external account. Profile has excess of 14EUR that needs to be transferred immediately")
+			slackCalls * pipeline.notificationService.notify("Profile 3 is missing an external account. Profile has excess of 13.03EUR that needs to be transferred immediately")
 			stopStateCalls * pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(depositEvent.getProfileId()) >> Mono.empty()
 		and:
 			retryExceptionThrown == recurringCheckScheduled

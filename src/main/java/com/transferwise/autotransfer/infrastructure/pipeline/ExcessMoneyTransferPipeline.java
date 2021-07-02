@@ -29,6 +29,7 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.math.RoundingMode;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -113,7 +114,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
         String slackMessage = String.format(
                     "Excess money transfer %d of %s %s to recipient %d created for profile %d",
                     transferId,
-                    excessMoney.getValue().toString(),
+                    formatMoneyForSlack(excessMoney.getValue()),
                     excessMoney.getCurrency().getCode(),
                     recipientId,
                     profileId);
@@ -123,7 +124,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
     private void notifySkipSlack(MoneyValue excessMoney, Long profileId, Long recipientId) {
         String slackMessage = String.format(
                 "Skipping excess money transfer of %s %s to recipient %d for profile %d (money already moved)",
-                excessMoney.getValue().toString(),
+                formatMoneyForSlack(excessMoney.getValue()),
                 excessMoney.getCurrency().getCode(),
                 recipientId,
                 profileId);
@@ -133,7 +134,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
     private void notifyMissingRecipientSlack(ExcessMoney excessMoney, Long profileId) {
         String slackMessage = String.format(
                 "Missing excess money recipient for excess money transfer of %s %s for profile %d",
-                excessMoney.getExcessAmount().getValue().toString(),
+                formatMoneyForSlack(excessMoney.getExcessAmount().getValue()),
                 excessMoney.getExcessAmount().getCurrency().getCode(),
                 profileId);
         notificationService.notify(slackMessage);
@@ -142,7 +143,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
     private void notifyFailureSlack(MoneyValue excessMoney, Long profileId, Long recipientId) {
         String slackMessage = String.format(
                 "Failed to send excess money transfer of %s %s to recipient %d created for profile %d",
-                excessMoney.getValue().toString(),
+                formatMoneyForSlack(excessMoney.getValue()),
                 excessMoney.getCurrency().getCode(),
                 recipientId,
                 profileId);
@@ -317,5 +318,9 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
         }
 
         return new MoneyValue(BigDecimal.ZERO, excessMoney.getCurrency());
+    }
+
+    private BigDecimal formatMoneyForSlack(BigDecimal bd) {
+        return bd.setScale(2, RoundingMode.UP);
     }
 }

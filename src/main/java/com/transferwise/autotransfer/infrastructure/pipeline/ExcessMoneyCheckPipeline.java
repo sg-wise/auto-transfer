@@ -77,7 +77,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
             }
             ExcessMoneyRefundRule triggeredRule = excessMoneyTransfer.getExcessMoney().getTriggeredRule();
             if (triggeredRule.getRefundTime().getRefundFrequency() == RefundFrequency.POST_BUFFER_PERIOD) {
-                scheduleRecurringExcessMoneyCheck(event, triggeredRule);
+                scheduleRecurringExcessMoneyCheck(event);
             } else {
                 scheduleTransfer(event, triggeredRule.getRefundTime());
             }
@@ -89,7 +89,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
             }
             ExcessMoneyRefundRule triggeredRule = missingExcessMoneyRecipientException.getExcessMoney().getTriggeredRule();
             if (triggeredRule.getRefundTime().getRefundFrequency() == RefundFrequency.POST_BUFFER_PERIOD) {
-                scheduleRecurringExcessMoneyCheck(event, triggeredRule);
+                scheduleRecurringExcessMoneyCheck(event);
             }
         }
     }
@@ -113,8 +113,8 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
         }
     }
 
-    public void scheduleRecurringExcessMoneyCheck(DepositEvent event, ExcessMoneyRefundRule refundRule) {
-        if (shouldStartNewRecurringExcessCheckChain(event, refundRule.getLimitAmount(), refundRule.getLimitCurrency())) {
+    public void scheduleRecurringExcessMoneyCheck(DepositEvent event) {
+        if (shouldStartNewRecurringExcessCheckChain(event)) {
             ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
             UUID newRecurringExcessMoneyCheckTaskId = UUID.randomUUID();
             log.info("[EXCESS MONEY] Scheduling task {} with id {} at {} for profile {}", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), newRecurringExcessMoneyCheckTaskId, now, event.getProfileId());
@@ -129,7 +129,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
                 log.info("Started BalanceLimitExcess {} for profile {} at {}", result.getId(), event.getProfileId(), result.getExcessStartedAt());
             }
          } else {
-            log.info("[EXCESS MONEY] Not scheduling {} task for profile {} as balance was already over threshold before deposit event", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), event.getProfileId());
+            log.info("[EXCESS MONEY] Not scheduling {} task for profile {} as there's already an ongoing check", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), event.getProfileId());
         }
     }
 
@@ -179,40 +179,12 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
         return taskTime;
     }
 
-    private boolean shouldStartNewRecurringExcessCheckChain(DepositEvent depositEvent, BigDecimal threshold, SiteCurrency thresholdCurrency) {
-        boolean inferredResult = !wasBalanceOverThresholdBeforeDeposit(depositEvent, threshold, thresholdCurrency);
+    private boolean shouldStartNewRecurringExcessCheckChain(DepositEvent depositEvent) {
         // if it doesn't exist, we can start a new one.
-        boolean persistedResult = japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()).block() == null;
-
-        // shadow-mode for persistedResult.
-        if (inferredResult != persistedResult) {
-            log.warn("Inconsistency in recurring-excess decision trigger for profile " + depositEvent.getProfileId() + ". inferredResult " + inferredResult + " persistedResult " + persistedResult + ".");
+        BalanceLimitExcess existingRecord = japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()).block();
+        if (existingRecord != null) {
+            log.info("Found active balance limit excess record with ID {} for profile {}", existingRecord.getId(), depositEvent.getProfileId());
         }
-
-        return inferredResult; // stick with inferred result for now.
-    }
-
-    // If the balance is already above the threshold, the assumption is that a previous deposit event would've triggered all the necessary tasks.
-    // This doesn't handle the case where market movements pushed the account above the threshold prior to this event.
-    private boolean wasBalanceOverThresholdBeforeDeposit(DepositEvent depositEvent, BigDecimal threshold, SiteCurrency thresholdCurrency) {
-        Long profileId = depositEvent.getProfileId();
-        MoneyValue depositAmount = depositEvent.getTarget().getAmount();
-        Optional<MoneyValue> currentBalanceOptional = excessMoneyConditionService.getTotalBalance(profileId, thresholdCurrency);
-        if (!currentBalanceOptional.isPresent()) {
-            log.error("[EXCESS MONEY] Could not obtain current balance for profile={}", profileId);
-            return false;
-        }
-        BigDecimal depositInThresholdCurrency = depositAmount.getValue().multiply(getRate(depositAmount.getCurrency(), thresholdCurrency));
-        MoneyValue currentBalance = currentBalanceOptional.get();
-        log.info("[EXCESS MONEY] Total balance for profile {} before recent deposit = {}{}", depositEvent.getProfileId(), currentBalance.getValue().subtract(depositInThresholdCurrency), thresholdCurrency.getCode());
-        return (currentBalance.getValue().subtract(depositInThresholdCurrency)).compareTo(threshold) > 0;
-    }
-
-    private BigDecimal getRate(SiteCurrency fromCcy, SiteCurrency toCcy) {
-        try {
-            return BigDecimal.valueOf(rateClient.getRate(fromCcy, toCcy).getValue());
-        } catch (Exception ex) {
-            throw new RuntimeException("Error fetching rate", ex);
-        }
+        return existingRecord == null;
     }
 }

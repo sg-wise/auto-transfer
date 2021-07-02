@@ -153,7 +153,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 
 			ImmutableMap<String, Object> payload = ImmutableMap.<String, Object>builder()
 					.put("excessAmount", ImmutableMap.of(
-							"amount", formatExcessAmount(excessAmountInLimitCurrency.getValue()),
+							"amount", formatExcessAmountForEmail(excessAmountInLimitCurrency.getValue()),
 							"currency", excessAmountInLimitCurrency.getCurrency().getCode()
 					))
 					.put("country", triggeredRule.getProfileCountry().countryISO2code())
@@ -222,7 +222,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		String slackMessage = String.format(
 				"Failed to schedule refund transfer for profile %d. Profile has excess of %s%s that needs to be transferred immediately",
 				profileId,
-				formatExcessAmount(excess.getValue()),
+				formatExcessAmountForSlack(excess.getValue()),
 				excess.getCurrency().getCode()
 		);
 		notificationService.notify(slackMessage);
@@ -232,7 +232,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		String slackMessage = String.format(
 				"Profile %d is missing an external account. Profile has excess of %s%s that needs to be transferred immediately",
 				profileId,
-				formatExcessAmount(excess.getValue()),
+				formatExcessAmountForSlack(excess.getValue()),
 				excess.getCurrency().getCode()
 		);
 		notificationService.notify(slackMessage);
@@ -242,7 +242,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		String slackMessage = String.format(
 				"Failed to send balance over threshold notification for profile %d. Profile has excess of %s%s which needs to be reduced by %s",
 				profileId,
-				formatExcessAmount(excess.getValue()),
+				formatExcessAmountForSlack(excess.getValue()),
 				excess.getCurrency().getCode(),
 				deadline
 		);
@@ -257,7 +257,11 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		}
 	}
 
-	private BigDecimal formatExcessAmount(BigDecimal value) {
+	private BigDecimal formatExcessAmountForEmail(BigDecimal value) {
 		return value.setScale(0, RoundingMode.UP);
+	}
+
+	private BigDecimal formatExcessAmountForSlack(BigDecimal value) {
+		return value.setScale(2, RoundingMode.UP);
 	}
 }
