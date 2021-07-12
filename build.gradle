@@ -47,11 +47,8 @@ buildscript {
 		twTestVersion = '0.24'
 	}
 	repositories {
-		mavenCentral()
-		maven { url "https://repo.spring.io/snapshot" }
-		maven { url "https://repo.spring.io/milestone" }
-		maven { url "http://52north.org/maven/repo/releases"}
-		jcenter()
+		maven { url "https://arti.tw.ee/artifactory/libs-release" }
+		maven { url "https://arti.tw.ee/artifactory/libs-snapshot" }
 		maven { url "https://arti.tw.ee/artifactory/libs-release-local" }
 		maven { url "https://arti.tw.ee/artifactory/libs-snapshot-local" }
 	}
