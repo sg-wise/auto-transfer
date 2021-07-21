@@ -5,6 +5,7 @@ import com.transferwise.autotransfer.config.security.ClientErrorException;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.ninjas.interfaces.Recipient;
 import com.transferwise.publictransfer.api.PublicTransferDto;
+import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
 import com.transferwise.transfer.api.entity.TransferAttributeDto;
@@ -17,6 +18,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -56,6 +59,7 @@ public class RestTransferClient implements TransferClient {
 			Long userId,
 			String paymentReference,
 			String paymentReferenceExplanation,
+			List<TransferAttribute> attributes,
 			UUID transferId) {
 		try {
 			TransferCreationCommand transferCreationCommand = createTransferCommand(
@@ -63,7 +67,8 @@ public class RestTransferClient implements TransferClient {
 					recipientId,
 					userId,
 					paymentReference,
-					paymentReferenceExplanation);
+					paymentReferenceExplanation,
+					attributes);
 			PublicTransferDto transferDto = feignTransferClient.createTransfer(transferId, transferCreationCommand);
 			return transferDto.getId();
 		} catch (Exception e) {
@@ -119,7 +124,8 @@ public class RestTransferClient implements TransferClient {
 				recipient.getId(),
 				userId,
 				"auto-transfer",
-				"");
+				"",
+				Collections.emptyList());
 		transferCreationCommand.setTransferMetadata(getTransferMetadata(recipient));
 		return transferCreationCommand;
 	}
@@ -129,12 +135,14 @@ public class RestTransferClient implements TransferClient {
 			Long recipientId,
 			Long userId,
 			String paymentReference,
-			String paymentReferenceExplanation) {
+			String paymentReferenceExplanation,
+			List<TransferAttribute> attributes) {
 		TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
 		transferCreationCommand.setPaymentReference(paymentReference);
 		transferCreationCommand.setRecipientId(recipientId);
 		transferCreationCommand.setQuoteUuid(quoteResponse.getId());
 		transferCreationCommand.setUserId(userId);
+		transferCreationCommand.setTransferAttributes(attributes);
 		transferCreationCommand.setTransferMetadata(getTransferMetadata(paymentReferenceExplanation));
 
 		return transferCreationCommand;

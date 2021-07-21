@@ -119,14 +119,14 @@ class ExcessMoneyTransferPipelineIntegrationTest extends Specification {
 			)
 
 		and: "refund transfer is created & funded"
-			doReturn(9999L).when(transferClientSpy).createTransfer(any(), any(), any(), any(), any(), any())
+			doReturn(9999L).when(transferClientSpy).createTransfer(any(), any(), any(), any(), any(), any(), any())
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClientSpy).makePayment(eq(9999L))
 
 		when:
 			excessMoneyTransferPipeline.process(depositEvent, UUID.randomUUID(), 0L)
 
 		and: "verify transfer was created & funded"
-			verify(transferClientSpy, times(1)).createTransfer(any(), any(), any(), any(), any(), any())
+			verify(transferClientSpy, times(1)).createTransfer(any(), any(), any(), any(), any(), any(), any())
 			verify(payinServiceClientSpy, times(1)).makePayment(eq(9999L))
 
 		then:
