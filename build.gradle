@@ -130,7 +130,7 @@ dependencies {
 	compile "com.zaxxer:HikariCP:${hikariCPVersion}"
 	compile 'org.jooq:jooq-codegen:3.11.11'
 	compile "org.flywaydb:flyway-core:5.1.4"
-	compile "org.postgresql:postgresql:42.2.4"
+	compile "org.postgresql:postgresql:42.2.23"
 
 
 	// TW Services
