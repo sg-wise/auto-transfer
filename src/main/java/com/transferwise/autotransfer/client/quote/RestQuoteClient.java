@@ -23,18 +23,24 @@ class RestQuoteClient implements QuoteClient {
 
 	@Override
 	public QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile) {
-		return newQuoteWithRecipient(sourceCurrency, targetCurrency, amount, profile, null, null);
+		return newQuote(sourceCurrency, targetCurrency, amount, profile, ConfigurationOverrides.noOverrides());
 	}
 
 	@Override
-	public QuoteResponse newQuoteWithRecipient(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, Long recipientId, QuoteType type) {
+	public QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, ConfigurationOverrides quoteConfigurationOverrides) {
+		return newQuoteWithRecipient(sourceCurrency, targetCurrency, amount, profile, null, null, quoteConfigurationOverrides);
+	}
+
+	@Override
+	public QuoteResponse newQuoteWithRecipient(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, Long recipientId, QuoteType type, ConfigurationOverrides quoteConfigurationOverrides) {
 		try {
 			QuoteRequest.QuoteRequestBuilder requestBuilder = QuoteRequest.builder()
 					.profile(profile.getId())
 					.user(profile.getUserId())
 					.sourceCurrency(sourceCurrency.getCode())
 					.targetCurrency(targetCurrency.getCode())
-					.sourceAmount(amount);
+					.sourceAmount(amount)
+					.amountLimits(quoteConfigurationOverrides.isHasAmountLimits());
 			if (recipientId != null) {
 				requestBuilder.targetAccount(recipientId);
 			}
@@ -43,7 +49,7 @@ class RestQuoteClient implements QuoteClient {
 			}
 			QuoteRequest quoteRequest = requestBuilder.build();
 			log.info("QuoteRequest: {}", quoteRequest);
-			return restTemplate.postForObject("/quote/v2/quotes/", quoteRequest, QuoteResponse.class);
+			return restTemplate.postForObject("/internal/v2/quotes/", quoteRequest, QuoteResponse.class);
 		} catch (Exception e) {
 			throw new QuoteClientException(e);
 		}

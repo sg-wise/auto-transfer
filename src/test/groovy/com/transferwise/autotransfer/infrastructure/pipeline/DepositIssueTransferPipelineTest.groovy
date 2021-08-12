@@ -143,8 +143,8 @@ class DepositIssueTransferPipelineTest extends Specification {
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
-			1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(EUR, EUR, _, _, balanceRecipient.recipientId, QuoteClient.QuoteType.REGULAR) >> { throw new RuntimeException('balance quote failure') }
-			1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(EUR, EUR, _, _, null, QuoteClient.QuoteType.OPS) >> { throw new RuntimeException('ops quote failure') }
+			1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(EUR, EUR, _, _, balanceRecipient.recipientId, QuoteClient.QuoteType.REGULAR, QuoteClient.ConfigurationOverrides.noOverrides()) >> { throw new RuntimeException('balance quote failure') }
+			1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(EUR, EUR, _, _, null, QuoteClient.QuoteType.OPS, QuoteClient.ConfigurationOverrides.noOverrides()) >> { throw new RuntimeException('ops quote failure') }
 		    def e = thrown(RuntimeException)
 			e.message == 'ops quote failure'
 	}

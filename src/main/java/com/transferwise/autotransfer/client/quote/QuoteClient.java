@@ -10,7 +10,8 @@ import java.util.List;
 
 public interface QuoteClient {
 	QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile);
-	QuoteResponse newQuoteWithRecipient(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, Long recipientId, QuoteType type);
+	QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, ConfigurationOverrides quoteConfigurationOverrides);
+	QuoteResponse newQuoteWithRecipient(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, Long recipientId, QuoteType type, ConfigurationOverrides quoteConfigurationOverrides);
 
 	@Getter
 	@Setter
@@ -74,5 +75,21 @@ public interface QuoteClient {
 		private BigDecimal sourceAmount;
 		private long targetAccount;
 		private QuoteType type;
+		private boolean amountLimits;
+	}
+
+	@Data
+	@Builder
+	class ConfigurationOverrides {
+		private boolean hasAmountLimits;
+
+		public static ConfigurationOverrides withOverrides() {
+			return builder().hasAmountLimits(false).build();
+		}
+
+		public static ConfigurationOverrides noOverrides() {
+			return builder().hasAmountLimits(true).build();
+		}
+
 	}
 }

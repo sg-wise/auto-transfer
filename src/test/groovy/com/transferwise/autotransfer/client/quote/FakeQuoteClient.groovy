@@ -13,13 +13,19 @@ class FakeQuoteClient implements QuoteClient {
 	}
 
 	@Override
+	QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, ConfigurationOverrides quoteConfigurationOverrides) {
+		return defaultResponse(sourceCurrency, targetCurrency, amount)
+	}
+
+	@Override
 	QuoteResponse newQuoteWithRecipient(
 			SiteCurrency sourceCurrency,
 			SiteCurrency targetCurrency,
 			BigDecimal amount,
 			Profile profile,
 			Long recipientId,
-			QuoteType type
+			QuoteType type,
+			ConfigurationOverrides quoteConfigurationOverrides
 	) {
 		return defaultResponse(sourceCurrency, targetCurrency, amount)
 	}

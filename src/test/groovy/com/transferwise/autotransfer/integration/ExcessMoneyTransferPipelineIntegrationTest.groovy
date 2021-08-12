@@ -115,7 +115,7 @@ class ExcessMoneyTransferPipelineIntegrationTest extends Specification {
 			)
 		and: "best refund quote MYR-to-MYR"
 			doReturn(aQuote(profile.id, new MoneyValue(BigDecimal.valueOf(5000), SiteCurrency.MYR), new MoneyValue(BigDecimal.valueOf(4999), SiteCurrency.MYR), 1.23)).when(quoteClientSpy).newQuote(
-					any(), any(), any(), any()
+					any(), any(), any(), any(), any()
 			)
 
 		and: "refund transfer is created & funded"

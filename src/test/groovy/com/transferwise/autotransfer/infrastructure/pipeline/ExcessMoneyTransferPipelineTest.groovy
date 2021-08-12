@@ -99,7 +99,8 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					SiteCurrency.EUR,
 					SiteCurrency.USD,
 					BigDecimal.TEN,
-					profile
+					profile,
+					QuoteClient.ConfigurationOverrides.withOverrides()
 			) >> quote
 			1 * excessMoneyTransferPipeline.balanceClient.getActiveAccount(
 					depositEvent.getProfileId()
@@ -109,8 +110,9 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 				assert arguments[1] == recipientId
 				assert arguments[2] == profile.getUserId()
 				List<TransferAttribute> attributes = arguments[5]
-				assert attributes.size() == 1
+				assert attributes.size() == 2
 				assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.INITIATION_FLOW.name() && it.value == TransferAttributeValue.EXCESS_BALANCE_REFUND.name() })
+				assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
 				assert arguments[6] == uniqueTransferId
 				100L
 			}
@@ -157,7 +159,8 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					excessMoneyTransfer.getExcessMoney().getExcessAmount().getCurrency(),
 					SiteCurrency.USD,
 					excessMoneyTransfer.getExcessMoney().getExcessAmount().getValue(),
-					profile
+					profile,
+					QuoteClient.ConfigurationOverrides.withOverrides()
 			) >> quote
 			1 * excessMoneyTransferPipeline.balanceClient.getActiveAccount(
 					depositEvent.getProfileId()
@@ -168,21 +171,24 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					SiteCurrency.EUR,
 					SiteCurrency.USD,
 					BigDecimal.valueOf(1000),
-					profile
+					profile,
+					QuoteClient.ConfigurationOverrides.withOverrides()
 			) >> quote
 			1 * excessMoneyTransferPipeline.quoteClient.newQuote(
 					excessMoneyTransfer.getExcessMoney().getExcessAmount().getCurrency(),
 					SiteCurrency.USD,
 					BigDecimal.valueOf(90),
-					profile
+					profile,
+					QuoteClient.ConfigurationOverrides.withOverrides()
 			) >> quote
 			1 * excessMoneyTransferPipeline.transferClient.createTransfer(*_) >> { arguments ->
 				assert arguments[0] == quote
 				assert arguments[1] == recipientId
 				assert arguments[2] == profile.getUserId()
 				List<TransferAttribute> attributes = arguments[5]
-				assert attributes.size() == 1
+				assert attributes.size() == 2
 				assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.INITIATION_FLOW.name() && it.value == TransferAttributeValue.EXCESS_BALANCE_REFUND.name() })
+				assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
 				assert arguments[6] == uniqueTransferId
 				100L
 			}
@@ -236,7 +242,8 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					excessMoneyTransfer.getExcessMoney().getExcessAmount().getCurrency(),
 					SiteCurrency.USD,
 					excessMoneyTransfer.getExcessMoney().getExcessAmount().getValue(),
-					profile
+					profile,
+					QuoteClient.ConfigurationOverrides.withOverrides()
 			) >> eurQuote
 			1 * excessMoneyTransferPipeline.balanceClient.getActiveAccount(
 					depositEvent.getProfileId()
@@ -247,15 +254,17 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					SiteCurrency.USD,
 					SiteCurrency.USD,
 					BigDecimal.valueOf(1000),
-					profile
+					profile,
+					QuoteClient.ConfigurationOverrides.withOverrides()
 			) >> usdQuote
 			1 * excessMoneyTransferPipeline.transferClient.createTransfer(*_) >> { arguments ->
 				assert arguments[0] == usdQuote
 				assert arguments[1] == recipientId
 				assert arguments[2] == profile.getUserId()
 				List<TransferAttribute> attributes = arguments[5]
-				assert attributes.size() == 1
+				assert attributes.size() == 2
 				assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.INITIATION_FLOW.name() && it.value == TransferAttributeValue.EXCESS_BALANCE_REFUND.name() })
+				assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
 				assert arguments[6] == uniqueTransferId
 				100L
 			}
@@ -316,7 +325,8 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					excessMoneyTransfer.getExcessMoney().getExcessAmount().getCurrency(),
 					SiteCurrency.USD,
 					excessMoneyTransfer.getExcessMoney().getExcessAmount().getValue(),
-					profile
+					profile,
+					QuoteClient.ConfigurationOverrides.withOverrides()
 			) >> eurQuote
 			1 * excessMoneyTransferPipeline.balanceClient.getActiveAccount(
 					depositEvent.getProfileId()
@@ -327,21 +337,24 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					SiteCurrency.USD,
 					SiteCurrency.USD,
 					BigDecimal.valueOf(1000),
-					profile
+					profile,
+					QuoteClient.ConfigurationOverrides.withOverrides()
 			) >> usdQuote
 			1 * excessMoneyTransferPipeline.quoteClient.newQuote(
 					SiteCurrency.SGD,
 					SiteCurrency.USD,
 					BigDecimal.valueOf(1000),
-					profile
+					profile,
+					QuoteClient.ConfigurationOverrides.withOverrides()
 			) >> sgdQuote
 			1 * excessMoneyTransferPipeline.transferClient.createTransfer(*_) >> { arguments ->
 				assert arguments[0] == usdQuote
 				assert arguments[1] == recipientId
 				assert arguments[2] == profile.getUserId()
 				List<TransferAttribute> attributes = arguments[5]
-				assert attributes.size() == 1
+				assert attributes.size() == 2
 				assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.INITIATION_FLOW.name() && it.value == TransferAttributeValue.EXCESS_BALANCE_REFUND.name() })
+				assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
 				assert arguments[6] == uniqueTransferId
 				100L
 			}
@@ -394,7 +407,8 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					excessMoneyTransfer.getExcessMoney().getExcessAmount().getCurrency(),
 					SiteCurrency.USD,
 					excessMoneyTransfer.getExcessMoney().getExcessAmount().getValue(),
-					profile
+					profile,
+					QuoteClient.ConfigurationOverrides.withOverrides()
 			) >> eurQuote
 			1 * excessMoneyTransferPipeline.balanceClient.getActiveAccount(
 					depositEvent.getProfileId()
@@ -404,15 +418,17 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					SiteCurrency.SGD,
 					SiteCurrency.USD,
 					BigDecimal.valueOf(1000).divide(0.7, MathContext.DECIMAL32),
-					profile
+					profile,
+					QuoteClient.ConfigurationOverrides.withOverrides()
 			) >> sgdQuote
 			1 * excessMoneyTransferPipeline.transferClient.createTransfer(*_) >> { arguments ->
 				assert arguments[0] == sgdQuote
 				assert arguments[1] == recipientId
 				assert arguments[2] == profile.getUserId()
 				List<TransferAttribute> attributes = arguments[5]
-				assert attributes.size() == 1
+				assert attributes.size() == 2
 				assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.INITIATION_FLOW.name() && it.value == TransferAttributeValue.EXCESS_BALANCE_REFUND.name() })
+				assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
 				assert arguments[6] == uniqueTransferId
 				100L
 			}

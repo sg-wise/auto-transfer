@@ -192,7 +192,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         QuoteClient.QuoteResponse quoteResponse;
         try {
             Long recipientIdForQuote = balanceTopup ? recipientId : null;
-            quoteResponse = quoteClient.newQuoteWithRecipient(currency, targetCurrency, amount, profile, recipientIdForQuote, quoteType);
+            quoteResponse = quoteClient.newQuoteWithRecipient(currency, targetCurrency, amount, profile, recipientIdForQuote, quoteType, QuoteClient.ConfigurationOverrides.noOverrides());
             if (balanceTopup) {
                 validateQuoteAmountFeeRatio(quoteResponse, amount);
             }
@@ -227,7 +227,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     }
 
     private long createBalanceFallbackTransfer(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, Long bankTransactionId, UUID eventId) {
-        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuoteWithRecipient(currency, currency, amount, profile, recipientId, QuoteType.RECEIVE);
+        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuoteWithRecipient(currency, currency, amount, profile, recipientId, QuoteType.RECEIVE, QuoteClient.ConfigurationOverrides.noOverrides());
         log.info("[BALANCE FALLBACK] Quote id: {}", quoteResponse.getId());
         return transferClient.createTransfer(createBalanceFallbackTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), bankTransactionId), eventId);
     }

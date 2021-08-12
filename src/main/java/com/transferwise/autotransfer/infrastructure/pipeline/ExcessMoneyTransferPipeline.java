@@ -145,7 +145,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
 
 	private void notifyFailureSlack(MoneyValue excessMoney, Long profileId, Long recipientId) {
 		String slackMessage = String.format(
-				"Failed to send excess money transfer of %s %s to recipient %d created for profile %d",
+				"Failed to send excess money transfer of %s %s to recipient %d, profile %d",
 				formatMoneyForSlack(excessMoney.getValue()),
 				excessMoney.getCurrency().getCode(),
 				recipientId,
@@ -183,7 +183,10 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
 
 		// Create the transfer
 		String paymentReference = recipientAccount.getCurrency().equals("USD") ? USD_PAYMENT_REFERENCE : PAYMENT_REFERENCE;
-		List<TransferAttribute> attributes = Collections.singletonList(new TransferAttribute(TransferAttributeType.INITIATION_FLOW.name(), TransferAttributeValue.EXCESS_BALANCE_REFUND.name()));
+		List<TransferAttribute> attributes = Arrays.asList(
+				new TransferAttribute(TransferAttributeType.INITIATION_FLOW.name(), TransferAttributeValue.EXCESS_BALANCE_REFUND.name()),
+				new TransferAttribute(TransferAttributeType.USER_CANCELLATION.name(), TransferAttributeValue.FORBIDDEN.name())
+		);
 		Long transferId = transferClient.createTransfer(
 				bestQuote,
 				excessMoneyAccount.getRecipientId(),
@@ -234,7 +237,8 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
 				excessMoney.getCurrency(),
 				recipientCurrency,
 				excessMoney.getValue(),
-				profile);
+				profile,
+				QuoteClient.ConfigurationOverrides.builder().hasAmountLimits(false).build());
 		BigDecimal quoteFee = getQuoteFee(quote);
 
 		// Check whether we can use the balance of the deposit currency
@@ -286,7 +290,8 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
 					currency,
 					recipientCurrency,
 					excessMoneyMap.get(currency),
-					profile);
+					profile,
+					QuoteClient.ConfigurationOverrides.builder().hasAmountLimits(false).build());
 			BigDecimal currencyQuoteFee = getQuoteFee(quote);
 			BigDecimal excessMoneyCurrencyQuoteFee = currencyQuoteFee.multiply(exchangeRateMap.get(currency));
 			if (lowestFee.getValue().compareTo(BigDecimal.ZERO) < 0
@@ -307,7 +312,8 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
 				lowestFee.getCurrency(),
 				recipientCurrency,
 				availableBalanceAfterFee,
-				profile);
+				profile,
+				QuoteClient.ConfigurationOverrides.builder().hasAmountLimits(false).build());
 	}
 
 	private MoneyValue getBalanceAfterFee(MoneyValue excessMoney, BigDecimal quoteFee, MoneyValue availableBalance) {
