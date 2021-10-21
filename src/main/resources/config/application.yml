@@ -14,7 +14,7 @@ spring:
       connection-timeout: 2000
 
   kafka:
-    bootstrap-servers: ${ENV_SECURE_KAFKA_BOOTSTRAP_SERVERS}
+    bootstrap-servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
     client-id: ${tw-tasks.core.clientIdFromHostname}
     consumer:
       groupId: auto-transfer
@@ -41,7 +41,7 @@ kafka:
     group: auto-transfer
     autoCommitOffset: false
   bootstrap:
-    servers: ${ENV_SECURE_KAFKA_BOOTSTRAP_SERVERS}
+    servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
 
 transferwise:
   security.bouncer:
@@ -146,7 +146,7 @@ ENV_DATASOURCE_FLYWAY_PASSWORD: password
 ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
 ENV_DATASOURCE_SERVICE_PASSWORD: password
 
-ENV_SECURE_KAFKA_BOOTSTRAP_SERVERS: localhost:19092
+ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER: localhost:19092
 ENV_ZOOKEEPER_CONNECT_STRING: localhost:12181
 
 ENV_RATE_LIVE_URL: https://rate-live.services.main03.eu-central-1.staging.k8stw.com

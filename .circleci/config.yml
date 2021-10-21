@@ -12,7 +12,7 @@ jobs:
   build_and_test:
     working_directory: ~/auto-transfer
     docker:
-    - image: arti.tw.ee/circle_openjdk13:latest
+    - image: docker.tw.ee/circle_openjdk13:latest
       user: circleci
     resource_class: medium
     environment:
@@ -146,4 +146,4 @@ workflows:
         filters:
           branches:
             only:
-              master   
+              master
