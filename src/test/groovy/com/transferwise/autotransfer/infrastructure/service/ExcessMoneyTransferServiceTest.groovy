@@ -2,13 +2,14 @@ package com.transferwise.autotransfer.infrastructure.service
 
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.asiagateway.RestAsiaGatewayClient
+import com.transferwise.autotransfer.client.systemOption.FakeSystemOptionService
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.MoneyValue
-import com.transferwise.feature.apiclient.client.FeatureServiceClient
+import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.fx.payment.SiteCurrency
 import spock.lang.Specification
 
@@ -16,12 +17,14 @@ import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMo
 
 class ExcessMoneyTransferServiceTest extends Specification {
     ExcessMoneyTransferService excessMoneyTransferService;
+    ISystemOptionService systemOptionService
 
     def setup() {
         excessMoneyTransferService = new ExcessMoneyTransferService()
         excessMoneyTransferService.excessMoneyConditionService = Mock(ExcessMoneyConditionService)
         excessMoneyTransferService.asiaGatewayClient = Mock(RestAsiaGatewayClient)
         excessMoneyTransferService.notificationService = Mock(NotificationService)
+        systemOptionService = new FakeSystemOptionService()
     }
 
     def "excess money transfer service skips profiles without excess money"() {
@@ -44,7 +47,7 @@ class ExcessMoneyTransferServiceTest extends Specification {
         then:
         1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
                 depositEvent.getProfileId(),
-                depositEvent.getTarget().getAmount().getCurrency()) >> Optional.of(new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)))
+                depositEvent.getTarget().getAmount().getCurrency()) >> Optional.of(new ExcessMoney(getDefaultTestRuleForSingapore(systemOptionService), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)))
         1 * excessMoneyTransferService.asiaGatewayClient
                 .getExcessMoneyAccount(depositEvent.getProfileId()) >> new ExcessMoneyAccountModel(
                 userProfileId: depositEvent.getProfileId(),
@@ -64,7 +67,7 @@ class ExcessMoneyTransferServiceTest extends Specification {
         then:
             1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
                     depositEvent.getProfileId(),
-                    depositEvent.getTarget().getAmount().getCurrency()) >> Optional.of(new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount))
+                    depositEvent.getTarget().getAmount().getCurrency()) >> Optional.of(new ExcessMoney(getDefaultTestRuleForSingapore(systemOptionService), excessAmount))
             1 * excessMoneyTransferService.asiaGatewayClient
                     .getExcessMoneyAccount(depositEvent.getProfileId()) >> new ExcessMoneyAccountModel(
                     userProfileId: depositEvent.getProfileId(),

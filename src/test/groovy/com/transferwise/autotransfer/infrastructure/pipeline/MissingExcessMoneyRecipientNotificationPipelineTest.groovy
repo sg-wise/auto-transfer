@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
+import com.transferwise.autotransfer.client.systemOption.FakeSystemOptionService
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException
@@ -8,6 +9,7 @@ import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.MoneyValue
+import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient
 import com.transferwise.profile.interfaces.PersonalProfile
@@ -19,6 +21,7 @@ import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMo
 class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification {
 
     MissingExcessMoneyRecipientNotificationPipeline missingExcessMoneyRecipientNotificationPipeline;
+    ISystemOptionService systemOptionService
 
     def setup() {
         missingExcessMoneyRecipientNotificationPipeline = new MissingExcessMoneyRecipientNotificationPipeline();
@@ -26,6 +29,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
         missingExcessMoneyRecipientNotificationPipeline.notificationService = Mock(NotificationService)
         missingExcessMoneyRecipientNotificationPipeline.notificationServiceClient = Mock(NotificationServiceSQSClient)
         missingExcessMoneyRecipientNotificationPipeline.profileClient = Mock(FakeProfileClient)
+        systemOptionService = new FakeSystemOptionService()
     }
 
     def "missing excess money recipient notification pipeline skips notifications for profiles without excess money or recipient added"() {
@@ -50,7 +54,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             missingExcessMoneyRecipientNotificationPipeline.process(depositEvent, UUID.randomUUID(), 1L)
         then:
             1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
-                throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount))
+                throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForSingapore(systemOptionService), excessAmount))
             }
             1 * missingExcessMoneyRecipientNotificationPipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
             1 * missingExcessMoneyRecipientNotificationPipeline.notificationServiceClient.createMessage(_)
@@ -70,7 +74,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             missingExcessMoneyRecipientNotificationPipeline.process(depositEvent, UUID.randomUUID(), 3L)
         then:
             1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
-                throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount))
+                throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForSingapore(systemOptionService), excessAmount))
             }
             1 * missingExcessMoneyRecipientNotificationPipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
             1 * missingExcessMoneyRecipientNotificationPipeline.notificationServiceClient.createMessage(_)

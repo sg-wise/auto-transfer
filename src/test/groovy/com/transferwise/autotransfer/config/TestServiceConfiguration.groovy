@@ -23,6 +23,7 @@ import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.quote.FakeQuoteClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.rate.FakeSimpleRateClient
+import com.transferwise.autotransfer.client.systemOption.FakeSystemOptionService
 import com.transferwise.autotransfer.client.transfer.FakeTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline
@@ -40,6 +41,7 @@ import com.transferwise.autotransfer.service.messaging.notification.LogNotificat
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
 import com.transferwise.autotransfer.tasks.TestTaskConfiguration
+import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.feature.apiclient.client.FeatureServiceClient
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient
@@ -168,13 +170,19 @@ class TestServiceConfiguration {
 
 	@Bean
 	@Primary
+	ISystemOptionService systemOptionService() {
+		return new FakeSystemOptionService()
+	}
+
+	@Bean
+	@Primary
 	ExcessMoneyConditionService excessMoneyConditionService() {
 		return new ExcessMoneyConditionService(
 				cachedProfileClient(),
 				cachedBalanceClient(),
 				simpleRateClient(),
 				featureServiceClient(),
-				BalancesExcessMoneyConfiguration.getExcessMoneyLimitRules()
+				BalancesExcessMoneyConfiguration.getExcessMoneyLimitRules(systemOptionService())
 		)
 	}
 
@@ -275,4 +283,5 @@ class TestServiceConfiguration {
 	JapanVerificationServiceClientV2 japanVerificationServiceClientV2() {
 		return Mockito.mock(JapanVerificationServiceClientV2)
 	}
+
 }
