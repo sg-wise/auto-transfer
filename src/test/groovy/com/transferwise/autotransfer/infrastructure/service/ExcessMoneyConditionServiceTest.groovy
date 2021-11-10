@@ -3,14 +3,12 @@ package com.transferwise.autotransfer.infrastructure.service
 
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
-import com.transferwise.autotransfer.client.systemOption.FakeSystemOptionService
 import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.utils.SimpleRateImpl
 import com.transferwise.balance.api.response.AccountResponse
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
 import com.transferwise.common.domain.Country
-import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.feature.apiclient.client.FeatureServiceClient
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.PersonalProfile
@@ -28,14 +26,12 @@ class ExcessMoneyConditionServiceTest extends Specification {
     BalanceClient balanceClient
     SimpleRateClient rateClient
     FeatureServiceClient featureServiceClient
-    ISystemOptionService systemOptionService
 
     def setup() {
         profileClient = Mock(ProfileClient)
         balanceClient = Mock(BalanceClient)
         rateClient = Mock(SimpleRateClient)
         featureServiceClient = Mock(FeatureServiceClient)
-        systemOptionService = new FakeSystemOptionService()
 
         excessMoneyConditionService = new ExcessMoneyConditionService(
                 profileClient,
@@ -43,8 +39,8 @@ class ExcessMoneyConditionServiceTest extends Specification {
                 rateClient,
                 featureServiceClient,
                 [
-                        getDefaultTestRuleForSingapore(systemOptionService),
-                        getDefaultTestRuleForMalaysia(systemOptionService)
+                        getDefaultTestRuleForSingapore(),
+                        getDefaultTestRuleForMalaysia()
                 ]
         )
     }

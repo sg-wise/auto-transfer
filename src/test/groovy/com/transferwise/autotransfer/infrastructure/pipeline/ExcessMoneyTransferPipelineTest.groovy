@@ -8,7 +8,6 @@ import com.transferwise.autotransfer.client.payin.RestPayinServiceClient
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
 import com.transferwise.autotransfer.client.quote.FakeQuoteClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
-import com.transferwise.autotransfer.client.systemOption.FakeSystemOptionService
 import com.transferwise.autotransfer.client.transfer.RestTransferClient
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
@@ -20,7 +19,6 @@ import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.response.AccountResponse
 import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
 import com.transferwise.balance.api.vo.MoneyValue
-import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
@@ -39,8 +37,6 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 
 	ExcessMoneyTransferPipeline excessMoneyTransferPipeline
 
-	ISystemOptionService systemOptionService
-
 	def setup() {
 		excessMoneyTransferPipeline = new ExcessMoneyTransferPipeline()
 		excessMoneyTransferPipeline.excessMoneyTransferService = Mock(ExcessMoneyTransferService)
@@ -52,7 +48,6 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 		excessMoneyTransferPipeline.profileClient = Mock(FakeProfileClient)
 		excessMoneyTransferPipeline.transferClient = Mock(RestTransferClient)
 		excessMoneyTransferPipeline.payinServiceClient = Mock(RestPayinServiceClient)
-		systemOptionService = new FakeSystemOptionService()
 	}
 
 	def "excess money transfer pipeline skips profiles without excess money"() {
@@ -85,7 +80,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					userProfileId: depositEvent.getProfileId(),
 					recipientId: recipientId)
 			ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-					new ExcessMoney(getDefaultTestRuleForSingapore(systemOptionService), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
+					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
 					excessMoneyAccountModel,
 					recipientId)
 			List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(4000), SiteCurrency.EUR),
@@ -138,7 +133,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					userProfileId: depositEvent.getProfileId(),
 					recipientId: recipientId)
 			ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-					new ExcessMoney(getDefaultTestRuleForSingapore(systemOptionService), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR)),
+					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR)),
 					excessMoneyAccountModel,
 					recipientId)
 			QuoteClient.QuoteResponse quote = aQuoteResponse(
@@ -214,7 +209,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					userProfileId: depositEvent.getProfileId(),
 					recipientId: recipientId)
 			ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-					new ExcessMoney(getDefaultTestRuleForSingapore(systemOptionService), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR)),
+					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR)),
 					excessMoneyAccountModel,
 					recipientId)
 			QuoteClient.QuoteResponse eurQuote = aQuoteResponse(
@@ -290,7 +285,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					userProfileId: depositEvent.getProfileId(),
 					recipientId: recipientId)
 			ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-					new ExcessMoney(getDefaultTestRuleForSingapore(systemOptionService), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR)),
+					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR)),
 					excessMoneyAccountModel,
 					recipientId)
 			QuoteClient.QuoteResponse eurQuote = aQuoteResponse(
@@ -380,7 +375,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					userProfileId: depositEvent.getProfileId(),
 					recipientId: recipientId)
 			ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-					new ExcessMoney(getDefaultTestRuleForSingapore(systemOptionService), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR)),
+					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR)),
 					excessMoneyAccountModel,
 					recipientId)
 			QuoteClient.QuoteResponse eurQuote = aQuoteResponse(

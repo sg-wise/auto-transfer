@@ -8,7 +8,6 @@ import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.balance.api.vo.v2.BalanceValue;
-import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.feature.apiclient.client.FeatureServiceClient;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;

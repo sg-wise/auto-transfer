@@ -2,7 +2,6 @@ package com.transferwise.autotransfer.infrastructure.pipeline
 
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
-import com.transferwise.autotransfer.client.systemOption.FakeSystemOptionService
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException
@@ -15,7 +14,6 @@ import com.transferwise.autotransfer.utils.SimpleRateImpl
 import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.common.baseutils.clock.ClockHolder
-import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.japan.balances.interfaces.BalanceLimitExcess
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
@@ -39,7 +37,6 @@ import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMo
 class RecurringExcessMoneyCheckPipelineTest extends Specification {
 
 	RecurringExcessMoneyCheckPipeline pipeline
-	ISystemOptionService systemOptionService
 
 	def setup() {
 		pipeline = new RecurringExcessMoneyCheckPipeline()
@@ -50,7 +47,6 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 		pipeline.notificationService = Mock(NotificationService)
 		pipeline.rateClient = Mock(SimpleRateClient)
 		pipeline.japanVerificationClient = Mock(JapanVerificationServiceClientV2)
-		systemOptionService = new FakeSystemOptionService()
 	}
 
 	def cleanup() {
@@ -91,7 +87,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			}
 		then:
 			1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
-				throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForJapan(systemOptionService), new MoneyValue(new BigDecimal("13.02348"), SiteCurrency.EUR)))
+				throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(new BigDecimal("13.02348"), SiteCurrency.EUR)))
 			}
 			pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
 			profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
@@ -127,7 +123,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 					userProfileId: depositEvent.getProfileId(),
 					recipientId: recipientId)
 			ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-					new ExcessMoney(getDefaultTestRuleForJapan(systemOptionService), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
+					new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
 					excessMoneyAccountModel,
 					recipientId)
 		when:
@@ -171,7 +167,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 					id: 1L,
 					userId: 2L
 			)
-			ExcessMoney excess = new ExcessMoney(getDefaultTestRuleForJapan(systemOptionService), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR))
+			ExcessMoney excess = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR))
 		when:
 			pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
 			pipeline.notifyCustomer(1L, excess, ZonedDateTime.of(2021, 3, 11, 0, 0, 0, 0, ZoneId.of("Asia/Tokyo")), false)
@@ -198,7 +194,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
 			UUID uuid = UUID.randomUUID()
 		and:
-			ExcessMoney excessMoney = new ExcessMoney(getDefaultTestRuleForJapan(systemOptionService), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR))
+			ExcessMoney excessMoney = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR))
 			Mono<BalanceLimitExcess> balanceLimitExcess = (hasActiveBalanceLimitExcess ? Mono.just(new BalanceLimitExcess(userProfileId: 1)) : Mono.empty()) as Mono<BalanceLimitExcess>
 		when:
 			try {

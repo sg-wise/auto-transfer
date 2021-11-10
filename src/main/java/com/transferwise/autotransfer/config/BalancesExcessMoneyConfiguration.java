@@ -6,7 +6,6 @@ import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.common.domain.Country;
-import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.feature.apiclient.client.FeatureServiceClient;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.ProfileType;
@@ -18,6 +17,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Period;
 import java.time.ZoneId;
 import java.util.Collection;
 import java.util.Optional;
@@ -42,9 +42,6 @@ public class BalancesExcessMoneyConfiguration {
     @Autowired
     private FeatureServiceClient featureServiceClient;
 
-    @Autowired
-    private ISystemOptionService systemOptionService;
-
     @Bean
     public ExcessMoneyConditionService excessMoneyConditionService() {
         return new ExcessMoneyConditionService(
@@ -52,19 +49,11 @@ public class BalancesExcessMoneyConfiguration {
             balanceClient,
             rateClient,
             featureServiceClient,
-            getExcessMoneyLimitRules(systemOptionService)
+            getExcessMoneyLimitRules()
         );
     }
 
-    public static Collection<ExcessMoneyRefundRule> getExcessMoneyLimitRules(ISystemOptionService systemOptionService) {
-
-        Long sgdExcessMoneyRefundLimitAmount = systemOptionService.getLongValue("SGD_EXCESS_MONEY_REFUND_LIMIT_AMOUNT", 5020);
-        Long sgdExcessMoneyRefundTargetBalanceAmount = systemOptionService.getLongValue( "SGD_EXCESS_MONEY_REFUND_TARGET_BALANCE_AMOUNT", 5000);
-
-
-        Long myrExcessMoneyRefundLimitAmount = systemOptionService.getLongValue("MYR_EXCESS_MONEY_REFUND_LIMIT_AMOUNT", 20_000);
-        Long myrExcessMoneyRefundTargetBalanceAmount = systemOptionService.getLongValue( "MYR_EXCESS_MONEY_REFUND_TARGET_BALANCE_AMOUNT", 20_000);
-
+    public static Collection<ExcessMoneyRefundRule> getExcessMoneyLimitRules() {
         return ImmutableSet.of(
 
             // For Singapore CST cannot cross 5k SGD at EOD
@@ -73,21 +62,20 @@ public class BalancesExcessMoneyConfiguration {
                 .profileCountry(Country.SG)
                 .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
                 .limitCurrency(SiteCurrency.SGD)
-                .limitAmount(BigDecimal.valueOf(sgdExcessMoneyRefundLimitAmount))
-                .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(sgdExcessMoneyRefundTargetBalanceAmount))
+                .limitAmount(BigDecimal.valueOf(5020))
+                .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(5000))
                 .refundTime(RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
                 .missingExcessRecipientNotificationId("sgd-psa-auto-notification")
                 .build(),
 
             // For Malaysia CST cannot cross 20k RM at any point
             // owner: #south-asia-currencies
-
             ExcessMoneyRefundRule.builder()
                 .profileCountry(Country.MY)
                 .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
                 .limitCurrency(SiteCurrency.MYR)
-                .limitAmount(BigDecimal.valueOf(myrExcessMoneyRefundLimitAmount))
-                .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(myrExcessMoneyRefundTargetBalanceAmount))
+                .limitAmount(BigDecimal.valueOf(20_000))
+                .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(20_000))
                 .refundTime(RefundTime.refundImmediately())
                 .includeProfilesWithFeature(Optional.of("myr_mys_license_profiles")) // for new CSTs & testing
                 .excludeProfilesWithFeature(Optional.of("myr_ltd_license_offboarding_profiles")) // for ~200 CSTs who will be given 2 months to get their account within the limit & moved to mys license

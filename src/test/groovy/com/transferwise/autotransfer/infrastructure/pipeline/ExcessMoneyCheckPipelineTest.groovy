@@ -14,7 +14,6 @@ import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.LedgerEntryValue
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.common.baseutils.clock.ClockHolder
-import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.feature.apiclient.client.FeatureServiceClient
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.japan.balances.interfaces.BalanceLimitExcess
@@ -40,7 +39,6 @@ class ExcessMoneyCheckPipelineTest extends Specification {
 
     ExcessMoneyCheckPipeline excessMoneyCheckPipeline
     String MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE = "missing_external_account_email_notification_feature";
-    ISystemOptionService systemOptionService
 
     def setup() {
         excessMoneyCheckPipeline = new ExcessMoneyCheckPipeline()
@@ -51,7 +49,6 @@ class ExcessMoneyCheckPipelineTest extends Specification {
         excessMoneyCheckPipeline.rateClient = Mock(SimpleRateClient)
         excessMoneyCheckPipeline.japanVerificationClient = Mock(JapanVerificationServiceClientV2)
         excessMoneyCheckPipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(_) >> Mono.empty()
-        systemOptionService = Mock(ISystemOptionService)
     }
 
     def cleanup() {
@@ -76,7 +73,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                     userProfileId: depositEvent.getProfileId(),
                     recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForSingapore(systemOptionService), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
+                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
                     excessMoneyAccountModel,
                     recipientId)
         and:
@@ -97,7 +94,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                     userProfileId: depositEvent.getProfileId(),
                     recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForSingapore(systemOptionService), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
+                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
                     excessMoneyAccountModel,
                     recipientId)
         and:
@@ -118,7 +115,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                     userProfileId: depositEvent.getProfileId(),
                     recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForJapan(systemOptionService), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
+                    new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
                     excessMoneyAccountModel,
                     recipientId)
         and:
@@ -145,7 +142,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             excessMoneyCheckPipeline.process(depositEvent, UUID.randomUUID(), 1L)
         then:
             1 * excessMoneyCheckPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
-                throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForJapan(systemOptionService), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)))
+                throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)))
             }
             1 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) })
             0 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
@@ -163,7 +160,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                     userProfileId: depositEvent.getProfileId(),
                     recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForJapan(systemOptionService), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
+                    new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
                     excessMoneyAccountModel,
                     recipientId)
         and:
@@ -187,7 +184,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             excessMoneyCheckPipeline.process(depositEvent, UUID.randomUUID(), 1L)
         then:
             1 * excessMoneyCheckPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
-                throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForSingapore(systemOptionService), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)))
+                throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)))
             }
             1 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name()) })
 
