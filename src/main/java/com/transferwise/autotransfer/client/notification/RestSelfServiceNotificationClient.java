@@ -1,8 +1,8 @@
 package com.transferwise.autotransfer.client.notification;
 
+import com.transferwise.autotransfer.model.CreateMessageCommand;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -32,5 +32,10 @@ public class RestSelfServiceNotificationClient implements NotificationClient {
         } catch (Exception e) {
             log.error("Sending notification {} failed for transfer {}", notificationId, transferId);
         }
+    }
+
+    @Override
+    public void sendNotification(CreateMessageCommand createMessageCommand) {
+        throw new IllegalStateException("no implementation, this should not be called.");
     }
 }

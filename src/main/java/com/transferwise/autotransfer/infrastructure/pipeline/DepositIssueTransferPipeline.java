@@ -18,16 +18,20 @@ import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService;
+import com.transferwise.autotransfer.model.CreateMessageCommand;
+import com.transferwise.autotransfer.model.NotificationPayload;
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient;
 import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.vo.v2.BalanceValue;
+import com.transferwise.feature.apiclient.client.FeatureServiceClient;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
 import com.transferwise.profile.interfaces.Profile;
+import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
@@ -71,6 +75,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private static final String BALANCE_FALLBACK_REFERENCE = "Balance topup";
     private static final String PAYIN_CHANNEL = "BANK_TRANSFER";
     private static final String VIA_ASA_REMARK = " via ASA";
+    private static final String NOTIFICATIONS_VIA_KAFKA_FEATURE = "AUTO_TRANSFER_NOTIFICATIONS_VIA_KAFKA";
 
     @Autowired
     @Qualifier("non-cached")
@@ -99,9 +104,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     AsyncLinkingClient asyncLinkingClient;
 
     @Autowired
-    NotificationClient notificationClient;
-
-    @Autowired
     AuthenticationService authenticationService;
 
     @Autowired
@@ -121,6 +123,15 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     @Autowired
     BssClient bssClient;
+
+    @Autowired
+    NotificationClient kafkaNotificationClient;
+
+    @Autowired
+    NotificationClient restSelfServiceNotificationClient;
+
+    @Autowired
+    FeatureServiceClient featureServiceClient;
 
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount) {
@@ -168,16 +179,24 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             } else if (isBRefMismatch) {
                 throw new BalanceTopupNotPossibleException("forced refund for deposit with BREF");
             } else {
-                long createdTransferId = createTransferWithQuote(profile, currency, amount, balanceRecipientId, eventId, true);
-                notificationClient.sendNotification(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransferId, profile.getId());
-                triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
+                PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, balanceRecipientId, eventId, true);
+                if (featureServiceClient.isEnabled(NOTIFICATIONS_VIA_KAFKA_FEATURE)) {
+                    kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer, profile));
+                } else {
+                    restSelfServiceNotificationClient.sendNotification(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer.getId(), profile.getId());
+                }
+                triggerLinkCreateEvent(event, createdTransfer.getId(), true, reviewerId);
             }
         } catch (BalanceTopupNotPossibleException e) {
             log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}, because {}", event.getBankTransactionId(), event.getSenderProfileId(), e.getMessage());
-            long createdTransferId = createTransferWithQuote(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency).getId(), eventId, false);
-            triggerRefundByCancellingTransfer(createdTransferId);
-            notificationClient.sendNotification(ADMIN_NO_PAYMENT_REFUND, createdTransferId, profile.getId());
-            triggerLinkCreateEvent(event, createdTransferId, false, reviewerId);
+            PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency).getId(), eventId, false);
+            triggerRefundByCancellingTransfer(createdTransfer.getId());
+            if (featureServiceClient.isEnabled(NOTIFICATIONS_VIA_KAFKA_FEATURE)) {
+                kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_NO_PAYMENT_REFUND, createdTransfer, profile));
+            } else {
+                restSelfServiceNotificationClient.sendNotification(ADMIN_NO_PAYMENT_REFUND, createdTransfer.getId(), profile.getId());
+            }
+            triggerLinkCreateEvent(event, createdTransfer.getId(), false, reviewerId);
         }
         log.info("[DEPO NO ORDER] message processed: {}", event.toString());
     }
@@ -186,7 +205,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return sourceCurrency == SiteCurrency.BRL ? SiteCurrency.USD : sourceCurrency;
     }
 
-    private long createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup) {
+    private PublicTransferDto createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup) {
         SiteCurrency targetCurrency = getTargetCurrency(currency);
         QuoteType quoteType = (balanceTopup || currency != targetCurrency) ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation
         QuoteClient.QuoteResponse quoteResponse;
@@ -229,7 +248,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private long createBalanceFallbackTransfer(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, Long bankTransactionId, UUID eventId) {
         QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuoteWithRecipient(currency, currency, amount, profile, recipientId, QuoteType.RECEIVE, QuoteClient.ConfigurationOverrides.noOverrides());
         log.info("[BALANCE FALLBACK] Quote id: {}", quoteResponse.getId());
-        return transferClient.createTransfer(createBalanceFallbackTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), bankTransactionId), eventId);
+        return transferClient.createTransfer(createBalanceFallbackTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), bankTransactionId), eventId).getId();
     }
 
     private void triggerRefundByCancellingTransfer(Long transferId) {
@@ -332,5 +351,18 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         TransferMetadata transferMetadata = new TransferMetadata();
         transferMetadata.setClientId(ACTOR);
         return transferMetadata;
+    }
+
+    private CreateMessageCommand prepareCommand(String notificationId, PublicTransferDto transfer, Profile profile) {
+        CreateMessageCommand command = CreateMessageCommand.builder().build();
+        command.setId(UUID.randomUUID().toString());
+        command.setNotificationId(notificationId);
+        command.setProfileId(profile.getId());
+        command.setUserId(profile.getUserId());
+        command.setPayload(NotificationPayload.builder().transfer(NotificationPayload.TransferInformation.builder()
+                .source(NotificationPayload.AmountInformation.builder().amount(transfer.getSourceValue()).currency(transfer.getSourceCurrency()).build())
+                .target(NotificationPayload.AmountInformation.builder().amount(transfer.getTargetValue()).currency(transfer.getTargetCurrency()).build())
+                .build()).build());
+        return command;
     }
 }

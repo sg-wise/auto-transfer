@@ -78,10 +78,9 @@ public class RestTransferClient implements TransferClient {
 	}
 
 	@Override
-	public Long createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId) {
+	public PublicTransferDto createTransfer(TransferCreationCommand transferCreationCommand, UUID transferId) {
 		try {
-			PublicTransferDto transferDto = feignTransferClient.createTransfer(transferId, transferCreationCommand);
-			return transferDto.getId();
+			return feignTransferClient.createTransfer(transferId, transferCreationCommand);
 		} catch (ClientErrorException ce) {
 			String errorMessage = extractErrorMessageFromBody(ce.getBody());
 			log.info("Transfer creation failed, payload: {}", errorMessage);
