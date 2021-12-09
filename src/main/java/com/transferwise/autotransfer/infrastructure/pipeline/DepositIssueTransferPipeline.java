@@ -25,7 +25,6 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient;
 import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.vo.v2.BalanceValue;
-import com.transferwise.feature.apiclient.client.FeatureServiceClient;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
@@ -127,12 +126,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Autowired
     NotificationClient kafkaNotificationClient;
 
-    @Autowired
-    NotificationClient restSelfServiceNotificationClient;
-
-    @Autowired
-    FeatureServiceClient featureServiceClient;
-
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
@@ -180,22 +173,14 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                 throw new BalanceTopupNotPossibleException("forced refund for deposit with BREF");
             } else {
                 PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, balanceRecipientId, eventId, true);
-                if (featureServiceClient.isEnabled(NOTIFICATIONS_VIA_KAFKA_FEATURE)) {
-                    kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer, profile));
-                } else {
-                    restSelfServiceNotificationClient.sendNotification(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer.getId(), profile.getId());
-                }
+                kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer, profile));
                 triggerLinkCreateEvent(event, createdTransfer.getId(), true, reviewerId);
             }
         } catch (BalanceTopupNotPossibleException e) {
             log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}, because {}", event.getBankTransactionId(), event.getSenderProfileId(), e.getMessage());
             PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency).getId(), eventId, false);
             triggerRefundByCancellingTransfer(createdTransfer.getId());
-            if (featureServiceClient.isEnabled(NOTIFICATIONS_VIA_KAFKA_FEATURE)) {
-                kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_NO_PAYMENT_REFUND, createdTransfer, profile));
-            } else {
-                restSelfServiceNotificationClient.sendNotification(ADMIN_NO_PAYMENT_REFUND, createdTransfer.getId(), profile.getId());
-            }
+            kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_NO_PAYMENT_REFUND, createdTransfer, profile));
             triggerLinkCreateEvent(event, createdTransfer.getId(), false, reviewerId);
         }
         log.info("[DEPO NO ORDER] message processed: {}", event.toString());

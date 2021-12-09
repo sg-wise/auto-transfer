@@ -15,11 +15,6 @@ public class KafkaNotificationClient implements NotificationClient {
 
 	private static final String CREATE_NOTIFICATION_MESSAGE_TOPIC = "notificationService.messages.create";
 
-	@Override
-	public void sendNotification(String notificationId, Long transferId, Long profileId) {
-		throw new IllegalStateException("no implementation, this should not be called.");
-	}
-
 	public void sendNotification(CreateMessageCommand command) {
 		log.info("Sending notification={} for profileId={}", command.getNotificationId(), command.getProfileId());
 		IToKafkaSenderService.SendMessageRequest messageRequest = new IToKafkaSenderService.SendMessageRequest();
