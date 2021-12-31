@@ -1,0 +1,25 @@
+name: Request Image Promotion
+
+on:
+  workflow_run:
+    workflows: ["Build, Test & Upload Service"]
+    branches: [master]
+    types:
+      - completed
+
+env:
+  DEPLOY_SLACK_CHANNEL: '#auto-transfer-service'
+  DEPLOY_IMAGE_NAME: auto-transfer
+
+jobs:
+  promote_docker_image:
+    name: Promote to docker-release.tw.ee
+    runs-on: [self-hosted, production]
+    container: docker.tw.ee/k8s-deployer:3
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+
+    steps:
+      - name: Promote built artifact
+        run: k8s-deployment trigger-image-promotion
+        env:
+          GH_ACCESS_TOKEN: ${{ secrets.GH_ACCESS_TOKEN }}
