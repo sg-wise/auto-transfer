@@ -1,0 +1,9 @@
+runChecks: true
+actions:
+  branch-protection-settings:
+    branches:
+      - name: master
+        checks:
+          - name: Run Tests and Build Jar
+            appId: github-actions
+            type: tests
