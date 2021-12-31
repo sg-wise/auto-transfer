@@ -209,11 +209,11 @@ jobs:
     steps:
       - name: Print out image tag
         env:
-          DEPLOY_IMAGE_TAG: ${{ needs.upload-docker.outputs.tag }}
+          DEPLOY_IMAGE_TAG: ${{ needs.upload_docker.outputs.tag }}
         run: "echo $DEPLOY_IMAGE_TAG"
       - name: "Release image to staging"
         run: k8s-deployment octopus-deploy
         env:
           DEPLOY_OCTOPUS_URL: ${{ secrets.DEPLOY_OCTOPUS_URL }}
           DEPLOY_OCTOPUS_TOKEN: ${{ secrets.DEPLOY_OCTOPUS_TOKEN }}
-          DEPLOY_IMAGE_TAG: ${{ needs.upload-docker.outputs.tag }}
+          DEPLOY_IMAGE_TAG: ${{ needs.upload_docker.outputs.tag }}
