@@ -1,3 +1,12 @@
-FROM docker.tw.ee/tw-base-java:13.0
+FROM docker.tw.ee/tw-base-java:13.0 as builder
 
 COPY build/libs/auto-transfer.jar ./service.jar
+
+RUN java -Djarmode=layertools -jar service.jar extract
+
+FROM docker.tw.ee/tw-base-java:13.0
+COPY --from=builder /app/artifacts/dependencies/ ./
+COPY --from=builder /app/artifacts/spring-boot-loader/ ./
+COPY --from=builder /app/artifacts/tw-dependencies/ ./
+COPY --from=builder /app/artifacts/application/ ./
+ENTRYPOINT ["/app/entrypoint.sh", "-cp" , "/app/artifacts", "org.springframework.boot.loader.JarLauncher"]

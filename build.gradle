@@ -8,7 +8,7 @@ apply plugin: "org.sonarqube"
 buildscript {
 	ext {
 		lombok = 'org.projectlombok:lombok:1.18.10'
-		springBootVersion = '2.1.12.RELEASE'
+		springBootVersion = '2.3.+'
 		springCloudVersion = 'Greenwich.RELEASE'
 		curatorVersion = '5.1.0'
 
@@ -27,7 +27,7 @@ buildscript {
 		twIncidentsVersion = '1.0.1'
 		twRollbarVersion = '3.2.9'
 		twBouncerJwtClientVersion = '0.13'
-		twBouncerClientVersion = '1.3.0'
+		twBouncerClientVersion = '1.5.+'
 		twRestClientVersion = '1.0.3'
 		twCommonLegacyVersion = '1.0.0'
 		twRestSpringCloudVersion = '1.8'
@@ -205,6 +205,7 @@ dependencies {
 	compile "com.sun.istack:istack-commons-runtime:3.0.7"
 	compile "com.sun.xml.bind:jaxb-impl:2.3.1"
 	compile "javax.xml.bind:jaxb-api:2.3.1"
+
 }
 
 
@@ -215,9 +216,16 @@ configurations {
 	}
 }
 
+test {
+	useJUnitPlatform()
+}
 
 tasks.withType(JavaCompile) {
 	options.incremental = true
+}
+
+jar {
+	enabled = false
 }
 
 bootJar {
@@ -227,7 +235,24 @@ bootJar {
 			attributes("Implementation-Title": project.buildName, "Implementation-Version": project.buildVersion)
 		}
 	}
+
+	layered {
+		application {
+			intoLayer("spring-boot-loader") {
+				include "org/springframework/boot/loader/**"
+			}
+			intoLayer("application")
+		}
+		dependencies {
+			intoLayer("tw-dependencies") {
+				include "com.transferwise*:*:*"
+			}
+			intoLayer("dependencies")
+		}
+		layerOrder = ["dependencies", "spring-boot-loader", "tw-dependencies", "application"]
+	}
 }
+
 bootJar.finalizedBy(versionTxt)
 
 bootRun  {

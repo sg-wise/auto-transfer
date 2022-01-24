@@ -17,7 +17,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping(path = {"excess-money"})
 @Slf4j
-@Secured("ROLE_OPS_ACTIVITY_OWNER")
+@Secured({"ROLE_SOUTHEAST_ASIA_DEV","ROLE_SOUTH_ASIA_DEV"})
 public class ExcessMoneyCheckController {
 
 	@Autowired

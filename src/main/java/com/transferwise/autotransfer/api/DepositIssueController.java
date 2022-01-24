@@ -15,7 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping(path = {"/deposit-issues"})
 @AllArgsConstructor
-@Secured("ROLE_OPS_ACTIVITY_OWNER")
+@Secured({"ROLE_SOUTHEAST_ASIA_DEV","ROLE_SOUTH_ASIA_DEV"})
 public class DepositIssueController {
 
 	private final DepositIssueTransferPipeline pipelineProcessor;
