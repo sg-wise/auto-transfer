@@ -41,13 +41,7 @@ import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TE
 
 import static org.mockito.ArgumentMatchers.argThat
 import static org.mockito.ArgumentMatchers.eq
-
-import static org.mockito.Mockito.doReturn
-
-import static org.mockito.Mockito.reset
-
-import static org.mockito.Mockito.times
-import static org.mockito.Mockito.verify
+import static org.mockito.Mockito.*
 
 @Configuration
 @ContextConfiguration
