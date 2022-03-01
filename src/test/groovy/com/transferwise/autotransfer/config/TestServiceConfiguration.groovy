@@ -25,8 +25,6 @@ import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.rate.FakeSimpleRateClient
 import com.transferwise.autotransfer.client.transfer.FakeTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
-import com.transferwise.autotransfer.client.usersecurity.FakeUserSecurityClient
-import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.infrastructure.pipeline.AutoTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositAutoTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
@@ -190,12 +188,6 @@ class TestServiceConfiguration {
 	@Primary
 	AuthenticationService authenticationService() {
 		return new AuthenticationService(identityClient());
-	}
-
-	@Bean
-	@Primary
-	UserSecurityClient userSecurityClient() {
-		return Mockito.spy(new FakeUserSecurityClient())
 	}
 
 	@Bean

@@ -2,7 +2,6 @@ package com.transferwise.autotransfer.infrastructure.pipeline;
 
 import com.google.common.collect.ImmutableMap;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
-import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException;
@@ -22,7 +21,6 @@ import com.transferwise.japan.verification.client.JapanVerificationServiceClient
 import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient;
 import com.transferwise.notifications.interfaces.command.message.CreateMessageCommand;
 import com.transferwise.profile.interfaces.Profile;
-import com.transferwise.security.v1.model.DeactivationReason;
 import com.transferwise.tasks.ITasksService;
 import ee.tw.rate.api.SimpleRateClient;
 import lombok.extern.slf4j.Slf4j;
@@ -67,9 +65,6 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 	@Autowired
 	protected JapanVerificationServiceClientV2 japanVerificationClient;
 
-	@Autowired
-	private UserSecurityClient userSecurityClient;
-
 	@Override
 	public void process(StepEvent event, UUID taskId, long processingTriesCount) {
 		Instant now = Instant.now(ClockHolder.getClock());
@@ -109,14 +104,8 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 		Duration between = Duration.between(event.getCreationTime(), Instant.now(ClockHolder.getClock()));
 		if (between.compareTo(rule.getRefundTime().getBufferPeriod()) >= 0) {
 			if (!hasExternalAccountSetup) {
-				log.info("[RECURRING EXCESS MONEY CHECK] Profile {} doesn't have external account set up. Deactivating account..", event.getProfileId());
-				Profile profile = profileClient.getProfileById(event.getProfileId());
-				try {
-					userSecurityClient.addDeactivation(profile.getUserId(), DeactivationReason.BALANCE_OVER_LIMIT_AUTOMATIC);
-					log.info("[RECURRING EXCESS MONEY CHECK] Profile {}, User {} deactivated", event.getProfileId(), profile.getUserId());
-				} catch (Exception e) {
-					notifyMissingExternalAccountSlack(event.getProfileId(), excessMoney.getExcessAmount());
-				}
+				log.info("[RECURRING EXCESS MONEY CHECK] Profile {} doesn't have external account set up. Notifying OPs via Slack", event.getProfileId());
+				notifyMissingExternalAccountSlack(event.getProfileId(), excessMoney.getExcessAmount());
 			} else {
 				log.info("[RECURRING EXCESS MONEY CHECK] Profile {} has excess balance post buffer period. Scheduling refund transfer", event.getProfileId());
 				scheduleImmediateTransfer(event, rule);

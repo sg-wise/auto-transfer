@@ -2,7 +2,6 @@ package com.transferwise.autotransfer.infrastructure.pipeline
 
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
-import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException
@@ -21,7 +20,6 @@ import com.transferwise.japan.verification.client.JapanVerificationServiceClient
 import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
-import com.transferwise.security.v1.model.DeactivationReason
 import com.transferwise.tasks.ITasksService
 import ee.tw.rate.api.SimpleRateClient
 import reactor.core.publisher.Mono
@@ -49,7 +47,6 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 		pipeline.notificationService = Mock(NotificationService)
 		pipeline.rateClient = Mock(SimpleRateClient)
 		pipeline.japanVerificationClient = Mock(JapanVerificationServiceClientV2)
-		pipeline.userSecurityClient = Mock(UserSecurityClient)
 	}
 
 	def cleanup() {
@@ -96,16 +93,16 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
 			notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
 			notificationCalls * pipeline.notificationServiceClient.createMessage(_)
+			slackCalls * pipeline.notificationService.notify("Profile 3 is missing an external account. Profile has excess of 13.03EUR that needs to be transferred immediately")
 			stopStateCalls * pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(depositEvent.getProfileId()) >> Mono.empty()
-			deactivationCalls * pipeline.userSecurityClient.addDeactivation(2, DeactivationReason.BALANCE_OVER_LIMIT_AUTOMATIC)
 		and:
 			retryExceptionThrown == recurringCheckScheduled
 		where:
-			description                                | creationTime                               | notificationCalls | profileCalls | recurringCheckScheduled | deactivationCalls | stopStateCalls
-			"notification 1 day post deposit"          | Instant.parse("2021-02-19T10:01:00Z")      | 1                 | 1            | true                    | 0                 | 0
-			"notification window falls later"          | Instant.parse("2021-01-30T11:01:00Z")      | 0                 | 0            | true                    | 0                 | 0
-			"notification window falls before task"    | Instant.parse("2021-02-19T09:59:00Z")      | 0                 | 0            | true                    | 0                 | 0
-			"30 days are up, deactivate account"       | Instant.parse("2021-01-20T09:59:59Z") | 0                 | 1            | false                   | 1                 | 1
+			description                                | creationTime                          | notificationCalls | profileCalls | recurringCheckScheduled | slackCalls | stopStateCalls
+			"notification 1 day post deposit"          | Instant.parse("2021-02-19T10:01:00Z") | 1                 | 1            | true                    | 0          | 0
+			"notification window falls later"          | Instant.parse("2021-01-30T11:01:00Z") | 0                 | 0            | true                    | 0          | 0
+			"notification window falls before task"    | Instant.parse("2021-02-19T09:59:00Z") | 0                 | 0            | true                    | 0          | 0
+			"30 days are up, sends slack notification" | Instant.parse("2021-01-20T09:59:59Z") | 0                 | 0            | false                   | 1          | 1
 	}
 
 	@Unroll

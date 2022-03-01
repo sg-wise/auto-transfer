@@ -37,9 +37,6 @@ public class ClientConfiguration {
 	@Value("${transferwise.asia-gateway.baseUri:http://asia-gateway.envoy.tw.ee:10101}")
 	private String asiaGatewayBaseUri;
 
-	@Value("${transferwise.user-security.baseUri:http://user-security.envoy.tw.ee:10101}")
-	private String userSecurityBaseUri;
-
 	@Value("${transferwise.ninja.baseUri:http://ninjas.envoy.tw.ee:10101}")
 	private String ninjasBaseUri;
 
@@ -82,16 +79,6 @@ public class ClientConfiguration {
 				.withHttpClient(httpClientBuilder().build())
 				.withOauth(ClientSecurityConfiguration.bouncerJwtProtectedResource(bouncerOauth2Properties))
 				.withBaseUrl(asiaGatewayBaseUri)
-				.build();
-	}
-
-	@Bean
-	@Qualifier("userSecurityRestTemplate")
-	RestTemplate userSecurityRestTemplate() {
-		return RestTemplateBuilder.aBuilder()
-				.withHttpClient(httpClientBuilder().build())
-				.withOauth(ClientSecurityConfiguration.bouncerJwtProtectedResource(bouncerOauth2Properties))
-				.withBaseUrl(userSecurityBaseUri)
 				.build();
 	}
 
