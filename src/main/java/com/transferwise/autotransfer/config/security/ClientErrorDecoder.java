@@ -16,6 +16,7 @@ public class ClientErrorDecoder extends OauthAwareErrorDecoder {
 		return new ClientErrorException(
 				response.status(),
 				String.format("status %s reading %s", response.status(), methodKey),
+				null,
 				extractBody(response)
 		);
 	}

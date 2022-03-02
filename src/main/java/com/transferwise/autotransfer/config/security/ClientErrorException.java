@@ -10,13 +10,9 @@ public class ClientErrorException extends FeignException implements RetryAwareEx
 
 	private Map body;
 
-	ClientErrorException(int status, String message, Map body) {
-		this(status, message);
+	ClientErrorException(int status, String message, byte[] content, Map body) {
+		super(status, message, content);
 		this.body = body;
-	}
-
-	ClientErrorException(int status, String message) {
-		super(status, message, null);
 	}
 
 	public Map getBody() {

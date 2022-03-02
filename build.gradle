@@ -8,8 +8,8 @@ apply plugin: "org.sonarqube"
 buildscript {
 	ext {
 		lombok = 'org.projectlombok:lombok:1.18.10'
-		springBootVersion = '2.1.12.RELEASE'
-		springCloudVersion = 'Greenwich.RELEASE'
+		springBootVersion = '2.2.11.RELEASE'
+		springCloudVersion = 'Hoxton.SR4'
 		curatorVersion = '5.1.0'
 
 		hibernateVersion = '5.2.9.Final'
@@ -71,7 +71,6 @@ ext {
 }
 
 group = 'com.transferwise'
-sourceCompatibility = 1.8
 
 repositories {
 	mavenCentral()
@@ -149,6 +148,7 @@ dependencies {
 	compile 'com.transferwise:notification-api-client:3.1.1'
 	compile 'com.transferwise.bank-statements:bss-interfaces:2.29822.0-e24eb80'
 	compile 'com.transferwise.bank-statements:bss-grpc-client-starter:1.2.0'
+	compile 'com.transferwise.security:user-security-interface:0.17.7'
 
 
 	// TW Boot Modules
@@ -240,8 +240,8 @@ bootRun  {
 allprojects {
 	group = 'com.transferwise'
 
-	sourceCompatibility = 1.8
-	targetCompatibility = 1.8
+	sourceCompatibility = JavaVersion.VERSION_13
+	targetCompatibility = JavaVersion.VERSION_13
 
 	apply plugin: 'java'
 	apply plugin: 'groovy'

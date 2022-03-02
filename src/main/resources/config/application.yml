@@ -28,6 +28,8 @@ spring:
     exclude: org.springframework.cloud.openfeign.ribbon.FeignRibbonClientAutoConfiguration
   cloud.config:
     enabled: false
+  jmx:
+    enabled: true
 ribbon.eureka.enabled: false
 
 endpoints:
