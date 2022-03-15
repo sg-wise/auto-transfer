@@ -1,0 +1,163 @@
+package com.transferwise.autotransfer.integration.common
+
+import com.github.tomakehurst.wiremock.WireMockServer
+import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient
+import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
+import com.transferwise.autotransfer.client.balance.BalanceClient
+import com.transferwise.autotransfer.client.bss.BssClient
+import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient
+import com.transferwise.autotransfer.client.feature.FeatureServiceClient
+import com.transferwise.autotransfer.client.identity.IdentityClient
+import com.transferwise.autotransfer.client.ninjas.NinjasClient
+import com.transferwise.autotransfer.client.notification.INotificationServiceClient
+import com.transferwise.autotransfer.client.payin.PayinServiceClient
+import com.transferwise.autotransfer.client.profile.ProfileClient
+import com.transferwise.autotransfer.client.quote.QuoteClient
+import com.transferwise.autotransfer.client.rate.FakeSimpleRateClient
+import com.transferwise.autotransfer.client.transfer.TransferClient
+import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
+import com.transferwise.common.baseutils.clock.ClockHolder
+import com.transferwise.common.baseutils.transactionsmanagement.ITransactionsHelper
+import com.transferwise.common.mapper.DefaultJsonConverter
+import com.transferwise.common.mapper.JsonConverter
+import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
+import com.transferwise.kafka.tkms.test.ITkmsRegisteredMessagesCollector
+import com.transferwise.kafka.tkms.test.ITkmsSentMessagesCollector
+import com.transferwise.tasks.test.ITestTasksService
+import groovy.transform.TypeChecked
+import groovy.util.logging.Slf4j
+import org.awaitility.Awaitility
+import org.junit.Rule
+import org.mockito.Mockito
+import org.mockito.junit.MockitoJUnit
+import org.mockito.junit.MockitoRule
+import org.springframework.beans.factory.annotation.Autowired
+import spock.lang.Specification
+
+import java.time.Clock
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.concurrent.TimeUnit
+
+@Slf4j
+@TypeChecked
+@IntegrationTest
+class BaseIntegrationSpec extends Specification {
+
+    @Rule
+    MockitoRule mockitoRule = MockitoJUnit.rule()
+
+    @Autowired
+    WireMockServer wireMockServer
+
+    @Autowired
+    ITransactionsHelper transactionsHelper
+
+    @Autowired
+    ITestTasksService testTasksService
+
+    @Autowired
+    TestTaskHelper testTaskHelper
+
+    @Autowired
+    TestKafkaEventSender testKafkaEventSender
+
+    @Autowired
+    ITkmsSentMessagesCollector tkmsSentMessagesCollector
+
+    @Autowired
+    ITkmsRegisteredMessagesCollector tkmsRegisteredMessagesCollector
+
+    @Autowired
+    AccountDetailsClient accountDetailsClient
+
+    @Autowired
+    AsiaGatewayClient asiaGatewayClient
+
+    @Autowired
+    BalanceClient balanceClient
+
+    @Autowired
+    BssClient bssClient
+
+    @Autowired
+    DepositAccountClient depositAccountClient
+
+    @Autowired
+    FeatureServiceClient featureServiceClient
+
+    @Autowired
+    IdentityClient identityClient
+
+    @Autowired
+    NinjasClient ninjasClient
+
+    @Autowired
+    INotificationServiceClient notificationServiceClient
+
+    @Autowired
+    PayinServiceClient payinServiceClient
+
+    @Autowired
+    ProfileClient profileClient
+
+    @Autowired
+    QuoteClient quoteClient
+
+    @Autowired
+    TransferClient transferClient
+
+    @Autowired
+    UserSecurityClient userSecurityClient
+
+    @Autowired
+    FakeSimpleRateClient rateClient
+
+    @Autowired
+    JapanVerificationServiceClientV2 japanVerificationServiceClientSpy
+
+    JsonConverter jsonConverter = new DefaultJsonConverter()
+
+    static {
+        Awaitility.setDefaultPollInterval(5, TimeUnit.MILLISECONDS)
+        Awaitility.setDefaultTimeout(30, TimeUnit.SECONDS)
+        Awaitility.pollInSameThread()
+    }
+
+    def setup() {
+        tkmsRegisteredMessagesCollector.clear()
+        tkmsSentMessagesCollector.clear()
+    }
+
+    def cleanup() {
+        tkmsRegisteredMessagesCollector.clear()
+        tkmsSentMessagesCollector.clear()
+        transactionsHelper.withTransaction().asNew().call {
+            testTasksService.reset()
+        }
+        wireMockServer.resetAll()
+        ClockHolder.setClock(Clock.systemDefaultZone())
+        Mockito.reset(
+                accountDetailsClient,
+                asiaGatewayClient,
+                balanceClient,
+                bssClient,
+                depositAccountClient,
+                featureServiceClient,
+                identityClient,
+                ninjasClient,
+                notificationServiceClient,
+                payinServiceClient,
+                profileClient,
+                quoteClient,
+                transferClient,
+                userSecurityClient,
+                japanVerificationServiceClientSpy
+        )
+        rateClient.cleanup()
+    }
+
+    def setClock(int day, int month, int year, int hour, int minute, ZoneId zone) {
+        ClockHolder.setClock(Clock.fixed(LocalDateTime.of(year, month, day, hour, minute, 00).atZone(zone).toInstant(), zone))
+    }
+}

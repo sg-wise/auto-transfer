@@ -1,0 +1,37 @@
+transferwise.security.bouncer.useMockToken: true
+transferwise.security.bouncer.client-id: auto-transfer
+transferwise.security.bouncer.client-secret: top-secret
+tw-bouncer-jwt.token-fetcher.mock-token: 'auto-transfer-bouncer-token'
+transferwise.security.tw-test-token.enabled: true
+
+transferwise.account-details.baseUri: "http://localhost:${wiremock.server.port}/account-details"
+transferwise.asia-gateway.baseUri: "http://localhost:${wiremock.server.port}/asia-gateway"
+transferwise.payin.baseUri: "http://localhost:${wiremock.server.port}/payin-service"
+transferwise.ninja.baseUri: "http://localhost:${wiremock.server.port}/ninjas"
+transferwise.quote.baseUri: "http://localhost:${wiremock.server.port}/quote-service"
+transferwise.profile.baseUri: "http://localhost:${wiremock.server.port}/profile-service"
+transferwise.balance.baseUri: "http://localhost:${wiremock.server.port}/balance-service"
+transferwise.public-transfer.baseUri: "http://localhost:${wiremock.server.port}/public-transfer-service"
+transferwise.transfer.baseUri: "http://localhost:${wiremock.server.port}/transfer-service"
+transferwise.self-service.baseUri: "http://localhost:${wiremock.server.port}/self-service"
+transferwise.identity.baseUri: "http://localhost:${wiremock.server.port}/identity-service"
+transferwise.feature.baseUri: "http://localhost:${wiremock.server.port}/feature-service"
+japan-verification-service.url: "http://localhost:${wiremock.server.port}/japan-verification-service"
+
+ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
+ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101
+
+ENV_DATASOURCE_URL: jdbc:postgresql://localhost:15432/autotransferdb
+ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer
+ENV_DATASOURCE_FLYWAY_PASSWORD: password
+ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
+ENV_DATASOURCE_SERVICE_PASSWORD: password
+
+ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER: localhost:19092
+ENV_ZOOKEEPER_CONNECT_STRING: localhost:12181
+
+ENV_RATE_LIVE_URL: https://rate-live.services.main03.eu-central-1.staging.k8stw.com
+ENV_RATE_HISTORICAL_URL: https://rate-historical.services.main03.eu-central-1.staging.k8stw.com
+
+ENV_NOTIFICATIONS_ENVIRONMENT: DEVELOPMENT
+

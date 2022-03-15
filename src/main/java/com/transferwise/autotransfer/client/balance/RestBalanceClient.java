@@ -18,6 +18,7 @@ import static java.util.Optional.empty;
 import static java.util.Optional.ofNullable;
 
 @Component
+@Qualifier("non-cached")
 public class RestBalanceClient implements BalanceClient {
     protected RestTemplate restTemplate;
 
@@ -32,7 +33,7 @@ public class RestBalanceClient implements BalanceClient {
             EligibilityResponse response = restTemplate.getForObject("/v2/borderless-accounts/eligibility?profileId={profileId}",
                     EligibilityResponse.class,
                     profileId);
-            return response.isEligible() && AccountTypeValue.RECEIVE_ONLY.equals(response.getAccountType());
+            return response.isEligible() && AccountTypeValue.RECEIVE_ONLY.name().equals(response.getAccountType());
         } catch (Exception e) {
             throw new BalanceClientException(e);
         }

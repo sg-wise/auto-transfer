@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.service.messaging.transfer;
 
-import com.transferwise.tasks.impl.tokafka.IToKafkaSenderService;
+import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
 import com.transferwise.transfer.api.CancelInitiatedMessage;
 import com.transferwise.transfer.api.TransferServiceMessage;
 import lombok.RequiredArgsConstructor;
@@ -14,7 +14,7 @@ import static com.transferwise.transfer.api.TransferServiceInDestination.CANCEL_
 @RequiredArgsConstructor
 public class AsyncTransferClient {
 
-	private final IToKafkaSenderService messageSender;
+	private final IKafkaHelper kafkaHelper;
 
 	public void publishCancelInitiatedEvent(long transferId, String actor) {
 		CancelInitiatedMessage message = CancelInitiatedMessage.builder()
@@ -26,10 +26,6 @@ public class AsyncTransferClient {
 	}
 
 	private void sendMessage(String topic, TransferServiceMessage event) {
-		IToKafkaSenderService.SendMessageRequest request = new IToKafkaSenderService.SendMessageRequest();
-		request.setTopic(topic);
-		request.setKey(event.getTransferId().toString());
-		request.setPayload(event);
-		messageSender.sendMessage(request);
+		kafkaHelper.sendTransactionalJsonMessage(topic, event, event.getTransferId().toString());
 	}
 }

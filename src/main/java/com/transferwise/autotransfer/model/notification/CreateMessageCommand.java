@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.model;
+package com.transferwise.autotransfer.model.notification;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -19,5 +19,5 @@ public class CreateMessageCommand {
 
 	private Long profileId;
 
-	private NotificationPayload payload;
+	private Object payload;
 }

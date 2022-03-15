@@ -1,18 +1,18 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
 import com.google.common.collect.ImmutableMap;
+import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException;
+import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
-import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient;
-import com.transferwise.notifications.interfaces.command.message.CreateMessageCommand;
 import com.transferwise.profile.interfaces.Profile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,7 +32,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
     private NotificationService notificationService;
 
     @Autowired
-    private NotificationServiceSQSClient notificationServiceClient;
+    private INotificationServiceClient notificationClient;
 
     @Autowired
     @Qualifier("cached")
@@ -113,14 +113,15 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
         log.info("[MISSING EXCESS MONEY RECIPIENT] - starting - create external account email & push notification for customer " +
             "with profile id {} try {} payload {}", profile.getId(), processingTriesCount, payload);
 
-        CreateMessageCommand command = CreateMessageCommand
-            .withRecipient(triggeredRule.getMissingExcessRecipientNotificationId(), profile.getUserId())
-            .id(UUID.randomUUID().toString())
-            .profileId(profile.getId())
-            .payload(payload)
-            .build();
+        CreateMessageCommand command = CreateMessageCommand.builder()
+                .notificationId(triggeredRule.getMissingExcessRecipientNotificationId())
+                .userId(profile.getUserId())
+                .id(UUID.randomUUID().toString())
+                .profileId(profile.getId())
+                .payload(payload)
+                .build();
 
-        notificationServiceClient.createMessage(command);
+        notificationClient.sendNotification(command);
 
         log.info("[MISSING EXCESS MONEY RECIPIENT] - done - created external account email & push notification for customer " +
             "with profile id {} try {} payload {}", profile.getId(), processingTriesCount, command.getPayload());

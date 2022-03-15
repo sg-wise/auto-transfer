@@ -7,6 +7,7 @@ on:
       - master
 
 env:
+  RUNNING_IN_CI: true
   DEPLOY_REGISTRY_URL: ${{ secrets.DEPLOY_REGISTRY_URL }}
   ARTIFACTORY_USER: ${{ secrets.ARTIFACTORY_USER }}
   ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
@@ -27,8 +28,45 @@ jobs:
     container: docker.tw.ee/actions_java13
     outputs:
       publish-docker-snapshot: ${{ steps.trigger-docker.outputs.docker-upload }}
+
     env:
       TERM: vt100
+      ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER: kafka:9092
+      ENV_ZOOKEEPER_CONNECT_STRING: zookeeper:2181
+      ENV_DATASOURCE_URL: jdbc:postgresql://postgres:5432/autotransferdb
+      ENV_DB_BSS_SERVICE_PASSWORD: q1w2e3r4
+      ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
+      ENV_DATASOURCE_SERVICE_PASSWORD: password
+      ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer
+      ENV_DATASOURCE_FLYWAY_PASSWORD: password
+      GRADLE_OPTS: -Djava.security.egd=file:/dev/./urandom -XX:+ExplicitGCInvokesConcurrent -XX:ReservedCodeCacheSize=1g -Dorg.gradle.daemon.idletimeout=900000 -Dorg.gradle.console=plain -Dorg.gradle.vfs.watch=false -Duser.country=GB -Duser.language=en-GB -Duser.timezone=Etc/UTC -Dfile.encoding=UTF-8
+
+    services:
+      zookeeper:
+        image: docker-hub.tw.ee/zookeeper:3.5.5
+        env:
+          ZOO_MY_ID: 1
+      zk-kafka:
+        image: docker-hub.tw.ee/confluentinc/cp-zookeeper:5.5.2
+        env:
+          ZOOKEEPER_CLIENT_PORT: 32181
+          ZOOKEEPER_TICK_TIME: 2000
+      kafka:
+        image: docker-hub.tw.ee/confluentinc/cp-kafka:6.0.3
+        env:
+          KAFKA_BROKER_ID: 1
+          KAFKA_ZOOKEEPER_CONNECT: zk-kafka:32181
+          KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+          KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+          KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://:9092
+          KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+          KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      postgres:
+        image: docker-hub.tw.ee/postgres:12
+        env:
+          POSTGRES_DB: autotransferdb
+          POSTGRES_USER: autotransfer
+          POSTGRES_PASSWORD: password
 
     steps:
       - name: Checkout repository
@@ -71,7 +109,7 @@ jobs:
         run: GRADLE_USER_HOME=$HOME/.gradle ./gradlew clean assemble testClasses --console=plain
 
       - name: Run the tests
-        run: GRADLE_USER_HOME=$HOME/.gradle ./gradlew check
+        run: GRADLE_USER_HOME=$HOME/.gradle ./gradlew --console=plain --stacktrace --info check
 
       - name: "Publish Test Report"
         uses: mikepenz/action-junit-report@v2

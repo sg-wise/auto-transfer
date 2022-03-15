@@ -1,21 +1,25 @@
 package com.transferwise.autotransfer.client.balance;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
+import com.transferwise.balance.api.response.AccountResponse;
+import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
 
-@Component
-@Slf4j
-public class CachedRestBalanceClient extends RestBalanceClient {
+import java.util.Optional;
 
-	public CachedRestBalanceClient(@Qualifier("balanceRestTemplate") RestTemplate restTemplate) {
-		super(restTemplate);
-	}
+@RequiredArgsConstructor
+public class CachedRestBalanceClient implements BalanceClient {
 
+	private final BalanceClient balanceClient;
+
+	@Override
 	@Cacheable("balance")
 	public boolean isProfileReceiveOnlyEligible(Long profileId) {
-		return super.isProfileReceiveOnlyEligible(profileId);
+		return balanceClient.isProfileReceiveOnlyEligible(profileId);
+	}
+
+	@Override
+	@Cacheable("balance")
+	public Optional<AccountResponse> getActiveAccount(Long profileId) {
+		return balanceClient.getActiveAccount(profileId);
 	}
 }

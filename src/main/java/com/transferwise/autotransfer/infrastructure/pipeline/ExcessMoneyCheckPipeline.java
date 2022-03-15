@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
+import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
@@ -9,19 +10,16 @@ import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.balance.api.event.v2.StepEvent;
-import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.common.baseutils.clock.ClockHolder;
-import com.transferwise.feature.apiclient.client.FeatureServiceClient;
-import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.japan.balances.interfaces.BalanceLimitExcess;
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2;
+import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
 import ee.tw.rate.api.SimpleRateClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
@@ -55,6 +53,9 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
 
     @Autowired
     protected JapanVerificationServiceClientV2 japanVerificationClient;
+
+    @Autowired
+    protected ITaskDataSerializer taskDataSerializer;
 
     private static final String MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE = "missing_external_account_email_notification_feature";
 
@@ -107,7 +108,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
             tasksService.addTask(new ITasksService
                 .AddTaskRequest()
                 .setTaskId(taskId)
-                .setData(event)
+                .setData(taskDataSerializer.serializeToJson(event))
                 .setRunAfterTime(scheduledTime)
                 .setType(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name()));
         }
@@ -121,7 +122,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
             tasksService.addTask(new ITasksService
                     .AddTaskRequest()
                     .setTaskId(newRecurringExcessMoneyCheckTaskId)
-                    .setData(event)
+                    .setData(taskDataSerializer.serializeToJson(event))
                     .setType(TaskType.RECURRING_EXCESS_MONEY_CHECK.name())
                     .setRunAfterTime(now));
             BalanceLimitExcess result = japanVerificationClient.startBalanceLimitExcessForProfile(event.getProfileId(), newRecurringExcessMoneyCheckTaskId.toString(), Optional.of(event.getCreationTime().atZone(ZoneOffset.UTC))).block();
@@ -143,7 +144,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
         tasksService.addTask(new ITasksService
             .AddTaskRequest()
             .setTaskId(taskId)
-            .setData(event)
+            .setData(taskDataSerializer.serializeToJson(event))
             .setType(TaskType.EXCESS_MONEY_TRANSFER.name())
             .setRunAfterTime(scheduledTime));
     }

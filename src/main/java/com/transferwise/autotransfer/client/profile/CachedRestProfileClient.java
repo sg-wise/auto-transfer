@@ -1,24 +1,16 @@
 package com.transferwise.autotransfer.client.profile;
 
 import com.transferwise.profile.interfaces.Profile;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
+import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
 
-@Component
-@Slf4j
-public class CachedRestProfileClient extends RestProfileClient {
+@RequiredArgsConstructor
+public class CachedRestProfileClient implements ProfileClient {
 
-	@Autowired
-	public CachedRestProfileClient(@Qualifier("profileRestTemplate") RestTemplate restTemplate) {
-		super(restTemplate);
-	}
+	private final ProfileClient profileClient;
 
 	@Cacheable("profile")
 	public Profile getProfileById(Long id) {
-		return super.getProfileById(id);
+		return profileClient.getProfileById(id);
 	}
 }

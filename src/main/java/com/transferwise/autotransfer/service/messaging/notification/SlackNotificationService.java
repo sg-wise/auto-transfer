@@ -14,7 +14,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 @Component
-@Profile({"production", "production-kubernetes"})
+@Profile({"production-kubernetes"})
 @Slf4j
 public class SlackNotificationService implements NotificationService {
 	private RestTemplate restTemplate;
