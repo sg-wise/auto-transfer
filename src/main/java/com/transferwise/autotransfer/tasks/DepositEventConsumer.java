@@ -7,18 +7,18 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang.SerializationException;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 @Slf4j
 @AllArgsConstructor
 public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
 
+	static final String BALANCE_DEPOSIT_EVENT_TOPIC = "balance.transactionStep.v2.deposit";
 	private final DepositEventTaskIdentifier depositEventTaskIdentifier;
 
 	@Override
 	public String getTopicName() {
-		return KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC;
+		return BALANCE_DEPOSIT_EVENT_TOPIC;
 	}
 
 	@Override
@@ -36,7 +36,7 @@ public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
 			}
 
 			log.info("Transforming deposit event to deposit tasks");
-			taskRequest.setData(record.value().getBytes(StandardCharsets.UTF_8)) // TODO: Move to use kafka to tw-task consumer
+			taskRequest.setDataString(record.value())
 					.setTaskId(UUID.randomUUID()) // We will use same UUID for transfer Id idempotence.
 					.setType(taskType.name())
 					.setSubType(""); // TODO: Add country specific subtype to give more flexibility to retry by country

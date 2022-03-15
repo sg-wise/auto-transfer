@@ -1,30 +1,17 @@
 spring:
-  application:
-    name: auto-transfer
   cache:
     caffeine.spec: initialCapacity=500,maximumSize=10000,expireAfterAccess=600s
     cache-names: profile
-
   datasource:
     url: ${ENV_DATASOURCE_URL}
     username: ${ENV_DATASOURCE_SERVICE_USERNAME}
     password: ${ENV_DATASOURCE_SERVICE_PASSWORD}
-    type: com.zaxxer.hikari.HikariDataSource
     driver-class-name: org.postgresql.Driver
     platform: postgres
     continue-on-error: false
     hikari:
-      pool-name: db-pool
       maximum-pool-size: 10
       connection-timeout: 2000
-
-  flyway:
-    locations: classpath:/db/migrations
-    url: ${ENV_DATASOURCE_URL}
-    user: ${ENV_DATASOURCE_FLYWAY_USERNAME}
-    password: ${ENV_DATASOURCE_FLYWAY_PASSWORD}
-    mixed: true
-    table: schema_version
 
   kafka:
     bootstrap-servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
@@ -37,6 +24,13 @@ spring:
       enableAutoCommit: false
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+  autoconfigure:
+    exclude: org.springframework.cloud.openfeign.ribbon.FeignRibbonClientAutoConfiguration
+  cloud.config:
+    enabled: false
+  jmx:
+    enabled: true
+ribbon.eureka.enabled: false
 
 endpoints:
   health:
@@ -52,14 +46,14 @@ kafka:
     servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
 
 transferwise:
-  security:
-    bouncer:
-      client-id: auto-transfer
-      client-secret: ${ENV_BOUNCER_CLIENT_SECRET}
-      token-url: ${transferwise.bouncer.baseUri}/oauth/token
-      check-token-url: ${transferwise.bouncer.baseUri}/oauth/check_token
-      jwk-set-url: ${transferwise.bouncer.baseUri}/jwt/oauth/jwks
-      jwt-token-url: ${transferwise.bouncer.baseUri}/jwt/oauth/token
+  security.bouncer:
+    client-id: 'auto-transfer'
+    client-secret: ${ENV_BOUNCER_CLIENT_SECRET}
+    grant-type: client_credentials
+    token-url: http://bouncer.envoy.tw.ee:10101/oauth/token
+    check-token-url: http://bouncer.envoy.tw.ee:10101/oauth/check_token
+    jwt-token-url: http://bouncer.envoy.tw.ee:10101/jwt/oauth/token
+    jwk-set-url: http://bouncer.envoy.tw.ee:10101/jwt/oauth/jwks
 
 tw-tasks:
   core:
@@ -74,21 +68,12 @@ tw-tasks:
     trigger-same-task-in-all-nodes: false
     clear-payload-on-finish: false
     finished-tasks-history-to-keep: P8D
-    environment.previous-version: 1.0.7
-
-tw-tkms:
-  group-id: auto-transfer
-  database-dialect: POSTGRES
-  kafka.bootstrap.servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
-  environment:
-    previous-version: 0.9.1
 
 curator:
   session-timeout-ms: 60000
   connection-timeout-ms: 15000
   retry-timeout-ms: 5000
 
-transferwise.bouncer.baseUri: http://bouncer.envoy.tw.ee:10101
 transferwise.account-details.baseUri: http://account-details.envoy.tw.ee:10101
 transferwise.asia-gateway.baseUri: http://asia-gateway.envoy.tw.ee:10101
 transferwise.payin.baseUri: http://payin-service.envoy.tw.ee:10101
@@ -97,11 +82,8 @@ transferwise.quote.baseUri: http://quote.envoy.tw.ee:10101
 transferwise.profile.baseUri: http://profile.envoy.tw.ee:10101
 transferwise.balance.baseUri: http://balance.envoy.tw.ee:10101
 transferwise.public-transfer.baseUri: http://public-transfer.envoy.tw.ee:10101
-transferwise.transfer.baseUri: http://transfer.envoy.tw.ee:10101
 transferwise.self-service.baseUri: http://self-service.envoy.tw.ee:10101
 transferwise.identity.baseUri: http://identity-service.envoy.tw.ee:10101
-transferwise.feature.baseUri: http://feature-service.envoy.tw.ee:10101
-japan-verification-service.url: http://japan-verification-service.envoy.tw.ee:10101
 
 bank-statement-service:
   host: bank-statements-service.envoy.tw.ee
@@ -122,18 +104,67 @@ management:
     info:
       enabled: true
 
+feign:
+  okhttp.enabled: false
+  hystrix.enabled: false
+  httpclient.disableSslValidation: true
+  httpclient.enabled: false
+
+flyway:
+  datasource:
+    url: ${ENV_DATASOURCE_URL}
+    username: ${ENV_DATASOURCE_FLYWAY_USERNAME}
+    password: ${ENV_DATASOURCE_FLYWAY_PASSWORD}
+
 notifications.messages:
   environment: ${ENV_NOTIFICATIONS_ENVIRONMENT}
   awsToken: ${ENV_NOTIFICATION_SQS_ACCESS_TOKEN:'DUMMY_ACCESS_TOKEN'}
   awsSecret: ${ENV_NOTIFICATION_SQS_SECRET_TOKEN:'DUMMY_SECRET_TOKEN'}
 
-tw-curator:
-  zookeeper-connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING}
+zookeeper:
+  connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING}
+
+feature.url: http://feature-service.envoy.tw.ee:10101
 
 rate:
   live.url: ${ENV_RATE_LIVE_URL}
   historical.url: ${ENV_RATE_HISTORICAL_URL}
-  kafka-bootstrap-servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER} # Required only if kafka client is needed
-  use-kafka-client: true # Default, can be omitted. Set to false to use REST instead of kafka clients
-  historical.use-caching-client: false # Default, can be omitted
-  time-to-live: 300000 # Default, can be omitted
+
+japan-verification-service:
+  url: http://japan-verification-service.envoy.tw.ee:10101 # Only needed for japan-verification-service restTemplate (which isn't used, we're using webClient instead). can be removed once JVS client removes restTemplate
+
+---
+spring:
+  profiles: development
+  cloud.config:
+    enabled: false
+
+ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
+ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101
+
+ENV_DATASOURCE_URL: jdbc:postgresql://localhost:15432/autotransferdb
+ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer
+ENV_DATASOURCE_FLYWAY_PASSWORD: password
+ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
+ENV_DATASOURCE_SERVICE_PASSWORD: password
+
+ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER: localhost:19092
+ENV_ZOOKEEPER_CONNECT_STRING: localhost:12181
+
+ENV_RATE_LIVE_URL: https://rate-live.services.main03.eu-central-1.staging.k8stw.com
+ENV_RATE_HISTORICAL_URL: https://rate-historical.services.main03.eu-central-1.staging.k8stw.com
+
+ENV_NOTIFICATIONS_ENVIRONMENT: DEVELOPMENT
+
+---
+spring:
+  profiles: production,production-kubernetes
+
+ENV_DATASOURCE_URL: jdbc:postgresql://tw-prod-autotransfer.cowpdq4cmstm.eu-central-1.rds.amazonaws.com/db_autotransfer
+ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer_flyway
+ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
+
+ENV_RATE_LIVE_URL: http://rate-live.envoy.tw.ee:10101
+ENV_RATE_HISTORICAL_URL: http://rate-historical.envoy.tw.ee:10101
+
+ENV_NOTIFICATIONS_ENVIRONMENT: PRODUCTION

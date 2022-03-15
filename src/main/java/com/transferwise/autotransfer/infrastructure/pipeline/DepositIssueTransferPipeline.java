@@ -10,7 +10,7 @@ import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.bss.BssClient;
 import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient;
-import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
+import com.transferwise.autotransfer.client.notification.NotificationClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient.QuoteType;
@@ -18,8 +18,8 @@ import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService;
-import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
-import com.transferwise.autotransfer.model.notification.DepositIssueNotificationPayload;
+import com.transferwise.autotransfer.model.CreateMessageCommand;
+import com.transferwise.autotransfer.model.NotificationPayload;
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient;
@@ -48,7 +48,9 @@ import java.util.UUID;
 import static com.transferwise.fx.payment.SiteCurrency.*;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.INITIATION_FLOW;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.TRANSFER_TYPE;
-import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.*;
+import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.BALANCE_INCOMING_DEPOSIT;
+import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.OPS_TRANSFER;
+import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.TRANSACTION_REFUND;
 import static java.lang.String.format;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
@@ -72,6 +74,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private static final String BALANCE_FALLBACK_REFERENCE = "Balance topup";
     private static final String PAYIN_CHANNEL = "BANK_TRANSFER";
     private static final String VIA_ASA_REMARK = " via ASA";
+    private static final String NOTIFICATIONS_VIA_KAFKA_FEATURE = "AUTO_TRANSFER_NOTIFICATIONS_VIA_KAFKA";
 
     @Autowired
     @Qualifier("non-cached")
@@ -121,7 +124,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     BssClient bssClient;
 
     @Autowired
-    INotificationServiceClient kafkaNotificationClient;
+    NotificationClient kafkaNotificationClient;
 
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount) {
@@ -341,25 +344,10 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         command.setNotificationId(notificationId);
         command.setProfileId(profile.getId());
         command.setUserId(profile.getUserId());
-        command.setPayload(
-                DepositIssueNotificationPayload.builder()
-                        .transfer(
-                                DepositIssueNotificationPayload.TransferInformation.builder()
-                                        .source(
-                                                DepositIssueNotificationPayload.AmountInformation.builder()
-                                                        .amount(transfer.getSourceValue())
-                                                        .currency(transfer.getSourceCurrency())
-                                                        .build()
-                                        )
-                                        .target(
-                                                DepositIssueNotificationPayload.AmountInformation.builder()
-                                                        .amount(transfer.getTargetValue())
-                                                        .currency(transfer.getTargetCurrency())
-                                                        .build()
-                                        )
-                                        .build()
-                        ).build()
-        );
+        command.setPayload(NotificationPayload.builder().transfer(NotificationPayload.TransferInformation.builder()
+                .source(NotificationPayload.AmountInformation.builder().amount(transfer.getSourceValue()).currency(transfer.getSourceCurrency()).build())
+                .target(NotificationPayload.AmountInformation.builder().amount(transfer.getTargetValue()).currency(transfer.getTargetCurrency()).build())
+                .build()).build());
         return command;
     }
 }

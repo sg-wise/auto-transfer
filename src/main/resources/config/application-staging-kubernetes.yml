@@ -1,3 +1,12 @@
+spring:
+  profiles: staging-kubernetes
+  kafka:
+    bootstrap-servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
+
+kafka:
+  bootstrap:
+    servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
+
 ENV_DATASOURCE_URL: jdbc:postgresql://tw-staging-autotransfer.cw9mlsbpgbuj.eu-central-1.rds.amazonaws.com/db_autotransfer
 ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer_flyway
 ENV_DATASOURCE_SERVICE_USERNAME: autotransfer

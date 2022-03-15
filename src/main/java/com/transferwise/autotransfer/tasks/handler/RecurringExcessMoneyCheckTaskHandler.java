@@ -34,7 +34,7 @@ public class RecurringExcessMoneyCheckTaskHandler  implements ITaskHandler {
 		ITaskRetryPolicy linearRetryPolicyOnSuccess = new ExponentialTaskRetryPolicy()
 				.setDelay(Duration.ofHours(SCHEDULED_RETRY_DELAY_HOURS))
 				.setMaxDelay(Duration.ofHours(SCHEDULED_RETRY_DELAY_HOURS)) // Use max delay to guard retry duration, shouldn't be needed
-				.setMultiplier(1)
+				.setMultiplier(1.0) // An exponential policy with base power 1.0 is linear
 				.setMaxCount(1);
 		ITaskRetryPolicy exponentialRetryPolicyOnFailure = new ExponentialTaskRetryPolicy()
 				.setDelay(Duration.ofMinutes(5))

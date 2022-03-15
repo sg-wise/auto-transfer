@@ -67,10 +67,6 @@ class EventFactory {
 		return aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.MANUAL)
 	}
 
-	static aDepositIssueFoundEventNoOrderAsa() {
-		return aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT)
-	}
-
 	static aDepositIssueFoundEvent(DepositIssueType depositIssueType, SenderIdentificationMethod senderIdentificationMethod) {
 		return new DepositIssueFoundEvent([
 				eventId: UUID.randomUUID(),

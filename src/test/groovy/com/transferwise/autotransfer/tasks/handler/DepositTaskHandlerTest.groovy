@@ -34,8 +34,6 @@ class DepositTaskHandlerTest extends Specification {
 
 	def getBaseTaskWithType(String type) {
 		return new IBaseTask() {
-			@Override UUID getId() { return UUID.randomUUID() }
-			@Override long getVersion() { return 0 }
 			@Override ITaskVersionId getVersionId() { return null }
 			@Override String getType() { return type }
 			@Override int getPriority() { return 0 }

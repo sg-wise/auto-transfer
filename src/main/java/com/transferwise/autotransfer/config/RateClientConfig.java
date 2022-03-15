@@ -11,20 +11,18 @@ import org.springframework.context.annotation.Profile;
 
 @Configuration
 public class RateClientConfig {
-
     @Bean
-    @Profile("!integration")
     public SimpleRateClient rateClient(SimpleRateClientContext simpleRateClientContext) {
         return simpleRateClientContext.getClient();
     }
 
-    @Profile({"production-kubernetes"})
+    @Profile({"production", "production-kubernetes"})
     @Bean(initMethod = "blockUntilInitialized", destroyMethod = "close")
     public SimpleRateClientContext simpleRateClientContext(ClientProperties clientProperties) {
         return RateContextFactory.createSimpleKafkaContext(clientProperties);
     }
 
-    @Profile({"staging-kubernetes", "development"})
+    @Profile({"!production & !production-kubernetes"})
     @Bean(initMethod = "blockUntilInitialized", destroyMethod = "close")
     public SimpleRateClientContext simpleRestRateClientContext(ClientProperties clientProperties) {
         return RateContextFactory.createSimpleRestContext(clientProperties);

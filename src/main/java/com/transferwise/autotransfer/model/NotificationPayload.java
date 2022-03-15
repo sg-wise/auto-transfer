@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.model.notification;
+package com.transferwise.autotransfer.model;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class DepositIssueNotificationPayload {
+public class NotificationPayload {
 
 	private TransferInformation transfer;
 

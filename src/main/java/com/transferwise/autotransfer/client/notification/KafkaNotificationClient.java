@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.client.notification;
 
-import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
-import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
+import com.transferwise.autotransfer.model.CreateMessageCommand;
+import com.transferwise.tasks.impl.tokafka.IToKafkaSenderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -9,14 +9,18 @@ import org.springframework.stereotype.Service;
 @Service
 @Slf4j
 @RequiredArgsConstructor
-public class KafkaNotificationClient implements INotificationServiceClient {
+public class KafkaNotificationClient implements NotificationClient {
 
-	private final IKafkaHelper kafkaHelper;
+	private final IToKafkaSenderService messageSender;
 
 	private static final String CREATE_NOTIFICATION_MESSAGE_TOPIC = "notificationService.messages.create";
 
 	public void sendNotification(CreateMessageCommand command) {
 		log.info("Sending notification={} for profileId={}", command.getNotificationId(), command.getProfileId());
-		kafkaHelper.sendTransactionalJsonMessage(CREATE_NOTIFICATION_MESSAGE_TOPIC, command, command.getId());
+		IToKafkaSenderService.SendMessageRequest messageRequest = new IToKafkaSenderService.SendMessageRequest();
+		messageRequest.setPayload(command);
+		messageRequest.setKey(command.getId());
+		messageRequest.setTopic(CREATE_NOTIFICATION_MESSAGE_TOPIC);
+		messageSender.sendMessage(messageRequest);
 	}
 }

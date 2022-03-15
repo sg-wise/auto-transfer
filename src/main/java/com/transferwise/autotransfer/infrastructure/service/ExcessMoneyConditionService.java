@@ -2,13 +2,13 @@ package com.transferwise.autotransfer.infrastructure.service;
 
 import com.google.common.base.Preconditions;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.balance.api.vo.v2.BalanceValue;
+import com.transferwise.feature.apiclient.client.FeatureServiceClient;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import ee.tw.rate.api.SimpleRateClient;

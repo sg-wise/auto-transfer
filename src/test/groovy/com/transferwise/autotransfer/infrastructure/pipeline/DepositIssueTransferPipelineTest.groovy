@@ -7,7 +7,7 @@ import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.bss.BssClient
 import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient
 import com.transferwise.autotransfer.client.helper.TestConstantsHelper
-import com.transferwise.autotransfer.client.notification.INotificationServiceClient
+import com.transferwise.autotransfer.client.notification.NotificationClient
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
 import com.transferwise.autotransfer.client.quote.FakeQuoteClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
@@ -17,7 +17,7 @@ import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService
-import com.transferwise.autotransfer.model.notification.CreateMessageCommand
+import com.transferwise.autotransfer.model.CreateMessageCommand
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
 import com.transferwise.fx.payment.SiteCurrency
@@ -42,7 +42,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 	BalanceClient balanceClient
 	AsyncTransferClient asyncTransferClient
 	AsyncLinkingClient asyncLinkingClient
-	INotificationServiceClient kafkaNotificationClient
+	NotificationClient kafkaNotificationClient
 	AuthenticationService authenticationService
 	UserTagsService userTagsService
 	DepositIssueTransferPipeline depositIssueTransferPipeline
@@ -71,7 +71,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		depositIssueTransferPipeline.asyncTransferClient = asyncTransferClient
 		asyncLinkingClient = Mock(AsyncLinkingClient.class)
 		depositIssueTransferPipeline.asyncLinkingClient = asyncLinkingClient
-		kafkaNotificationClient = Mock(INotificationServiceClient.class)
+		kafkaNotificationClient = Mock(NotificationClient.class)
 		depositIssueTransferPipeline.kafkaNotificationClient = kafkaNotificationClient
 
 		asiaGatewayClient = Mock(AsiaGatewayClient)

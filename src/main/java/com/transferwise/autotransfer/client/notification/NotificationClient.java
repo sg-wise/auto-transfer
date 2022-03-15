@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.client.notification;
 
-import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
+import com.transferwise.autotransfer.model.CreateMessageCommand;
 
-public interface INotificationServiceClient {
+public interface NotificationClient {
 	void sendNotification(CreateMessageCommand createMessageCommand);
 }
