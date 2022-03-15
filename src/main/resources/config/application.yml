@@ -54,8 +54,12 @@ kafka:
 transferwise:
   security:
     bouncer:
-      client-id: 'auto-transfer'
+      client-id: auto-transfer
       client-secret: ${ENV_BOUNCER_CLIENT_SECRET}
+      token-url: ${transferwise.bouncer.baseUri}/oauth/token
+      check-token-url: ${transferwise.bouncer.baseUri}/oauth/check_token
+      jwk-set-url: ${transferwise.bouncer.baseUri}/jwt/oauth/jwks
+      jwt-token-url: ${transferwise.bouncer.baseUri}/jwt/oauth/token
 
 tw-tasks:
   core:
@@ -84,6 +88,7 @@ curator:
   connection-timeout-ms: 15000
   retry-timeout-ms: 5000
 
+transferwise.bouncer.baseUri: http://bouncer.envoy.tw.ee:10101
 transferwise.account-details.baseUri: http://account-details.envoy.tw.ee:10101
 transferwise.asia-gateway.baseUri: http://asia-gateway.envoy.tw.ee:10101
 transferwise.payin.baseUri: http://payin-service.envoy.tw.ee:10101
