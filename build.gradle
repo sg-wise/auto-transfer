@@ -131,6 +131,7 @@ dependencies {
 	compile "org.flywaydb:flyway-core:5.1.4"
 	compile "org.postgresql:postgresql:42.2.23"
 
+	implementation 'org.hibernate.validator:hibernate-validator'
 
 	// TW Services
 	compile "com.transferwise:deposit-account-api:5.0.5"
