@@ -11,7 +11,7 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
 
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.*
 
-class FakeTransferClient implements TransferClient {
+class FakePublicTransferClient implements PublicTransferClient {
 
 	@Override
 	Long createTransfer(QuoteClient.QuoteResponse quoteResponse, Recipient recipient,

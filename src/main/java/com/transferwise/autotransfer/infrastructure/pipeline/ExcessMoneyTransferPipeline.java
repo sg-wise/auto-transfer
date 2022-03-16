@@ -7,7 +7,7 @@ import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
-import com.transferwise.autotransfer.client.transfer.TransferClient;
+import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException;
 import com.transferwise.autotransfer.model.ExcessMoney;
@@ -68,7 +68,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
 	private ProfileClient profileClient;
 
 	@Autowired
-	private TransferClient transferClient;
+	private PublicTransferClient publicTransferClient;
 
 	@Autowired
 	private PayinServiceClient payinServiceClient;
@@ -187,7 +187,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
 				new TransferAttribute(TransferAttributeType.INITIATION_FLOW.name(), TransferAttributeValue.EXCESS_BALANCE_REFUND.name()),
 				new TransferAttribute(TransferAttributeType.USER_CANCELLATION.name(), TransferAttributeValue.FORBIDDEN.name())
 		);
-		Long transferId = transferClient.createTransfer(
+		Long transferId = publicTransferClient.createTransfer(
 				bestQuote,
 				excessMoneyAccount.getRecipientId(),
 				profile.getUserId(),

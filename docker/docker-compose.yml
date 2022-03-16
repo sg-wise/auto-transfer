@@ -1,7 +1,7 @@
 version: '3.7'
 services:
-  service-db-postgres:
-    image: postgres:10.9
+  postgres:
+    image: postgres:12.5-alpine
     restart: unless-stopped
     ports:
       - "15432:5432"
@@ -10,24 +10,44 @@ services:
       POSTGRES_USER: autotransfer
       POSTGRES_PASSWORD: password
   zookeeper:
-    container_name: zk-service
-    image: zookeeper:3.5.5
-    restart: always
+    image: bitnami/zookeeper:3.5.5
     ports:
-      - "12181:2181"
+      - "2181"
     environment:
-      ZOO_MY_ID: 1
+      ALLOW_ANONYMOUS_LOGIN: "yes"
+      JVMFLAGS: -server -Xms25m -Xmx512m -XX:+UseG1GC -Djava.awt.headless=true -XX:MaxMetaspaceExpansion=2M -XX:+HeapDumpOnOutOfMemoryError -XX:GCHeapFreeLimit=5 -XX:GCTimeLimit=90 -noverify -XX:ReservedCodeCacheSize=256m -Djava.security.egd=file:/dev/./urandom -Dcom.sun.xml.internal.bind.v2.runtime.JAXBContextImpl.fastBoot=true -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -Dcom.sun.xml.internal.bind.v2.bytecode.ClassTailor.noOptimize=true -XX:SoftRefLRUPolicyMSPerMB=5 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:+ExplicitGCInvokesConcurrentAndUnloadsClasses
+  kafka-zk:
+    image: bitnami/zookeeper:3.4.14
+    hostname: kafka-zk
+    ports:
+      - "2181"
+    environment:
+      ALLOW_ANONYMOUS_LOGIN: "yes"
+      JVMFLAGS: -server -Xms25m -Xmx512m -XX:+UseG1GC -Djava.awt.headless=true -XX:MaxMetaspaceExpansion=2M -XX:+HeapDumpOnOutOfMemoryError -XX:GCHeapFreeLimit=5 -XX:GCTimeLimit=90 -noverify -XX:ReservedCodeCacheSize=256m -Djava.security.egd=file:/dev/./urandom -Dcom.sun.xml.internal.bind.v2.runtime.JAXBContextImpl.fastBoot=true -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -Dcom.sun.xml.internal.bind.v2.bytecode.ClassTailor.noOptimize=true -XX:SoftRefLRUPolicyMSPerMB=5 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:+ExplicitGCInvokesConcurrentAndUnloadsClasses
   kafka:
-    container_name: kafka
-    image: wurstmeister/kafka:latest
-    restart: always
-    ports:
-      - "19092:9092"
-    environment:
-      KAFKA_ZOOKEEPER_CONNECT: zk-service:2181
-      KAFKA_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://kafka:9092
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:19092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: EXTERNAL:PLAINTEXT,INTERNAL:PLAINTEXT
-      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+    image: wurstmeister/kafka:2.13-2.6.3
+    container_name: kafka-1
     depends_on:
-      - zookeeper
+      - kafka-zk
+    ports:
+      - "9092"
+    environment:
+      PORT_COMMAND: "docker port $$(docker ps -q -f name=kafka-1) 9092/tcp | cut -d: -f2"
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: kafka-zk:2181
+      KAFKA_ADVERTISED_LISTENERS: "EXTERNAL://localhost:_{PORT_COMMAND},INTERNAL://kafka:9093,PLAINTEXT://kafka:19092"
+      KAFKA_LISTENERS: EXTERNAL://:9092,INTERNAL://:9093,PLAINTEXT://:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: EXTERNAL:PLAINTEXT,INTERNAL:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_MESSAGE_MAX_BYTES: 10000012
+      KAFKA_ZOOKEEPER_SESSION_TIMEOUT_MS: 20000
+      KAFKA_UNCLEAN_LEADER_ELECTION_ENABLE: 'true'
+      KAFKA_LEADER_IMBALANCE_CHECK_INTERVAL_SECONDS: 5
+      LOG4J_LOGGER_ORG: WARN,STDOUT
+      LOG4J_LOGGER_ORG_APACHE_KAFKA: WARN,STDOUT
+      LOG4J_LOGGER_KAFKA: WARN,STDOUT
+      KAFKA_CREATE_TOPICS: "TEST_TOPIC:1:1"
+      KAFKA_JVM_PERFORMANCE_OPTS: -server -Xms25m -Xmx512m -XX:+UseG1GC -Djava.awt.headless=true -XX:MaxMetaspaceExpansion=2M -XX:+HeapDumpOnOutOfMemoryError -XX:GCHeapFreeLimit=5 -XX:GCTimeLimit=90 -noverify -XX:ReservedCodeCacheSize=256m -Djava.security.egd=file:/dev/./urandom -Dcom.sun.xml.internal.bind.v2.runtime.JAXBContextImpl.fastBoot=true -XX:+AggressiveOpts -XX:+UseFastAccessorMethods -Dcom.sun.xml.internal.bind.v2.bytecode.ClassTailor.noOptimize=true -XX:SoftRefLRUPolicyMSPerMB=5 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:+ExplicitGCInvokesConcurrentAndUnloadsClasses
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock

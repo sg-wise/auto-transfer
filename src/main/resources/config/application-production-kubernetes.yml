@@ -1,0 +1,14 @@
+ENV_DATASOURCE_URL: jdbc:postgresql://tw-prod-autotransfer.cowpdq4cmstm.eu-central-1.rds.amazonaws.com/db_autotransfer
+ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer_flyway
+ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
+
+ENV_RATE_LIVE_URL: http://rate-live.envoy.tw.ee:10101
+ENV_RATE_HISTORICAL_URL: http://rate-historical.envoy.tw.ee:10101
+
+ENV_NOTIFICATIONS_ENVIRONMENT: PRODUCTION
+
+ENV_SLACK_NOTIFICATION_ENABLED: true
+
+ENV_ROLLBAR_ACCESS_TOKEN: f217d0ad557b44acb1caf360c1ebf36b
+ENV_ROLLBAR_ACCESS_ENVIRONMENT: production
+ENV_ROLLBAR_NOTIFY_ABOUT_DEPLOYMENT: true

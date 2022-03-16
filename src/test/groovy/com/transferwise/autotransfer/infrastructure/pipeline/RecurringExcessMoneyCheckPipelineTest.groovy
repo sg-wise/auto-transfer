@@ -1,6 +1,8 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
+import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.factory.EventFactory
@@ -12,17 +14,18 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.utils.SimpleRateImpl
+import com.transferwise.autotransfer.utils.TestObjectMapper
 import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.japan.balances.interfaces.BalanceLimitExcess
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
-import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.security.v1.model.DeactivationReason
 import com.transferwise.tasks.ITasksService
+import com.transferwise.tasks.TaskDataSerializer
 import ee.tw.rate.api.SimpleRateClient
 import reactor.core.publisher.Mono
 import spock.lang.Specification
@@ -44,12 +47,13 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 		pipeline = new RecurringExcessMoneyCheckPipeline()
 		pipeline.excessMoneyTransferService = Mock(ExcessMoneyTransferService)
 		pipeline.tasksService = Mock(ITasksService)
-		pipeline.notificationServiceClient = Mock(NotificationServiceSQSClient)
+		pipeline.notificationServiceClient = Mock(INotificationServiceClient)
 		pipeline.profileClient = Mock(FakeProfileClient)
 		pipeline.notificationService = Mock(NotificationService)
 		pipeline.rateClient = Mock(SimpleRateClient)
 		pipeline.japanVerificationClient = Mock(JapanVerificationServiceClientV2)
 		pipeline.userSecurityClient = Mock(UserSecurityClient)
+		pipeline.taskDataSerializer = new TaskDataSerializer(objectMapper: TestObjectMapper.instance)
 	}
 
 	def cleanup() {
@@ -95,7 +99,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
 			profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
 			notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
-			notificationCalls * pipeline.notificationServiceClient.createMessage(_)
+			notificationCalls * pipeline.notificationServiceClient.sendNotification(_)
 			stopStateCalls * pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(depositEvent.getProfileId()) >> Mono.empty()
 			deactivationCalls * pipeline.userSecurityClient.addDeactivation(2, DeactivationReason.BALANCE_OVER_LIMIT_AUTOMATIC)
 		and:
@@ -142,7 +146,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
 			profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
 			notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
-			notificationCalls * pipeline.notificationServiceClient.createMessage({ command ->
+			notificationCalls * pipeline.notificationServiceClient.sendNotification({ command ->
 				command.getNotificationId().equals("balance-limit-exceed-add-recipient")
 			})
 			excessMoneyTransferCalls * pipeline.tasksService.addTask({ task ->
@@ -176,7 +180,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 			pipeline.notifyCustomer(1L, excess, ZonedDateTime.of(2021, 3, 11, 0, 0, 0, 0, ZoneId.of("Asia/Tokyo")), false)
 		then:
 			1 * pipeline.profileClient.getProfileById(1L) >> profile
-			1 * pipeline.notificationServiceClient.createMessage({ command ->
+			1 * pipeline.notificationServiceClient.sendNotification({ command ->
 				command.getNotificationId().equals("balance-limit-exceed-add-recipient") &&
 						command.getPayload().get("excessAmount").get("amount") == 12 &&
 						command.getPayload().get("excessAmount").get("currency") == "JPY" &&

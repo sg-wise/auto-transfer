@@ -6,56 +6,30 @@ apply plugin: 'io.spring.dependency-management'
 apply plugin: "org.sonarqube"
 
 buildscript {
-	ext {
-		lombok = 'org.projectlombok:lombok:1.18.10'
-		springBootVersion = '2.2.11.RELEASE'
-		springCloudVersion = 'Hoxton.SR4'
-		curatorVersion = '5.1.0'
-
-		hibernateVersion = '5.2.9.Final'
-		ribbonVersion = '2.7.17'
-		slf4jVersion = '1.7.32'
-		hikariCPVersion = '3.3.1'
-
-// TW Services
-		balanceApiVersion = '27.0.0'
-		profileClientVersion = '12.12.1'
-
-// TW Boot Modules
-		twSecurityVersion = '1.20'
-		twGracefulShutdownVersion = '1.2.2'
-		twIncidentsVersion = '1.0.1'
-		twRollbarVersion = '3.2.9'
-		twBouncerJwtClientVersion = '0.13'
-		twBouncerClientVersion = '1.3.0'
-		twRestClientVersion = '1.0.3'
-		twCommonLegacyVersion = '1.0.0'
-		twRestSpringCloudVersion = '1.8'
-		twTasksExecutorVersion = '1.0.7'
-		twCurrencyVersion = '2.30'
-		twOAuthRetryVersion = '2.0.0'
-		twSpringK8sSupportVersion = '1.190502.134901-1882d7b'
-		jmxUtilsVersion = '18.8.2'
-
-// Metrics
-		newRelicVersion = '3.48.0'
-		micrometerVersion = '1.2.0'
-
-// Tests
-		spockVersion = '1.3-groovy-2.5'
-		testcontainersVersion = '1.11.4'
-		twTestVersion = '0.24'
-	}
 	repositories {
-		maven { url "https://arti.tw.ee/artifactory/libs-release" }
-		maven { url "https://arti.tw.ee/artifactory/libs-snapshot" }
-		maven { url "https://arti.tw.ee/artifactory/libs-release-local" }
-		maven { url "https://arti.tw.ee/artifactory/libs-snapshot-local" }
+		maven { url 'https://arti.tw.ee/artifactory/plugins-release' }
 	}
+
 	dependencies {
+		classpath "com.avast.gradle:gradle-docker-compose-plugin:0.14.13"
 		classpath("org.springframework.boot:spring-boot-gradle-plugin:${springBootVersion}")
 		classpath "org.sonarsource.scanner.gradle:sonarqube-gradle-plugin:3.2.0"
 	}
+}
+
+if (!runningInCi()) {
+	apply plugin: 'docker-compose'
+	dockerCompose {
+		dockerComposeWorkingDirectory = rootProject.file("docker")
+		useComposeFiles = ["docker-compose.yml"]
+		projectName = "auto-transfer"
+
+		// Set next temporarily to true if you have anomalies
+		stopContainers = false
+		removeContainers = true
+		removeVolumes = true
+	}
+	dockerCompose.isRequiredBy(test)
 }
 
 // needs to be defined before importing the gitVersionPublish script
@@ -70,68 +44,55 @@ ext {
 	buildVersion = generateVersion()
 }
 
-group = 'com.transferwise'
-
 repositories {
-	mavenCentral()
-	maven {
-		url 'https://arti.tw.ee/artifactory/ext-release-local'
-	}
-	maven {
-		url 'https://arti.tw.ee/artifactory/libs-release-local'
-	}
-	maven {
-		url 'https://arti.tw.ee/artifactory/libs-snapshot-local'
-	}
-	maven {
-		url "https://arti.tw.ee/artifactory/libs-release"
-	}
+	maven { url 'https://arti.tw.ee/artifactory/libs-release' }
+	maven { url 'https://arti.tw.ee/artifactory/libs-release-local' }
+	mavenLocal()
 }
 
 ext['hibernate.version'] = hibernateVersion
 
 dependencyManagement {
 	imports {
-		mavenBom "org.springframework.boot:spring-boot-dependencies:${springBootVersion}"
 		mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
 	}
 }
 
 dependencies {
-
 	compileOnly lombok
 	annotationProcessor lombok
 	testCompileOnly lombok
 	testAnnotationProcessor lombok
 
-	compile 'org.springframework.boot:spring-boot-starter-actuator'
-	compile 'org.springframework.boot:spring-boot-starter-web'
-	compile 'org.springframework.boot:spring-boot-starter-webflux'
-	compile "org.springframework.cloud:spring-cloud-starter"
-	compile 'org.springframework.cloud:spring-cloud-starter-config'
-	compile "org.springframework.cloud:spring-cloud-starter-openfeign"
+	annotationProcessor enforcedPlatform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
+	implementation enforcedPlatform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
+	runtimeOnly enforcedPlatform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
+	testImplementation enforcedPlatform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
+	testAnnotationProcessor enforcedPlatform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
+
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	implementation 'org.springframework.boot:spring-boot-starter-web'
+	implementation 'org.springframework.boot:spring-boot-starter-webflux'
 	implementation 'org.springframework.retry:spring-retry'
 	implementation 'org.springframework.kafka:spring-kafka'
 
 	// Security
-	compile 'org.springframework.boot:spring-boot-starter-security'
-	compile("org.springframework.cloud:spring-cloud-starter-security") {
-		exclude module: "log4j"
-		exclude module: "logback-classic"
-	}
-
-	compile "com.netflix.ribbon:ribbon:${ribbonVersion}" // for notification-api-client
+	implementation "org.springframework.boot:spring-boot-starter-security"
+	implementation "org.springframework.security.oauth:spring-security-oauth2:2.3.6.RELEASE"
+	implementation "org.springframework.security:spring-security-jwt:1.0.10.RELEASE"
+	implementation "com.transferwise.common:tw-security:${twSecurityVersion}"
+	implementation "com.transferwise.common:tw-bouncer-jwt-client:${twBouncerJwtClientVersion}"
+	implementation "com.transferwise.bouncer:tw-bouncer-client-webclient:${twBouncerClientWebclientVersion}"
+	runtimeOnly "com.transferwise.bouncer:tw-bouncer-client-webclient-starter:${twBouncerClientWebclientVersion}"
+	testImplementation 'org.springframework.security:spring-security-test'
 
 	// DB
 	compile("org.springframework.boot:spring-boot-starter-jdbc") {
 		exclude module: "tomcat-jdbc" // exclude it to use HikariCP
 	}
 	compile "com.zaxxer:HikariCP:${hikariCPVersion}"
-	compile 'org.jooq:jooq-codegen:3.11.11'
-	compile "org.flywaydb:flyway-core:5.1.4"
-	compile "org.postgresql:postgresql:42.2.23"
-
-	implementation 'org.hibernate.validator:hibernate-validator'
+	compile "org.flywaydb:flyway-core"
+	compile "org.postgresql:postgresql"
 
 	// TW Services
 	compile "com.transferwise:deposit-account-api:5.0.5"
@@ -144,81 +105,104 @@ dependencies {
 	compile "com.transferwise:transfer-service-interface:5.12.4"
 	compile "com.transferwise:public-transfer-interface:1.0.140"
 	compile 'com.transferwise:linking-service-interface:1.201116.132121-c6ea524'
-	compile 'com.transferwise:feature-api-client:4.0'
+//	implementation ("com.transferwise:rate-api-v2:24.1.+") {
+//		exclude group: "com.transferwise", module: "kafka-messaging"
+//	}
 	compile 'com.transferwise:rate-api:1.191128.180907-e6c3af6'
-	compile 'com.transferwise:notification-api-client:3.1.1'
 	compile 'com.transferwise.bank-statements:bss-interfaces:2.29822.0-e24eb80'
 	compile 'com.transferwise.bank-statements:bss-grpc-client-starter:1.2.0'
 	compile 'com.transferwise.security:user-security-interface:0.17.7'
+	implementation 'com.transferwise.common:tw-country-state:4.0.0'
+	implementation 'com.transferwise:feature-service-interface:0.0.30'
 
+	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
 
-	// TW Boot Modules
-	compile "com.transferwise.boot:tw-security:${twSecurityVersion}"
-	compile "com.transferwise.common:tw-graceful-shutdown:${twGracefulShutdownVersion}"
-	compile "com.transferwise.common:tw-incidents:${twIncidentsVersion}"
-	compile "com.transferwise.common:tw-rollbar:${twRollbarVersion}"
-	compile "com.transferwise.common:tw-bouncer-jwt-client:${twBouncerJwtClientVersion}"
+	// TW Deps
+	implementation "com.transferwise.common:tw-graceful-shutdown:${twGracefulShutdownVersion}"
+	implementation "com.transferwise.common:tw-graceful-shutdown-interfaces:${twGracefulShutdownVersion}"
+	implementation "com.transferwise.common:tw-healthcheck:${twHealthCheck}"
+
 	compile "com.transferwise:tw-rest-client:${twRestClientVersion}"
-	compile "com.transferwise:tw-rest-spring-cloud:${twRestSpringCloudVersion}"
-	compile "com.transferwise:common-legacy:${twCommonLegacyVersion}"
-	compile "com.transferwise.common:tw-feign-oauth-retry:${twOAuthRetryVersion}"
-	compile "com.transferwise:tw-spring-k8s-support:${twSpringK8sSupportVersion}"
-	compile "com.transferwise.bouncer:tw-bouncer-client-webclient-starter:${twBouncerClientVersion}"
+
+
+	// commenting out as no incident generators implemented as of now
+	// compile "com.transferwise.common:tw-incidents:${twIncidentsVersion}"
 
 	// Caching
-	compile 'org.springframework.boot:spring-boot-starter-cache'
+	compile "org.springframework.boot:spring-boot-starter-cache"
 	compile "com.github.ben-manes.caffeine:caffeine"
 
 	// Metrics and Monitoring
-	compile "com.newrelic.agent.java:newrelic-api:${newRelicVersion}"
-	compile "io.micrometer:micrometer-core:${micrometerVersion}"
-	compile "io.micrometer:micrometer-registry-prometheus:${micrometerVersion}"
-	compile "com.transferwise:jmx-utils:${jmxUtilsVersion}"
-	compile "org.slf4j:slf4j-api:$slf4jVersion"
-	compile "net.logstash.logback:logstash-logback-encoder:5.2"
+	implementation "org.slf4j:slf4j-api:${slf4jVersion}"
+	implementation "net.logstash.logback:logstash-logback-encoder:5.2"
+	implementation "com.transferwise.observability:tw-observability-base:${twObservabilityVersion}"
 
 	//Tw Task
-	compile "com.transferwise.tasks:tw-tasks-executor:${twTasksExecutorVersion}"
+	implementation "com.transferwise.tasks:tw-tasks-core-spring-boot-starter:${twTasksVersion}"
+	implementation "com.transferwise.tasks:tw-tasks-kafka-listener-spring-boot-starter:${twTasksVersion}"
+	implementation "com.transferwise.tasks:tw-tasks-management-spring-boot-starter:${twTasksVersion}"
+	testImplementation "com.transferwise.tasks:tw-tasks-core-test:${twTasksVersion}"
 
-	implementation 'com.transferwise.common:tw-base-utils:1.3.2'
+	// Tw-tkms
+	implementation "com.transferwise.kafka:tw-tkms-starter:0.9.1"
+	testImplementation "com.transferwise.kafka:tw-tkms-test-starter:0.9.1"
+
+	implementation "com.transferwise.common:tw-base-utils:1.4.1"
+	implementation "com.transferwise:common:2.2"
 
 	// curator
 	implementation "org.apache.curator:curator-framework:${curatorVersion}"
 	implementation "org.apache.curator:curator-recipes:${curatorVersion}"
 
+	implementation "org.apache.httpcomponents:httpclient:4.5.13"
+
+	implementation "com.google.guava:guava:31.0.1-jre"
+
 	// Tests
-	testCompile "org.springframework.boot:spring-boot-starter-test"
+	testImplementation('org.springframework.boot:spring-boot-starter-test') {
+		exclude group: 'com.vaadin.external.google', module: 'android-json'
+	}
 	testCompile "org.spockframework:spock-core:${spockVersion}"
 	testCompile "org.spockframework:spock-spring:${spockVersion}"
-	testCompile 'org.awaitility:awaitility:3.1.2'
+	testCompile "org.awaitility:awaitility:4.0.3"
 	testCompile "org.mockito:mockito-core:2.18.3"
 	testCompile "com.jayway.jsonpath:json-path:2.1.0"
 	testCompile "com.jayway.jsonpath:json-path-assert:2.1.0"
 	testCompile "com.squareup.okhttp3:mockwebserver:3.11.0"
+	testImplementation "com.github.tomakehurst:wiremock-standalone:2.26.2"
 
-	// Embedded Kafka and Postgres
-	testCompile "com.transferwise:tw-test:${twTestVersion}"
-	testCompile "org.testcontainers:spock:${testcontainersVersion}"
-	testCompile "org.testcontainers:postgresql:${testcontainersVersion}"
-	testCompile "org.testcontainers:kafka:${testcontainersVersion}"
-
-	// Dependencies needed when compiling in java8 and running in java11
-	compile "com.sun.istack:istack-commons-runtime:3.0.7"
-	compile "com.sun.xml.bind:jaxb-impl:2.3.1"
-	compile "javax.xml.bind:jaxb-api:2.3.1"
+	// Required for instantiating beans related to spring security
+	implementation 'javax.xml.bind:jaxb-api'
+	implementation 'org.glassfish.jaxb:jaxb-runtime'
 }
 
+test {
+	systemProperties['spring.profiles.active'] = System.getProperty('spring.profiles.active') ?: 'integration'
+	doFirst {
+		if (!runningInCi()) {
+			dockerCompose.exposeAsEnvironment(test)
+			def kafka = dockerCompose.servicesInfos.'kafka'.firstContainer
+			def zookeper = dockerCompose.servicesInfos.'zookeeper'.firstContainer
+			def postgres = dockerCompose.servicesInfos.'postgres'.firstContainer
 
-configurations {
-	all {
-		exclude module: 'springfox-swagger-ui'
-		exclude group: 'com.vaadin.external.google', module: 'android-json'
+			test.environment 'ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER', "${kafka.host}:${kafka.port}"
+			test.environment 'ENV_ZOOKEEPER_CONNECT_STRING', "${zookeper.host}:${zookeper.port}"
+			test.environment 'ENV_DATASOURCE_URL', "jdbc:postgresql://${postgres.host}:${postgres.port}/autotransferdb"
+			test.environment 'ENV_DATASOURCE_FLYWAY_USERNAME', "autotransfer"
+			test.environment 'ENV_DATASOURCE_FLYWAY_PASSWORD', "password"
+			test.environment 'ENV_DATASOURCE_SERVICE_USERNAME', "autotransfer"
+			test.environment 'ENV_DATASOURCE_SERVICE_PASSWORD', "password"
+		}
 	}
+	useJUnitPlatform()
 }
-
 
 tasks.withType(JavaCompile) {
 	options.incremental = true
+}
+
+jar {
+	enabled = false
 }
 
 bootJar {
@@ -228,7 +212,24 @@ bootJar {
 			attributes("Implementation-Title": project.buildName, "Implementation-Version": project.buildVersion)
 		}
 	}
+
+	layered {
+		application {
+			intoLayer("spring-boot-loader") {
+				include "org/springframework/boot/loader/**"
+			}
+			intoLayer("application")
+		}
+		dependencies {
+			intoLayer("tw-dependencies") {
+				include "com.transferwise*:*:*"
+			}
+			intoLayer("dependencies")
+		}
+		layerOrder = ["dependencies", "spring-boot-loader", "tw-dependencies", "application"]
+	}
 }
+
 bootJar.finalizedBy(versionTxt)
 
 bootRun  {
@@ -252,15 +253,30 @@ allprojects {
 	apply plugin: 'maven'
 	apply plugin: 'jacoco'
 
-	repositories {
-		mavenCentral()
-		maven { url "https://repo.spring.io/snapshot" }
-		maven { url "https://repo.spring.io/milestone" }
-		maven { url "http://arti.tw.ee/artifactory/libs-release-local" }
-		maven { url "http://52north.org/maven/repo/releases"}
-	}
-
 	configurations {
-		all*.exclude module: 'slf4j-log4j12'
+		all {
+			exclude module: 'springfox-swagger-ui'
+			exclude group: 'com.vaadin.external.google', module: 'android-json'
+			exclude module: "slf4j-log4j12"
+			exclude module: "log4j"
+			exclude module: 'tw-rest'
+			exclude module: "micrometer-spring-legacy"
+			exclude group: 'xml-apis'
+			exclude group: 'stax'
+			exclude group: "org.hibernate", module: "hibernate-validator"
+			exclude module: 'HikariCP-java6'
+			exclude module: 'HikariCP-java7'
+			exclude module: 'mysql-connector-java'
+			exclude module: 'jsr250-api'
+			exclude module: 'woodstox-core-asl'
+			exclude module: 'javax.annotation-api'
+			exclude module: 'javax.activation-api'
+			exclude module: 'slf4j-jdk14'
+			exclude group: 'org.springframework.cloud'
+		}
 	}
+}
+
+static def runningInCi() {
+	return System.getenv("RUNNING_IN_CI")?.toBoolean()
 }

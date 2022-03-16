@@ -1,11 +1,13 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
 import com.google.common.collect.ImmutableMap;
+import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException;
+import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
@@ -19,10 +21,9 @@ import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.japan.balances.interfaces.BalanceLimitExcess;
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2;
-import com.transferwise.notifications.apiclient.clients.sqs.NotificationServiceSQSClient;
-import com.transferwise.notifications.interfaces.command.message.CreateMessageCommand;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.security.v1.model.DeactivationReason;
+import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
 import ee.tw.rate.api.SimpleRateClient;
 import lombok.extern.slf4j.Slf4j;
@@ -52,7 +53,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 	protected NotificationService notificationService;
 
 	@Autowired
-	protected NotificationServiceSQSClient notificationServiceClient;
+	protected INotificationServiceClient notificationServiceClient;
 
 	@Autowired
 	@Qualifier("cached")
@@ -69,6 +70,9 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 
 	@Autowired
 	private UserSecurityClient userSecurityClient;
+
+	@Autowired
+	private ITaskDataSerializer taskDataSerializer;
 
 	@Override
 	public void process(StepEvent event, UUID taskId, long processingTriesCount) {
@@ -140,7 +144,7 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 			tasksService.addTask(new ITasksService
 					.AddTaskRequest()
 					.setTaskId(taskId)
-					.setData(event)
+					.setData(taskDataSerializer.serializeToJson(event))
 					.setType(TaskType.EXCESS_MONEY_TRANSFER.name())
 					.setRunAfterTime(scheduledTime));
 		} catch (Exception exception) {
@@ -180,14 +184,15 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
 			log.info("[RECURRING EXCESS MONEY CHECK] - Sending notification for profile {} " +
 					"with payload {}", profile.getId(), payload);
 
-			CreateMessageCommand command = CreateMessageCommand
-					.withRecipient(triggeredRule.getExcessMoneyNotificationId(), profile.getUserId())
+			CreateMessageCommand command = CreateMessageCommand.builder()
+					.notificationId(triggeredRule.getExcessMoneyNotificationId())
+					.userId(profile.getUserId())
 					.id(UUID.randomUUID().toString())
 					.profileId(profile.getId())
 					.payload(payload)
 					.build();
 
-			notificationServiceClient.createMessage(command);
+			notificationServiceClient.sendNotification(command);
 			log.info("[RECURRING EXCESS MONEY CHECK] - Notification sent for profile {} " +
 					"with payload {}", profile.getId(), command.getPayload());
 		} catch (Exception exception) {

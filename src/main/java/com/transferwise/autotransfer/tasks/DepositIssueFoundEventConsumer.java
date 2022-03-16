@@ -9,6 +9,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 
+import java.nio.charset.StandardCharsets;
+
 import static com.transferwise.linking.constant.DepositIssueType.*;
 import static com.transferwise.linking.constant.SenderIdentificationMethod.MANUAL;
 
@@ -35,10 +37,10 @@ public class DepositIssueFoundEventConsumer extends KafkaToTaskConsumer<DepositI
     @Override
     public boolean filterAndTransform(DepositIssueFoundEvent event, ConsumerRecord<String, String> record, ITasksService.AddTaskRequest taskRequest) {
         if (isPreconditionSatisfied(event)) {
-            taskRequest.setDataString(record.value())
+            taskRequest.setData(record.value().getBytes(StandardCharsets.UTF_8))
                     .setTaskId(event.eventId)
                     .setType(TaskType.DEPOSIT_ISSUE.name())
-                    .setKey(event.getIssueType() + "-" + event.getBankTransactionId())
+                    .setUniqueKey(event.getIssueType() + "-" + event.getBankTransactionId())
                     .setSubType(event.getBankTransactionId().toString());
             return true;
         } else {

@@ -1,98 +1,89 @@
 package com.transferwise.autotransfer.integration
 
-import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
+import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
-import com.transferwise.autotransfer.client.balance.BalanceClient
-import com.transferwise.autotransfer.client.profile.ProfileClient
-import com.transferwise.autotransfer.config.TestServiceConfiguration
+import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.factory.EventFactory
-import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
+import com.transferwise.autotransfer.factory.QuoteResponseFactory
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
+import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
-import com.transferwise.balance.api.event.v1.StepEvent
 import com.transferwise.balance.api.response.AccountResponse
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
-import com.transferwise.feature.apiclient.client.FeatureServiceClient
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.profile.interfaces.PersonalProfile
-import com.transferwise.tasks.ITasksService
-import ee.tw.rate.api.SimpleRateClient
-import ee.tw.rate.api.impl.ImmutableSimpleRate
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.context.annotation.Configuration
-import org.springframework.context.annotation.Import
-import org.springframework.security.core.Authentication
-import org.springframework.security.core.context.SecurityContextHolder
-import org.springframework.test.context.ContextConfiguration
-import spock.lang.Specification
 
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
 import static org.mockito.ArgumentMatchers.any
-import static org.mockito.ArgumentMatchers.argThat
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.anyLong
+import static org.mockito.ArgumentMatchers.anyObject
+import static org.mockito.ArgumentMatchers.anyString
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
-import static org.mockito.Mockito.reset
+import static org.mockito.Mockito.times
 import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
+import static org.mockito.Mockito.verify
 
-@Configuration
-@ContextConfiguration
-@Import(TestServiceConfiguration)
-class ExcessMoneyCheckPipelineIntegrationTest extends Specification {
-
-	@Autowired
-	@Qualifier("excess_money_check_pipeline")
-	ExcessMoneyCheckPipeline excessMoneyCheckPipeline
-
-	@Autowired
-	@Qualifier("cached")
-	ProfileClient profileClientSpy
-
-	@Autowired
-	@Qualifier("cached")
-	BalanceClient balanceClientSpy
-
-	@Autowired
-	FeatureServiceClient featureServiceClientMock
-
-	@Autowired
-	SimpleRateClient simpleRateClientSpy
-
-	@Autowired
-	AsiaGatewayClient asiaGatewayClientSpy
-
-	@Autowired
-	ITasksService tasksService
-
-	def cleanup() {
-		reset(profileClientSpy)
-		reset(balanceClientSpy)
-		reset(featureServiceClientMock)
-		reset(simpleRateClientSpy)
-		reset(asiaGatewayClientSpy)
-		reset(tasksService)
-	}
+class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 
 	def "Verify full pipeline for a deposit event" () {
 		given:
 			def depositEvent = EventFactory.aDepositEvent()
+			def profile = aMalaysianProfile(depositEvent.getProfileId())
+			def excessMoneyRefundDetail = aExcessMoneyRefundAccount(depositEvent.profileId)
+			def excessMoneyRefundRecipient = aExcessMoneyRefundRecipient(excessMoneyRefundDetail.recipientId)
+
 		and:
-			doReturn(aMalaysianProfile(depositEvent.getProfileId())).when(profileClientSpy).getProfileById(eq(depositEvent.getProfileId()))
-			doReturn(true).when(featureServiceClientMock).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
-			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClientSpy).getActiveAccount(depositEvent.getProfileId())
-			doReturn(new ImmutableSimpleRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.MYR), eq(SiteCurrency.MYR))
-			doReturn(new ImmutableSimpleRate(SiteCurrency.GBP, SiteCurrency.MYR, 0.20, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.MYR), eq(SiteCurrency.GBP))
-			doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClientSpy).getExcessMoneyAccount(depositEvent.getProfileId())
+			rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
+			rateClient.addRate(SiteCurrency.GBP, SiteCurrency.MYR, 5)
+			doReturn(profile).when(profileClient).getProfileById(eq(depositEvent.getProfileId()))
+			doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
+			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(eq(depositEvent.getProfileId()))
+		and: "having excess recipient details"
+			doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClient).getExcessMoneyAccount(eq(depositEvent.getProfileId()))
+			doReturn(excessMoneyRefundRecipient).when(accountDetailsClient).getAccount(eq(excessMoneyRefundDetail.recipientId))
+		and: "refund quote"
+			doReturn(aQuote(profile.id,
+					new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.GBP),
+					new MoneyValue(BigDecimal.valueOf(4999),
+					SiteCurrency.MYR), 1.23)
+			).when(quoteClient).newQuote(
+					eq(depositEvent.source.amount.currency),
+					eq(SiteCurrency.findByCode(excessMoneyRefundRecipient.currency)),
+					eq(new BigDecimal("1000.00")),
+					eq(profile)
+			)
+		and: "best refund quote MYR-to-MYR"
+			doReturn(
+					aQuote(profile.id, new MoneyValue(BigDecimal.valueOf(5000), SiteCurrency.MYR),
+					new MoneyValue(BigDecimal.valueOf(4999), SiteCurrency.MYR), 1.23)
+			).when(quoteClient).newQuote(
+					any(), any(), any(), any(), any()
+			)
+		and: "refund transfer is created & funded"
+			doReturn(9999L).when(transferClient).createTransfer(any(), any(), any(), any(), any(), any(), any())
+			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(9999L))
 		when:
-			excessMoneyCheckPipeline.process(depositEvent, UUID.randomUUID(), 0L)
-		and:
-			verify(tasksService, times(1)).addTask(argThat{arg -> arg.data == depositEvent && arg.runAfterTime != null && arg.type == TaskType.EXCESS_MONEY_TRANSFER.name()})
-		and:
-			verify(tasksService, times(0)).addTask(argThat{arg -> arg.type == TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name()})
+			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+
+		and: "excess money transfer task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.EXCESS_MONEY_TRANSFER.name(), null, 10)
+
+		and: "verify transfer was created & funded"
+			verify(transferClient, times(1)).createTransfer(any(), any(), any(), any(), any(), any(), any())
+			verify(payinServiceClient, times(1)).makePayment(eq(9999L))
+
 		then:
 			noExceptionThrown()
 	}
@@ -101,24 +92,23 @@ class ExcessMoneyCheckPipelineIntegrationTest extends Specification {
 		given:
 			def depositEvent = EventFactory.aDepositEvent()
 		and:
-			doReturn(aMalaysianProfile(depositEvent.getProfileId())).when(profileClientSpy).getProfileById(eq(depositEvent.getProfileId()))
-			doReturn(true).when(featureServiceClientMock).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
-			doReturn(true).when(featureServiceClientMock).isEnabledForProfile(eq(ExcessMoneyCheckPipeline.MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), any())
-			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClientSpy).getActiveAccount(depositEvent.getProfileId())
-			doReturn(new ImmutableSimpleRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.MYR), eq(SiteCurrency.MYR))
-			doReturn(new ImmutableSimpleRate(SiteCurrency.GBP, SiteCurrency.MYR, 0.20, 0)).when(simpleRateClientSpy).getRate(eq(SiteCurrency.MYR), eq(SiteCurrency.GBP))
+			rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
+			rateClient.addRate(SiteCurrency.GBP, SiteCurrency.MYR, 1.0)
+			doReturn(aMalaysianProfile(depositEvent.getProfileId())).when(profileClient).getProfileById(eq(depositEvent.getProfileId()))
+			doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
+			doReturn(true).when(featureServiceClient).isEnabledForProfile(eq(ExcessMoneyCheckPipeline.MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), eq(depositEvent.getProfileId()))
+			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(depositEvent.getProfileId())
 		and: "refund recipient has not been created"
-			doReturn(null).when(asiaGatewayClientSpy).getExcessMoneyAccount(any())
+			doReturn(null).when(asiaGatewayClient).getExcessMoneyAccount(anyLong())
 		when:
-			excessMoneyCheckPipeline.process(depositEvent, UUID.randomUUID(), 0L)
+			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
 
-		and: "excess money transfer task wasnt set up"
-			verify(tasksService, times(0)).addTask(argThat{arg -> arg.type == TaskType.EXCESS_MONEY_TRANSFER.name()})
 		and: "missing external account task was set up"
-			verify(tasksService, times(1)).addTask(argThat{arg -> arg.data == depositEvent && arg.runAfterTime != null && arg.type == TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name()})
-
+			def tasks = testTaskHelper.waitForTaskToBeEnqueued(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name(), null, 10)
 		then:
 			noExceptionThrown()
+			tasks
+			tasks[0].getData() == jsonConverter.fromObjectToBytes(depositEvent)
 	}
 
 	def aMalaysianProfile(profileId) {
@@ -142,5 +132,19 @@ class ExcessMoneyCheckPipelineIntegrationTest extends Specification {
 
 	def aExcessMoneyRefundAccount(profileId) {
 		new ExcessMoneyAccountModel(userProfileId: profileId, recipientId: TEST_RECIPIENT_ID)
+	}
+
+	def aExcessMoneyRefundRecipient(recipientId) {
+		return new Account(id: recipientId, creatorId: 1L, currency: SiteCurrency.MYR.name())
+	}
+
+	def aQuote(profileId, source, target, fee) {
+		QuoteResponseFactory.aQuoteResponse(
+				1L,
+				profileId,
+				source,
+				target,
+				fee
+		)
 	}
 }

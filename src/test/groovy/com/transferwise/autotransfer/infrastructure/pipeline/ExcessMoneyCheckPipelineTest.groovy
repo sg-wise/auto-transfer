@@ -1,6 +1,8 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
+import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
@@ -10,15 +12,16 @@ import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.utils.SimpleRateImpl
+import com.transferwise.autotransfer.utils.TestObjectMapper
 import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.LedgerEntryValue
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.common.baseutils.clock.ClockHolder
-import com.transferwise.feature.apiclient.client.FeatureServiceClient
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.japan.balances.interfaces.BalanceLimitExcess
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.tasks.ITasksService
+import com.transferwise.tasks.TaskDataSerializer
 import ee.tw.rate.api.SimpleRateClient
 import reactor.core.publisher.Mono
 import spock.lang.Specification
@@ -48,6 +51,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
         excessMoneyCheckPipeline.featureServiceClient = Mock(FeatureServiceClient)
         excessMoneyCheckPipeline.rateClient = Mock(SimpleRateClient)
         excessMoneyCheckPipeline.japanVerificationClient = Mock(JapanVerificationServiceClientV2)
+        excessMoneyCheckPipeline.taskDataSerializer = new TaskDataSerializer(objectMapper: TestObjectMapper.instance)
         excessMoneyCheckPipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(_) >> Mono.empty()
     }
 

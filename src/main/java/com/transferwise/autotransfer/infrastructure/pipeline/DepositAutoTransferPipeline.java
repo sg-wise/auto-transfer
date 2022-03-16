@@ -5,7 +5,7 @@ import com.transferwise.autotransfer.client.ninjas.NinjasClient;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
-import com.transferwise.autotransfer.client.transfer.TransferClient;
+import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.utility.CountryCurrencyMap;
 import com.transferwise.balance.api.event.v2.DepositEvent;
@@ -31,7 +31,7 @@ import static com.transferwise.autotransfer.client.quote.QuoteClient.QuoteRespon
 public class DepositAutoTransferPipeline implements AutoTransferPipeline<StepEvent> {
 
 	@Autowired
-	TransferClient transferClient;
+	PublicTransferClient publicTransferClient;
 
 	@Autowired
 	NinjasClient ninjasClient;
@@ -163,7 +163,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline<StepEve
 	}
 
 	private Long createTransferForDepositEvent(QuoteResponse quoteResponse, Recipient recipient, Long userId, UUID transferId) {
-		return transferClient.createTransfer(quoteResponse, recipient, userId, transferId);
+		return publicTransferClient.createTransfer(quoteResponse, recipient, userId, transferId);
 	}
 
 	private void createPayinWithBalanceForTransfer(Long transferId) {
@@ -172,7 +172,7 @@ public class DepositAutoTransferPipeline implements AutoTransferPipeline<StepEve
 
 	private void disallowCustomerCancellationOfTransfer(Long transferId) {
 		try {
-			transferClient.createTransferAttribute(transferId, TransferAttributeType.USER_CANCELLATION, TransferAttributeValue.FORBIDDEN);
+			publicTransferClient.createTransferAttribute(transferId, TransferAttributeType.USER_CANCELLATION, TransferAttributeValue.FORBIDDEN);
 		} catch (Exception ex) {
 			// this isnt a mandatory step, so logging & swallowing any exceptions
 			log.warn("Error occurred while adding USER_CANCELLATION=FORBIDDEN attribute to transfer={}", transferId, ex);

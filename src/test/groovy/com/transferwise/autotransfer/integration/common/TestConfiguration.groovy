@@ -1,0 +1,164 @@
+package com.transferwise.autotransfer.integration.common
+
+import com.github.tomakehurst.wiremock.WireMockServer
+import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient
+import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
+import com.transferwise.autotransfer.client.balance.BalanceClient
+import com.transferwise.autotransfer.client.bss.BssClient
+import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient
+import com.transferwise.autotransfer.client.feature.FeatureServiceClient
+import com.transferwise.autotransfer.client.identity.IdentityClient
+import com.transferwise.autotransfer.client.ninjas.NinjasClient
+import com.transferwise.autotransfer.client.notification.INotificationServiceClient
+import com.transferwise.autotransfer.client.payin.PayinServiceClient
+import com.transferwise.autotransfer.client.profile.ProfileClient
+import com.transferwise.autotransfer.client.quote.QuoteClient
+import com.transferwise.autotransfer.client.rate.FakeSimpleRateClient
+import com.transferwise.autotransfer.client.transfer.PublicTransferClient
+import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
+import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
+import com.transferwise.tasks.TasksProperties
+import com.transferwise.tasks.dao.ITaskDaoDataSerializer
+import com.transferwise.tasks.test.ITestTasksService
+import com.transferwise.tasks.test.TestTasksService
+import com.transferwise.tasks.test.dao.ITestTaskDao
+import com.transferwise.tasks.test.dao.PostgresTestTaskDao
+import ee.tw.rate.api.SimpleRateClient
+import groovy.util.logging.Slf4j
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.beans.factory.annotation.Value
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Primary
+import org.springframework.context.annotation.Profile
+import org.springframework.test.util.AopTestUtils
+
+import javax.sql.DataSource
+
+import static org.mockito.Mockito.mock
+import static org.mockito.Mockito.spy
+
+@Slf4j
+@Configuration
+@Profile("integration")
+class TestConfiguration {
+
+    @Bean
+    @Primary
+    ITestTasksService testTasksService() {
+        return new TestTasksService()
+    }
+
+    @Bean(destroyMethod = "stop")
+    @ConditionalOnMissingBean
+    WireMockServer wireMockServer(@Value('${wiremock.server.port}') int wireMockPort) {
+        WireMockServer wireMockServer = new WireMockServer(wireMockPort)
+        wireMockServer.start()
+        return wireMockServer
+    }
+
+    @Bean
+    @Primary
+    AccountDetailsClient accountDetailsClient() {
+        return mock(AccountDetailsClient.class)
+    }
+
+    @Bean
+    @Primary
+    AsiaGatewayClient asiaGatewayClient() {
+        return mock(AsiaGatewayClient.class)
+    }
+
+    @Bean
+    @Primary
+    @Qualifier("non-cached")
+    BalanceClient balanceClient() {
+        return mock(BalanceClient.class)
+    }
+
+    @Bean
+    @Primary
+    BssClient bssClient() {
+        return mock(BssClient.class)
+    }
+
+    @Bean
+    @Primary
+    DepositAccountClient depositAccountClient() {
+        return mock(DepositAccountClient.class)
+    }
+
+    @Bean
+    @Primary
+    IdentityClient identityClient() {
+        return mock(IdentityClient.class)
+    }
+
+    @Bean
+    @Primary
+    NinjasClient ninjasClient() {
+        return mock(NinjasClient.class)
+    }
+
+    @Bean
+    @Primary
+    INotificationServiceClient notificationServiceClient() {
+        return mock(INotificationServiceClient.class)
+    }
+
+    @Bean
+    @Primary
+    PayinServiceClient payinServiceClient() {
+        return mock(PayinServiceClient.class)
+    }
+
+    @Bean
+    @Primary
+    @Qualifier("non-cached")
+    ProfileClient profileClient() {
+        return mock(ProfileClient.class)
+    }
+
+    @Bean
+    @Primary
+    QuoteClient quoteClient() {
+        return mock(QuoteClient.class)
+    }
+
+    @Bean
+    SimpleRateClient mockRateClient() {
+        return new FakeSimpleRateClient()
+    }
+
+    @Bean
+    @Primary
+    UserSecurityClient userSecurityClient() {
+        return mock(UserSecurityClient.class)
+    }
+
+    @Bean
+    @Primary
+    PublicTransferClient transferClient() {
+        return mock(PublicTransferClient.class)
+    }
+
+    @Bean
+    @Primary
+    FeatureServiceClient featureServiceClient() {
+        return mock(FeatureServiceClient.class)
+    }
+
+    @Bean
+    @Primary
+    JapanVerificationServiceClientV2 japanVerificationServiceClientSpy(JapanVerificationServiceClientV2 japanVerificationServiceClientV2) {
+        // this is needed because cannot mock JVC
+        // TODO: modify JVC to add conditionalOnMissingBean otherwise mocking here causes problems
+        return spy((JapanVerificationServiceClientV2) AopTestUtils.getTargetObject(japanVerificationServiceClientV2))
+    }
+
+    @Bean
+    ITestTaskDao postgresTestTaskDao(DataSource dataSource, TasksProperties tasksProperties, ITaskDaoDataSerializer taskDaoDataSerializer) {
+        return new PostgresTestTaskDao(dataSource, tasksProperties, taskDaoDataSerializer)
+    }
+}

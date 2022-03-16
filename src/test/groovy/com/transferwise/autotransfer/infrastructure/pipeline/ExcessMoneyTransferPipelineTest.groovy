@@ -8,7 +8,7 @@ import com.transferwise.autotransfer.client.payin.RestPayinServiceClient
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
 import com.transferwise.autotransfer.client.quote.FakeQuoteClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
-import com.transferwise.autotransfer.client.transfer.RestTransferClient
+import com.transferwise.autotransfer.client.transfer.RestPublicPublicTransferClient
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.model.ExcessMoney
@@ -46,7 +46,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 		excessMoneyTransferPipeline.rateClient = Mock(SimpleRateClient)
 		excessMoneyTransferPipeline.quoteClient = Mock(FakeQuoteClient)
 		excessMoneyTransferPipeline.profileClient = Mock(FakeProfileClient)
-		excessMoneyTransferPipeline.transferClient = Mock(RestTransferClient)
+		excessMoneyTransferPipeline.publicTransferClient = Mock(RestPublicPublicTransferClient)
 		excessMoneyTransferPipeline.payinServiceClient = Mock(RestPayinServiceClient)
 	}
 
@@ -105,7 +105,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 			1 * excessMoneyTransferPipeline.balanceClient.getActiveAccount(
 					depositEvent.getProfileId()
 			) >> getAccount(depositEvent.getProfileId(), balanceList)
-			1 * excessMoneyTransferPipeline.transferClient.createTransfer(*_) >> { arguments ->
+			1 * excessMoneyTransferPipeline.publicTransferClient.createTransfer(*_) >> { arguments ->
 				assert arguments[0] == quote
 				assert arguments[1] == recipientId
 				assert arguments[2] == profile.getUserId()
@@ -181,7 +181,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					profile,
 					QuoteClient.ConfigurationOverrides.withOverrides()
 			) >> quote
-			1 * excessMoneyTransferPipeline.transferClient.createTransfer(*_) >> { arguments ->
+			1 * excessMoneyTransferPipeline.publicTransferClient.createTransfer(*_) >> { arguments ->
 				assert arguments[0] == quote
 				assert arguments[1] == recipientId
 				assert arguments[2] == profile.getUserId()
@@ -257,7 +257,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					profile,
 					QuoteClient.ConfigurationOverrides.withOverrides()
 			) >> usdQuote
-			1 * excessMoneyTransferPipeline.transferClient.createTransfer(*_) >> { arguments ->
+			1 * excessMoneyTransferPipeline.publicTransferClient.createTransfer(*_) >> { arguments ->
 				assert arguments[0] == usdQuote
 				assert arguments[1] == recipientId
 				assert arguments[2] == profile.getUserId()
@@ -347,7 +347,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					profile,
 					QuoteClient.ConfigurationOverrides.withOverrides()
 			) >> sgdQuote
-			1 * excessMoneyTransferPipeline.transferClient.createTransfer(*_) >> { arguments ->
+			1 * excessMoneyTransferPipeline.publicTransferClient.createTransfer(*_) >> { arguments ->
 				assert arguments[0] == usdQuote
 				assert arguments[1] == recipientId
 				assert arguments[2] == profile.getUserId()
@@ -421,7 +421,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					profile,
 					QuoteClient.ConfigurationOverrides.withOverrides()
 			) >> sgdQuote
-			1 * excessMoneyTransferPipeline.transferClient.createTransfer(*_) >> { arguments ->
+			1 * excessMoneyTransferPipeline.publicTransferClient.createTransfer(*_) >> { arguments ->
 				assert arguments[0] == sgdQuote
 				assert arguments[1] == recipientId
 				assert arguments[2] == profile.getUserId()

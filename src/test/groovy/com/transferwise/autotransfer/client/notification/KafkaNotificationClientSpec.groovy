@@ -1,17 +1,17 @@
 package com.transferwise.autotransfer.client.notification
 
 import com.transferwise.autotransfer.client.helper.TestConstantsHelper
-import com.transferwise.autotransfer.model.CreateMessageCommand
-import com.transferwise.tasks.impl.tokafka.IToKafkaSenderService
+import com.transferwise.autotransfer.model.notification.CreateMessageCommand
+import com.transferwise.autotransfer.service.messaging.IKafkaHelper
 import spock.lang.Specification
 
 class KafkaNotificationClientSpec extends Specification {
 
 	KafkaNotificationClient kafkaNotificationClient
-	IToKafkaSenderService messageSender = Mock(IToKafkaSenderService)
+	IKafkaHelper kafkaHelper = Mock(IKafkaHelper)
 
 	def setup() {
-		kafkaNotificationClient = new KafkaNotificationClient(messageSender)
+		kafkaNotificationClient = new KafkaNotificationClient(kafkaHelper)
 	}
 
 	def "sendMessage sends with the correct fields"() {
@@ -21,10 +21,10 @@ class KafkaNotificationClientSpec extends Specification {
 		when:
 			kafkaNotificationClient.sendNotification(command)
 		then:
-			1 * messageSender.sendMessage({
-				it.topic == KafkaNotificationClient.CREATE_NOTIFICATION_MESSAGE_TOPIC
-				it.key == command.getId()
-				it.payload == command
-			} as IToKafkaSenderService.SendMessageRequest)
+			1 * kafkaHelper.sendTransactionalJsonMessage(
+				KafkaNotificationClient.CREATE_NOTIFICATION_MESSAGE_TOPIC,
+					command,
+					command.getId()
+			)
 	}
 }

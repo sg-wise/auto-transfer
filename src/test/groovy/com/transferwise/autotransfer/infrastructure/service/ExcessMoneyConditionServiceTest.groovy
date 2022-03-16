@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.infrastructure.service
 
 
 import com.transferwise.autotransfer.client.balance.BalanceClient
+import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.utils.SimpleRateImpl
@@ -9,7 +10,6 @@ import com.transferwise.balance.api.response.AccountResponse
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
 import com.transferwise.common.domain.Country
-import com.transferwise.feature.apiclient.client.FeatureServiceClient
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile

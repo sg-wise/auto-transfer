@@ -1,33 +1,51 @@
 package com.transferwise.autotransfer.integration
 
-import com.transferwise.autotransfer.config.TestServiceConfiguration
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.context.annotation.Configuration
-import org.springframework.context.annotation.Import
+import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.linking.LinkingServiceMessagingQueue
+import com.transferwise.linking.event.CreateLinksCommand
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.context.SecurityContextHolder
-import org.springframework.test.context.ContextConfiguration
-import spock.lang.Specification
 
-@Configuration
-@ContextConfiguration
-@Import(TestServiceConfiguration)
-class DepositIssuePipelineIntegrationTest extends Specification {
+import java.time.Duration
+import java.time.temporal.ChronoUnit
 
-	@Autowired
-	@Qualifier("deposit_issue_pipeline")
-	DepositIssueTransferPipeline depositIssuePipeline
+import static org.awaitility.Awaitility.await
+import static org.mockito.ArgumentMatchers.*
+import static org.mockito.Mockito.*
+
+class DepositIssuePipelineIntegrationTest extends BaseIntegrationSpec {
 
 	def "Verify full pipeline for a deposit issue event" () {
 		given:
+			def event = EventFactory.aDepositIssueFoundEventNoOrderAsa()
 			initializeSecurityContext()
+		and:
+			doReturn(TestFixtures.aPersonalProfile()).when(profileClient).getProfileById(eq(event.getSenderProfileId()))
+			doReturn([]).when(ninjasClient).getUserTags(anyLong())
+			doReturn(true).when(depositAccountClient).hasActiveBalanceDetails(eq(event.getSenderProfileId()), eq(SiteCurrency.findByCode(event.getCurrency())))
+			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse())).when(balanceClient).getActiveAccount(anyLong())
+			doReturn(TestFixtures.aQuote()).when(quoteClient).newQuoteWithRecipient(any(), any(), any(), any(), any(), any(), any())
+			doReturn(TestFixtures.aTransfer()).when(transferClient).createTransfer(any(), any())
 		when:
-			depositIssuePipeline.process(EventFactory.aDepositIssueFoundEventNoOrderManual(), UUID.randomUUID(), 0L)
+			testKafkaEventSender.sendEvent(LinkingServiceMessagingQueue.DEPOSIT_ISSUE_FOUND, event)
+		and: "deposit issue task completes"
+			testTaskHelper.waitForTaskToFinish(TaskType.DEPOSIT_ISSUE.name(), event.getBankTransactionId().toString(), 10)
+		and: "wait for linking creation event"
+			await().atMost(Duration.of(30, ChronoUnit.SECONDS)).until {
+				def messages = tkmsSentMessagesCollector.getSentJsonMessages(LinkingServiceMessagingQueue.CREATE_LINKS_COMMAND_V1, CreateLinksCommand.class)
+				return messages.size() >= 1 &&
+						messages.stream().anyMatch {
+							it.transactionId == event.getBankTransactionId()
+						}
+			}
 		then:
 			noExceptionThrown()
+		and:
+			verify(notificationServiceClient, times(1)).sendNotification(argThat{ it -> it.notificationId == DepositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE})
 	}
 
 	def initializeSecurityContext() {
