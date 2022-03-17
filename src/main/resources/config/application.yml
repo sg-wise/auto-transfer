@@ -85,6 +85,7 @@ tw-tasks:
     clear-payload-on-finish: false
     finished-tasks-history-to-keep: P8D
     environment.previous-version: 1.0.7
+  tasks-management.view-task-data-roles: ROLE_SOUTH_ASIA_DEV
 
 tw-tkms:
   group-id: auto-transfer
