@@ -23,8 +23,8 @@ import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
-import ee.tw.rate.api.RateException;
-import ee.tw.rate.api.SimpleRateClient;
+import ee.tw.rate.core.RateException;
+import ee.tw.rate.core.SimpleRateClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -268,7 +268,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
 					bestBalanceCurrencyList.add(balance.getCurrency());
 				}
 			} catch (RateException e) {
-				log.warn("[EXCESS MONEY] Failed to retrieve rate: {}", e);
+				log.warn("[EXCESS MONEY] Failed to retrieve rate", e);
 			}
 		}
 

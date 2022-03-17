@@ -26,7 +26,7 @@ import com.transferwise.profile.interfaces.Profile
 import com.transferwise.security.v1.model.DeactivationReason
 import com.transferwise.tasks.ITasksService
 import com.transferwise.tasks.TaskDataSerializer
-import ee.tw.rate.api.SimpleRateClient
+import ee.tw.rate.core.SimpleRateClient
 import reactor.core.publisher.Mono
 import spock.lang.Specification
 import spock.lang.Unroll

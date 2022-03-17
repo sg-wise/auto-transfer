@@ -11,12 +11,12 @@ import org.springframework.context.annotation.Configuration;
 public class KafkaConsumerConfiguration {
 
 	@Bean
-	public KafkaMessageToTaskConverter depositMesageToTaskConverter(DepositEventTaskIdentifier depositEventTaskIdentifier) {
+	public KafkaMessageToTaskConverter<?> depositMesageToTaskConverter(DepositEventTaskIdentifier depositEventTaskIdentifier) {
 		return new DepositEventConsumer(depositEventTaskIdentifier).getMessageToTaskConverter();
 	}
 
 	@Bean
-	public KafkaMessageToTaskConverter depositIssueToTaskConverter() {
+	public KafkaMessageToTaskConverter<?> depositIssueToTaskConverter() {
 		return new DepositIssueFoundEventConsumer().getMessageToTaskConverter();
 	}
 }

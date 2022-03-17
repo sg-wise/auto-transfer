@@ -6,7 +6,7 @@ import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConv
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 
 public abstract class KafkaToTaskConsumer<T> {
-    public KafkaMessageToTaskConverter getMessageToTaskConverter() {
+    public KafkaMessageToTaskConverter<T> getMessageToTaskConverter() {
         return new KafkaMessageToTaskConverter<>(
             this.getMessageType(),
             this::filterAndTransform,

@@ -13,7 +13,7 @@ import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
-import ee.tw.rate.api.SimpleRateClient
+import ee.tw.rate.core.SimpleRateClient
 import spock.lang.Specification
 
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForMalaysia

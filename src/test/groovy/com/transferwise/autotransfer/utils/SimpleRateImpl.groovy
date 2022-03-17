@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.utils
 
 import com.transferwise.fx.payment.SiteCurrency
-import ee.tw.rate.api.SimpleRate
+import ee.tw.rate.core.SimpleRate
 
 class SimpleRateImpl implements SimpleRate {
     private double exchangeRate

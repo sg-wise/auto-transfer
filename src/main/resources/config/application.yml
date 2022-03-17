@@ -75,17 +75,17 @@ tw-tasks:
   core:
     group-id: auto-transfer
     client-id: ${tw-tasks.core.clientIdFromHostname}
-    stuck-tasks-polling-interval: PT1M
-    waiting-tasks-polling-interval: PT5S
     db-type: POSTGRES
-    zookeeper-connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING}
-    topic-replication-factor: 1
-    max-node-count: 1
+    max-node-count: 2
+    stuck-tasks-polling-interval: PT5M
+    waiting-tasks-polling-interval: PT5S
     trigger-same-task-in-all-nodes: false
-    clear-payload-on-finish: false
-    finished-tasks-history-to-keep: P8D
-    environment.previous-version: 1.0.7
-  tasks-management.view-task-data-roles: ROLE_SOUTH_ASIA_DEV
+    zookeeper-connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING}
+    triggering:
+      kafka:
+        bootstrap-servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
+    environment.previous-version: 1.21.1
+    tasks-management.view-task-data-roles: ROLE_SOUTH_ASIA_DEV
 
 tw-tkms:
   group-id: auto-transfer

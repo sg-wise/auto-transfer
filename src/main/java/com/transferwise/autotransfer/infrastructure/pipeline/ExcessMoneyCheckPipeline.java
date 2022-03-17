@@ -15,7 +15,7 @@ import com.transferwise.japan.balances.interfaces.BalanceLimitExcess;
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2;
 import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
-import ee.tw.rate.api.SimpleRateClient;
+import ee.tw.rate.core.SimpleRateClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;

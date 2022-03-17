@@ -23,7 +23,7 @@ import com.transferwise.tasks.test.ITestTasksService
 import com.transferwise.tasks.test.TestTasksService
 import com.transferwise.tasks.test.dao.ITestTaskDao
 import com.transferwise.tasks.test.dao.PostgresTestTaskDao
-import ee.tw.rate.api.SimpleRateClient
+import ee.tw.rate.core.SimpleRateClient
 import groovy.util.logging.Slf4j
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.annotation.Value

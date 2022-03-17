@@ -2,7 +2,6 @@ package com.transferwise.autotransfer.integration
 
 import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
-import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.factory.QuoteResponseFactory
@@ -18,22 +17,8 @@ import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.profile.interfaces.PersonalProfile
 
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
-import static org.mockito.ArgumentMatchers.any
-import static org.mockito.ArgumentMatchers.any
-import static org.mockito.ArgumentMatchers.any
-import static org.mockito.ArgumentMatchers.any
-import static org.mockito.ArgumentMatchers.any
-import static org.mockito.ArgumentMatchers.any
-import static org.mockito.ArgumentMatchers.any
-import static org.mockito.ArgumentMatchers.anyLong
-import static org.mockito.ArgumentMatchers.anyObject
-import static org.mockito.ArgumentMatchers.anyString
-import static org.mockito.ArgumentMatchers.eq
-import static org.mockito.Mockito.doReturn
-import static org.mockito.Mockito.times
-import static org.mockito.Mockito.times
-import static org.mockito.Mockito.verify
-import static org.mockito.Mockito.verify
+import static org.mockito.ArgumentMatchers.*
+import static org.mockito.Mockito.*
 
 class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 

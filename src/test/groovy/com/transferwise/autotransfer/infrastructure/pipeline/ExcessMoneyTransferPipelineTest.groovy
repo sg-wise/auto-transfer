@@ -25,7 +25,7 @@ import com.transferwise.profile.interfaces.Profile
 import com.transferwise.publictransfer.api.TransferAttribute
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
-import ee.tw.rate.api.SimpleRateClient
+import ee.tw.rate.core.SimpleRateClient
 import spock.lang.Specification
 
 import java.math.MathContext

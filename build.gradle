@@ -105,10 +105,9 @@ dependencies {
 	compile "com.transferwise:transfer-service-interface:5.12.4"
 	compile "com.transferwise:public-transfer-interface:1.0.140"
 	compile 'com.transferwise:linking-service-interface:1.201116.132121-c6ea524'
-//	implementation ("com.transferwise:rate-api-v2:24.1.+") {
-//		exclude group: "com.transferwise", module: "kafka-messaging"
-//	}
-	compile 'com.transferwise:rate-api:1.191128.180907-e6c3af6'
+	implementation ("com.transferwise:rate-api-v2:24.1.+") {
+		exclude group: "com.transferwise", module: "kafka-messaging"
+	}
 	compile 'com.transferwise.bank-statements:bss-interfaces:2.29822.0-e24eb80'
 	compile 'com.transferwise.bank-statements:bss-grpc-client-starter:1.2.0'
 	compile 'com.transferwise.security:user-security-interface:0.17.7'
@@ -133,15 +132,15 @@ dependencies {
 	compile "com.github.ben-manes.caffeine:caffeine"
 
 	// Metrics and Monitoring
-	implementation "org.slf4j:slf4j-api:${slf4jVersion}"
-	implementation "net.logstash.logback:logstash-logback-encoder:5.2"
 	implementation "com.transferwise.observability:tw-observability-base:${twObservabilityVersion}"
 
 	//Tw Task
 	implementation "com.transferwise.tasks:tw-tasks-core-spring-boot-starter:${twTasksVersion}"
+	implementation "com.transferwise.tasks:tw-tasks-jobs-spring-boot-starter:${twTasksVersion}"
 	implementation "com.transferwise.tasks:tw-tasks-kafka-listener-spring-boot-starter:${twTasksVersion}"
 	implementation "com.transferwise.tasks:tw-tasks-management-spring-boot-starter:${twTasksVersion}"
 	testImplementation "com.transferwise.tasks:tw-tasks-core-test:${twTasksVersion}"
+	testImplementation "com.transferwise.tasks:tw-tasks-jobs-test:${twTasksVersion}"
 
 	// Tw-tkms
 	implementation "com.transferwise.kafka:tw-tkms-starter:0.9.1"
@@ -157,6 +156,8 @@ dependencies {
 	implementation "org.apache.httpcomponents:httpclient:4.5.13"
 
 	implementation "com.google.guava:guava:31.0.1-jre"
+	implementation 'org.apache.commons:commons-collections4:4.4'
+	implementation 'org.apache.commons:commons-lang3:3.11'
 
 	// Tests
 	testImplementation('org.springframework.boot:spring-boot-starter-test') {

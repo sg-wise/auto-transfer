@@ -2,10 +2,10 @@ package com.transferwise.autotransfer.client.rate;
 
 import com.google.common.collect.Maps;
 import com.transferwise.fx.payment.SiteCurrency;
-import ee.tw.rate.api.HistoricalRatesGroup;
-import ee.tw.rate.api.RateListener;
-import ee.tw.rate.api.SimpleRate;
-import ee.tw.rate.api.SimpleRateClient;
+import ee.tw.rate.core.HistoricalRatesGroup;
+import ee.tw.rate.core.RateListener;
+import ee.tw.rate.core.SimpleRate;
+import ee.tw.rate.core.SimpleRateClient;
 import lombok.EqualsAndHashCode;
 import lombok.RequiredArgsConstructor;
 

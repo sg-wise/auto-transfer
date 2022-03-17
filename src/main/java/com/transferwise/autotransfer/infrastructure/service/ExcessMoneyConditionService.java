@@ -11,7 +11,7 @@ import com.transferwise.balance.api.vo.MoneyValue;
 import com.transferwise.balance.api.vo.v2.BalanceValue;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
-import ee.tw.rate.api.SimpleRateClient;
+import ee.tw.rate.core.SimpleRateClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 

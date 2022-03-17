@@ -9,7 +9,7 @@ import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyCondition
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.ProfileType;
-import ee.tw.rate.api.SimpleRateClient;
+import ee.tw.rate.core.SimpleRateClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;

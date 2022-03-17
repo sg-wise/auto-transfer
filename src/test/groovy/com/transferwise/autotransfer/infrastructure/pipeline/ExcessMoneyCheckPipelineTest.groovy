@@ -22,7 +22,7 @@ import com.transferwise.japan.balances.interfaces.BalanceLimitExcess
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.tasks.ITasksService
 import com.transferwise.tasks.TaskDataSerializer
-import ee.tw.rate.api.SimpleRateClient
+import ee.tw.rate.core.SimpleRateClient
 import reactor.core.publisher.Mono
 import spock.lang.Specification
 import spock.lang.Unroll

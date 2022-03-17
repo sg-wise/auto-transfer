@@ -1,10 +1,12 @@
 package com.transferwise.autotransfer.config;
 
-import ee.tw.rate.api.SimpleRateClient;
-import ee.tw.rate.api.SimpleRateClientContext;
-import ee.tw.rate.api.impl.ClientProperties;
-import ee.tw.rate.api.impl.RateContextFactory;
-import org.springframework.beans.factory.annotation.Value;
+import ee.tw.rate.api.v2.impl.RateContextFactoryV2;
+import ee.tw.rate.core.SimpleRateClient;
+import ee.tw.rate.core.SimpleRateClientContext;
+import ee.tw.rate.core.impl.ClientProperties;
+import ee.tw.rate.core.impl.config.IRateConfigApi;
+import ee.tw.rate.core.impl.direct.IDirectRateApi;
+import ee.tw.rate.core.impl.direct.IDirectRateHistoricalApi;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -12,32 +14,28 @@ import org.springframework.context.annotation.Profile;
 @Configuration
 public class RateClientConfig {
 
-    @Bean
     @Profile("!integration")
+    @Bean
     public SimpleRateClient rateClient(SimpleRateClientContext simpleRateClientContext) {
         return simpleRateClientContext.getClient();
     }
 
     @Profile({"production-kubernetes"})
     @Bean(initMethod = "blockUntilInitialized", destroyMethod = "close")
-    public SimpleRateClientContext simpleRateClientContext(ClientProperties clientProperties) {
-        return RateContextFactory.createSimpleKafkaContext(clientProperties);
+    public SimpleRateClientContext simpleRateClientContext(
+            ClientProperties clientProperties,
+            IDirectRateHistoricalApi directRateHistoricalApi,
+            IRateConfigApi rateConfigApi) {
+        return RateContextFactoryV2.createSimpleKafkaContext(clientProperties, directRateHistoricalApi, rateConfigApi);
     }
 
     @Profile({"staging-kubernetes", "development"})
     @Bean(initMethod = "blockUntilInitialized", destroyMethod = "close")
-    public SimpleRateClientContext simpleRestRateClientContext(ClientProperties clientProperties) {
-        return RateContextFactory.createSimpleRestContext(clientProperties);
-    }
-
-    @Bean
-    public ClientProperties simpleRestRateClientProps(@Value("${rate.live.url}") String rateLiveUrl,
-                                                      @Value("${rate.historical.url}") String rateHistoricalUrl,
-                                                      @Value("${spring.kafka.bootstrap-servers}") String kafkaBootstrapServers) {
-        ClientProperties clientProperties = new ClientProperties();
-        clientProperties.setRateLiveUrl(rateLiveUrl);
-        clientProperties.setRateHistoricalUrl(rateHistoricalUrl);
-        clientProperties.setKafkaBootstrapServers(kafkaBootstrapServers);
-        return clientProperties;
+    public SimpleRateClientContext simpleRestRateClientContext(
+            ClientProperties clientProperties,
+            IDirectRateApi directRateApi,
+            IDirectRateHistoricalApi directRateHistoricalApi,
+            IRateConfigApi rateConfigApi) {
+        return RateContextFactoryV2.createSimpleRestContext(clientProperties, directRateApi, directRateHistoricalApi, rateConfigApi);
     }
 }
