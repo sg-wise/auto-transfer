@@ -35,7 +35,8 @@ public class RecurringExcessMoneyCheckTaskHandler  implements ITaskHandler {
 				.setDelay(Duration.ofHours(SCHEDULED_RETRY_DELAY_HOURS))
 				.setMaxDelay(Duration.ofHours(SCHEDULED_RETRY_DELAY_HOURS)) // Use max delay to guard retry duration, shouldn't be needed
 				.setMultiplier(1)
-				.setMaxCount(1);
+				.setTriesDelta(1) // temporary fix https://rollbar.com/Wise/auto-transfer/items/421
+				.setMaxCount(2); // same as above
 		ITaskRetryPolicy exponentialRetryPolicyOnFailure = new ExponentialTaskRetryPolicy()
 				.setDelay(Duration.ofMinutes(5))
 				.setMaxCount(3);
