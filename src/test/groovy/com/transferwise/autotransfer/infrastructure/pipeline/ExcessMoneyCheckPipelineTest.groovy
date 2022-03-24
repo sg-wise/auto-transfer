@@ -156,7 +156,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
     def "excess money check pipeline doesn't create recurring money check if there's an existing active record"() {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
-            LedgerEntryValue target = EventFactory.aBalanceLedgerEntryValue()
+            LedgerEntryValue target = EventFactory.DepositEventBuilder.aBalanceLedgerEntryValue()
             target.setAmount(new MoneyValue(new BigDecimal(100_000), SiteCurrency.GBP))
             depositEvent.setTarget(target)
             Long recipientId = 10L

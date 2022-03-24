@@ -8,6 +8,7 @@ import com.transferwise.tasks.ITasksService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 
@@ -15,6 +16,7 @@ import static com.transferwise.linking.constant.DepositIssueType.*;
 import static com.transferwise.linking.constant.SenderIdentificationMethod.MANUAL;
 
 @Slf4j
+@Component
 @RequiredArgsConstructor
 public class DepositIssueFoundEventConsumer extends KafkaToTaskConsumer<DepositIssueFoundEvent> {
 
@@ -49,7 +51,6 @@ public class DepositIssueFoundEventConsumer extends KafkaToTaskConsumer<DepositI
         }
     }
 
-    @Override
     public boolean isPreconditionSatisfied(DepositIssueFoundEvent event) {
         return event.getSenderProfileId() != null &&
                 event.getBankTransactionId() != null &&

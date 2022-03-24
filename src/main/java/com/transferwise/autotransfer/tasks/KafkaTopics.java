@@ -5,4 +5,5 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public class KafkaTopics {
     public static final String BALANCE_DEPOSIT_EVENT_TOPIC = "balance.transactionStep.v2.deposit";
+    public static final String AUTO_TRANSFER_OUT_TRANSFER_CREATED = "AutoTransfer.out.transferCreated";
 }

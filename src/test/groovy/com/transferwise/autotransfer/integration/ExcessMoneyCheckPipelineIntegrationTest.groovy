@@ -57,7 +57,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 					any(), any(), any(), any(), any()
 			)
 		and: "refund transfer is created & funded"
-			doReturn(9999L).when(transferClient).createTransfer(any(), any(), any(), any(), any(), any(), any())
+			doReturn(9999L).when(publicTransferClient).createTransfer(any(), any(), any(), any(), any(), any(), any())
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(9999L))
 		when:
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
@@ -66,7 +66,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 			testTaskHelper.waitForTaskToFinish(TaskType.EXCESS_MONEY_TRANSFER.name(), null, 10)
 
 		and: "verify transfer was created & funded"
-			verify(transferClient, times(1)).createTransfer(any(), any(), any(), any(), any(), any(), any())
+			verify(publicTransferClient, times(1)).createTransfer(any(), any(), any(), any(), any(), any(), any())
 			verify(payinServiceClient, times(1)).makePayment(eq(9999L))
 
 		then:
@@ -125,7 +125,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 
 	def aQuote(profileId, source, target, fee) {
 		QuoteResponseFactory.aQuoteResponse(
-				1L,
+				"quote-1",
 				profileId,
 				source,
 				target,

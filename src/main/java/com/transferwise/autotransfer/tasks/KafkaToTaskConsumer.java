@@ -23,6 +23,4 @@ public abstract class KafkaToTaskConsumer<T> {
         ConsumerRecord<String, String> record,
         ITasksService.AddTaskRequest taskRequest
     );
-
-    public abstract boolean isPreconditionSatisfied(T event);
 }

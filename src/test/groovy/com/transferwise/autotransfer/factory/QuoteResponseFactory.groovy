@@ -4,9 +4,9 @@ import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.balance.api.vo.MoneyValue
 
 class QuoteResponseFactory {
-    static QuoteClient.QuoteResponse aQuoteResponse(Long id, Long profileId, MoneyValue source, MoneyValue target, BigDecimal fee) {
+    static QuoteClient.QuoteResponse aQuoteResponse(String quoteUuid, Long profileId, MoneyValue source, MoneyValue target, BigDecimal fee) {
         return new QuoteClient.QuoteResponse(
-                id: id,
+                id: quoteUuid,
                 profile: profileId,
                 paymentOptions: [
                         new QuoteClient.PaymentOptionResponse(

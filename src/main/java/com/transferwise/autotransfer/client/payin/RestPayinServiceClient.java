@@ -36,5 +36,4 @@ public class RestPayinServiceClient implements PayinServiceClient {
 			throw new PayinClientException(e);
 		}
 	}
-
 }

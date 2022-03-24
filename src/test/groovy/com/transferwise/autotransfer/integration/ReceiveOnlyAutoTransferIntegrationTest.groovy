@@ -1,0 +1,170 @@
+package com.transferwise.autotransfer.integration
+
+import com.transferwise.account.interfaces.v2.AccountDetailsType
+import com.transferwise.autotransfer.factory.EventFactory
+import com.transferwise.autotransfer.factory.QuoteResponseFactory
+import com.transferwise.autotransfer.integration.common.AccountTestBuilder
+import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
+import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
+import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
+import com.transferwise.autotransfer.tasks.KafkaTopics
+import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.balance.api.vo.MoneyValue
+import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
+import com.transferwise.publictransfer.api.PublicTransferDto
+
+import java.time.Duration
+import java.time.temporal.ChronoUnit
+
+import static org.awaitility.Awaitility.await
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.argThat
+import static org.mockito.ArgumentMatchers.eq
+import static org.mockito.Mockito.doReturn
+import static org.mockito.Mockito.times
+import static org.mockito.Mockito.verify
+
+class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
+
+	def "Automatically create transfer to pay out on deposit events to receive-only accounts"() {
+		given:
+			def depositEvent = EventFactory.aDepositEvent()
+			def profileId = depositEvent.profileId
+			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+			def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateIndianRecipient().asDefault(true).build()
+			def quote = aQuote(profile.id,
+												new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+												new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
+
+		and:
+			doReturn(profile).when(profileClient).getProfileById(profileId)
+			doReturn(Optional.of(payoutAccount)).when(accountDetailsClient).getDefaultAccount(argThat({ it.userId == profile.userId && it.currency == SiteCurrency.INR}))
+			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
+			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
+			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+
+		when: "On Deposit event"
+			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+
+		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+
+		and: "AutoTransferCreated event is sent"
+			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+				def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
+				return messages.size() >= 1 &&
+						messages.stream().anyMatch {
+							it.profileId == profile.id &&
+									it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT &&
+									it.source.sourceMetadata &&
+									it.source.sourceMetadata["DEPOSIT_EVENT_STEP_ID"] == depositEvent.getStepId().toString() &&
+									it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL"] == depositEvent.getChannel().getName() &&
+									it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL_REFERENCE"] == depositEvent.getChannel().getReferenceId() &&
+									it.createdTransfer &&
+									it.createdTransfer.id == transfer.id &&
+									it.createdTransfer.quoteUuid == quote.id &&
+									it.createdTransfer.sourceCurrency == transfer.sourceCurrency &&
+									it.createdTransfer.targetCurrency == transfer.targetCurrency &&
+									it.createdTransfer.targetRecipientId == transfer.targetAccount
+						}
+			}
+
+		and: "Transfer is created & funded"
+			verify(publicTransferClient, times(1)).createTransfer(argThat({
+				it.recipientId == payoutAccount.id &&
+						it.quoteUuid == quote.id &&
+						it.userId == profile.userId &&
+						it.transferAttributes &&
+						it.transferAttributes*.type.contains("USER_CANCELLATION") &&
+						it.transferAttributes*.value.contains("FORBIDDEN") &&
+						it.transferAttributes*.type.contains("INITIATION_FLOW") &&
+						it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
+			}), any(UUID.class))
+
+			verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+
+		then:
+			noExceptionThrown()
+	}
+
+	def "Create transfer to an EmptyRecipient on deposit events if receive-only profile doesnt have a default recipient configured"() {
+		given:
+			def depositEvent = EventFactory.aDepositEvent()
+			def profileId = depositEvent.profileId
+			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+			def emptyRecipient =
+					AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).build()
+			def quote = aQuote(profile.id,
+					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), emptyRecipient.id)
+
+		and: "no default recipient exists for user"
+			doReturn(Optional.empty()).when(accountDetailsClient).getDefaultAccount(any())
+		and:
+			doReturn(profile).when(profileClient).getProfileById(profileId)
+			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
+			doReturn(emptyRecipient).when(accountDetailsClient).createAccount(any())
+
+		and: "Transfer is setup to empty recipient"
+			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
+			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(transfer.id)
+
+		when: "On Deposit event"
+			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+
+		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+
+		and: "AutoTransferCreated event is sent"
+			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+				def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
+				return messages.size() >= 1 &&
+						messages.stream().anyMatch {
+							it.profileId == profile.id && it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT
+						}
+			}
+
+		and: "Empty recipient is created"
+			verify(accountDetailsClient, times(1)).createAccount(argThat({
+				it.active &&
+						it.currency == SiteCurrency.INR.getCode() &&
+						it.type == AccountDetailsType.Empty.name()
+			}))
+
+		and: "Transfer is created & funded"
+			verify(publicTransferClient, times(1)).createTransfer(argThat({
+				it.recipientId == emptyRecipient.id
+			}), any(UUID.class))
+
+			verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+
+		then:
+			noExceptionThrown()
+	}
+
+	def aQuote(profileId, source, target, fee) {
+		QuoteResponseFactory.aQuoteResponse(
+				"quote-1",
+				profileId,
+				source,
+				target,
+				fee
+		)
+	}
+
+	def static aTransfer(quoteId, sourceCcy, targetCcy, targetAccount) {
+		new PublicTransferDto(
+				id: TestIdSequenceProvider.nextId,
+				quoteUuid: quoteId,
+				sourceCurrency: sourceCcy,
+				targetCurrency: targetCcy,
+				targetAccount: targetAccount,
+		)
+	}
+}

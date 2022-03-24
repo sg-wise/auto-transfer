@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.factory
 
+import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
 import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.BalanceTypeValue
 import com.transferwise.balance.api.vo.FeeInformationValue
@@ -17,49 +18,82 @@ import java.time.Instant
 
 class EventFactory {
 
+	static class DepositEventBuilder {
+		private DepositEvent event
+
+		static aDepositEvent() {
+			def builder = new DepositEventBuilder()
+			builder.event = new DepositEvent(
+					stepId: TestIdSequenceProvider.nextId,
+					transactionId: TestIdSequenceProvider.nextId,
+					accountId: TestIdSequenceProvider.nextId,
+					profileId: TestIdSequenceProvider.nextId,
+					creationTime: Instant.now(),
+					channel: aChannelValue(),
+					rate: aRateValue(),
+					fee: aFeeInformationValue(),
+					source: anExternalLedgerEntryValue(),
+					target: aBalanceLedgerEntryValue()
+			)
+			return builder
+		}
+
+		static ChannelValue aChannelValue() {
+			new ChannelValue("TRANSFER", "12345")
+		}
+
+		static FeeInformationValue aFeeInformationValue() {
+			new FeeInformationValue(amount(new BigDecimal(10), SiteCurrency.GBP), amount(new BigDecimal(10), SiteCurrency.USD))
+		}
+
+		static LedgerEntryValue anExternalLedgerEntryValue() {
+			LedgerEntryValue.external(amount(new BigDecimal(10), SiteCurrency.GBP))
+		}
+
+		static RateValue aRateValue() {
+			new RateValue(BigDecimal.TEN, Instant.now())
+		}
+
+		static MoneyValue amount(BigDecimal amount, SiteCurrency currency) {
+			new MoneyValue(amount, currency)
+		}
+
+		static LedgerEntryValue aBalanceLedgerEntryValue() {
+			LedgerEntryValue.balance(
+					amount(new BigDecimal(10), SiteCurrency.GBP),
+					1,
+					BalanceTypeValue.STANDARD.name(),
+					LedgerTypeValue.AVAILABLE.name(),
+					amount(new BigDecimal(10), SiteCurrency.GBP)
+			)
+		}
+
+		def withChannelValue(ChannelValue channelValue) {
+			this.event.channel = channelValue
+		}
+
+		def withProfileId(Long profileId) {
+			this.event.profileId = profileId
+		}
+
+		def withAccountId(Long accountId) {
+			this.event.accountId = accountId
+		}
+
+		def withTransactionId(Long transactionId) {
+			this.event.transactionId = transactionId
+		}
+
+		def withStepId(Long stepId) {
+			this.event.stepId = stepId
+		}
+
+		def DepositEvent build() {
+			return event
+		}
+	}
 	static DepositEvent aDepositEvent() {
-		new DepositEvent(
-				stepId: 1,
-				transactionId: 1,
-				accountId: 2,
-				profileId: 3,
-				creationTime: Instant.now(),
-				channel: aChannelValue(),
-				rate: aRateValue(),
-				fee: aFeeInformationValue(),
-				source: anExternalLedgerEntryValue(),
-				target: aBalanceLedgerEntryValue()
-		)
-	}
-
-	static ChannelValue aChannelValue() {
-		new ChannelValue("TRANSFER", "REF")
-	}
-
-	static FeeInformationValue aFeeInformationValue() {
-		new FeeInformationValue(amount(new BigDecimal(10), SiteCurrency.GBP), amount(new BigDecimal(10), SiteCurrency.USD))
-	}
-
-	static LedgerEntryValue anExternalLedgerEntryValue() {
-		LedgerEntryValue.external(amount(new BigDecimal(10), SiteCurrency.GBP))
-	}
-
-	static RateValue aRateValue() {
-		new RateValue(BigDecimal.TEN, Instant.now())
-	}
-
-	static LedgerEntryValue aBalanceLedgerEntryValue() {
-		LedgerEntryValue.balance(
-				amount(new BigDecimal(10), SiteCurrency.GBP),
-				1,
-				BalanceTypeValue.STANDARD.name(),
-				LedgerTypeValue.AVAILABLE.name(),
-				amount(new BigDecimal(10), SiteCurrency.GBP)
-		)
-	}
-
-	static MoneyValue amount(BigDecimal amount, SiteCurrency currency) {
-		new MoneyValue(amount, currency)
+		return DepositEventBuilder.aDepositEvent().build()
 	}
 
 

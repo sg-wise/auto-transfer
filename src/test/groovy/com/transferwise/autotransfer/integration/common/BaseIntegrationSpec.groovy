@@ -105,7 +105,7 @@ class BaseIntegrationSpec extends Specification {
     QuoteClient quoteClient
 
     @Autowired
-    PublicTransferClient transferClient
+    PublicTransferClient publicTransferClient
 
     @Autowired
     UserSecurityClient userSecurityClient
@@ -150,7 +150,7 @@ class BaseIntegrationSpec extends Specification {
                 payinServiceClient,
                 profileClient,
                 quoteClient,
-                transferClient,
+                publicTransferClient,
                 userSecurityClient,
                 japanVerificationServiceClientSpy
         )

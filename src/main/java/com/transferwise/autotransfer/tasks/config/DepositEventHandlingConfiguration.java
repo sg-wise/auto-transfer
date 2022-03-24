@@ -1,0 +1,77 @@
+package com.transferwise.autotransfer.tasks.config;
+
+import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
+import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor;
+import com.transferwise.autotransfer.tasks.KafkaTopics;
+import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
+import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.balance.api.event.v2.DepositEvent;
+import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.tasks.handler.interfaces.ITaskHandler;
+import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import java.util.UUID;
+
+@Slf4j
+@Configuration
+@RequiredArgsConstructor
+public class DepositEventHandlingConfiguration {
+
+	private final TaskConfigurationHelper taskConfigurationHelper;
+	private final ExcessMoneyConditionService excessMoneyConditionService;
+
+	@Qualifier("cached")
+	private final BalanceClient balanceClient;
+
+	@Bean
+	public IKafkaMessageHandler<String> depositEventToExcessMoneyTask() {
+		return taskConfigurationHelper.buildKafkaToTwTaskHandler(
+				KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC,
+				DepositEvent.class,
+				evt -> profileHasExcessMoney(evt.getProfileId(), evt.getTarget().getAmount().getCurrency()),
+				TaskType.EXCESS_MONEY_CHECK.name(),
+				evt -> UUID.randomUUID());
+	}
+
+	@Bean
+	public IKafkaMessageHandler<String> depositEventToReceiveOnlyDepositTask() {
+		return taskConfigurationHelper.buildKafkaToTwTaskHandler(
+				KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC,
+				DepositEvent.class,
+				evt -> isReceiveOnlyProfile(evt.getProfileId()),
+				TaskType.RECEIVE_ONLY_DEPOSIT.name(),
+				evt -> UUID.nameUUIDFromBytes(("receive-only-deposit-" + evt.getStepId()).getBytes()));
+	}
+
+	@Bean
+	public ITaskHandler depositEventTaskHandler(ReceiveOnlyDepositTaskProcessor receiveOnlyDepositTaskProcessor) {
+		return taskConfigurationHelper.buildTaskHandler(
+				task -> TaskType.RECEIVE_ONLY_DEPOSIT.name().equals(task.getType()),
+				receiveOnlyDepositTaskProcessor);
+	}
+
+	private boolean profileHasExcessMoney(Long profileId, SiteCurrency depositCurrency) {
+		try {
+			return excessMoneyConditionService.getExcessMoney(profileId, depositCurrency).isPresent();
+		} catch (Exception ex) {
+			log.error("Unable to check excess-money for profile {}: {}", profileId, ex.getMessage(), ex);
+			return false;
+		}
+	}
+
+	private boolean isReceiveOnlyProfile(Long profileId) {
+		try {
+			return balanceClient.isProfileReceiveOnlyEligible(profileId);
+		} catch (Exception ex) {
+			log.error("Unable to check if profile is RECEIVE_ONLY. profile-id:{} error:{}", profileId, ex.getMessage(), ex);
+			// for r.INR we will have extra checks down the line. So in case of error - safe to just create the task.
+			return true;
+		}
+	}
+}

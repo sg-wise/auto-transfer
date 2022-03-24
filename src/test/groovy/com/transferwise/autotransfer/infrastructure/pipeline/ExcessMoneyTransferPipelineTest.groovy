@@ -69,7 +69,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					userId: 2L
 			)
 			QuoteClient.QuoteResponse quote = aQuoteResponse(
-					1L,
+					"quote-1",
 					depositEvent.getProfileId(),
 					new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR),
 					new MoneyValue(BigDecimal.valueOf(11), SiteCurrency.USD),
@@ -137,7 +137,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					excessMoneyAccountModel,
 					recipientId)
 			QuoteClient.QuoteResponse quote = aQuoteResponse(
-					1L,
+					"quote-1",
 					depositEvent.getProfileId(),
 					excessMoneyTransfer.getExcessMoney().getExcessAmount(),
 					new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
@@ -213,14 +213,14 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					excessMoneyAccountModel,
 					recipientId)
 			QuoteClient.QuoteResponse eurQuote = aQuoteResponse(
-					1L,
+					"quote-1",
 					depositEvent.getProfileId(),
 					excessMoneyTransfer.getExcessMoney().getExcessAmount(),
 					new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
 					BigDecimal.TEN
 			)
 			QuoteClient.QuoteResponse usdQuote = aQuoteResponse(
-					2L,
+					"quote-2",
 					depositEvent.getProfileId(),
 					new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
 					new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
@@ -289,21 +289,21 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					excessMoneyAccountModel,
 					recipientId)
 			QuoteClient.QuoteResponse eurQuote = aQuoteResponse(
-					1L,
+					"quote-1",
 					depositEvent.getProfileId(),
 					excessMoneyTransfer.getExcessMoney().getExcessAmount(),
 					new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
 					BigDecimal.TEN
 			)
 			QuoteClient.QuoteResponse sgdQuote = aQuoteResponse(
-					2L,
+					"quote-2",
 					depositEvent.getProfileId(),
 					new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD),
 					new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
 					BigDecimal.TEN
 			)
 			QuoteClient.QuoteResponse usdQuote = aQuoteResponse(
-					3L,
+					"quote-3",
 					depositEvent.getProfileId(),
 					new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
 					new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
@@ -379,14 +379,14 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					excessMoneyAccountModel,
 					recipientId)
 			QuoteClient.QuoteResponse eurQuote = aQuoteResponse(
-					1L,
+					"quote-1",
 					depositEvent.getProfileId(),
 					excessMoneyTransfer.getExcessMoney().getExcessAmount(),
 					new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),
 					BigDecimal.TEN
 			)
 			QuoteClient.QuoteResponse sgdQuote = aQuoteResponse(
-					2L,
+					"quote-2",
 					depositEvent.getProfileId(),
 					new MoneyValue(BigDecimal.valueOf(1000).divide(0.7, MathContext.DECIMAL32), SiteCurrency.SGD),
 					new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD),

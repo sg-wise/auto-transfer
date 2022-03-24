@@ -150,7 +150,7 @@ public class RestPublicPublicTransferClient implements PublicTransferClient {
                 DEFAULT_TRANSFER_PURPOSE_PRIVATE_RCPT : DEFAULT_TRANSFER_PURPOSE_BUSINESS_RCPT;
 
         TransferMetadata transferMetadata = getTransferMetadata("Incoming balance deposit Auto Transfer");
-        transferMetadata.setUserAccountPurpose(transferPurpose);
+        transferMetadata.setTransferPurposes(transferPurpose);
         transferMetadata.setClientId("auto-transfer");
         transferMetadata.setTransferPurposes(buildTransferPurposeForRecipient(recipient));
         return transferMetadata;
