@@ -2,7 +2,6 @@ package com.transferwise.autotransfer.client.profile;
 
 import com.transferwise.profile.interfaces.Profile;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Component;
@@ -13,9 +12,8 @@ import org.springframework.web.client.RestTemplate;
 @Qualifier("non-cached")
 public class RestProfileClient implements ProfileClient {
 
-	protected RestTemplate restTemplate;
+	private final RestTemplate restTemplate;
 
-	@Autowired
 	public RestProfileClient(@Qualifier("profileRestTemplate") RestTemplate restTemplate) {
 		this.restTemplate = restTemplate;
 	}

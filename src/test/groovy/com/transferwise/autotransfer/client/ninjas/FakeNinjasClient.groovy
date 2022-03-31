@@ -33,4 +33,8 @@ class FakeNinjasClient implements NinjasClient {
 	List<TagDto> getUserTags(long userId) {
 		return Lists.emptyList();
 	}
+
+	@Override
+	void addTransferTag(Long transferId, String tagName) {
+	}
 }

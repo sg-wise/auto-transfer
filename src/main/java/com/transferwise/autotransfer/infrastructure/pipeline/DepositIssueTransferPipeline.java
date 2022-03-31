@@ -44,6 +44,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import static com.transferwise.fx.payment.SiteCurrency.*;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.INITIATION_FLOW;
@@ -169,13 +170,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             } else if (isBRefMismatch) {
                 throw new BalanceTopupNotPossibleException("forced refund for deposit with BREF");
             } else {
-                PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, balanceRecipientId, eventId, true);
+                PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, balanceRecipientId, eventId, true, null);
                 kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer, profile));
                 triggerLinkCreateEvent(event, createdTransfer.getId(), true, reviewerId);
             }
         } catch (BalanceTopupNotPossibleException e) {
             log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}, because {}", event.getBankTransactionId(), event.getSenderProfileId(), e.getMessage());
-            PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency).getId(), eventId, false);
+            PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency).getId(), eventId, false, null);
             triggerRefundByCancellingTransfer(createdTransfer.getId());
             kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_NO_PAYMENT_REFUND, createdTransfer, profile));
             triggerLinkCreateEvent(event, createdTransfer.getId(), false, reviewerId);
@@ -187,7 +188,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return sourceCurrency == SiteCurrency.BRL ? SiteCurrency.USD : sourceCurrency;
     }
 
-    private PublicTransferDto createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup) {
+    public PublicTransferDto createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup, Consumer<TransferCreationCommand> customizer) {
         SiteCurrency targetCurrency = getTargetCurrency(currency);
         QuoteType quoteType = (balanceTopup || currency != targetCurrency) ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation
         QuoteClient.QuoteResponse quoteResponse;
@@ -206,7 +207,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
         log.info("[DEPO NO ORDER] Quote id: {}", quoteResponse.getId());
         try {
-            return publicTransferClient.createTransfer(createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), balanceTopup), eventId);
+            TransferCreationCommand command = createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), balanceTopup);
+            if (customizer != null) {
+                customizer.accept(command);
+            }
+            return publicTransferClient.createTransfer(command, eventId);
         } catch (Exception e) {
             if (balanceTopup) {
                 throw new BalanceTopupNotPossibleException(format("balance transfer creation failed with '%s'", e.getMessage()));
@@ -280,7 +285,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                 && asiaGatewayClient.getExcessMoneyAccount(profile.getId()) == null;
     }
 
-    private Account getOrCreateEmptyRecipient(Profile profile, SiteCurrency currency) {
+    public Account getOrCreateEmptyRecipient(Profile profile, SiteCurrency currency) {
         Account recipient = new Account();
         Name name = new Name();
         name.setFullName(RECIPIENT_NAME + " " + currency.getCode());
@@ -335,7 +340,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return transferMetadata;
     }
 
-    private CreateMessageCommand prepareCommand(String notificationId, PublicTransferDto transfer, Profile profile) {
+    public static CreateMessageCommand prepareCommand(String notificationId, PublicTransferDto transfer, Profile profile) {
         CreateMessageCommand command = CreateMessageCommand.builder().build();
         command.setId(UUID.randomUUID().toString());
         command.setNotificationId(notificationId);

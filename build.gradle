@@ -100,7 +100,7 @@ dependencies {
 	compile "com.transferwise:profile-client:${profileClientVersion}"
 	compile "com.transferwise.japan-verification-service:client:1.210608.095858-7eb4298"
 	compile "com.transferwise:account-details-interface:1.1.17"
-	compile "com.transferwise:payin-interfaces:2.19"
+	compile "com.transferwise:payin-interfaces:4.14.1"
 	compile "com.transferwise:ninjas-interfaces:0.322"
 	compile "com.transferwise:transfer-service-interface:5.16.0"
 	compile "com.transferwise:public-transfer-interface:1.0.174"

@@ -68,7 +68,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
         }
     }
 
-    public void processDepositEvent(DepositEvent event, UUID taskId) {
+    private void processDepositEvent(DepositEvent event, UUID taskId) {
         try {
             log.info("[EXCESS MONEY] Starting task {}", taskId);
             ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event);
@@ -114,7 +114,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
         }
     }
 
-    public void scheduleRecurringExcessMoneyCheck(DepositEvent event) {
+    private void scheduleRecurringExcessMoneyCheck(DepositEvent event) {
         if (shouldStartNewRecurringExcessCheckChain(event)) {
             ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
             UUID newRecurringExcessMoneyCheckTaskId = UUID.randomUUID();
