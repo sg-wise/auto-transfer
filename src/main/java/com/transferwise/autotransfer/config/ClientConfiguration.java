@@ -9,7 +9,6 @@ import com.transferwise.rest.RestTemplateBuilder;
 import com.transferwise.rest.httpclient.HttpClientBuilder;
 import com.transferwise.rest.httpclient.IHttpClientBuilder;
 import com.transferwise.rest.xrequestid.XRequestIdInterceptor;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -231,23 +230,15 @@ public class ClientConfiguration {
                 .readTimeoutMs(httpRequestTimeout);
     }
 
-    @Autowired
-    @Qualifier("non-cached")
-    private ProfileClient profileClient;
-
-    @Autowired
-    @Qualifier("non-cached")
-    private BalanceClient balanceClient;
-
     @Bean
     @Qualifier("cached")
-    public BalanceClient cachedBalanceClient() {
+    public BalanceClient cachedBalanceClient(@Qualifier("non-cached") BalanceClient balanceClient) {
         return new CachedRestBalanceClient(balanceClient);
     }
 
     @Bean
     @Qualifier("cached")
-    public ProfileClient cachedProfileClient() {
+    public ProfileClient cachedProfileClient(@Qualifier("non-cached") ProfileClient profileClient) {
         return new CachedRestProfileClient(profileClient);
     }
 }

@@ -175,6 +175,9 @@ dependencies {
 	// Required for instantiating beans related to spring security
 	implementation 'javax.xml.bind:jaxb-api'
 	implementation 'org.glassfish.jaxb:jaxb-runtime'
+
+	implementation "com.transferwise:jmx-utils:18.8.2"
+
 }
 
 test {
