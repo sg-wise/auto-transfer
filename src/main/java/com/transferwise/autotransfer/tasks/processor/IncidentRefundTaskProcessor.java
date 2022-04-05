@@ -5,7 +5,6 @@ import com.transferwise.autotransfer.client.profile.RestProfileClient;
 import com.transferwise.autotransfer.client.transfer.RestTransferClient;
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline;
 import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.common.baseutils.UuidUtils;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.publictransfer.api.PublicTransferDto;

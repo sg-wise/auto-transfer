@@ -63,7 +63,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             NGN, NPR, MAD, MYR, PEN, PHP, PKR, RUB, THB, UAH, VND, ZAR, CNY, BRL);
 
     private static final String ACTOR = "auto-transfer";
-    private static final String RECIPIENT_NAME = "Transferwise";
+    private static final String RECIPIENT_NAME = "Wise";
     private static final String TOPUP_REFERENCE = "AutoCredit";
     private static final String REFUND_REFERENCE = "AutoRefund";
     private static final String BALANCE_TOPUP_REMARK = "Deposit no order - topup";
