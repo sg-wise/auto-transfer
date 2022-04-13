@@ -26,7 +26,8 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 		var success = false;
 
 		try {
-			receiveOnlyDepositProcessor.autoTransfer(depositEvent, idempotenceId);
+			// TODO: temporarily disable this until CSTs from previous r.INR feature have been removed
+//			receiveOnlyDepositProcessor.autoTransfer(depositEvent, idempotenceId);
 			success = true;
 		} finally {
 			meterRegistry.counter("process_receive_only_deposit", "success", String.valueOf(success)).increment();

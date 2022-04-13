@@ -14,6 +14,7 @@ import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.publictransfer.api.PublicTransferDto
+import spock.lang.Ignore
 
 import java.time.Duration
 import java.time.temporal.ChronoUnit
@@ -26,6 +27,8 @@ import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
 
+// TODO: temporarily disable this until CSTs from previous r.INR feature have been removed
+@Ignore
 class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
 	def "Automatically create transfer to pay out on deposit events to receive-only accounts"() {
