@@ -120,6 +120,7 @@ transferwise.transfer.baseUri: http://transfer.envoy.tw.ee:10101
 transferwise.self-service.baseUri: http://self-service.envoy.tw.ee:10101
 transferwise.identity.baseUri: http://identity-service.envoy.tw.ee:10101
 transferwise.feature.baseUri: http://feature-service.envoy.tw.ee:10101
+transferwise.payment-request.baseUri: http://payment-request.envoy.tw.ee:10101
 japan-verification-service.url: http://japan-verification-service.envoy.tw.ee:10101
 
 bank-statement-service:

@@ -1,0 +1,107 @@
+package com.transferwise.autotransfer.receiveonly.tasks;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.transferwise.account.interfaces.v2.Account;
+import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
+import com.transferwise.autotransfer.client.paymentrequest.PaymentRequestClient;
+import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
+import com.transferwise.balance.api.event.v2.DepositEvent;
+import com.transferwise.common.domain.Country;
+import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
+import com.transferwise.inrorchestrator.interfaces.VerifiedAccountResponse;
+import com.transferwise.profile.interfaces.Profile;
+import com.transferwise.publictransfer.api.PublicTransferDto;
+import com.transferwise.publictransfer.api.TransferAttribute;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
+import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+
+import java.util.Optional;
+import java.util.Set;
+
+@Slf4j
+@Order(Ordered.HIGHEST_PRECEDENCE)
+@Component
+public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHandler {
+
+	private final InrOrchestratorClient inrOrchestratorClient;
+	private final PaymentRequestClient paymentRequestClient;
+	private final AccountDetailsClient accountDetailsClient;
+	private final SelfServiceClient selfServiceClient;
+
+	private final Set<TransferAttribute> TRANSFER_ATTRIBUTES =
+			Set.of(new TransferAttribute(TransferAttributeType.USER_CANCELLATION.name(),
+			                             TransferAttributeValue.FORBIDDEN.name()),
+			       new TransferAttribute(TransferAttributeType.INITIATION_FLOW.name(),
+			                             TransferAttributeValue.RECEIVE_INR_TRANSFER.name()));
+
+	IndiaReceiveOnlyProfileHandler(AccountDetailsClient accountDetailsClient,
+	                               InrOrchestratorClient inrOrchestratorClient,
+	                               PaymentRequestClient paymentRequestClient,
+	                               SelfServiceClient selfServiceClient) {
+
+		super(accountDetailsClient);
+		this.inrOrchestratorClient = inrOrchestratorClient;
+		this.paymentRequestClient = paymentRequestClient;
+		this.accountDetailsClient = accountDetailsClient;
+		this.selfServiceClient = selfServiceClient;
+	}
+
+	@Override
+	public boolean handlesProfile(Profile profile) {
+		return Country.IN == getProfileAddressCountry(profile);
+	}
+
+	@Override
+	public Account getPayoutRecipient(Profile profile) {
+		return getVerifiedBankAccountForProfile(profile)
+				.orElseGet(() -> getOrCreateEmptyRecipient(profile, SiteCurrency.INR));
+	}
+
+	@Override
+	public Set<TransferAttribute> getAdditionalTransferAttributes(Profile profile) {
+		return TRANSFER_ATTRIBUTES;
+	}
+
+	@Override
+	public void postProcessTransfer(DepositEvent depositEvent, PublicTransferDto createdTransfer) {
+		var createdTransferId = createdTransfer.getId();
+		if (!doesLinkedPaymentRequestExistForDeposit(depositEvent)) {
+			selfServiceClient.openSelfServiceCase(
+					createdTransferId,
+					SelfServiceClient.Type.MISSING_PAYMENT_REQUEST,
+					new MissingPaymentRequestPayloadDto(depositEvent.getChannel().getReferenceId()));
+		}
+	}
+
+	private Optional<Account> getVerifiedBankAccountForProfile(Profile profile) {
+		return inrOrchestratorClient.getVerifiedAccountForProfile(profile.getId())
+		                            .blockOptional()
+		                            .filter(VerifiedAccountResponse::isSuccessful)
+		                            .map(VerifiedAccountResponse::getVerifiedAccountId)
+		                            .map(accountDetailsClient::getAccount);
+	}
+
+	private boolean doesLinkedPaymentRequestExistForDeposit(DepositEvent depositEvent) {
+		return paymentRequestClient.fetchLinkedPaymentRequestsByStatus(
+				                           depositEvent.getChannel().getName(),
+				                           depositEvent.getChannel().getReferenceId(),
+				                           PaymentRequestClient.Status.PAID
+				                           )
+		                           .map(PaymentRequestClient.PaginatedPaymentRequestList::getContent)
+		                           .filter(CollectionUtils::isNotEmpty)
+		                           .isPresent();
+	}
+
+	@Data
+	public static class MissingPaymentRequestPayloadDto {
+		@JsonProperty("depositId")
+		private final String channelReferenceId;
+	}
+}

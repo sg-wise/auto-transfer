@@ -35,6 +35,19 @@ class PersonalProfileTestBuilder {
             .withPhone("+919830123456");
     }
 
+    public PersonalProfileTestBuilder ofUsCustomer() {
+        return this.withCountryIso2Code("US")
+                .withCountryIso3Code("usa")
+                .withFirstName("American")
+                .withLastName("Name")
+                .withAddressFirstLine("Surreal")
+                .withCity("Surrey")
+                .withPostalCode("712402")
+                .withDob(LocalDate.of(1990, 1, 1))
+                .withOccupation("NewsAnchor")
+                .withPhone("+112344567");
+    }
+
     public PersonalProfileTestBuilder withUserId(Long userId) {
         profile.setUserId(userId);
         return this;

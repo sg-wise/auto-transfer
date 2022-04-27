@@ -14,11 +14,12 @@ import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.publictransfer.api.PublicTransferDto
-import spock.lang.Ignore
+import com.transferwise.transfer.api.RequestStateName
 
 import java.time.Duration
 import java.time.temporal.ChronoUnit
 
+import static com.transferwise.autotransfer.integration.TestFixtures.aTransferDto
 import static org.awaitility.Awaitility.await
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.argThat
@@ -27,28 +28,27 @@ import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
 
-// TODO: temporarily disable this until CSTs from previous r.INR feature have been removed
-@Ignore
 class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
 	def "Automatically create transfer to pay out on deposit events to receive-only accounts"() {
 		given:
 			def depositEvent = EventFactory.aDepositEvent()
 			def profileId = depositEvent.profileId
-			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
-			def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateIndianRecipient().asDefault(true).build()
+			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofUsCustomer().build()
+			def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateUsRecipient().asDefault(true).build()
 			def quote = aQuote(profile.id,
 												new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
-												new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
-			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
+												new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.USD), 123.45)
+			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.USD.name(), payoutAccount.id)
 
 		and:
 			doReturn(profile).when(profileClient).getProfileById(profileId)
-			doReturn(Optional.of(payoutAccount)).when(accountDetailsClient).getDefaultAccount(argThat({ it.userId == profile.userId && it.currency == SiteCurrency.INR}))
-			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
+			doReturn(Optional.of(payoutAccount)).when(accountDetailsClient).getDefaultAccount(argThat({ it.userId == profile.userId && it.currency == SiteCurrency.USD}))
+			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.USD, depositEvent.target.amount.value, profile)
 			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
 
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
@@ -83,12 +83,34 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 						it.userId == profile.userId &&
 						it.transferAttributes &&
 						it.transferAttributes*.type.contains("USER_CANCELLATION") &&
-						it.transferAttributes*.value.contains("FORBIDDEN") &&
-						it.transferAttributes*.type.contains("INITIATION_FLOW") &&
-						it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
+						it.transferAttributes*.value.contains("FORBIDDEN")
 			}), any(UUID.class))
 
 			verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+
+		then:
+			noExceptionThrown()
+	}
+
+	def "Do not create transfer if deposit-event corresponds to a refund due to transfer cancellation"() {
+		given:
+			def depositEvent = EventFactory.aDepositEvent()
+			def profileId = depositEvent.profileId
+
+		and: "profile is RECEIVE_ONLY"
+			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+		and: "Deposit event is linked to a transfer in refunded state"
+			doReturn(Optional.of(aTransferDto(999L, RequestStateName.REFUNDED))).when(transferClient).findById(any())
+
+		when: "On Deposit event"
+			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+
+		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+
+		and: "Transfer is not created"
+			verify(publicTransferClient, times(0)).createTransfer(any(), any(UUID.class))
+			verify(payinServiceClient, times(0)).makePayment(any())
 
 		then:
 			noExceptionThrown()
@@ -98,20 +120,21 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		given:
 			def depositEvent = EventFactory.aDepositEvent()
 			def profileId = depositEvent.profileId
-			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofUsCustomer().build()
 			def emptyRecipient =
-					AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).build()
+					AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).withCurrency(SiteCurrency.USD).build()
 			def quote = aQuote(profile.id,
 					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
-					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
-			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), emptyRecipient.id)
+					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.USD), 123.45)
+			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.USD.name(), emptyRecipient.id)
 
 		and: "no default recipient exists for user"
 			doReturn(Optional.empty()).when(accountDetailsClient).getDefaultAccount(any())
 		and:
 			doReturn(profile).when(profileClient).getProfileById(profileId)
-			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
+			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.USD, depositEvent.target.amount.value, profile)
 			doReturn(emptyRecipient).when(accountDetailsClient).createAccount(any())
+			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
 
 		and: "Transfer is setup to empty recipient"
 			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
@@ -136,7 +159,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "Empty recipient is created"
 			verify(accountDetailsClient, times(1)).createAccount(argThat({
 				it.active &&
-						it.currency == SiteCurrency.INR.getCode() &&
+						it.currency == SiteCurrency.USD.getCode() &&
 						it.type == AccountDetailsType.Empty.name()
 			}))
 

@@ -113,6 +113,14 @@ dependencies {
 	compile 'com.transferwise.security:user-security-interface:0.17.7'
 	implementation 'com.transferwise.common:tw-country-state:4.0.0'
 	implementation 'com.transferwise:feature-service-interface:0.0.30'
+	implementation('com.transferwise:inr-orchestrator-client:1.3.4') {
+		// temporary workaround. Will be removed once we move to using tw-dependency for the whole project
+		exclude group:'com.transferwise.common', module:'tw-dependencies'
+	}
+	testImplementation('com.transferwise:inr-orchestrator-client:1.3.4:tests') {
+		exclude group:'com.transferwise.common', module:'tw-dependencies'
+	}
+
 
 	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
 

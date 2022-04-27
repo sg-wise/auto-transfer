@@ -11,6 +11,8 @@ import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.ninjas.interfaces.Recipient
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.publictransfer.api.PublicTransferDto
+import com.transferwise.transfer.api.RequestStateName
+import com.transferwise.transfer.api.entity.TransferDto
 
 import java.time.Instant
 
@@ -43,6 +45,16 @@ class TestFixtures {
                 .sourceValue(TEST_SOURCE_AMOUNT)
                 .targetValue(TEST_TARGET_AMOUNT)
                 .build()
+    }
+
+    def static aTransferDto(id, RequestStateName state = RequestStateName.NEW) {
+        new TransferDto(
+                id: id,
+                sourceCurrency: SiteCurrency.INR.name(),
+                targetCurrency: SiteCurrency.USD.name(),
+                invoiceValue: 123.45,
+                state: state?.name()
+        )
     }
 
     def static anAccount() {

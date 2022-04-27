@@ -28,6 +28,14 @@ class AccountAddressTestBuilder {
             .withPostCode("E1 6JJ")
     }
 
+    AccountAddressTestBuilder ofUsRecipient() {
+        return this.withAddressFirstLine("The white house")
+                .withCity("DC")
+                .withCountry("US")
+                .withState("Washington")
+                .withPostCode("E1 6JJ")
+    }
+
     AccountAddressTestBuilder withAddressFirstLine(String addressFirstLine) {
         this.address.setFirstLine(addressFirstLine)
         return this

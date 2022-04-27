@@ -11,15 +11,19 @@ import com.transferwise.autotransfer.client.identity.IdentityClient
 import com.transferwise.autotransfer.client.ninjas.NinjasClient
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.payin.PayinServiceClient
+import com.transferwise.autotransfer.client.paymentrequest.PaymentRequestClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.rate.FakeSimpleRateClient
+import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient
+import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.common.baseutils.transactionsmanagement.ITransactionsHelper
 import com.transferwise.common.mapper.DefaultJsonConverter
 import com.transferwise.common.mapper.JsonConverter
+import com.transferwise.inrorchestrator.client.InrOrchestratorClient
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.kafka.tkms.test.ITkmsRegisteredMessagesCollector
 import com.transferwise.kafka.tkms.test.ITkmsSentMessagesCollector
@@ -108,10 +112,22 @@ class BaseIntegrationSpec extends Specification {
     PublicTransferClient publicTransferClient
 
     @Autowired
+    TransferClient transferClient
+
+    @Autowired
     UserSecurityClient userSecurityClient
 
     @Autowired
     FakeSimpleRateClient rateClient
+
+    @Autowired
+    SelfServiceClient selfServiceClient
+
+    @Autowired
+    InrOrchestratorClient inrOrchestratorClient
+
+    @Autowired
+    PaymentRequestClient paymentRequestClient
 
     @Autowired
     JapanVerificationServiceClientV2 japanVerificationServiceClientSpy
@@ -151,8 +167,12 @@ class BaseIntegrationSpec extends Specification {
                 profileClient,
                 quoteClient,
                 publicTransferClient,
+                transferClient,
                 userSecurityClient,
-                japanVerificationServiceClientSpy
+                japanVerificationServiceClientSpy,
+                selfServiceClient,
+                inrOrchestratorClient,
+                paymentRequestClient
         )
         rateClient.cleanup()
     }

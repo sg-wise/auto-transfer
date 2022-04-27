@@ -66,8 +66,11 @@ public class ClientConfiguration {
     @Value("${transferwise.self-service.baseUri:http://self-service.envoy.tw.ee:10101}")
     private String selfServiceBaseUri;
 
-    @Value("${transferwise.identity.baseUri}")
+    @Value("${transferwise.identity.baseUri:http://identity-service.envoy.tw.ee:10101}")
     private String identityServiceBaseUri;
+
+    @Value("${transferwise.payment-request.baseUri:http://payment-request.envoy.tw.ee:10101}")
+    private String paymentRequestServiceBaseUri;
 
     @Bean
     @BouncerJwt
@@ -220,6 +223,17 @@ public class ClientConfiguration {
                 .withHttpClient(httpClientBuilder().build())
                 .withInterceptor(new XRequestIdInterceptor())
                 .withBaseUrl(featureServiceBaseUri)
+                .build();
+    }
+
+    @Bean
+    // no bouncer jwt - as payment request is using tw-spiffe-security
+    @Qualifier("paymentRequestRestTemplate")
+    RestTemplate paymentRequestRestTemplate() {
+        return RestTemplateBuilder.aBuilder()
+                .withHttpClient(httpClientBuilder().build())
+                .withInterceptor(new XRequestIdInterceptor())
+                .withBaseUrl(paymentRequestServiceBaseUri)
                 .build();
     }
 

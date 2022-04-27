@@ -11,11 +11,15 @@ import com.transferwise.autotransfer.client.identity.IdentityClient
 import com.transferwise.autotransfer.client.ninjas.NinjasClient
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.payin.PayinServiceClient
+import com.transferwise.autotransfer.client.paymentrequest.PaymentRequestClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.rate.FakeSimpleRateClient
+import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient
+import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
+import com.transferwise.inrorchestrator.client.InrOrchestratorClient
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.tasks.TasksProperties
 import com.transferwise.tasks.dao.ITaskDaoDataSerializer
@@ -139,14 +143,38 @@ class TestConfiguration {
 
     @Bean
     @Primary
-    PublicTransferClient transferClient() {
+    PublicTransferClient publicTransferClient() {
         return mock(PublicTransferClient.class)
+    }
+
+    @Bean
+    @Primary
+    TransferClient transferClient() {
+        return mock(TransferClient.class)
     }
 
     @Bean
     @Primary
     FeatureServiceClient featureServiceClient() {
         return mock(FeatureServiceClient.class)
+    }
+
+    @Bean
+    @Primary
+    SelfServiceClient selfServiceClient() {
+        return mock(SelfServiceClient.class)
+    }
+
+    @Bean("testInrOrchestratorClient")
+    @Primary
+    InrOrchestratorClient inrOrchestratorClient() {
+        return mock(InrOrchestratorClient.class)
+    }
+
+    @Bean
+    @Primary
+    PaymentRequestClient paymentRequestClient() {
+        return mock(PaymentRequestClient.class)
     }
 
     @Bean

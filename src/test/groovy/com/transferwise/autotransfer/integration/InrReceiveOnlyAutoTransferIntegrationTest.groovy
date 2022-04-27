@@ -1,0 +1,261 @@
+package com.transferwise.autotransfer.integration
+
+import com.transferwise.account.interfaces.v2.AccountDetailsType
+import com.transferwise.autotransfer.client.paymentrequest.PaymentRequestClient
+import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
+import com.transferwise.autotransfer.factory.EventFactory
+import com.transferwise.autotransfer.factory.QuoteResponseFactory
+import com.transferwise.autotransfer.integration.common.AccountTestBuilder
+import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
+import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
+import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
+import com.transferwise.autotransfer.tasks.KafkaTopics
+import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.balance.api.vo.MoneyValue
+import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.inrorchestrator.interfaces.VerifiedAccountResponse
+import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
+import com.transferwise.publictransfer.api.PublicTransferDto
+import com.transferwise.transfer.api.RequestStateName
+import reactor.core.publisher.Mono
+
+import java.time.Duration
+import java.time.temporal.ChronoUnit
+
+import static com.transferwise.autotransfer.integration.TestFixtures.aTransferDto
+import static org.awaitility.Awaitility.await
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.argThat
+import static org.mockito.ArgumentMatchers.eq
+import static org.mockito.Mockito.doReturn
+import static org.mockito.Mockito.inOrder
+import static org.mockito.Mockito.times
+import static org.mockito.Mockito.verify
+
+class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
+
+	def "Automatically create transfer to pay out on deposit events to receive-only accounts"() {
+		given:
+			def depositEvent = EventFactory.aDepositEvent()
+			def profileId = depositEvent.profileId
+			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+			def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateIndianRecipient().asDefault(true).build()
+			def quote = aQuote(profile.id,
+												new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+												new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
+			def linkedPaymentRequestResponse = new PaymentRequestClient.PaginatedPaymentRequestList([
+				new PaymentRequestClient.PaymentRequestValue("123", profileId, "ref-123")])
+
+		and: "profile is receive_only"
+			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+			doReturn(profile).when(profileClient).getProfileById(profileId)
+		and: "Topup transfer exists"
+			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
+		and: "verified account exists"
+			doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
+			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
+		and: "quote + transfer is created successfully"
+			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
+			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
+		and: "linked payment request for the deposit exists"
+			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestClient).fetchLinkedPaymentRequestsByStatus(eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()), eq(PaymentRequestClient.Status.PAID))
+		and: "make payment for transfer"
+			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+
+		when: "On Deposit event"
+			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+
+		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+
+		and: "AutoTransferCreated event is sent"
+			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+				def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
+				return messages.size() >= 1 &&
+						messages.stream().anyMatch {
+							it.profileId == profile.id &&
+									it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT &&
+									it.source.sourceMetadata &&
+									it.source.sourceMetadata["DEPOSIT_EVENT_STEP_ID"] == depositEvent.getStepId().toString() &&
+									it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL"] == depositEvent.getChannel().getName() &&
+									it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL_REFERENCE"] == depositEvent.getChannel().getReferenceId() &&
+									it.createdTransfer &&
+									it.createdTransfer.id == transfer.id &&
+									it.createdTransfer.quoteUuid == quote.id &&
+									it.createdTransfer.sourceCurrency == transfer.sourceCurrency &&
+									it.createdTransfer.targetCurrency == transfer.targetCurrency &&
+									it.createdTransfer.targetRecipientId == transfer.targetAccount
+						}
+			}
+
+		and: "Transfer is created & funded"
+			verify(publicTransferClient, times(1)).createTransfer(argThat({
+				it.recipientId == payoutAccount.id &&
+						it.quoteUuid == quote.id &&
+						it.userId == profile.userId &&
+						it.transferAttributes &&
+						it.transferAttributes*.type.contains("USER_CANCELLATION") &&
+						it.transferAttributes*.value.contains("FORBIDDEN") &&
+						it.transferAttributes*.type.contains("INITIATION_FLOW") &&
+						it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
+			}), any(UUID.class))
+
+			verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+
+		then:
+			noExceptionThrown()
+	}
+
+	def "Create transfer to an EmptyRecipient on deposit events if receive-only profile doesnt have a default recipient configured"() {
+		given:
+			def depositEvent = EventFactory.aDepositEvent()
+			def profileId = depositEvent.profileId
+			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+			def emptyRecipient =
+					AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).withCurrency(SiteCurrency.INR).build()
+			def quote = aQuote(profile.id,
+					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), emptyRecipient.id)
+			def linkedPaymentRequestResponse = new PaymentRequestClient.PaginatedPaymentRequestList([
+					new PaymentRequestClient.PaymentRequestValue("123", profileId, "ref-123")])
+
+		and: "profile is receive_only"
+			doReturn(profile).when(profileClient).getProfileById(profileId)
+			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+		and: "Topup transfer exists"
+			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
+		and: "no verified account exists for user"
+			doReturn(Mono.just(VerifiedAccountResponse.fail())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
+		and: "empty recipient is created"
+			doReturn(emptyRecipient).when(accountDetailsClient).createAccount(any())
+		and: "Transfer is setup to empty recipient"
+			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
+			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
+		and: "linked payment request for the deposit exists"
+			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestClient).fetchLinkedPaymentRequestsByStatus(eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()), eq(PaymentRequestClient.Status.PAID))
+		and: "make payment for transfer"
+			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(transfer.id)
+
+		when: "On Deposit event"
+			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+
+		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+
+		and: "AutoTransferCreated event is sent"
+			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+				def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
+				return messages.size() >= 1 &&
+						messages.stream().anyMatch {
+							it.profileId == profile.id && it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT
+						}
+			}
+
+		and: "Empty recipient is created"
+			verify(accountDetailsClient, times(1)).createAccount(argThat({
+				it.active &&
+						it.currency == SiteCurrency.INR.getCode() &&
+						it.type == AccountDetailsType.Empty.name()
+			}))
+
+		and: "Transfer is created & funded"
+			verify(publicTransferClient, times(1)).createTransfer(argThat({
+				it.recipientId == emptyRecipient.id
+			}), any(UUID.class))
+
+			verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+
+		then:
+			noExceptionThrown()
+	}
+
+	def "Create MISSING_PAYMENT_REQUEST self-service before payin, if no payment-request has been linked to deposit"() {
+		given:
+			def depositEvent = EventFactory.aDepositEvent()
+			def profileId = depositEvent.profileId
+			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+			def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateIndianRecipient().asDefault(true).build()
+			def quote = aQuote(profile.id,
+					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
+		and:
+			def inOrder = inOrder(publicTransferClient, selfServiceClient, payinServiceClient)
+
+		and: "profile is receive_only"
+			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+			doReturn(profile).when(profileClient).getProfileById(profileId)
+		and: "Topup transfer exists"
+			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
+		and: "verified account exists"
+			doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
+			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
+		and: "quote + transfer is created successfully"
+			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
+			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
+
+		and: "NO linked payment request exists for the deposit"
+			doReturn(Optional.of(new PaymentRequestClient.PaginatedPaymentRequestList([]))).when(paymentRequestClient).fetchLinkedPaymentRequestsByStatus(eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()), eq(PaymentRequestClient.Status.PAID))
+
+		and: "make payment for transfer"
+			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+
+		when: "On Deposit event"
+			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+
+		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+
+		and: "AutoTransferCreated event is sent"
+			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+				def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
+				return messages.size() >= 1 &&
+						messages.stream().anyMatch {
+							it.profileId == profile.id && it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT
+						}
+			}
+
+		and: "1. First the transfer is created"
+			inOrder.verify(publicTransferClient, times(1)).createTransfer(argThat({
+				it.recipientId == payoutAccount.id
+			}), any(UUID.class))
+
+		and: "2. Then MISSING_PAYMENT_REQUEST self-service is created"
+			inOrder.verify(selfServiceClient, times(1)).openSelfServiceCase(
+					eq(transfer.id),
+					eq(SelfServiceClient.Type.MISSING_PAYMENT_REQUEST),
+					argThat({
+						it -> it.channelReferenceId == depositEvent.getChannel().getReferenceId()
+					})
+			)
+
+		and: "3. Finally the transfer is funded"
+			inOrder.verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+
+		then:
+			noExceptionThrown()
+	}
+
+	def aQuote(profileId, source, target, fee) {
+		QuoteResponseFactory.aQuoteResponse(
+				"quote-1",
+				profileId,
+				source,
+				target,
+				fee
+		)
+	}
+
+	def static aTransfer(quoteId, sourceCcy, targetCcy, targetAccount) {
+		new PublicTransferDto(
+				id: TestIdSequenceProvider.nextId,
+				quoteUuid: quoteId,
+				sourceCurrency: sourceCcy,
+				targetCurrency: targetCcy,
+				targetAccount: targetAccount,
+		)
+	}
+}

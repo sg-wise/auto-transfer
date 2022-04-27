@@ -38,6 +38,18 @@ class AccountTestBuilder {
                 .withAddress(AccountAddressTestBuilder.anAddress().ofInRecipient().build())
     }
 
+    AccountTestBuilder ofPrivateUsRecipient() {
+        return this.withFullName("Peter Hargin")
+                .withLegalEntityType(LegalEntityType.PERSON)
+                .withCountry("US")
+                .withBankCode("random-bank-code")
+                .withAccountNumber("123456")
+                .withBankDetails(BankDetails.builder().bankCode("random-bank-code").name("barclays bank plc.").country("GB").build())
+                .withEmail("peterhargin@gmail.com")
+                .withCurrency(SiteCurrency.USD)
+                .withAddress(AccountAddressTestBuilder.anAddress().ofUkRecipient().build())
+    }
+
     AccountTestBuilder ofPrivateUkRecipient() {
         return this.withFullName("Peter Hargin")
             .withLegalEntityType(LegalEntityType.PERSON)
