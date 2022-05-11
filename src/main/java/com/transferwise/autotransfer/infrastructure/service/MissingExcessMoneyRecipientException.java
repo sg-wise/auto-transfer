@@ -14,7 +14,7 @@ public class MissingExcessMoneyRecipientException extends RuntimeException {
     ExcessMoney excessMoney;
 
     public void print() {
-        log.error("Missing excess money recipient for profile with id :{} and excessMoney value: {} {}", profileId,
+        log.info("Missing excess money recipient for profile with id :{} and excessMoney value: {} {}", profileId,
                 excessMoney.getExcessAmount().getValue(), excessMoney.getExcessAmount().getCurrency().getCode());
     }
 }
