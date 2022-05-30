@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.api;
 
 
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline;
+import com.transferwise.autotransfer.model.Permissions;
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +18,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping(path = {"excess-money"})
 @Slf4j
-@Secured("ROLE_OPS_ACTIVITY_OWNER")
+@Secured(Permissions.ROLE_TRANSFER_EXCESS_MONEY_VIEW)
 public class ExcessMoneyCheckController {
 
 	@Autowired

@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.api;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline;
+import com.transferwise.autotransfer.model.Permissions;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
 import lombok.AllArgsConstructor;
@@ -15,7 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping(path = {"/deposit-issues"})
 @AllArgsConstructor
-@Secured("ROLE_OPS_ACTIVITY_OWNER")
+@Secured(Permissions.ROLE_TRANSFER_DEPOSIT_ISSUE_EDIT)
 public class DepositIssueController {
 
 	private final DepositIssueTransferPipeline pipelineProcessor;
