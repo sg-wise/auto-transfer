@@ -19,6 +19,7 @@ import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
+import com.transferwise.autotransfer.service.messaging.notification.SlackNotificationService
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.tasks.TasksProperties
@@ -183,6 +184,11 @@ class TestConfiguration {
         // this is needed because cannot mock JVC
         // TODO: modify JVC to add conditionalOnMissingBean otherwise mocking here causes problems
         return spy((JapanVerificationServiceClientV2) AopTestUtils.getTargetObject(japanVerificationServiceClientV2))
+    }
+
+    @Bean
+    SlackNotificationService slackNotificationService() {
+        return mock(SlackNotificationService)
     }
 
     @Bean

@@ -11,6 +11,8 @@ import com.transferwise.autotransfer.model.AutoTransferCreatedEvent;
 import com.transferwise.autotransfer.persistence.model.AutoTransfer;
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
+import com.transferwise.autotransfer.service.messaging.notification.SlackNotification;
+import com.transferwise.autotransfer.service.messaging.notification.SlackNotificationService;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
@@ -54,6 +56,7 @@ public class ReceiveOnlyDepositProcessor {
 	private final MeterRegistry meterRegistry;
 	private final AutoTransferRepository autoTransferRepository;
 	private final JsonConverter jsonConverter;
+	private final SlackNotificationService slackNotificationService;
 
 	private final List<ReceiveOnlyProfileHandler> receiveOnlyProfileHandlers;
 
@@ -105,7 +108,8 @@ public class ReceiveOnlyDepositProcessor {
 		persistAutoTransferRecord(depositEvent, transfer.getId());
 		sendAutoTransferCreatedEvent(createAutoTransferCreatedEventPayload(depositEvent, transfer));
 
-		meterRegistry.counter("auto_transfer_successfully_created", "type", "receive_only");
+		notifyAutotransferCreatedOnSlack(depositEvent, transfer);
+		meterRegistry.counter("auto_transfer_successfully_created", "type", "receive_only").increment();
 		log.info("Processing deposit event with stepId:{} for profile:{} done.", depositEvent.getStepId(), depositEvent.getProfileId());
 	}
 
@@ -118,6 +122,22 @@ public class ReceiveOnlyDepositProcessor {
 				            .flowType(AutoTransfer.FlowType.RECEIVE_ONLY_PAYOUT.name())
 				            .transferId(transferId)
 				            .build());
+	}
+
+	private void notifyAutotransferCreatedOnSlack(DepositEvent depositEvent, PublicTransferDto transfer) {
+		// temporary logging method - for MVP.
+		var message = String.format(
+				"Auto-transfer processing deposit with transferId=%s for profile=%d. Withdrawal transfer with id=%d created.",
+				depositEvent.getChannel().getReferenceId(),
+				depositEvent.getProfileId(),
+				transfer.getId());
+
+		slackNotificationService.notify(
+				SlackNotification.builder()
+				                 .username("auto-transfer")
+				                 .channel("#receive-only-monitoring")
+				                 .text(message)
+				                 .build());
 	}
 
 	private boolean isDepositDueToTransferCancellation(DepositEvent depositEvent) {

@@ -1,8 +1,6 @@
 package com.transferwise.autotransfer.service.messaging.notification;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.transferwise.common.http.HttpUtils;
-import lombok.Builder;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.http.client.HttpClient;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,23 +42,12 @@ public class SlackNotificationService implements NotificationService {
 		notify(slackNotification);
 	}
 
-	private void notify(SlackNotification slackNotification) {
+	@Async
+	public void notify(SlackNotification slackNotification) {
 		try {
 			restTemplate.postForObject(slackProperties.getUrl(), slackNotification, String.class);
 		} catch (RestClientException re) {
 			log.warn("Can't send Slack notification", re);
 		}
 	}
-}
-
-@Builder
-class SlackNotification {
-	@JsonProperty("username")
-	String username;
-
-	@JsonProperty("text")
-	String text;
-
-	@JsonProperty("channel")
-	String channel;
 }
