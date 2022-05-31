@@ -15,6 +15,9 @@ import java.util.Map;
 public class AutoTransferCreatedEvent {
 
 	@NonNull
+	private String eventId;
+
+	@NonNull
 	private Long profileId;
 
 	@NonNull

@@ -87,12 +87,16 @@ dependencies {
 	testImplementation 'org.springframework.security:spring-security-test'
 
 	// DB
-	compile("org.springframework.boot:spring-boot-starter-jdbc") {
+	implementation("org.springframework.boot:spring-boot-starter-jdbc") {
 		exclude module: "tomcat-jdbc" // exclude it to use HikariCP
 	}
-	compile "com.zaxxer:HikariCP:${hikariCPVersion}"
-	compile "org.flywaydb:flyway-core"
-	compile "org.postgresql:postgresql"
+	implementation "com.transferwise.common:tw-reliable-jdbc-core:${twReliableJdbcVersion}"
+	runtimeOnly "com.transferwise.common:tw-reliable-jdbc-starter:${twReliableJdbcVersion}"
+	implementation 'org.springframework.data:spring-data-jdbc'
+
+	implementation "com.zaxxer:HikariCP:${hikariCPVersion}"
+	implementation "org.flywaydb:flyway-core"
+	implementation "org.postgresql:postgresql"
 
 	// TW Services
 	compile "com.transferwise:deposit-account-api:5.0.5"

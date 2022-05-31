@@ -8,13 +8,18 @@ import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
 import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
 import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
+import com.transferwise.autotransfer.persistence.model.AutoTransfer
+import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.MoneyValue
+import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.transfer.api.RequestStateName
+import org.springframework.beans.factory.annotation.Autowired
 
 import java.time.Duration
 import java.time.temporal.ChronoUnit
@@ -29,6 +34,12 @@ import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
 
 class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
+
+	@Autowired
+	AutoTransferRepository autoTransferRepository
+
+	@Autowired
+	JsonConverter jsonConverter
 
 	def "Automatically create transfer to pay out on deposit events to receive-only accounts"() {
 		given:
@@ -61,7 +72,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 				def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
 				return messages.size() >= 1 &&
 						messages.stream().anyMatch {
-							it.profileId == profile.id &&
+							it.eventId && it.profileId == profile.id &&
 									it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT &&
 									it.source.sourceMetadata &&
 									it.source.sourceMetadata["DEPOSIT_EVENT_STEP_ID"] == depositEvent.getStepId().toString() &&
@@ -74,6 +85,17 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 									it.createdTransfer.targetCurrency == transfer.targetCurrency &&
 									it.createdTransfer.targetRecipientId == transfer.targetAccount
 						}
+			}
+
+		and: "Auto transfer created record is persisted"
+			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+				var record = autoTransferRepository.findFirstByTransferIdOrderByCreatedAtDesc(transfer.id)
+				return record.isPresent() &&
+						record.get().getFlowType() == AutoTransfer.FlowType.RECEIVE_ONLY_PAYOUT.name() &&
+						record.get().getSourceEventId() == depositEvent.stepId.toString() &&
+						record.get().getSourceEventType() == AutoTransfer.SourceEventType.BALANCE_DEPOSIT_EVENT.name() &&
+						record.get().sourceEventMetadata &&
+						jsonConverter.toObject(record.get().sourceEventMetadata, DepositEvent.class) == depositEvent
 			}
 
 		and: "Transfer is created & funded"
@@ -152,7 +174,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 				def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
 				return messages.size() >= 1 &&
 						messages.stream().anyMatch {
-							it.profileId == profile.id && it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT
+							it.eventId && it.profileId == profile.id && it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT
 						}
 			}
 

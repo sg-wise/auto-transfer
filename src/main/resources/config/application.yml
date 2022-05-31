@@ -18,27 +18,6 @@ spring:
   application:
     name: auto-transfer
 
-  datasource:
-    url: ${ENV_DATASOURCE_URL}
-    username: ${ENV_DATASOURCE_SERVICE_USERNAME}
-    password: ${ENV_DATASOURCE_SERVICE_PASSWORD}
-    type: com.zaxxer.hikari.HikariDataSource
-    driver-class-name: org.postgresql.Driver
-    platform: postgres
-    continue-on-error: false
-    hikari:
-      pool-name: db-pool
-      maximum-pool-size: 10
-      connection-timeout: 2000
-
-  flyway:
-    locations: classpath:/db/migrations
-    url: ${ENV_DATASOURCE_URL}
-    user: ${ENV_DATASOURCE_FLYWAY_USERNAME}
-    password: ${ENV_DATASOURCE_FLYWAY_PASSWORD}
-    mixed: true
-    table: schema_version
-
   kafka:
     bootstrap-servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
     client-id: ${tw-tasks.core.clientIdFromHostname}
@@ -54,6 +33,26 @@ spring:
     enabled: true
 
 jmx.idempotence.enabled: "false"
+
+postgres:
+  datasource:
+    url: ${ENV_DATASOURCE_URL}
+    username: ${ENV_DATASOURCE_SERVICE_USERNAME}
+    password: ${ENV_DATASOURCE_SERVICE_PASSWORD}
+    hikari:
+      pool-name: auto_transfer_postgres_pool
+      maximum-pool-size: 10
+      connection-timeout: 2000
+  flyway:
+    location: classpath:/db/migrations
+    url: ${ENV_DATASOURCE_URL}
+    username: ${ENV_DATASOURCE_FLYWAY_USERNAME}
+    password: ${ENV_DATASOURCE_FLYWAY_PASSWORD}
+    mixed: true
+    table: schema_version
+    baseline-on-migrate: true
+    hikari:
+      pool-name: auto_transfer_postgres_flyway_pool
 
 transferwise:
   security:
@@ -74,6 +73,15 @@ transferwise:
           environment: ${ENV_ROLLBAR_ACCESS_ENVIRONMENT}
           deployment-notification-enabled: ${ENV_ROLLBAR_NOTIFY_ABOUT_DEPLOYMENT}
           threshold-filter-level: ERROR
+
+tw-reliable-jdbc:
+  databases:
+    auto_transfer_postgres_pool:
+      idleTransactionTimeout: PT60S
+      databaseDialect: POSTGRES
+    auto_transfer_postgres_flyway_pool:
+      idleTransactionTimeout: PT60S
+      databaseDialect: POSTGRES
 
 tw-tasks:
   core:

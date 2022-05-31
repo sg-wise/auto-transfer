@@ -8,10 +8,13 @@ import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.model.AutoTransferCreatedEvent;
+import com.transferwise.autotransfer.persistence.model.AutoTransfer;
+import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
+import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
 import com.transferwise.payin.interfaces.attempt.ResponseStatus;
@@ -49,6 +52,8 @@ public class ReceiveOnlyDepositProcessor {
 	private final PayinServiceClient restPayinServiceClient;
 	private final IKafkaHelper kafkaHelper;
 	private final MeterRegistry meterRegistry;
+	private final AutoTransferRepository autoTransferRepository;
+	private final JsonConverter jsonConverter;
 
 	private final List<ReceiveOnlyProfileHandler> receiveOnlyProfileHandlers;
 
@@ -97,10 +102,22 @@ public class ReceiveOnlyDepositProcessor {
 
 		payForTransferUsingBalance(transfer.getId());
 
+		persistAutoTransferRecord(depositEvent, transfer.getId());
 		sendAutoTransferCreatedEvent(createAutoTransferCreatedEventPayload(depositEvent, transfer));
 
 		meterRegistry.counter("auto_transfer_successfully_created", "type", "receive_only");
 		log.info("Processing deposit event with stepId:{} for profile:{} done.", depositEvent.getStepId(), depositEvent.getProfileId());
+	}
+
+	private void persistAutoTransferRecord(DepositEvent depositEvent, Long transferId) {
+		autoTransferRepository.save(
+				AutoTransfer.builder()
+				            .sourceEventType(AutoTransfer.SourceEventType.BALANCE_DEPOSIT_EVENT.name())
+				            .sourceEventId(depositEvent.getStepId().toString())
+				            .sourceEventMetadata(jsonConverter.fromObject(depositEvent))
+				            .flowType(AutoTransfer.FlowType.RECEIVE_ONLY_PAYOUT.name())
+				            .transferId(transferId)
+				            .build());
 	}
 
 	private boolean isDepositDueToTransferCancellation(DepositEvent depositEvent) {
@@ -115,16 +132,19 @@ public class ReceiveOnlyDepositProcessor {
 		return TRANSFER_CANCELLED_STATES.contains(transfer.getState());
 	}
 
-	private void sendAutoTransferCreatedEvent(Object autoTransferCreatedEventPayload) {
+	private void sendAutoTransferCreatedEvent(AutoTransferCreatedEvent event) {
 		kafkaHelper.sendTransactionalJsonMessage(
 				KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED,
-				autoTransferCreatedEventPayload);
+				event,
+				event.getEventId()
+        );
 	}
 
 	private AutoTransferCreatedEvent createAutoTransferCreatedEventPayload(DepositEvent depositEvent, PublicTransferDto transfer) {
 		// TODO: Move it to a factory method outside this class
 		return AutoTransferCreatedEvent
 				.builder()
+				.eventId(UUID.nameUUIDFromBytes(("auto-transfer-created-" + depositEvent.getStepId()).getBytes()).toString())
 				.profileId(depositEvent.getProfileId())
 				.source(
 						AutoTransferCreatedEvent.Source
