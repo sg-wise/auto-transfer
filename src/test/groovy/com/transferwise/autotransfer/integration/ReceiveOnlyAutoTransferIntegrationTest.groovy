@@ -89,7 +89,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
 		and: "Auto transfer created record is persisted"
 			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
-				var record = autoTransferRepository.findFirstByTransferIdOrderByCreatedAtDesc(transfer.id)
+				var record = autoTransferRepository.findFirstByTransferIdOrderByIdDesc(transfer.id)
 				return record.isPresent() &&
 						record.get().getFlowType() == AutoTransfer.FlowType.RECEIVE_ONLY_PAYOUT.name() &&
 						record.get().getSourceEventId() == depositEvent.stepId.toString() &&

@@ -1,6 +1,8 @@
 package com.transferwise.autotransfer.client.balance
 
+import com.transferwise.balance.api.command.CreateWithdrawalCommand
 import com.transferwise.balance.api.response.AccountResponse
+import com.transferwise.balance.api.response.WithdrawalResponse
 
 import static java.util.Optional.empty
 
@@ -16,4 +18,8 @@ class FakeBalanceClient implements BalanceClient {
 		return empty();
 	}
 
+	@Override
+	WithdrawalResponse createWithdrawal(Long profileId, UUID idempotenceUUID, CreateWithdrawalCommand withdrawalCommand) {
+		return null;
+	}
 }

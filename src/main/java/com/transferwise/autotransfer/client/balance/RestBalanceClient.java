@@ -1,10 +1,14 @@
 package com.transferwise.autotransfer.client.balance;
 
+import com.transferwise.balance.api.command.CreateWithdrawalCommand;
 import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.response.EligibilityResponse;
+import com.transferwise.balance.api.response.WithdrawalResponse;
 import com.transferwise.balance.api.vo.AccountTypeValue;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.retry.annotation.Retryable;
@@ -13,6 +17,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import static java.util.Optional.empty;
 import static java.util.Optional.ofNullable;
@@ -20,7 +25,14 @@ import static java.util.Optional.ofNullable;
 @Component
 @Qualifier("non-cached")
 public class RestBalanceClient implements BalanceClient {
+
     protected RestTemplate restTemplate;
+
+    private static final String IDEMPOTENCE_UUID_HEADER_FIELD = "X-idempotence-uuid";
+
+    private static final String GET_PROFILE_BORDERLESS_ELIGIBILITY_ENDPOINT = "/v2/borderless-accounts/eligibility?profileId={profileId}";
+    private static final String GET_ACTIVE_ACCOUNT_FOR_PROFILE_ENDPOINT = "/v2/profiles/{profileId}/account";
+    private static final String CREATE_BALANCE_WITHDRAWAL_ENDPOINT = "/v2/profiles/{profileId}/account/withdrawals";
 
     @Autowired
     public RestBalanceClient(@Qualifier("balanceRestTemplate") RestTemplate restTemplate) {
@@ -30,7 +42,8 @@ public class RestBalanceClient implements BalanceClient {
     @Retryable(value = {Exception.class})
     public boolean isProfileReceiveOnlyEligible(Long profileId) {
         try {
-            EligibilityResponse response = restTemplate.getForObject("/v2/borderless-accounts/eligibility?profileId={profileId}",
+            EligibilityResponse response = restTemplate.getForObject(
+                    GET_PROFILE_BORDERLESS_ELIGIBILITY_ENDPOINT,
                     EligibilityResponse.class,
                     profileId);
             return response.isEligible() && AccountTypeValue.RECEIVE_ONLY.name().equals(response.getAccountType());
@@ -42,7 +55,8 @@ public class RestBalanceClient implements BalanceClient {
     @Retryable(value = {Exception.class})
     public Optional<AccountResponse> getActiveAccount(Long profileId) {
         try {
-            ResponseEntity<AccountResponse> response = restTemplate.getForEntity("/v2/profiles/{profileId}/account", AccountResponse.class, profileId);
+            ResponseEntity<AccountResponse> response = restTemplate.getForEntity(
+                    GET_ACTIVE_ACCOUNT_FOR_PROFILE_ENDPOINT, AccountResponse.class, profileId);
             if (response.getStatusCode().equals(HttpStatus.NOT_FOUND)) {
                 return empty();
             } else {
@@ -58,4 +72,21 @@ public class RestBalanceClient implements BalanceClient {
         }
     }
 
+    @Override
+    public WithdrawalResponse createWithdrawal(Long profileId, UUID idempotenceUUID, CreateWithdrawalCommand withdrawalCommand) {
+        try {
+            var headers = new HttpHeaders();
+            if (idempotenceUUID != null) {
+                headers.add(IDEMPOTENCE_UUID_HEADER_FIELD, idempotenceUUID.toString());
+            }
+
+            return restTemplate.postForEntity(
+                    CREATE_BALANCE_WITHDRAWAL_ENDPOINT,
+                    new HttpEntity<>(withdrawalCommand, headers),
+                    WithdrawalResponse.class,
+                    profileId).getBody();
+        } catch (Exception ex) {
+            throw new BalanceClientException(ex);
+        }
+    }
 }

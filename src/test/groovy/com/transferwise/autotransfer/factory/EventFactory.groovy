@@ -70,22 +70,37 @@ class EventFactory {
 
 		def withChannelValue(ChannelValue channelValue) {
 			this.event.channel = channelValue
+			return this
 		}
 
 		def withProfileId(Long profileId) {
 			this.event.profileId = profileId
+			return this
 		}
 
 		def withAccountId(Long accountId) {
 			this.event.accountId = accountId
+			return this
 		}
 
 		def withTransactionId(Long transactionId) {
 			this.event.transactionId = transactionId
+			return this
+		}
+
+		def withChannelName(String name) {
+			this.event.channel.name = name
+			return this
+		}
+
+		def withChannelReferenceId(String channelRef) {
+			this.event.channel.referenceId = channelRef
+			return this
 		}
 
 		def withStepId(Long stepId) {
 			this.event.stepId = stepId
+			return this
 		}
 
 		def DepositEvent build() {

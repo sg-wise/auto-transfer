@@ -1,13 +1,23 @@
 package com.transferwise.autotransfer.receiveonly.tasks;
 
+import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.transfer.TransferClient;
+import com.transferwise.autotransfer.util.LogUtil;
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
+import com.transferwise.transfer.api.entity.TransferDto;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+
+import java.util.UUID;
+
+import static com.transferwise.autotransfer.receiveonly.tasks.Constants.TRANSFER_CANCELLED_STATES;
+import static com.transferwise.autotransfer.util.DepositEventUtil.getTransferIdFromDepositEvent;
 
 
 @Slf4j
@@ -15,23 +25,64 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 
+	@Qualifier("cached")
+	private final BalanceClient balanceClient;
+
+	@Qualifier("receiveOnlyDepositAutoTransferProcessor")
+	private final ReceiveOnlyDepositProcessor payoutToLocalAccount;
+
+	@Qualifier("receiveOnlyDepositRefundProcessor")
+	private final ReceiveOnlyDepositProcessor refundBackToSender;
+
+	private final TransferClient transferClient;
+
 	private final JsonConverter jsonConverter;
-	private final ReceiveOnlyDepositProcessor receiveOnlyDepositProcessor;
 	private final MeterRegistry meterRegistry;
+
+	private final ProcessResult DONE =
+			new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
 
 	@Override
 	public ProcessResult process(ITask task) {
-		var idempotenceId = task.getId();
-		var depositEvent = jsonConverter.toObject(task.getData(), DepositEvent.class);
 		var success = false;
-
 		try {
-			receiveOnlyDepositProcessor.autoTransfer(depositEvent, idempotenceId);
+			var depositEvent = jsonConverter.toObject(task.getData(), DepositEvent.class);
+			var result = LogUtil.wrap(
+					"depositStepId", depositEvent.getStepId().toString(),
+					"profileId", depositEvent.getProfileId().toString(),
+					"depositChannelName", depositEvent.getChannel().getName(),
+					"depositChannelReference", depositEvent.getChannel().getReferenceId(),
+					() -> processInternal(depositEvent, task.getId()));
+
 			success = true;
+			return result;
 		} finally {
 			meterRegistry.counter("process_receive_only_deposit", "success", String.valueOf(success)).increment();
 		}
+	}
 
-		return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
+	public ProcessResult processInternal(DepositEvent depositEvent, UUID idempotenceId) {
+
+		var profileId = depositEvent.getProfileId();
+		if (!balanceClient.isProfileReceiveOnlyEligible(profileId)) {
+			log.info("Skip processing of deposit event as profile is not RECEIVE_ONLY");
+			return DONE;
+		}
+
+		if (isDepositDueToAutoTransferCancellation(depositEvent)) {
+			refundBackToSender.execute(depositEvent, idempotenceId);
+		} else {
+			payoutToLocalAccount.execute(depositEvent, idempotenceId);
+		}
+
+		return DONE;
+	}
+
+	private boolean isDepositDueToAutoTransferCancellation(DepositEvent depositEvent) {
+		return getTransferIdFromDepositEvent(depositEvent)
+				.flatMap(transferClient::findById)
+				.map(TransferDto::getState)
+				.filter(TRANSFER_CANCELLED_STATES::contains)
+				.isPresent();
 	}
 }

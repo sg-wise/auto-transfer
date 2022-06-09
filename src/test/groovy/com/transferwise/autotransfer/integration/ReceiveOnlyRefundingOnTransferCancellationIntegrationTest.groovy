@@ -1,0 +1,105 @@
+package com.transferwise.autotransfer.integration
+
+
+import com.transferwise.autotransfer.factory.EventFactory
+import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
+import com.transferwise.autotransfer.persistence.model.AutoTransfer
+import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
+import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository
+import com.transferwise.autotransfer.tasks.KafkaTopics
+import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.balance.api.event.v2.DepositEvent
+import com.transferwise.balance.api.response.WithdrawalResponse
+import com.transferwise.balance.api.vo.MoneyValue
+import com.transferwise.balance.api.vo.TransactionStateValue
+import com.transferwise.common.mapper.JsonConverter
+import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.transfer.api.RequestStateName
+import org.springframework.beans.factory.annotation.Autowired
+
+import static com.transferwise.autotransfer.integration.TestFixtures.aTransferDto
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.argThat
+import static org.mockito.ArgumentMatchers.eq
+import static org.mockito.Mockito.doReturn
+import static org.mockito.Mockito.times
+import static org.mockito.Mockito.verify
+
+class ReceiveOnlyRefundingOnTransferCancellationIntegrationTest extends BaseIntegrationSpec {
+
+	@Autowired
+	AutoTransferRepository autoTransferRepository
+
+	@Autowired
+	BalanceDepositWithdrawalRepository balanceDepositWithdrawalRepository
+
+	@Autowired
+	JsonConverter jsonConverter
+
+	def "Create a balance withdraw to refund the deposit transfer, if deposit-event corresponds to a refund due to transfer cancellation" () {
+		given:
+			def depositTransferId = TestIdSequenceProvider.nextId
+			def autoTransferId = TestIdSequenceProvider.nextId
+			def profileId = TestIdSequenceProvider.nextId
+			def autoTransferAmount = BigDecimal.valueOf(1234.56)
+
+		and: "profile is RECEIVE_ONLY"
+			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+
+		and: "deposit transfer is successful"
+			def depositTransfer = aTransferDto(depositTransferId, RequestStateName.TRANSFERRED)
+			depositTransfer.targetValue = autoTransferAmount
+			doReturn(Optional.of(depositTransfer)).when(transferClient).findById(eq(depositTransferId))
+
+		and: "Add dummy record to auto_transfer table (to mock auto-transfer created due to deposit)"
+			def initialDepositEvent = EventFactory.DepositEventBuilder.aDepositEvent().withProfileId(profileId).withChannelReferenceId(depositTransferId.toString()).build()
+			createMockAutoTransferCreatedRecord(initialDepositEvent, autoTransferId)
+
+		and: "Payout transfer was cancelled / refunded"
+			def payoutTransfer = aTransferDto(autoTransferId, RequestStateName.REFUNDED)
+			doReturn(Optional.of(payoutTransfer)).when(transferClient).findById(eq(autoTransferId))
+
+		and: "Balance service successfully handles withdrawal"
+			def withdrawalResponse = new WithdrawalResponse([id: TestIdSequenceProvider.nextId])
+			doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
+
+		when: "Event is sent corresponding to payout transfer cancellation"
+			def autoTransferCancellationDepositEvent =
+					EventFactory.DepositEventBuilder.aDepositEvent().withProfileId(profileId).withChannelReferenceId(autoTransferId.toString()).build()
+			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, autoTransferCancellationDepositEvent)
+
+		and: "Wait for RECEIVE_ONLY_DEPOSIT task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+
+		and: "Balance withdrawal was done with correct params"
+			verify(balanceClient, times(1)).createWithdrawal(eq(profileId), any(UUID.class), argThat({
+				it -> it.amount.get().equals(new MoneyValue(autoTransferAmount, SiteCurrency.USD)) &&
+						it.allowedSources.size() == 1 && it.allowedSources.contains(SiteCurrency.USD) &&
+						it.state == TransactionStateValue.COMPLETED &&
+						it.channelName == "TRANSFER" &&
+						it.channelReferenceId == depositTransferId.toString()
+			}))
+
+		then: "Mapping between withdrawal transaction-id and deposit transfer that we are cancelling is persisted correctly"
+			balanceDepositWithdrawalRepository.findFirstByWithdrawalTransactionIdOrderByIdDesc(withdrawalResponse.id)
+					.filter{ it -> it.getDepositTransferId() == depositTransferId }
+					.isPresent()
+		and:
+			noExceptionThrown()
+	}
+
+
+	def createMockAutoTransferCreatedRecord(DepositEvent depositEvent, Long createdTransferId) {
+		transactionsHelper.withTransaction().asNew().call{
+			autoTransferRepository.save(
+					AutoTransfer.builder()
+							.sourceEventType(AutoTransfer.SourceEventType.BALANCE_DEPOSIT_EVENT.name())
+							.sourceEventId(depositEvent.getStepId().toString())
+							.sourceEventMetadata(jsonConverter.fromObject(depositEvent))
+							.flowType(AutoTransfer.FlowType.RECEIVE_ONLY_PAYOUT.name())
+							.transferId(createdTransferId)
+							.build());
+		}
+	}
+}

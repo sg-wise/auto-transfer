@@ -6,5 +6,5 @@ import org.springframework.data.repository.CrudRepository;
 import java.util.Optional;
 
 public interface AutoTransferRepository extends CrudRepository<AutoTransfer, Long> {
-	Optional<AutoTransfer> findFirstByTransferIdOrderByCreatedAtDesc(Long transferId);
+	Optional<AutoTransfer> findFirstByTransferIdOrderByIdDesc(Long transferId);
 }
