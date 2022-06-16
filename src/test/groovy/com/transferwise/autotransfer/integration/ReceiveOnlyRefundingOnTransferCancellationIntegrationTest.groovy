@@ -5,6 +5,7 @@ import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
 import com.transferwise.autotransfer.persistence.model.AutoTransfer
+import com.transferwise.autotransfer.persistence.model.BalanceDepositWithdrawal
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository
 import com.transferwise.autotransfer.tasks.KafkaTopics
@@ -19,6 +20,7 @@ import com.transferwise.transfer.api.RequestStateName
 import org.springframework.beans.factory.annotation.Autowired
 
 import static com.transferwise.autotransfer.integration.TestFixtures.aTransferDto
+import static com.transferwise.autotransfer.integration.TestFixtures.aTransferStateChangeEvent
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.argThat
 import static org.mockito.ArgumentMatchers.eq
@@ -89,6 +91,31 @@ class ReceiveOnlyRefundingOnTransferCancellationIntegrationTest extends BaseInte
 			noExceptionThrown()
 	}
 
+	def "On deposit-transfer bounce-back, cancel the deposit transfer and refund" () {
+		given:
+			def depositTransfer = aTransferDto(TestIdSequenceProvider.nextId, RequestStateName.BOUNCED_BACK)
+			def transferStateChangeEvent = aTransferStateChangeEvent(depositTransfer)
+
+		and: "balance withdrawal was done for transfer"
+			transactionsHelper.withTransaction().asNew().call {
+				balanceDepositWithdrawalRepository.save(
+						BalanceDepositWithdrawal.builder()
+								.depositTransferId(depositTransfer.id)
+								.withdrawalTransactionId(TestIdSequenceProvider.nextId)
+								.build()
+				)
+			}
+		when: "Deposit transfer bounces back"
+			testKafkaEventSender.sendEvent(KafkaTopics.TRANSFER_STATE_CHANGE, transferStateChangeEvent)
+		and: "Wait for RECEIVE_ONLY_DEPOSIT task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_CANCELLATION.name(), null, 10)
+
+		and: "Then, deposit transfer is cancelled"
+			verify(transferClient, times(1)).cancelTransfer(eq(depositTransfer.id))
+
+		then:
+			noExceptionThrown()
+	}
 
 	def createMockAutoTransferCreatedRecord(DepositEvent depositEvent, Long createdTransferId) {
 		transactionsHelper.withTransaction().asNew().call{

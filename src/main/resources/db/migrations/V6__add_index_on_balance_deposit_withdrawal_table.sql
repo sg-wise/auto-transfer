@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS balance_deposit_withdrawal_idx_deposit_transfer_id ON balance_deposit_withdrawal(deposit_transfer_id);

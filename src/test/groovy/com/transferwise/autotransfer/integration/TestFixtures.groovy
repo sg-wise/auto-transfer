@@ -12,6 +12,7 @@ import com.transferwise.ninjas.interfaces.Recipient
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.transfer.api.RequestStateName
+import com.transferwise.transfer.api.TransferStateChangeEvent
 import com.transferwise.transfer.api.entity.TransferDto
 
 import java.time.Instant
@@ -55,6 +56,15 @@ class TestFixtures {
                 invoiceValue: 123.45,
                 state: state?.name()
         )
+    }
+
+    def static aTransferStateChangeEvent(TransferDto dto) {
+        TransferStateChangeEvent.builder()
+                .eventUuid(UUID.randomUUID().toString())
+                .transferId(dto.getId())
+                .transferSnapshot(dto)
+                .newState(dto.getState())
+                .build()
     }
 
     def static anAccount() {

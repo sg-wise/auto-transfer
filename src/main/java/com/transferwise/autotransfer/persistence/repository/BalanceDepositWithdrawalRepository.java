@@ -7,4 +7,5 @@ import java.util.Optional;
 
 public interface BalanceDepositWithdrawalRepository extends CrudRepository<BalanceDepositWithdrawal, Long> {
 	Optional<BalanceDepositWithdrawal> findFirstByWithdrawalTransactionIdOrderByIdDesc(Long withdrawalTransactionId);
+	boolean existsByDepositTransferId(Long depositTransferId);
 }
