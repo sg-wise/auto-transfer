@@ -34,18 +34,18 @@ public class SlackNotificationService implements NotificationService {
 		if (!slackProperties.isEnabled()) {
 			return;
 		}
-		SlackNotification slackNotification = SlackNotification.builder()
+		Notification notification = Notification.builder()
 				.username(slackProperties.getUserName())
 				.channel(slackProperties.getChannel())
 				.text(message)
 				.build();
-		notify(slackNotification);
+		notify(notification);
 	}
 
 	@Async
-	public void notify(SlackNotification slackNotification) {
+	public void notify(Notification notification) {
 		try {
-			restTemplate.postForObject(slackProperties.getUrl(), slackNotification, String.class);
+			restTemplate.postForObject(slackProperties.getUrl(), notification, String.class);
 		} catch (RestClientException re) {
 			log.warn("Can't send Slack notification", re);
 		}

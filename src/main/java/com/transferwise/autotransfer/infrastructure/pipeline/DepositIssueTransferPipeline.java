@@ -6,6 +6,7 @@ import com.transferwise.account.interfaces.v2.AccountDetailsType;
 import com.transferwise.account.interfaces.v2.LegalEntityType;
 import com.transferwise.account.interfaces.v2.Name;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
+import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient;
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.bss.BssClient;
@@ -43,6 +44,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -124,6 +126,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Autowired
     INotificationServiceClient kafkaNotificationClient;
 
+    @Autowired
+    ApprovedSenderClient approvedSenderClient;
+
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
@@ -148,6 +153,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
         boolean isBRefMismatch = DepositIssueType.B_REF_MISMATCH.equals(event.getIssueType());
         boolean isBalanceFallback = DepositIssueType.BALANCE_FALLBACK.equals(event.getIssueType());
+        Optional<Long> transferId = Optional.empty();
 
         try {
             long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency)
@@ -157,31 +163,36 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                 try {
                     if (!depositAccountClient.hasActiveBalanceDetails(profile.getId(), currency)) {
                         log.info("No active balance details for profile_id=%d and currency=%s, skipping BALANCE_FALLBACK");
-                        meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip");
+                        meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip").increment();
                     } else {
-                        long createdTransferId = createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, event.getBankTransactionId(), eventId);
-                        triggerLinkCreateEvent(event, createdTransferId, true, reviewerId);
-                        meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback");
+                        transferId = Optional.of(createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, event.getBankTransactionId(), eventId));
+                        triggerLinkCreateEvent(event, transferId.get(), true, reviewerId);
+                        meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback").increment();
                     }
                 } catch (Exception e) {
-                    meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackError");
+                    meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackError").increment();
                     throw e;
                 }
             } else if (isBRefMismatch) {
                 throw new BalanceTopupNotPossibleException("forced refund for deposit with BREF");
             } else {
                 PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, balanceRecipientId, eventId, true, null);
+                transferId = Optional.of(createdTransfer.getId());
                 kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer, profile));
                 triggerLinkCreateEvent(event, createdTransfer.getId(), true, reviewerId);
             }
         } catch (BalanceTopupNotPossibleException e) {
             log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}, because {}", event.getBankTransactionId(), event.getSenderProfileId(), e.getMessage());
             PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency).getId(), eventId, false, null);
+            transferId = Optional.of(createdTransfer.getId());
             triggerRefundByCancellingTransfer(createdTransfer.getId());
             kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_NO_PAYMENT_REFUND, createdTransfer, profile));
             triggerLinkCreateEvent(event, createdTransfer.getId(), false, reviewerId);
         }
-        log.info("[DEPO NO ORDER] message processed: {}", event.toString());
+
+         transferId.filter(tId -> event.getCreateSenderAccount() != null && event.getCreateSenderAccount()).ifPresent(tId -> approvedSenderClient.saveApprovedSender(event.getBankTransactionId(), tId, reviewerId));
+
+        log.info("[DEPO NO ORDER] message processed: {}", event);
     }
 
     SiteCurrency getTargetCurrency(SiteCurrency sourceCurrency) {

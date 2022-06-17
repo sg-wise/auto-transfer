@@ -69,6 +69,8 @@ jobs:
           POSTGRES_PASSWORD: password
 
     steps:
+      - name: "Trust Git Directory"
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Checkout repository
         uses: actions/checkout@v2
         with:

@@ -70,6 +70,12 @@ dependencies {
 	testImplementation enforcedPlatform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
 	testAnnotationProcessor enforcedPlatform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
 
+	annotationProcessor enforcedPlatform("com.transferwise.common:tw-dependencies:${twDependenciesVersion}!!")
+	implementation enforcedPlatform("com.transferwise.common:tw-dependencies:${twDependenciesVersion}!!")
+	runtimeOnly enforcedPlatform("com.transferwise.common:tw-dependencies:${twDependenciesVersion}!!")
+	testImplementation enforcedPlatform("com.transferwise.common:tw-dependencies:${twDependenciesVersion}!!")
+	testAnnotationProcessor enforcedPlatform("com.transferwise.common:tw-dependencies:${twDependenciesVersion}!!")
+
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	implementation 'org.springframework.boot:spring-boot-starter-web'
 	implementation 'org.springframework.boot:spring-boot-starter-webflux'
@@ -108,7 +114,7 @@ dependencies {
 	compile "com.transferwise:ninjas-interfaces:0.322"
 	compile "com.transferwise:transfer-service-interface:5.16.0"
 	compile "com.transferwise:public-transfer-interface:1.0.174"
-	implementation 'com.transferwise.linking:interfaces:2.3.2'
+	implementation 'com.transferwise.linking:interfaces:2.6.0'
 	implementation ("com.transferwise:rate-api-v2:24.1.+") {
 		exclude group: "com.transferwise", module: "kafka-messaging"
 	}
@@ -117,13 +123,8 @@ dependencies {
 	compile 'com.transferwise.security:user-security-interface:0.17.7'
 	implementation 'com.transferwise.common:tw-country-state:4.0.0'
 	implementation 'com.transferwise:feature-service-interface:0.0.30'
-	implementation('com.transferwise:inr-orchestrator-client:1.3.4') {
-		// temporary workaround. Will be removed once we move to using tw-dependency for the whole project
-		exclude group:'com.transferwise.common', module:'tw-dependencies'
-	}
-	testImplementation('com.transferwise:inr-orchestrator-client:1.3.4:tests') {
-		exclude group:'com.transferwise.common', module:'tw-dependencies'
-	}
+	implementation 'com.transferwise:inr-orchestrator-client:1.3.4'
+	testImplementation 'com.transferwise:inr-orchestrator-client:1.3.4:tests'
 
 
 	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
@@ -170,6 +171,11 @@ dependencies {
 	implementation "com.google.guava:guava:31.0.1-jre"
 	implementation 'org.apache.commons:commons-collections4:4.4'
 	implementation 'org.apache.commons:commons-lang3:3.11'
+
+	// webclient
+	implementation "com.transferwise.common:tw-service-comms-core"
+	implementation "com.transferwise.common:tw-service-comms-webclient"
+	runtimeOnly 'com.transferwise.common:tw-service-comms-spring-webmvc'
 
 	// Tests
 	testImplementation('org.springframework.boot:spring-boot-starter-test') {

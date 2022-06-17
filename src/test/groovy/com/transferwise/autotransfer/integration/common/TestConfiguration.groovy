@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.integration.common
 
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient
+import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.bss.BssClient
@@ -194,5 +195,11 @@ class TestConfiguration {
     @Bean
     ITestTaskDao postgresTestTaskDao(DataSource dataSource, TasksProperties tasksProperties, ITaskDaoDataSerializer taskDaoDataSerializer) {
         return new PostgresTestTaskDao(dataSource, tasksProperties, taskDaoDataSerializer)
+    }
+
+    @Bean
+    @Primary
+    ApprovedSenderClient approvedSenderClient() {
+        return mock(ApprovedSenderClient.class)
     }
 }

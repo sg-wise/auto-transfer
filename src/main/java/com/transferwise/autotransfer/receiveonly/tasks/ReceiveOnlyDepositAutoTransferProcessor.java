@@ -9,8 +9,8 @@ import com.transferwise.autotransfer.model.AutoTransferCreatedEvent;
 import com.transferwise.autotransfer.persistence.model.AutoTransfer;
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
-import com.transferwise.autotransfer.service.messaging.notification.SlackNotification;
-import com.transferwise.autotransfer.service.messaging.notification.SlackNotificationService;
+import com.transferwise.autotransfer.service.messaging.notification.Notification;
+import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
@@ -55,7 +55,7 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 	private final MeterRegistry meterRegistry;
 	private final AutoTransferRepository autoTransferRepository;
 	private final JsonConverter jsonConverter;
-	private final SlackNotificationService slackNotificationService;
+	private final NotificationService notificationService;
 
 	private final List<ReceiveOnlyProfileHandler> receiveOnlyProfileHandlers;
 
@@ -219,8 +219,8 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 				depositEvent.getProfileId(),
 				transfer.getId());
 
-		slackNotificationService.notify(
-				SlackNotification.builder()
+		notificationService.notify(
+				Notification.builder()
 				                 .username("auto-transfer")
 				                 .channel("#receive-only-monitoring")
 				                 .text(message)

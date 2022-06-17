@@ -112,24 +112,42 @@ class EventFactory {
 	}
 
 
-	static aDepositIssueFoundEventNoOrderManual() {
-		return aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.MANUAL)
+	static class DepositIssueFoundEventBuilder {
+		private DepositIssueFoundEvent event
+
+		static aDepositIssueFoundEventNoOrderManual() {
+			return DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.MANUAL)
+		}
+
+		static aDepositIssueFoundEventNoOrderAsa() {
+			return DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT)
+		}
+
+		static aDepositIssueFoundEvent(DepositIssueType depositIssueType, SenderIdentificationMethod senderIdentificationMethod) {
+			def builder = new DepositIssueFoundEventBuilder()
+			builder.event =  new DepositIssueFoundEvent([
+					eventId: UUID.randomUUID(),
+					eventTimestamp: System.currentTimeMillis(),
+					bankTransactionId: 1000,
+					currency: "EUR",
+					amount: 11111d,
+					senderProfileId: 678d,
+					issueType: depositIssueType,
+					identifiedBy: senderIdentificationMethod
+			])
+			return builder
+		}
+
+		def withCreateApprovedSender(Boolean value) {
+			this.event.createSenderAccount = value
+			return this
+		}
+
+		def build() {
+			return this.event
+		}
 	}
 
-	static aDepositIssueFoundEventNoOrderAsa() {
-		return aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT)
-	}
 
-	static aDepositIssueFoundEvent(DepositIssueType depositIssueType, SenderIdentificationMethod senderIdentificationMethod) {
-		return new DepositIssueFoundEvent([
-				eventId: UUID.randomUUID(),
-				eventTimestamp: System.currentTimeMillis(),
-				bankTransactionId: 1000,
-				currency: "EUR",
-				amount: 11111d,
-				senderProfileId: 678d,
-				issueType: depositIssueType,
-				identifiedBy: senderIdentificationMethod
-		])
-	}
+
 }

@@ -9,21 +9,29 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class LogNotificationService implements NotificationService {
 
-	private StringBuilder stringBuilder;
-
+	private StringBuilder messages;
 
 	public LogNotificationService() {
-		stringBuilder = new StringBuilder();
+		messages = new StringBuilder();
 	}
 
 	@Override
 	public void notify(String message) {
 		String string = String.format("[Auto Transfer Notification]: %s", message);
 		log.info(string);
-		stringBuilder.append(string);
+		messages.append(string);
+	}
+
+	@Override
+	public void notify(Notification notification) {
+		log.info("[Auto Transfer Notification] username: {}, channel: {}, text: {}",
+				notification.username,
+				notification.channel,
+				notification.text);
+		messages.append(notification.text);
 	}
 
 	public String messages() {
-		return stringBuilder.toString();
+		return messages.toString();
 	}
 }

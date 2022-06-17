@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.integration.common
 
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient
+import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.bss.BssClient
@@ -131,6 +132,9 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     JapanVerificationServiceClientV2 japanVerificationServiceClientSpy
+
+    @Autowired
+    ApprovedSenderClient approvedSenderClient
 
     JsonConverter jsonConverter = new DefaultJsonConverter()
 

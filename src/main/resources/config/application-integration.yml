@@ -19,6 +19,7 @@ transferwise.feature.baseUri: "http://localhost:${wiremock.server.port}/feature-
 transferwise.payment-request.baseUri: "http://localhost:${wiremock.server.port}/payment-request"
 japan-verification-service.url: "http://localhost:${wiremock.server.port}/japan-verification-service"
 transferwise.inr-orchestrator-client.base-url: "http://localhost:${wiremock.server.port}"
+approved-sender-accounts.url: "http://localhost:${wiremock.server.port}/approved-sender-accounts"
 
 ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
 ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101

@@ -68,11 +68,6 @@ transferwise:
       logging:
         include-config-file: logback-include.xml
         non-json-profile-expression: development | development-with-ce | integration
-        rollbar:
-          access-token: ${ENV_ROLLBAR_ACCESS_TOKEN}
-          environment: ${ENV_ROLLBAR_ACCESS_ENVIRONMENT}
-          deployment-notification-enabled: ${ENV_ROLLBAR_NOTIFY_ABOUT_DEPLOYMENT}
-          threshold-filter-level: ERROR
 
 tw-reliable-jdbc:
   databases:

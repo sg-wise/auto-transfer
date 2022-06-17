@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.service.messaging.notification;
 
 public interface NotificationService {
 	void notify(String message);
+	void notify(Notification notification);
 
 	static String getFriendlyUserString(long userId) {
 		return String.format("<https://ninjas.transferwise.com/ninjas2/#/account/%d|%d>", userId, userId);

@@ -21,7 +21,7 @@ class DepositIssuePipelineIntegrationTest extends BaseIntegrationSpec {
 
 	def "Verify full pipeline for a deposit issue event" () {
 		given:
-			def event = EventFactory.aDepositIssueFoundEventNoOrderAsa()
+			def event = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderAsa().build()
 			initializeSecurityContext()
 		and:
 			doReturn(TestFixtures.aPersonalProfile()).when(profileClient).getProfileById(eq(event.getSenderProfileId()))
