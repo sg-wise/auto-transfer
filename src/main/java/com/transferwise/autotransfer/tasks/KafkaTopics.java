@@ -7,4 +7,5 @@ public class KafkaTopics {
     public static final String BALANCE_DEPOSIT_EVENT_TOPIC = "balance.transactionStep.v2.deposit";
     public static final String AUTO_TRANSFER_OUT_TRANSFER_CREATED = "AutoTransfer.out.transferCreated";
     public static final String TRANSFER_STATE_CHANGE = "TransferService.transferStateChange";
+    public final String BSS_TRANSACTION_READY_TO_BE_LINKED = "BankStatementsService.TransactionReadyToBeLinked";
 }

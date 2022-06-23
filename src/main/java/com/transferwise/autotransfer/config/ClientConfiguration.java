@@ -72,6 +72,9 @@ public class ClientConfiguration {
     @Value("${transferwise.payment-request.baseUri:http://payment-request.envoy.tw.ee:10101}")
     private String paymentRequestServiceBaseUri;
 
+    @Value("${transferwise.payout-coordinator.baseUri:http://payout-coordinator.envoy.tw.ee:10101}")
+    private String payoutCoordinatorBaseUri;
+
     @Bean
     @BouncerJwt
     @Qualifier("accountDetailsRestTemplate")
@@ -234,6 +237,17 @@ public class ClientConfiguration {
                 .withHttpClient(httpClientBuilder().build())
                 .withInterceptor(new XRequestIdInterceptor())
                 .withBaseUrl(paymentRequestServiceBaseUri)
+                .build();
+    }
+
+    @Bean
+    @BouncerJwt
+    @Qualifier("payoutCoordinatorRestTemplate")
+    RestTemplate payoutCoordinatorRestTemplate() {
+        return RestTemplateBuilder.aBuilder()
+                .withHttpClient(httpClientBuilder().build())
+                .withInterceptor(new XRequestIdInterceptor())
+                .withBaseUrl(payoutCoordinatorBaseUri)
                 .build();
     }
 

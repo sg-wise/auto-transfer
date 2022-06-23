@@ -1,14 +1,14 @@
 package com.transferwise.autotransfer.integration.common;
 
 import com.transferwise.common.baseutils.transactionsmanagement.ITransactionsHelper;
-import com.transferwise.common.mapper.DefaultJsonConverter;
-import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
 import com.transferwise.tasks.domain.Task;
+import com.transferwise.tasks.domain.TaskStatus;
 import com.transferwise.tasks.test.ITestTasksService;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.mutable.MutableObject;
 import org.springframework.stereotype.Component;
 
@@ -19,6 +19,7 @@ import java.util.function.Predicate;
 
 import static org.awaitility.Awaitility.await;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class TestTaskHelper {
@@ -90,6 +91,14 @@ public class TestTaskHelper {
         transactionsHelper.withTransaction().asNew().call(() -> {
             await().atMost(Duration.of(maxWaitSeconds, ChronoUnit.SECONDS))
                 .until(() -> !tasksService.getFinishedTasks(type, subtype).isEmpty());
+            return null;
+        });
+    }
+
+    public void waitForTaskToRetry(String type, String subtype, int maxWaitSeconds) {
+        transactionsHelper.withTransaction().asNew().call(() -> {
+            await().atMost(Duration.of(maxWaitSeconds, ChronoUnit.SECONDS))
+                    .until(() -> !tasksService.getTasks(type, subtype, TaskStatus.WAITING).isEmpty());
             return null;
         });
     }

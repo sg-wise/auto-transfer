@@ -13,6 +13,7 @@ import com.transferwise.autotransfer.client.ninjas.NinjasClient
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.payin.PayinServiceClient
 import com.transferwise.autotransfer.client.paymentrequest.PaymentRequestClient
+import com.transferwise.autotransfer.client.payoutcoordinator.PayoutCoordinatorClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.rate.FakeSimpleRateClient
@@ -129,6 +130,9 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     PaymentRequestClient paymentRequestClient
+
+    @Autowired
+    PayoutCoordinatorClient payoutCoordinatorClient
 
     @Autowired
     JapanVerificationServiceClientV2 japanVerificationServiceClientSpy

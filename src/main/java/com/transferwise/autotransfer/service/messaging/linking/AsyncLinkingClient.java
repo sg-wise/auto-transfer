@@ -10,6 +10,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.util.Collections;
+
 import static com.transferwise.linking.LinkingServiceMessagingQueue.CREATE_LINKS_COMMAND_V1;
 
 @Slf4j
@@ -19,14 +21,17 @@ public class AsyncLinkingClient {
 
 	private final IKafkaHelper kafkaHelper;
 
-	public void publishCreateLinksCommand(long transferId, long transactionId, String currency, double amount, String remark, Long reviewerId, boolean confirm) {
+	public static final String EVENT_SENDER_NAME = "auto-transfer";
+	public static final Long DEFAULT_REVIEWER_ID = 61227L;
+
+	public void publishCreateLinksCommand(Long transferId, Long transactionId, String currency, double amount, String remark, Long reviewerId, boolean confirm) {
 		CreateLinksCommand command = CreateLinksCommand.builder()
-				.eventSenderName("auto-transfer")
+				.eventSenderName(EVENT_SENDER_NAME)
 				.linkType(LinkType.RECEIVE)
 				.transactionId(transactionId)
 				.currency(currency)
 				.remarks(remark)
-				.reviewedById(reviewerId == null ? 61227L : reviewerId)
+				.reviewedById(reviewerId == null ? DEFAULT_REVIEWER_ID : reviewerId)
 				.proposedBy(reviewerId == null ? ProposedBy.FAST_HASH_SEARCH : ProposedBy.MANUAL)
 				.amountConfidence(ConfidenceDegree.GREEN)
 				.referenceConfidence(ConfidenceDegree.GREEN)
@@ -37,6 +42,29 @@ public class AsyncLinkingClient {
 				.build();
 		sendMessage(CREATE_LINKS_COMMAND_V1, command);
 		log.info("Published CreateLinksCommand {}", command);
+	}
+
+	public void publishCreateLinksCommandForPoiBounce(Long poiId, Long bankTransactionId, String currency, double amount) {
+		CreateLinksCommand command = CreateLinksCommand.builder()
+				.eventSenderName(EVENT_SENDER_NAME)
+				.linkType(LinkType.BOUNCE)
+				.transactionId(bankTransactionId)
+				.currency(currency)
+				.remarks("Auto-linked by " + EVENT_SENDER_NAME)
+				.reviewedById(DEFAULT_REVIEWER_ID)
+				.proposedBy(ProposedBy.MANUAL)
+				.amountConfidence(ConfidenceDegree.GREEN)
+				.linksTo(Collections.singletonList(CreateLinksCommand.LinkTo.builder()
+						.objectId(poiId)
+						.linkedAmount(amount)
+						.objectAmount(amount)
+						.forceFullyLink(true)
+						.build()))
+				.requireOpsReview(false)
+				.build();
+
+		sendMessage(CREATE_LINKS_COMMAND_V1, command);
+		log.info("Published CreateLinksCommand {} for poiId={} and bankTransactionId={}", command, poiId, bankTransactionId);
 	}
 
 	private void sendMessage(String topic, CreateLinksCommand payload) {
