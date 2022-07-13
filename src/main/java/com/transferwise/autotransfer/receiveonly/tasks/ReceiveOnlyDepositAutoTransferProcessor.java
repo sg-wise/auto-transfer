@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.receiveonly.tasks;
 
 import com.google.common.base.Preconditions;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
+import com.transferwise.autotransfer.client.paymentrequest.PaymentRequestClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
@@ -26,15 +27,21 @@ import com.transferwise.publictransfer.api.TransferMetadata;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRANSFER_PAYMENT_REF;
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.DEPOSIT_EVENT_CHANNEL;
@@ -56,6 +63,8 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 	private final AutoTransferRepository autoTransferRepository;
 	private final JsonConverter jsonConverter;
 	private final NotificationService notificationService;
+	private final PaymentRequestClient paymentRequestClient;
+
 
 	private final List<ReceiveOnlyProfileHandler> receiveOnlyProfileHandlers;
 
@@ -76,12 +85,22 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 		var payoutCurrency = SiteCurrency.findByCode(payoutRecipient.getCurrency());
 
 		var quote = createQuote(getDepositAmount(depositEvent), payoutCurrency, profile);
+		var payer = paymentRequestClient.fetchLinkedPaymentRequestsByStatus(
+				depositEvent.getChannel().getName(),
+				depositEvent.getChannel().getReferenceId(),
+				PaymentRequestClient.Status.PAID)
+				.map(PaymentRequestClient.PaginatedPaymentRequestList::getContent)
+				.map(Collection::stream)
+				.flatMap(Stream::findFirst)
+				.flatMap(pr -> paymentRequestClient.fetchPayer(pr.getPayer().getId())).orElse(null);
+
 		var transfer = createTransferFromQuote(
 				quote,
 				profile.getUserId(),
 				payoutRecipient.getId(),
 				profileHandler.getAdditionalTransferAttributes(profile),
-				idempotenceId);
+				idempotenceId,
+				payer);
 
 		profileHandler.postProcessTransfer(depositEvent, transfer);
 
@@ -155,13 +174,15 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 			Long userId,
 			Long recipientId,
 			Set<TransferAttribute> transferAttributes,
-			UUID idempotenceId) {
+			UUID idempotenceId,
+			PaymentRequestClient.PayerValue payer) {
 		return publicTransferClient.createTransfer(
 				constructTransferCreationCommand(
 						quote,
 						userId,
 						recipientId,
-						new ArrayList<>(transferAttributes)),
+						new ArrayList<>(transferAttributes),
+						payer),
 				idempotenceId);
 	}
 
@@ -169,10 +190,11 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 			QuoteClient.QuoteResponse quote,
 			Long userId,
 			Long recipientId,
-			List<TransferAttribute> transferAttributes) {
+			List<TransferAttribute> transferAttributes,
+			PaymentRequestClient.PayerValue payer) {
 
 		TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
-		transferCreationCommand.setPaymentReference(AUTO_TRANSFER_PAYMENT_REF);
+		transferCreationCommand.setPaymentReference(getPaymentReference(payer));
 		transferCreationCommand.setRecipientId(recipientId);
 		transferCreationCommand.setQuoteUuid(quote.getId());
 		transferCreationCommand.setUserId(userId);
@@ -184,6 +206,10 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 		transferCreationCommand.setTransferMetadata(transferMetadata);
 
 		return transferCreationCommand;
+	}
+
+	private String getPaymentReference(PaymentRequestClient.PayerValue payer) {
+		return payer != null && StringUtils.isNotBlank(payer.getName()) ? payer.getName() : AUTO_TRANSFER_PAYMENT_REF;
 	}
 
 	private MoneyValue getDepositAmount(DepositEvent depositEvent) {

@@ -60,7 +60,6 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
 			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
-
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
 

@@ -39,13 +39,12 @@ class RestPaymentRequestClientIntSpec extends BaseIntegrationSpec {
 		wireMockServer.resetAll()
 	}
 
-	@Unroll
 	def "fetchLinkedPaymentRequests calls the correct payment-request endpoint"() {
 		given:
 			def transferId = 999L
 			def linkedPaymentType = "TRANSFER"
 			def expectedResponse = new PaymentRequestClient.PaginatedPaymentRequestList([
-			        new PaymentRequestClient.PaymentRequestValue("123", 123L, "ref-123")
+			        new PaymentRequestClient.PaymentRequestValue("123", 123L, "ref-123", PaymentRequestClient.PayerSummary.builder().id("333").build())
 			])
 		and:
 			wireMockServer
@@ -57,5 +56,21 @@ class RestPaymentRequestClientIntSpec extends BaseIntegrationSpec {
 			noExceptionThrown()
 			response.isPresent()
 			expectedResponse == response.get()
+	}
+
+	def "fetchPayer calls the correct payment-request endpoint"() {
+		given:
+				def payerId = 999L
+				def expectedResponse = PaymentRequestClient.PayerValue.builder().id(UUID.randomUUID()).name("MONEY BAGS").address("la la land").build()
+		and:
+				wireMockServer
+						.stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "v1/acquiring/payers/${payerId.toString()}"))
+								.willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonConverter.fromObject(expectedResponse))))
+		when:
+				def response = paymentRequestClient.fetchPayer(payerId.toString())
+		then:
+				noExceptionThrown()
+				response.isPresent()
+				expectedResponse == response.get()
 	}
 }

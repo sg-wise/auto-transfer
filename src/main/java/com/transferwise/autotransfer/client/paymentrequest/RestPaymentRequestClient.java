@@ -17,6 +17,7 @@ public class RestPaymentRequestClient implements PaymentRequestClient {
 	private final RestTemplate restTemplate;
 
 	private static final String FETCH_PAYMENT_REQUESTS_BY_STATUS = "/v1/acquiring/payment-requests?linkedPaymentType={linkedPaymentType}&linkedPaymentId={linkedPaymentId}&status={status}";
+	private static final String FETCH_PAYER = "v1/acquiring/payers/{payerId}";
 
 	@Override
 	public Optional<PaginatedPaymentRequestList> fetchLinkedPaymentRequestsByStatus(String linkedPaymentType, String linkedPaymentId, Status status) {
@@ -27,6 +28,22 @@ public class RestPaymentRequestClient implements PaymentRequestClient {
 			                                       linkedPaymentId,
 			                                       status.name()
 			                                      );
+			return Optional.ofNullable(result);
+		} catch (HttpClientErrorException ex) {
+			if (ex.getStatusCode() == HttpStatus.NOT_FOUND) {
+				return Optional.empty();
+			}
+			throw ex;
+		}
+	}
+
+	@Override
+	public Optional<PayerValue> fetchPayer(String payerId) {
+		try {
+			var result = restTemplate.getForObject(FETCH_PAYER,
+					PayerValue.class,
+					payerId
+			);
 			return Optional.ofNullable(result);
 		} catch (HttpClientErrorException ex) {
 			if (ex.getStatusCode() == HttpStatus.NOT_FOUND) {

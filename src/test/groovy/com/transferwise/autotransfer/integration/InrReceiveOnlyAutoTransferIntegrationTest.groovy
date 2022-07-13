@@ -10,6 +10,7 @@ import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
 import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
 import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
+import com.transferwise.autotransfer.receiveonly.tasks.Constants
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.balance.api.vo.MoneyValue
@@ -30,6 +31,7 @@ import static org.mockito.ArgumentMatchers.argThat
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.inOrder
+import static org.mockito.Mockito.never
 import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
 
@@ -46,8 +48,8 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 												new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
 			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
 			def linkedPaymentRequestResponse = new PaymentRequestClient.PaginatedPaymentRequestList([
-				new PaymentRequestClient.PaymentRequestValue("123", profileId, "ref-123")])
-
+				new PaymentRequestClient.PaymentRequestValue("123", profileId, "ref-123", PaymentRequestClient.PayerSummary.builder().id("3333").build())])
+			def payer = Optional.of(PaymentRequestClient.PayerValue.builder().name("MONEY BAGS").build())
 		and: "profile is receive_only"
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(profile).when(profileClient).getProfileById(profileId)
@@ -58,12 +60,13 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
 		and: "quote + transfer is created successfully"
 			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
-			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
+			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == payer.get().getName() }), any())
 		and: "linked payment request for the deposit exists"
 			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestClient).fetchLinkedPaymentRequestsByStatus(eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()), eq(PaymentRequestClient.Status.PAID))
 		and: "make payment for transfer"
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
-
+		and: "payer for the payment request is returned"
+				doReturn(payer).when(paymentRequestClient).fetchPayer(any())
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
 
@@ -120,7 +123,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
 			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), emptyRecipient.id)
 			def linkedPaymentRequestResponse = new PaymentRequestClient.PaginatedPaymentRequestList([
-					new PaymentRequestClient.PaymentRequestValue("123", profileId, "ref-123")])
+					new PaymentRequestClient.PaymentRequestValue("123", profileId, "ref-123", PaymentRequestClient.PayerSummary.builder().id("333").build())])
 
 		and: "profile is receive_only"
 			doReturn(profile).when(profileClient).getProfileById(profileId)
@@ -221,6 +224,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "1. First the transfer is created"
 			inOrder.verify(publicTransferClient, times(1)).createTransfer(argThat({
 				it.recipientId == payoutAccount.id
+				it.paymentReference == Constants.AUTO_TRANSFER_PAYMENT_REF
 			}), any(UUID.class))
 
 		and: "2. Then MISSING_PAYMENT_REQUEST self-service is created"
@@ -235,6 +239,8 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "3. Finally the transfer is funded"
 			inOrder.verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
 
+		and: "Payer is not fetched"
+				verify(paymentRequestClient, never()).fetchPayer(any())
 		then:
 			noExceptionThrown()
 	}
