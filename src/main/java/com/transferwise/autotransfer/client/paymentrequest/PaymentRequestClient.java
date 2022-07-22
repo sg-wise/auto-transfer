@@ -53,11 +53,7 @@ public interface PaymentRequestClient {
 	@AllArgsConstructor
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	class PayerValue {
-			private UUID id;
-
-			private String name;
-
-			private String address;
+		private String name;
 	}
 
 	enum Status {

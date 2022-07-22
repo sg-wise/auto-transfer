@@ -61,7 +61,7 @@ class RestPaymentRequestClientIntSpec extends BaseIntegrationSpec {
 	def "fetchPayer calls the correct payment-request endpoint"() {
 		given:
 				def payerId = 999L
-				def expectedResponse = PaymentRequestClient.PayerValue.builder().id(UUID.randomUUID()).name("MONEY BAGS").address("la la land").build()
+				def expectedResponse = PaymentRequestClient.PayerValue.builder().name("MONEY BAGS").build()
 		and:
 				wireMockServer
 						.stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/acquiring/payers/${payerId.toString()}"))
