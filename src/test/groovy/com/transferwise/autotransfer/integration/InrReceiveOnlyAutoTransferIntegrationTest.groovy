@@ -62,7 +62,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
 			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == payer.get().getName() }), any())
 		and: "linked payment request for the deposit exists"
-			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestClient).fetchLinkedPaymentRequestsByStatus(eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()), eq(PaymentRequestClient.Status.PAID))
+			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestClient).fetchLinkedPaymentRequestsByStatus(eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()), eq(PaymentRequestClient.Status.COMPLETED))
 		and: "make payment for transfer"
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
 		and: "payer for the payment request is returned"
@@ -138,7 +138,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
 			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
 		and: "linked payment request for the deposit exists"
-			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestClient).fetchLinkedPaymentRequestsByStatus(eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()), eq(PaymentRequestClient.Status.PAID))
+			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestClient).fetchLinkedPaymentRequestsByStatus(eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()), eq(PaymentRequestClient.Status.COMPLETED))
 		and: "make payment for transfer"
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(transfer.id)
 
@@ -201,7 +201,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
 
 		and: "NO linked payment request exists for the deposit"
-			doReturn(Optional.of(new PaymentRequestClient.PaginatedPaymentRequestList([]))).when(paymentRequestClient).fetchLinkedPaymentRequestsByStatus(eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()), eq(PaymentRequestClient.Status.PAID))
+			doReturn(Optional.of(new PaymentRequestClient.PaginatedPaymentRequestList([]))).when(paymentRequestClient).fetchLinkedPaymentRequestsByStatus(eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()), eq(PaymentRequestClient.Status.COMPLETED))
 
 		and: "make payment for transfer"
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))

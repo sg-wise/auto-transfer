@@ -88,7 +88,7 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 		var payer = paymentRequestClient.fetchLinkedPaymentRequestsByStatus(
 				depositEvent.getChannel().getName(),
 				depositEvent.getChannel().getReferenceId(),
-				PaymentRequestClient.Status.PAID)
+				PaymentRequestClient.Status.COMPLETED)
 				.map(PaymentRequestClient.PaginatedPaymentRequestList::getContent)
 				.map(Collection::stream)
 				.flatMap(Stream::findFirst)

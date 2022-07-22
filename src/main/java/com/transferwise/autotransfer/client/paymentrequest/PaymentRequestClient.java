@@ -61,6 +61,6 @@ public interface PaymentRequestClient {
 	}
 
 	enum Status {
-		PAID
+		COMPLETED
 	}
 }

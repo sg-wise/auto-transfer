@@ -48,10 +48,10 @@ class RestPaymentRequestClientIntSpec extends BaseIntegrationSpec {
 			])
 		and:
 			wireMockServer
-					.stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/acquiring/payment-requests?linkedPaymentType=${linkedPaymentType}&linkedPaymentId=${transferId.toString()}&status=PAID"))
+					.stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/acquiring/payment-requests?linkedPaymentType=${linkedPaymentType}&linkedPaymentId=${transferId.toString()}&status=COMPLETED"))
 							.willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonConverter.fromObject(expectedResponse))))
 		when:
-			def response = paymentRequestClient.fetchLinkedPaymentRequestsByStatus(linkedPaymentType, transferId.toString(), PaymentRequestClient.Status.PAID)
+			def response = paymentRequestClient.fetchLinkedPaymentRequestsByStatus(linkedPaymentType, transferId.toString(), PaymentRequestClient.Status.COMPLETED)
 		then:
 			noExceptionThrown()
 			response.isPresent()

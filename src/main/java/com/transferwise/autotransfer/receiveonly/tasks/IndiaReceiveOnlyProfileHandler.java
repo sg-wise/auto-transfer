@@ -92,7 +92,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 		return paymentRequestClient.fetchLinkedPaymentRequestsByStatus(
 				                           depositEvent.getChannel().getName(),
 				                           depositEvent.getChannel().getReferenceId(),
-				                           PaymentRequestClient.Status.PAID
+				                           PaymentRequestClient.Status.COMPLETED
 				                           )
 		                           .map(PaymentRequestClient.PaginatedPaymentRequestList::getContent)
 		                           .filter(CollectionUtils::isNotEmpty)
