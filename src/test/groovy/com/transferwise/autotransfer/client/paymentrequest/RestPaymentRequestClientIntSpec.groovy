@@ -64,7 +64,7 @@ class RestPaymentRequestClientIntSpec extends BaseIntegrationSpec {
 				def expectedResponse = PaymentRequestClient.PayerValue.builder().id(UUID.randomUUID()).name("MONEY BAGS").address("la la land").build()
 		and:
 				wireMockServer
-						.stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "v1/acquiring/payers/${payerId.toString()}"))
+						.stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/acquiring/payers/${payerId.toString()}"))
 								.willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonConverter.fromObject(expectedResponse))))
 		when:
 				def response = paymentRequestClient.fetchPayer(payerId.toString())

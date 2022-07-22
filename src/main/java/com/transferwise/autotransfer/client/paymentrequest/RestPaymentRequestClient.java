@@ -17,7 +17,7 @@ public class RestPaymentRequestClient implements PaymentRequestClient {
 	private final RestTemplate restTemplate;
 
 	private static final String FETCH_PAYMENT_REQUESTS_BY_STATUS = "/v1/acquiring/payment-requests?linkedPaymentType={linkedPaymentType}&linkedPaymentId={linkedPaymentId}&status={status}";
-	private static final String FETCH_PAYER = "v1/acquiring/payers/{payerId}";
+	private static final String FETCH_PAYER = "/v1/acquiring/payers/{payerId}";
 
 	@Override
 	public Optional<PaginatedPaymentRequestList> fetchLinkedPaymentRequestsByStatus(String linkedPaymentType, String linkedPaymentId, Status status) {
