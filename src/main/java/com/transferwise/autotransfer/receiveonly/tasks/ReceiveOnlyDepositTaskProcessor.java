@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.receiveonly.tasks;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.util.LogUtil;
 import com.transferwise.balance.api.event.v2.DepositEvent;
@@ -42,6 +43,10 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 	private final ProcessResult DONE =
 			new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
 
+	private final FeatureServiceClient featureServiceClient;
+
+	private static final String SKIP_AUTO_TRANSFER_FOR_PROFILE = "SKIP_AUTO_TRANSFER_FOR_PROFILE";
+
 	@Override
 	public ProcessResult process(ITask task) {
 		var success = false;
@@ -66,6 +71,11 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 		var profileId = depositEvent.getProfileId();
 		if (!balanceClient.isProfileReceiveOnlyEligible(profileId)) {
 			log.info("Skip processing of deposit event as profile is not RECEIVE_ONLY");
+			return DONE;
+		}
+
+		if(featureServiceClient.isEnabledForProfile(SKIP_AUTO_TRANSFER_FOR_PROFILE, profileId)) {
+			log.info("Skip processing of deposit event as profile {} is assigned to feature {}", profileId, SKIP_AUTO_TRANSFER_FOR_PROFILE);
 			return DONE;
 		}
 
