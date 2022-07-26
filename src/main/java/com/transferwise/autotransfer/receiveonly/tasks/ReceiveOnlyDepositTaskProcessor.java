@@ -3,6 +3,8 @@ package com.transferwise.autotransfer.receiveonly.tasks;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
+import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger;
+import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyComplianceCheckService;
 import com.transferwise.autotransfer.util.LogUtil;
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.common.mapper.JsonConverter;
@@ -34,6 +36,8 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 
 	@Qualifier("receiveOnlyDepositRefundProcessor")
 	private final ReceiveOnlyDepositProcessor refundBackToSender;
+
+	private final ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService;
 
 	private final TransferClient transferClient;
 
@@ -84,6 +88,8 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 		} else {
 			payoutToLocalAccount.execute(depositEvent, idempotenceId);
 		}
+
+		receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name());
 
 		return DONE;
 	}

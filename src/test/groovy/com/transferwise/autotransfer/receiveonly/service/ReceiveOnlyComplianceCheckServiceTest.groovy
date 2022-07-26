@@ -1,0 +1,94 @@
+package com.transferwise.autotransfer.receiveonly.service
+
+import com.transferwise.autotransfer.client.balance.BalanceClient
+import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger
+import com.transferwise.autotransfer.service.messaging.notification.NotificationService
+import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.util.SystemOptions
+import com.transferwise.balance.api.response.AccountResponse
+import com.transferwise.balance.api.vo.MoneyValue
+import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
+import com.transferwise.common.baseutils.clock.ClockHolder
+import com.transferwise.common.mapper.DefaultJsonConverter
+import com.transferwise.common.mapper.JsonConverter
+import com.transferwise.common.systemoption.domain.ISystemOptionService
+import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.tasks.ITasksService
+import spock.lang.Specification
+import spock.lang.Unroll
+
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+
+class ReceiveOnlyComplianceCheckServiceTest extends Specification {
+
+	ReceiveOnlyComplianceCheckService service
+	BalanceClient balanceClient = Mock()
+	NotificationService notificationService = Mock()
+	ISystemOptionService systemOptionService = Mock()
+	ITasksService tasksService = Mock()
+	JsonConverter jsonConverter = new DefaultJsonConverter()
+
+	def setup() {
+		service = new ReceiveOnlyComplianceCheckService(balanceClient, notificationService, systemOptionService, tasksService, jsonConverter)
+	}
+
+	@Unroll
+	def "runComplianceCheck #outcome when balance amount is #balanceAmount"() {
+		given:
+			def profileId = 123L
+			def trigger = ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name()
+			def balanceAccount = AccountResponse.builder()
+					.id(111L)
+					.profileId(profileId)
+					.recipientId(222L)
+					.creationTime(ZonedDateTime.now())
+					.modificationTime(ZonedDateTime.now())
+					.active(true)
+					.eligible(true)
+					.balances(List.of(BalanceWithBankDetailsValue.builder()
+							.id(333L)
+							.currency(SiteCurrency.USD)
+							.amount(new MoneyValue(BigDecimal.valueOf(balanceAmount), SiteCurrency.USD))
+							.reservedAmount(new MoneyValue(BigDecimal.valueOf(0), SiteCurrency.USD))
+							.visible(true)
+							.creationTime(ZonedDateTime.now())
+							.modificationTime(ZonedDateTime.now())
+							.bankDetails(Collections.emptyList())
+							.build()))
+					.build()
+		when:
+			service.runComplianceCheck(profileId, trigger)
+		then:
+			1 * balanceClient.getActiveAccount(profileId) >> Optional.of(balanceAccount)
+			(balanceAmount != 0 ? 1 : 0) * notificationService.notify({ it.text == String.format("Receive only profile with profileId=%d has non-zero balances, trigger=%s", profileId, trigger) })
+		where:
+			outcome                       | balanceAmount
+			"posts slack message"         | 1000
+			"does not post slack message" | 0
+	}
+
+	@Unroll
+	def "addReceiveOnlyComplianceCheckTask #outcome when system option returns #enabled"() {
+		given:
+			def profileId = 123L
+			def trigger = ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name()
+			ClockHolder.setClock(Clock.fixed(Instant.now(), ZoneOffset.UTC))
+		when:
+			service.addReceiveOnlyComplianceCheckTask(profileId, trigger)
+		then:
+			1 * systemOptionService.getBooleanValue(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK, false) >> enabled
+			(enabled ? 1 : 0) * tasksService.addTask({
+				it.type == TaskType.RECEIVE_ONLY_COMPLIANCE_CHECK.name() &&
+						it.subType == trigger &&
+						it.data == jsonConverter.fromObjectToBytes(profileId) &&
+						it.runAfterTime == ZonedDateTime.now(ClockHolder.getClock()).plus(service.SCHEDULED_TASK_RUN_AFTER)
+			}) >> ITasksService.AddTaskResponse.newInstance().setTaskId(UUID.randomUUID())
+		where:
+			outcome                  | enabled
+			"adds task successfully" | true
+			"does not add task"      | false
+	}
+}

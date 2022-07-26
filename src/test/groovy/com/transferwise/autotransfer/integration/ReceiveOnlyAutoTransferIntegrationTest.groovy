@@ -10,8 +10,10 @@ import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
 import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
 import com.transferwise.autotransfer.persistence.model.AutoTransfer
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
+import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.common.mapper.JsonConverter
@@ -27,6 +29,7 @@ import java.time.temporal.ChronoUnit
 import static com.transferwise.autotransfer.integration.TestFixtures.aTransferDto
 import static org.awaitility.Awaitility.await
 import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.anyBoolean
 import static org.mockito.ArgumentMatchers.argThat
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
@@ -40,6 +43,10 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
 	@Autowired
 	JsonConverter jsonConverter
+
+	def setup() {
+		testTaskHelper.makeDelayedTasksInstant()
+	}
 
 	def "Automatically create transfer to pay out on deposit events to receive-only accounts"() {
 		given:
@@ -60,6 +67,9 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
 			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
+			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
+			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
+
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
 
@@ -109,6 +119,9 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
 			verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
 
+		and: "RECEIVE_ONLY_COMPLIANCE_CHECK task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_COMPLIANCE_CHECK.name(), ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), 10)
+
 		then:
 			noExceptionThrown()
 	}
@@ -122,6 +135,8 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 		and: "Deposit event is linked to a transfer in refunded state"
 			doReturn(Optional.of(aTransferDto(999L, RequestStateName.REFUNDED))).when(transferClient).findById(any())
+			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
+			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
 
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
@@ -132,6 +147,9 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "Transfer is not created"
 			verify(publicTransferClient, times(0)).createTransfer(any(), any(UUID.class))
 			verify(payinServiceClient, times(0)).makePayment(any())
+
+		and: "RECEIVE_ONLY_COMPLIANCE_CHECK task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_COMPLIANCE_CHECK.name(), ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), 10)
 
 		then:
 			noExceptionThrown()
@@ -156,6 +174,8 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.USD, depositEvent.target.amount.value, profile)
 			doReturn(emptyRecipient).when(accountDetailsClient).createAccount(any())
 			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
+			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
+			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
 
 		and: "Transfer is setup to empty recipient"
 			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
@@ -190,6 +210,9 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			}), any(UUID.class))
 
 			verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+
+		and: "RECEIVE_ONLY_COMPLIANCE_CHECK task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_COMPLIANCE_CHECK.name(), ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), 10)
 
 		then:
 			noExceptionThrown()

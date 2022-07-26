@@ -25,6 +25,7 @@ import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.common.baseutils.transactionsmanagement.ITransactionsHelper
 import com.transferwise.common.mapper.DefaultJsonConverter
 import com.transferwise.common.mapper.JsonConverter
+import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.kafka.tkms.test.ITkmsRegisteredMessagesCollector
@@ -140,6 +141,9 @@ class BaseIntegrationSpec extends Specification {
     @Autowired
     ApprovedSenderClient approvedSenderClient
 
+    @Autowired
+    ISystemOptionService systemOptionServiceSpy
+
     JsonConverter jsonConverter = new DefaultJsonConverter()
 
     static {
@@ -180,7 +184,8 @@ class BaseIntegrationSpec extends Specification {
                 japanVerificationServiceClientSpy,
                 selfServiceClient,
                 inrOrchestratorClient,
-                paymentRequestClient
+                paymentRequestClient,
+                systemOptionServiceSpy
         )
         rateClient.cleanup()
     }

@@ -8,8 +8,11 @@ import com.transferwise.autotransfer.persistence.model.AutoTransfer
 import com.transferwise.autotransfer.persistence.model.BalanceDepositWithdrawal
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository
+import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger
+import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.response.WithdrawalResponse
 import com.transferwise.balance.api.vo.MoneyValue
@@ -22,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import static com.transferwise.autotransfer.integration.TestFixtures.aTransferDto
 import static com.transferwise.autotransfer.integration.TestFixtures.aTransferStateChangeEvent
 import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.anyBoolean
 import static org.mockito.ArgumentMatchers.argThat
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
@@ -39,6 +43,10 @@ class ReceiveOnlyRefundingOnTransferCancellationIntegrationTest extends BaseInte
 	@Autowired
 	JsonConverter jsonConverter
 
+	def setup() {
+		testTaskHelper.makeDelayedTasksInstant()
+	}
+
 	def "Create a balance withdraw to refund the deposit transfer, if deposit-event corresponds to a refund due to transfer cancellation" () {
 		given:
 			def depositTransferId = TestIdSequenceProvider.nextId
@@ -48,6 +56,8 @@ class ReceiveOnlyRefundingOnTransferCancellationIntegrationTest extends BaseInte
 
 		and: "profile is RECEIVE_ONLY"
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
+			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
 
 		and: "deposit transfer is successful"
 			def depositTransfer = aTransferDto(depositTransferId, RequestStateName.TRANSFERRED)
@@ -87,6 +97,10 @@ class ReceiveOnlyRefundingOnTransferCancellationIntegrationTest extends BaseInte
 			balanceDepositWithdrawalRepository.findFirstByWithdrawalTransactionIdOrderByIdDesc(withdrawalResponse.id)
 					.filter{ it -> it.getDepositTransferId() == depositTransferId }
 					.isPresent()
+
+		and: "RECEIVE_ONLY_COMPLIANCE_CHECK task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_COMPLIANCE_CHECK.name(), ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), 10)
+
 		and:
 			noExceptionThrown()
 	}

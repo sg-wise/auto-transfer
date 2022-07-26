@@ -22,6 +22,7 @@ import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.service.messaging.notification.SlackNotificationService
+import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.tasks.TasksProperties
@@ -208,5 +209,11 @@ class TestConfiguration {
     @Primary
     ApprovedSenderClient approvedSenderClient() {
         return mock(ApprovedSenderClient.class)
+    }
+
+    @Bean
+    @Primary
+    ISystemOptionService systemOptionServiceSpy() {
+        return spy(ISystemOptionService.class);
     }
 }

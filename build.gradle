@@ -107,7 +107,7 @@ dependencies {
 	// TW Services
 	compile "com.transferwise:deposit-account-api:5.0.5"
 	compile "com.transferwise:balance-api:${balanceApiVersion}"
-	compile "com.transferwise:profile-client:${profileClientVersion}"
+	implementation 'com.transferwise:profile-interfaces:13.7.0'
 	compile "com.transferwise.japan-verification-service:client:1.210608.095858-7eb4298"
 	compile "com.transferwise:account-details-interface:1.1.17"
 	compile "com.transferwise:payin-interfaces:4.14.1"
@@ -122,6 +122,7 @@ dependencies {
 	compile 'com.transferwise.bank-statements:bss-grpc-client-starter:1.2.0'
 	compile 'com.transferwise.security:user-security-interface:0.17.7'
 	implementation 'com.transferwise.common:tw-country-state:4.0.0'
+	implementation 'com.transferwise.common:tw-system-option:2.1.1'
 	implementation 'com.transferwise:feature-service-interface:0.0.30'
 	implementation 'com.transferwise:inr-orchestrator-client:1.3.4'
 	testImplementation 'com.transferwise:inr-orchestrator-client:1.3.4:tests'

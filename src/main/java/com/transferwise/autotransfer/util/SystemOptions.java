@@ -1,0 +1,9 @@
+package com.transferwise.autotransfer.util;
+
+import lombok.experimental.UtilityClass;
+
+@UtilityClass
+public class SystemOptions {
+
+	public final String ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK = "ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK";
+}
