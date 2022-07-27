@@ -56,7 +56,7 @@ public class BalancesExcessMoneyConfiguration {
         return ImmutableSet.of(
 
             // For Singapore CST cannot cross 5k SGD at EOD
-            // owner: #sea-currencies
+            // owner: #south-east-asia-currencies
             ExcessMoneyRefundRule.builder()
                 .profileCountry(Country.SG)
                 .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
@@ -68,7 +68,7 @@ public class BalancesExcessMoneyConfiguration {
                 .build(),
 
             // For Malaysia CST cannot cross 20k RM at any point
-            // owner: #south-asia-currencies
+            // owner: #south-east-asia-currencies
             ExcessMoneyRefundRule.builder()
                 .profileCountry(Country.MY)
                 .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
@@ -76,8 +76,6 @@ public class BalancesExcessMoneyConfiguration {
                 .limitAmount(BigDecimal.valueOf(20_000))
                 .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(20_000))
                 .refundTime(RefundTime.refundImmediately())
-                .includeProfilesWithFeature(Optional.of("myr_mys_license_profiles")) // for new CSTs & testing
-                .excludeProfilesWithFeature(Optional.of("myr_ltd_license_offboarding_profiles")) // for ~200 CSTs who will be given 2 months to get their account within the limit & moved to mys license
                 .missingExcessRecipientNotificationId("myr-balance-limit-exceed-add-recipient")
                 .build(),
 

@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException
 import com.transferwise.autotransfer.model.ExcessMoney
+import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.balance.api.event.v2.DepositEvent
 import com.transferwise.balance.api.vo.MoneyValue
@@ -18,10 +19,10 @@ import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMo
 
 class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification {
 
-    MissingExcessMoneyRecipientNotificationPipeline missingExcessMoneyRecipientNotificationPipeline;
+    MissingExcessMoneyRecipientNotificationPipeline missingExcessMoneyRecipientNotificationPipeline
 
     def setup() {
-        missingExcessMoneyRecipientNotificationPipeline = new MissingExcessMoneyRecipientNotificationPipeline();
+        missingExcessMoneyRecipientNotificationPipeline = new MissingExcessMoneyRecipientNotificationPipeline()
         missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService = Mock(ExcessMoneyTransferService)
         missingExcessMoneyRecipientNotificationPipeline.notificationService = Mock(NotificationService)
         missingExcessMoneyRecipientNotificationPipeline.notificationClient = Mock(INotificationServiceClient)
@@ -66,6 +67,17 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
                     id: depositEvent.getProfileId(),
                     userId: 2L
             )
+            String slackMessage = String.format(
+                    "Customer total balance has gone over limit and %d email notifications have been sent.\nPlease action on user account %s and profile ID %d",
+                    MissingExcessMoneyRecipientNotificationPipeline.MAX_EMAIL_TRIES,
+                    NotificationService.getFriendlyUserString(depositEvent.getAccountId()),
+                    depositEvent.getProfileId())
+
+            Notification notification = Notification.builder()
+                            .username("auto-transfer")
+                            .channel("#sgd-balance-limit-cs-handling")
+                            .text(slackMessage)
+                            .build()
         when:
             missingExcessMoneyRecipientNotificationPipeline.process(depositEvent, UUID.randomUUID(), 3L)
         then:
@@ -74,7 +86,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             }
             1 * missingExcessMoneyRecipientNotificationPipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
             1 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification(_)
-            1 * missingExcessMoneyRecipientNotificationPipeline.notificationService.notify(_)
+            1 * missingExcessMoneyRecipientNotificationPipeline.notificationService.notify(notification)
             // since we mark task as done after 3rd attempt
             notThrown(MissingExcessMoneyRecipientException)
     }

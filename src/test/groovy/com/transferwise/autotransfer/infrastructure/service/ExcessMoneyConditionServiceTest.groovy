@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.infrastructure.service
 
-
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
@@ -90,7 +89,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
             !excessMoney.isPresent()
     }
 
-    def "excess money condition service return the excess money + triggered rule for Malaysian profiles with an excess of money when feature is assigned to profile"() {
+    def "excess money condition service return the excess money + triggered rule for Malaysian profiles with an excess of money"() {
         given:
             def profileId = 10
 
@@ -118,36 +117,9 @@ class ExcessMoneyConditionServiceTest extends Specification {
             1 * rateClient.getRate(SiteCurrency.USD, SiteCurrency.MYR) >> new SimpleRateImpl(4)
             1 * rateClient.getRate(SiteCurrency.EUR, SiteCurrency.MYR) >> new SimpleRateImpl(5)
             1 * rateClient.getRate(SiteCurrency.MYR, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
-
-        and:
-            1 * featureServiceClient.isEnabledForProfile("myr_mys_license_profiles", profileId) >> true
     }
 
-    def "excess money condition service returns empty for Malaysian profiles with an excess of money if profile is added to excluded profile feature"() {
-        given:
-            def profileId = 10
-
-        when:
-            def result = excessMoneyConditionService.getExcessMoney(10L, SiteCurrency.EUR)
-
-        then: "exclusion feature assignment takes priority & no excess money is returned"
-            !result.isPresent()
-
-        and:
-            1 * profileClient.getProfileById(profileId) >> getPersonalProfile(Country.MY)
-
-        and: "inclusion feature is enabled for everyone"
-            1 * featureServiceClient.isEnabledForProfile("myr_ltd_license_offboarding_profiles", profileId) >> true
-
-        and: "profile is assigned to exclusion feature"
-            _ * featureServiceClient.isEnabledForProfile("myr_mys_license_profiles", _) >> true
-
-        and:
-            0 * rateClient.getRate(_, _)
-            0 * balanceClient.getActiveAccount(_)
-    }
-
-    Profile getPersonalProfile(Country country) {
+    static Profile getPersonalProfile(Country country) {
         return PersonalProfile.builder()
                 .id(10L)
                 .userId(1L)
@@ -159,7 +131,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
 
     }
 
-    Optional<AccountResponse> getAccount(Long profileId, List<MoneyValue> balanceList) {
+    static Optional<AccountResponse> getAccount(Long profileId, List<MoneyValue> balanceList) {
         List<BalanceWithBankDetailsValue> balances = balanceList.collect { it -> new BalanceWithBankDetailsValue(amount: it) }
         return Optional.of(new AccountResponse(
                 id: 1L,

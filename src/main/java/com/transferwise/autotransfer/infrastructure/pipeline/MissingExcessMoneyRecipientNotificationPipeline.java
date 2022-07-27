@@ -9,10 +9,12 @@ import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRe
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
+import com.transferwise.autotransfer.service.messaging.notification.Notification;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
+import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +27,9 @@ import java.util.UUID;
 @Slf4j
 @Component
 public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTransferPipeline<StepEvent> {
+
+    public static final Long MAX_EMAIL_TRIES = 3L;
+
     @Autowired
     private ExcessMoneyTransferService excessMoneyTransferService;
 
@@ -55,13 +60,12 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
             excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event);
             if (excessMoneyTransfer == null) {
                 log.info("[MISSING EXCESS MONEY RECIPIENT] No excess money ready to be transferred for profile {}", event.getProfileId());
-                return;
             }
         } catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
             log.info("[MISSING EXCESS MONEY RECIPIENT] start handle missingExcessMoneyRecipientException for profile {} " +
                 "and excess money {}", event.getProfileId(), missingExcessMoneyRecipientException.getExcessMoney().getExcessAmount().getValue());
             handleMissingExcessMoneyRecipientEvent(event, missingExcessMoneyRecipientException.getExcessMoney(), processingTriesCount);
-            if (processingTriesCount < 3L) {
+            if (processingTriesCount < MAX_EMAIL_TRIES) {
                 log.info("[MISSING EXCESS MONEY RECIPIENT] throwing missingExcessMoneyRecipientException for profile {} for retry", event.getProfileId());
                 throw missingExcessMoneyRecipientException;
             }
@@ -73,8 +77,8 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
             Profile profile = profileClient.getProfileById(event.getProfileId());
             log.info("[MISSING EXCESS MONEY RECIPIENT] Start notification for profile {}, excess money {} try count {}", event.getProfileId(), excessMoney, processingTriesCount);
             notifyCustomerToCreateExternalAccount(profile, excessMoney, processingTriesCount);
-            if (processingTriesCount == 3L) {
-                notifyMaxNotificationLimitReachedSlack(event.getProfileId(), processingTriesCount);
+            if (processingTriesCount.equals(MAX_EMAIL_TRIES)) {
+                notifyMaxNotificationLimitReachedSlack(event.getAccountId(), event.getProfileId(), processingTriesCount, excessMoney.getExcessAmount().getCurrency());
             }
         } catch (Exception exception) {
             log.info("[MISSING EXCESS MONEY RECIPIENT] - failed to send create external account notification for customer with profile id {} " +
@@ -83,12 +87,21 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
         }
     }
 
-    private void notifyMaxNotificationLimitReachedSlack(Long profileId, long processingTriesCount) {
+    private void notifyMaxNotificationLimitReachedSlack(Long accountId, Long profileId, long processingTriesCount, SiteCurrency currency) {
         String slackMessage = String.format(
-            "Missing Excess money Recipient - create external account. " + processingTriesCount + " notifications sent to customer with profile %d",
+            "Customer total balance has gone over limit and %d email notifications have been sent.\nPlease action on user account %s and profile ID %d",
+            processingTriesCount,
+            NotificationService.getFriendlyUserString(accountId),
             profileId);
-        notificationService.notify(slackMessage);
-        log.info("[MISSING EXCESS MONEY RECIPIENT] slack notification event created for cs, for profile {} try count {}", profileId, processingTriesCount);
+
+        notificationService.notify(
+            Notification.builder()
+                .username("auto-transfer")
+                .channel("#" + currency.name().toLowerCase() + "-balance-limit-cs-handling")
+                .text(slackMessage)
+                .build());
+
+        log.info("[MISSING EXCESS MONEY RECIPIENT] Slack notification sent to CS, for account {}, profile {}, try count {}", accountId, profileId, processingTriesCount);
     }
 
 
