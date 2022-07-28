@@ -107,6 +107,7 @@ dependencies {
 	// TW Services
 	compile "com.transferwise:deposit-account-api:5.0.5"
 	compile "com.transferwise:balance-api:${balanceApiVersion}"
+	compile "com.transferwise:balance-interfaces:0.12.0"
 	implementation 'com.transferwise:profile-interfaces:13.7.0'
 	compile "com.transferwise.japan-verification-service:client:1.210608.095858-7eb4298"
 	compile "com.transferwise:account-details-interface:1.1.17"

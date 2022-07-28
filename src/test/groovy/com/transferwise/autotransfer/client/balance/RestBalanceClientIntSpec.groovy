@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.client.balance
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.utils.BalanceHelper
 import com.transferwise.balance.api.command.CreateWithdrawalCommand
 import com.transferwise.balance.api.response.AccountResponse
 import com.transferwise.balance.api.response.EligibilityResponse
@@ -13,114 +14,136 @@ import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
 import com.transferwise.common.mapper.DefaultJsonConverter
 import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
+import com.wise.balance.interfaces.query.BalancesQuery
+import com.wise.balance.interfaces.vo.BalanceTypeValue
+import com.wise.balance.interfaces.vo.v4.BalanceValue
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.web.client.RestTemplate
 
 import java.time.ZonedDateTime
 
-import static com.github.tomakehurst.wiremock.client.WireMock.get
-import static com.github.tomakehurst.wiremock.client.WireMock.okForContentType
-import static com.github.tomakehurst.wiremock.client.WireMock.post
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
+import static com.github.tomakehurst.wiremock.client.WireMock.*
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.DEPOSIT_CHANNEL_TRANSFER
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE
 
 class RestBalanceClientIntSpec extends BaseIntegrationSpec {
 
-	@Autowired
-	@Qualifier("balanceRestTemplate")
-	private RestTemplate restTemplate
+    @Autowired
+    @Qualifier("balanceRestTemplate")
+    private RestTemplate restTemplate
 
-	private BalanceClient balanceClient
+    private BalanceClient balanceClient
 
-	private JsonConverter jsonConverter = new DefaultJsonConverter()
+    private JsonConverter jsonConverter = new DefaultJsonConverter()
 
-	private static final String WIREMOCK_ENDPOINT_TEST_PREFIX = "/balance-service"
+    private static final String WIREMOCK_ENDPOINT_TEST_PREFIX = "/balance-service"
 
-	def setup() {
-		balanceClient = new RestBalanceClient(restTemplate)
-	}
+    def setup() {
+        balanceClient = new RestBalanceClient(restTemplate)
+    }
 
-	def cleanup() {
-		wireMockServer.resetAll()
-	}
+    def cleanup() {
+        wireMockServer.resetAll()
+    }
 
-	def "isProfileReceiveOnlyEligible works"() {
-		given:
-			def profileId = 123L
-			def expectedResponse = EligibilityResponse.builder()
-					.eligible(true)
-					.eligibilityCode("eligible")
-					.accountType(AccountTypeValue.RECEIVE_ONLY.name())
-					.build()
-		and:
-			wireMockServer.stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/borderless-accounts/eligibility?profileId=${profileId}"))
-					.willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonConverter.fromObject(expectedResponse))))
-		when:
-			def response = balanceClient.isProfileReceiveOnlyEligible(profileId)
-		then:
-			noExceptionThrown()
-			response
-	}
+    def "isProfileReceiveOnlyEligible works"() {
+        given:
+            def profileId = 123L
+            def expectedResponse = EligibilityResponse.builder()
+                    .eligible(true)
+                    .eligibilityCode("eligible")
+                    .accountType(AccountTypeValue.RECEIVE_ONLY.name())
+                    .build()
+        and:
+            wireMockServer.stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/borderless-accounts/eligibility?profileId=${profileId}"))
+                    .willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonConverter.fromObject(expectedResponse))))
+        when:
+            def response = balanceClient.isProfileReceiveOnlyEligible(profileId)
+        then:
+            noExceptionThrown()
+            response
+    }
 
-	def "getActiveAccount works"() {
-		given:
-			def profileId = 123L
-			def expectedResponse = AccountResponse.builder()
-					.id(111L)
-					.profileId(profileId)
-					.recipientId(222L)
-					.creationTime(ZonedDateTime.now())
-					.modificationTime(ZonedDateTime.now())
-					.active(true)
-					.eligible(true)
-					.balances(List.of(BalanceWithBankDetailsValue.builder()
-							.id(333L)
-							.currency(SiteCurrency.USD)
-							.amount(new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD))
-							.reservedAmount(new MoneyValue(BigDecimal.valueOf(0), SiteCurrency.USD))
-							.visible(true)
-							.creationTime(ZonedDateTime.now())
-							.modificationTime(ZonedDateTime.now())
-							.bankDetails(Collections.emptyList())
-							.build()))
-					.build()
-		and:
-			wireMockServer.stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/profiles/${profileId}/account"))
-					.willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonConverter.fromObject(expectedResponse))))
-		when:
-			def response = balanceClient.getActiveAccount(profileId).get()
-		then:
-			noExceptionThrown()
-			response
-	}
+    def "getActiveAccount works"() {
+        given:
+            def profileId = 123L
+            def expectedResponse = AccountResponse.builder()
+                    .id(111L)
+                    .profileId(profileId)
+                    .recipientId(222L)
+                    .creationTime(ZonedDateTime.now())
+                    .modificationTime(ZonedDateTime.now())
+                    .active(true)
+                    .eligible(true)
+                    .balances(List.of(BalanceWithBankDetailsValue.builder()
+                            .id(333L)
+                            .currency(SiteCurrency.USD)
+                            .amount(new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD))
+                            .reservedAmount(new MoneyValue(BigDecimal.valueOf(0), SiteCurrency.USD))
+                            .visible(true)
+                            .creationTime(ZonedDateTime.now())
+                            .modificationTime(ZonedDateTime.now())
+                            .bankDetails(Collections.emptyList())
+                            .build()))
+                    .build()
+        and:
+            wireMockServer.stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/profiles/${profileId}/account"))
+                    .willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonConverter.fromObject(expectedResponse))))
+        when:
+            def response = balanceClient.getActiveAccount(profileId).get()
+        then:
+            noExceptionThrown()
+            response
+    }
 
-	def "createWithdrawal works"() {
-		given:
-			def profileId = 123L
-			def uuid = UUID.randomUUID();
-			def createWithdrawalCommand = CreateWithdrawalCommand.builder()
-					.allowedSources(List.of(SiteCurrency.USD))
-					.amount(new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD))
-					.channelName(DEPOSIT_CHANNEL_TRANSFER)
-					.channelReferenceId("222")
-					.state(TransactionStateValue.COMPLETED)
-					.build()
-			def expectedResponse = WithdrawalResponse.builder()
-					.type(TransactionTypeValue.WITHDRAWAL)
-					.state(TransactionStateValue.COMPLETED)
-					.transactionId(111L)
-					.amount(new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD))
-					.debits(Collections.emptyList())
-					.build()
-		and:
-			wireMockServer.stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/profiles/${profileId}/account/withdrawals"))
-					.willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonConverter.fromObject(expectedResponse))))
-		when:
-			def response = balanceClient.createWithdrawal(profileId, uuid, createWithdrawalCommand)
-		then:
-			noExceptionThrown()
-			expectedResponse == response
-	}
+    def "createWithdrawal works"() {
+        given:
+            def profileId = 123L
+            def uuid = UUID.randomUUID()
+            def createWithdrawalCommand = CreateWithdrawalCommand.builder()
+                    .allowedSources(List.of(SiteCurrency.USD))
+                    .amount(new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD))
+                    .channelName(DEPOSIT_CHANNEL_TRANSFER)
+                    .channelReferenceId("222")
+                    .state(TransactionStateValue.COMPLETED)
+                    .build()
+            def expectedResponse = WithdrawalResponse.builder()
+                    .type(TransactionTypeValue.WITHDRAWAL)
+                    .state(TransactionStateValue.COMPLETED)
+                    .transactionId(111L)
+                    .amount(new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD))
+                    .debits(Collections.emptyList())
+                    .build()
+        and:
+            wireMockServer.stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/profiles/${profileId}/account/withdrawals"))
+                    .willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonConverter.fromObject(expectedResponse))))
+        when:
+            def response = balanceClient.createWithdrawal(profileId, uuid, createWithdrawalCommand)
+        then:
+            noExceptionThrown()
+            expectedResponse == response
+    }
+
+    def "restBalanceClient calls the correct balance service endpoint with the correct format"() {
+        given:
+            def profileId = 1L
+            def types = List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)
+            def includeHidden = false
+            def query = new BalancesQuery(types, includeHidden)
+
+            List<BalanceValue> expectedResponse = [
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000), SiteCurrency.EUR),
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(2500), SiteCurrency.USD)
+            ]
+        and:
+            wireMockServer
+                    .stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v4/internal/profiles/${profileId}/balances?types=${types[0]},${types[1]}&includeHidden=${includeHidden}"))
+                            .willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonConverter.fromObject(expectedResponse))))
+        when:
+            def result = balanceClient.getProfileBalances(profileId, query)
+        then:
+            noExceptionThrown()
+            result == expectedResponse
+    }
 }

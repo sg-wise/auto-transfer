@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
-import com.fasterxml.jackson.databind.ObjectMapper
+
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule
@@ -123,7 +123,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                     excessMoneyAccountModel,
                     recipientId)
         and:
-            excessMoneyCheckPipeline.excessMoneyConditionService.getTotalBalance(depositEvent.getProfileId(),
+            excessMoneyCheckPipeline.excessMoneyConditionService.getPrimaryVisibleBalances(depositEvent.getProfileId(),
                     SiteCurrency.JPY) >> Optional.of(new MoneyValue(new BigDecimal("70"), SiteCurrency.JPY))
             excessMoneyCheckPipeline.rateClient.getRate(SiteCurrency.GBP, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
         when:
@@ -139,7 +139,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
         and:
-            excessMoneyCheckPipeline.excessMoneyConditionService.getTotalBalance(depositEvent.getProfileId(),
+            excessMoneyCheckPipeline.excessMoneyConditionService.getPrimaryVisibleBalances(depositEvent.getProfileId(),
                     SiteCurrency.JPY) >> Optional.of(new MoneyValue(new BigDecimal("70"), SiteCurrency.JPY))
             excessMoneyCheckPipeline.rateClient.getRate(SiteCurrency.GBP, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
         when:
