@@ -20,7 +20,10 @@ public class CacheConfiguration {
 		SimpleCacheManager manager = new SimpleCacheManager();
 		manager.setCaches(Arrays.asList(
 				buildCache("profile", ticker, 20, 10000),
-				buildCache("balance", ticker, 60, 1000)
+				buildCache("balance-client-get-profile-eligibility", ticker, 60, 1000),
+				buildCache("balance-client-get-active-account", ticker, 60, 1000),
+				buildCache("payment-request-client-fetch-linked-payment-request", ticker, 5, 1000),
+				buildCache("payment-request-client-fetch-payer", ticker, 5, 1000)
 		));
 		return manager;
 	}

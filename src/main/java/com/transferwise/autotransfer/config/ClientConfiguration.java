@@ -2,6 +2,8 @@ package com.transferwise.autotransfer.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.balance.CachedRestBalanceClient;
+import com.transferwise.autotransfer.client.paymentrequest.CachedPaymentRequestClient;
+import com.transferwise.autotransfer.client.paymentrequest.PaymentRequestClient;
 import com.transferwise.autotransfer.client.profile.CachedRestProfileClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.common.bouncerjwtclient.BouncerJwt;
@@ -268,5 +270,11 @@ public class ClientConfiguration {
     @Qualifier("cached")
     public ProfileClient cachedProfileClient(@Qualifier("non-cached") ProfileClient profileClient) {
         return new CachedRestProfileClient(profileClient);
+    }
+
+    @Bean
+    @Qualifier("cached")
+    public PaymentRequestClient cachedPaymentRequestClient(@Qualifier("non-cached") PaymentRequestClient paymentRequestClient) {
+        return new CachedPaymentRequestClient(paymentRequestClient);
     }
 }

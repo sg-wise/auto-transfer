@@ -177,6 +177,7 @@ class TestConfiguration {
 
     @Bean
     @Primary
+    @Qualifier("non-cached")
     PaymentRequestClient paymentRequestClient() {
         return mock(PaymentRequestClient.class)
     }

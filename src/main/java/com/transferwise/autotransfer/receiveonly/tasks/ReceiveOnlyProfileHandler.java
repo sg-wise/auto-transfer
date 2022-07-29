@@ -12,5 +12,6 @@ public interface ReceiveOnlyProfileHandler {
 	boolean handlesProfile(Profile profile);
 	Account getPayoutRecipient(Profile profile);
 	Set<TransferAttribute> getAdditionalTransferAttributes(Profile profile);
+	String getPaymentReference(DepositEvent depositEvent);
 	default void postProcessTransfer(DepositEvent depositEvent, PublicTransferDto createdTransfer) {}
 }

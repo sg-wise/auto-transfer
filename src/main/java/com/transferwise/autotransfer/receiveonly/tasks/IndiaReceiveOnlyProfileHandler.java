@@ -18,12 +18,18 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
+
+import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRANSFER_PAYMENT_REF;
 
 @Slf4j
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -43,7 +49,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
 	IndiaReceiveOnlyProfileHandler(AccountDetailsClient accountDetailsClient,
 	                               InrOrchestratorClient inrOrchestratorClient,
-	                               PaymentRequestClient paymentRequestClient,
+	                               @Qualifier("cached") PaymentRequestClient paymentRequestClient,
 	                               SelfServiceClient selfServiceClient) {
 
 		super(accountDetailsClient);
@@ -72,36 +78,66 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 	@Override
 	public void postProcessTransfer(DepositEvent depositEvent, PublicTransferDto createdTransfer) {
 		var createdTransferId = createdTransfer.getId();
-		if (!doesLinkedPaymentRequestExistForDeposit(depositEvent)) {
-			selfServiceClient.openSelfServiceCase(
-					createdTransferId,
-					SelfServiceClient.Type.MISSING_PAYMENT_REQUEST,
-					new MissingPaymentRequestPayloadDto(depositEvent.getChannel().getReferenceId()));
+		try {
+			if (!doesLinkedPaymentRequestExistForDeposit(depositEvent)) {
+				selfServiceClient.openSelfServiceCase(
+						createdTransferId,
+						SelfServiceClient.Type.MISSING_PAYMENT_REQUEST,
+						new MissingPaymentRequestPayloadDto(depositEvent.getChannel().getReferenceId()));
+			}
+		} catch (Exception ex) {
+			log.error("Error post-processing auto-transfer created transfer with id {}", createdTransferId, ex);
 		}
 	}
 
+	@Override
+	public String getPaymentReference(DepositEvent depositEvent) {
+		PaymentRequestClient.PayerValue payer = null;
+		try {
+			payer = fetchLinkedPaymentRequest(depositEvent)
+					.flatMap(pr -> paymentRequestClient.fetchPayer(pr.getPayer().getId()))
+					.orElse(null);
+		} catch (Exception ex) {
+			log.error("Error fetching payer from payment-request service for profile={}. Defaulting payment reference to {}", depositEvent.getProfileId(), AUTO_TRANSFER_PAYMENT_REF, ex);
+		}
+
+		return getPaymentReference(payer);
+	}
+
 	private Optional<Account> getVerifiedBankAccountForProfile(Profile profile) {
-		return inrOrchestratorClient.getVerifiedAccountForProfile(profile.getId())
-		                            .blockOptional()
-		                            .filter(VerifiedAccountResponse::isSuccessful)
-		                            .map(VerifiedAccountResponse::getVerifiedAccountId)
-		                            .map(accountDetailsClient::getAccount);
+		try {
+			return inrOrchestratorClient.getVerifiedAccountForProfile(profile.getId())
+			                            .blockOptional()
+			                            .filter(VerifiedAccountResponse::isSuccessful)
+			                            .map(VerifiedAccountResponse::getVerifiedAccountId)
+			                            .map(accountDetailsClient::getAccount);
+		} catch (Exception ex) {
+			log.error("Unable to fetch verified bank account for profile {}", profile.getId(), ex);
+			return Optional.empty();
+		}
 	}
 
 	private boolean doesLinkedPaymentRequestExistForDeposit(DepositEvent depositEvent) {
+		return fetchLinkedPaymentRequest(depositEvent).isPresent();
+	}
+
+	private Optional<PaymentRequestClient.PaymentRequestValue> fetchLinkedPaymentRequest(DepositEvent depositEvent) {
 		return paymentRequestClient.fetchLinkedPaymentRequestsByStatus(
 				                           depositEvent.getChannel().getName(),
 				                           depositEvent.getChannel().getReferenceId(),
-				                           PaymentRequestClient.Status.COMPLETED
-				                           )
+				                           PaymentRequestClient.Status.COMPLETED)
 		                           .map(PaymentRequestClient.PaginatedPaymentRequestList::getContent)
 		                           .filter(CollectionUtils::isNotEmpty)
-		                           .isPresent();
+		                           .map(c -> c.get(0));
 	}
 
 	@Data
 	public static class MissingPaymentRequestPayloadDto {
 		@JsonProperty("depositId")
 		private final String channelReferenceId;
+	}
+
+	private String getPaymentReference(PaymentRequestClient.PayerValue payer) {
+		return payer != null && StringUtils.isNotBlank(payer.getName()) ? payer.getName() : AUTO_TRANSFER_PAYMENT_REF;
 	}
 }

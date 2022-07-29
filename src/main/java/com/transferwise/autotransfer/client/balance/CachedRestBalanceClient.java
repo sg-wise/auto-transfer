@@ -18,13 +18,13 @@ public class CachedRestBalanceClient implements BalanceClient {
 	private final BalanceClient balanceClient;
 
 	@Override
-	@Cacheable("balance")
+	@Cacheable("balance-client-get-profile-eligibility")
 	public boolean isProfileReceiveOnlyEligible(Long profileId) {
 		return balanceClient.isProfileReceiveOnlyEligible(profileId);
 	}
 
 	@Override
-	@Cacheable("balance")
+	@Cacheable("balance-client-get-active-account")
 	public Optional<AccountResponse> getActiveAccount(Long profileId) {
 		return balanceClient.getActiveAccount(profileId);
 	}

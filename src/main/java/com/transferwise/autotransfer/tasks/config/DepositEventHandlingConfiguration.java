@@ -8,7 +8,9 @@ import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
+import com.transferwise.tasks.handler.interfaces.ITaskRetryPolicy;
 import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,6 +18,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Duration;
 import java.util.UUID;
 
 @Slf4j
@@ -25,6 +28,11 @@ public class DepositEventHandlingConfiguration {
 
 	private final TaskConfigurationHelper taskConfigurationHelper;
 	private final ExcessMoneyConditionService excessMoneyConditionService;
+
+	public final ITaskRetryPolicy receiveOnlyDepositProcessingRetryPolicy =
+			new ExponentialTaskRetryPolicy().setDelay(Duration.ofSeconds(15))
+			                                .setMaxDelay(Duration.ofMinutes(5))
+			                                .setMaxCount(30); // ~2hrs
 
 	@Qualifier("cached")
 	private final BalanceClient balanceClient;
@@ -53,7 +61,9 @@ public class DepositEventHandlingConfiguration {
 	public ITaskHandler depositEventTaskHandler(ReceiveOnlyDepositTaskProcessor receiveOnlyDepositTaskProcessor) {
 		return taskConfigurationHelper.buildTaskHandler(
 				task -> TaskType.RECEIVE_ONLY_DEPOSIT.name().equals(task.getType()),
-				receiveOnlyDepositTaskProcessor);
+				receiveOnlyDepositTaskProcessor,
+				receiveOnlyDepositProcessingRetryPolicy
+			);
 	}
 
 	private boolean profileHasExcessMoney(Long profileId, SiteCurrency depositCurrency) {

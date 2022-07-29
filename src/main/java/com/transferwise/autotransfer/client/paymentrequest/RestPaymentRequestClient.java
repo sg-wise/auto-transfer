@@ -10,6 +10,7 @@ import org.springframework.web.client.RestTemplate;
 import java.util.Optional;
 
 @Component
+@Qualifier("non-cached")
 @RequiredArgsConstructor
 public class RestPaymentRequestClient implements PaymentRequestClient {
 

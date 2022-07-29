@@ -5,6 +5,7 @@ import com.transferwise.account.interfaces.v2.AccountDetailsType;
 import com.transferwise.account.interfaces.v2.LegalEntityType;
 import com.transferwise.account.interfaces.v2.Name;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
+import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
@@ -18,6 +19,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 import java.util.Set;
+
+import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRANSFER_PAYMENT_REF;
 
 @Order(Ordered.LOWEST_PRECEDENCE)
 @Component
@@ -46,9 +49,14 @@ public class DefaultReceiveOnlyProfileHandler implements ReceiveOnlyProfileHandl
 		return DEFAULT_TRANSFER_ATTRIBUTES;
 	}
 
+	@Override
+	public String getPaymentReference(DepositEvent depositEvent) {
+		return AUTO_TRANSFER_PAYMENT_REF;
+	}
+
 	protected Account getOrCreateEmptyRecipient(Profile profile, SiteCurrency currency) {
-		Account recipient = new Account();
-		Name name = new Name();
+		var recipient = new Account();
+		var name = new Name();
 		name.setFullName("Wise " + currency.getCode());
 		recipient.setType(AccountDetailsType.Empty.name());
 		recipient.setName(name);

@@ -52,7 +52,7 @@ public class TaskConfigurationHelper {
 
 	public final ITaskConcurrencyPolicy defaultTaskConcurrencyPolicy = new SimpleTaskConcurrencyPolicy(4);
 	public final ITaskProcessingPolicy defaultTaskProcessingPolicy =
-			new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(2));
+			new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(5));
 	public final ITaskRetryPolicy defaultTaskRetryPolicy =
 			new ExponentialTaskRetryPolicy().setDelay(Duration.ofMinutes(5)).setMaxCount(3).setMaxDelay(Duration.ofMinutes(10));
 
@@ -113,10 +113,14 @@ public class TaskConfigurationHelper {
 	}
 
 	public ITaskHandler buildTaskHandler(Predicate<IBaseTask> handlesPredicate, ITaskProcessor processor) {
+		return buildTaskHandler(handlesPredicate, processor, defaultTaskRetryPolicy);
+	}
+
+	public ITaskHandler buildTaskHandler(Predicate<IBaseTask> handlesPredicate, ITaskProcessor processor, ITaskRetryPolicy taskRetryPolicy) {
 		TaskHandlerAdapter handlerAdapter = new TaskHandlerAdapter();
 		handlerAdapter.setConcurrencyPolicy(defaultTaskConcurrencyPolicy);
 		handlerAdapter.setProcessingPolicy(defaultTaskProcessingPolicy);
-		handlerAdapter.setRetryPolicy(defaultTaskRetryPolicy);
+		handlerAdapter.setRetryPolicy(taskRetryPolicy);
 		handlerAdapter.setHandlesPredicate(handlesPredicate);
 		handlerAdapter.setProcessor(processor);
 		return handlerAdapter;
