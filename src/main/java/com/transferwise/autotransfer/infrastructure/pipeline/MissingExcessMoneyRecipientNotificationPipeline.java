@@ -14,7 +14,7 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.balance.api.vo.MoneyValue;
-import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.common.domain.Country;
 import com.transferwise.profile.interfaces.Profile;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,7 +78,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
             log.info("[MISSING EXCESS MONEY RECIPIENT] Start notification for profile {}, excess money {} try count {}", event.getProfileId(), excessMoney, processingTriesCount);
             notifyCustomerToCreateExternalAccount(profile, excessMoney, processingTriesCount);
             if (processingTriesCount.equals(MAX_EMAIL_TRIES)) {
-                notifyMaxNotificationLimitReachedSlack(event.getAccountId(), event.getProfileId(), processingTriesCount, excessMoney.getExcessAmount().getCurrency());
+                notifyMaxNotificationLimitReachedSlack(profile.getUserId(), event.getProfileId(), processingTriesCount, excessMoney.getTriggeredRule().getProfileCountry());
             }
         } catch (Exception exception) {
             log.info("[MISSING EXCESS MONEY RECIPIENT] - failed to send create external account notification for customer with profile id {} " +
@@ -87,21 +87,21 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
         }
     }
 
-    private void notifyMaxNotificationLimitReachedSlack(Long accountId, Long profileId, long processingTriesCount, SiteCurrency currency) {
+    private void notifyMaxNotificationLimitReachedSlack(Long userId, Long profileId, long processingTriesCount, Country country) {
         String slackMessage = String.format(
-            "Customer total balance has gone over limit and %d email notifications have been sent.\nPlease action on user account %s and profile ID %d",
+            "Customer total balance has gone over limit and %d email notifications have been sent.\nPlease action on user account %s and profile ID %s",
             processingTriesCount,
-            NotificationService.getFriendlyUserString(accountId),
-            profileId);
+            NotificationService.getFriendlyUserString(userId),
+            NotificationService.getFriendlyProfileString(profileId));
 
         notificationService.notify(
             Notification.builder()
                 .username("auto-transfer")
-                .channel("#" + currency.name().toLowerCase() + "-balance-limit-cs-handling")
+                .channel("#" + country.name().toLowerCase() + "-balance-limit-cs-handling")
                 .text(slackMessage)
                 .build());
 
-        log.info("[MISSING EXCESS MONEY RECIPIENT] Slack notification sent to CS, for account {}, profile {}, try count {}", accountId, profileId, processingTriesCount);
+        log.info("[MISSING EXCESS MONEY RECIPIENT] Slack notification sent to CS for user account {}, profile {}, try count {}", userId, profileId, processingTriesCount);
     }
 
 

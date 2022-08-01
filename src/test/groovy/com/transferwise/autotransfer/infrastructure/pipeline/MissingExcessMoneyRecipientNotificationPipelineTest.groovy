@@ -68,14 +68,14 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
                     userId: 2L
             )
             String slackMessage = String.format(
-                    "Customer total balance has gone over limit and %d email notifications have been sent.\nPlease action on user account %s and profile ID %d",
+                    "Customer total balance has gone over limit and %d email notifications have been sent.\nPlease action on user account %s and profile ID %s",
                     MissingExcessMoneyRecipientNotificationPipeline.MAX_EMAIL_TRIES,
-                    NotificationService.getFriendlyUserString(depositEvent.getAccountId()),
-                    depositEvent.getProfileId())
+                    NotificationService.getFriendlyUserString(profile.getUserId()),
+                    NotificationService.getFriendlyProfileString(depositEvent.getProfileId()))
 
             Notification notification = Notification.builder()
                             .username("auto-transfer")
-                            .channel("#sgd-balance-limit-cs-handling")
+                            .channel("#sg-balance-limit-cs-handling")
                             .text(slackMessage)
                             .build()
         when:

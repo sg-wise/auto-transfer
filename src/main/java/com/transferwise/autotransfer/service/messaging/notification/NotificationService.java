@@ -19,4 +19,8 @@ public interface NotificationService {
 	static String getFriendlyBankTransactionString(long bankTransactionId) {
 		return String.format("<https://ninjas.transferwise.com/ninjas2/#/linking/link/?transactionId=%d|%d>", bankTransactionId, bankTransactionId);
 	}
+
+	static String getFriendlyProfileString(long profileId) {
+		return String.format("<https://ninjas.transferwise.com/verify/profileVerify/%d|%d>", profileId, profileId);
+	}
 }
