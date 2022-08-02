@@ -15,6 +15,7 @@ import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
 
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 class EventFactory {
 
@@ -28,7 +29,7 @@ class EventFactory {
 					transactionId: TestIdSequenceProvider.nextId,
 					accountId: TestIdSequenceProvider.nextId,
 					profileId: TestIdSequenceProvider.nextId,
-					creationTime: Instant.now(),
+					creationTime: Instant.now().plusMillis(500).truncatedTo(ChronoUnit.MILLIS),
 					channel: aChannelValue(),
 					rate: aRateValue(),
 					fee: aFeeInformationValue(),
@@ -51,7 +52,7 @@ class EventFactory {
 		}
 
 		static RateValue aRateValue() {
-			new RateValue(BigDecimal.TEN, Instant.now())
+			new RateValue(BigDecimal.TEN, Instant.now().plusMillis(500).truncatedTo(ChronoUnit.MILLIS))
 		}
 
 		static MoneyValue amount(BigDecimal amount, SiteCurrency currency) {

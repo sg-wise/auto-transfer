@@ -9,6 +9,7 @@ import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v4.BalanceValue
 
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 class BalanceHelper {
     static BalanceValue makeBalanceValue(
@@ -29,8 +30,8 @@ class BalanceHelper {
                 "",
                 new IconValue(IconTypeValue.EMOJI.name(), "e"),
                 InvestmentStateValue.DIVESTING.name(),
-                Instant.now(),
-                Instant.now(),
+                Instant.now().plusMillis(500).truncatedTo(ChronoUnit.MILLIS),
+                Instant.now().plusMillis(500).truncatedTo(ChronoUnit.MILLIS),
                 visible,
                 primary,
                 1L
