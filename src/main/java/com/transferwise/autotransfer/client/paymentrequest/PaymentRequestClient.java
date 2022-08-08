@@ -13,7 +13,7 @@ import java.util.UUID;
 
 public interface PaymentRequestClient {
 
-	Optional<PaginatedPaymentRequestList> fetchLinkedPaymentRequestsByStatus(String linkedPaymentType, String linkedPaymentId, Status status);
+	Optional<PaginatedPaymentRequestList> fetchLinkedPaymentRequests(String linkedPaymentType, String linkedPaymentId);
 
 	Optional<PayerValue> fetchPayer(String payerId);
 
@@ -54,9 +54,5 @@ public interface PaymentRequestClient {
 	@JsonIgnoreProperties(ignoreUnknown = true)
 	class PayerValue {
 		private String name;
-	}
-
-	enum Status {
-		COMPLETED
 	}
 }

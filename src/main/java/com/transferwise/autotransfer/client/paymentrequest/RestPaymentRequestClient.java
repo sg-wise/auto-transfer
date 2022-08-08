@@ -17,17 +17,16 @@ public class RestPaymentRequestClient implements PaymentRequestClient {
 	@Qualifier("paymentRequestRestTemplate")
 	private final RestTemplate restTemplate;
 
-	private static final String FETCH_PAYMENT_REQUESTS_BY_STATUS = "/v1/acquiring/payment-requests?linkedPaymentType={linkedPaymentType}&linkedPaymentId={linkedPaymentId}&status={status}";
+	private static final String FETCH_PAYMENT_REQUESTS_BY_STATUS = "/v1/acquiring/payment-requests?linkedPaymentType={linkedPaymentType}&linkedPaymentId={linkedPaymentId}";
 	private static final String FETCH_PAYER = "/v1/acquiring/payers/{payerId}";
 
 	@Override
-	public Optional<PaginatedPaymentRequestList> fetchLinkedPaymentRequestsByStatus(String linkedPaymentType, String linkedPaymentId, Status status) {
+	public Optional<PaginatedPaymentRequestList> fetchLinkedPaymentRequests(String linkedPaymentType, String linkedPaymentId) {
 		try {
 			var result = restTemplate.getForObject(FETCH_PAYMENT_REQUESTS_BY_STATUS,
 			                                       PaginatedPaymentRequestList.class,
 			                                       linkedPaymentType,
-			                                       linkedPaymentId,
-			                                       status.name()
+			                                       linkedPaymentId
 			                                      );
 			return Optional.ofNullable(result);
 		} catch (HttpClientErrorException ex) {

@@ -12,8 +12,8 @@ public class CachedPaymentRequestClient implements PaymentRequestClient {
 
 	@Cacheable("payment-request-client-fetch-linked-payment-request")
 	@Override
-	public Optional<PaginatedPaymentRequestList> fetchLinkedPaymentRequestsByStatus(String linkedPaymentType, String linkedPaymentId, Status status) {
-		return paymentRequestClient.fetchLinkedPaymentRequestsByStatus(linkedPaymentType, linkedPaymentId, status);
+	public Optional<PaginatedPaymentRequestList> fetchLinkedPaymentRequests(String linkedPaymentType, String linkedPaymentId) {
+		return paymentRequestClient.fetchLinkedPaymentRequests(linkedPaymentType, linkedPaymentId);
 	}
 
 	@Cacheable("payment-request-client-fetch-payer")
