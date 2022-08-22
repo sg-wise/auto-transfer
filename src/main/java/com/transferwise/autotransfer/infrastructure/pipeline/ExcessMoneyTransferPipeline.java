@@ -16,8 +16,8 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.balance.api.response.AccountResponse;
-import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue;
 import com.transferwise.balance.api.vo.MoneyValue;
+import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.TransferAttribute;
@@ -33,7 +33,15 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
-import java.util.*;
+import java.util.AbstractMap;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Slf4j

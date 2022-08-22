@@ -6,13 +6,12 @@ import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
 import com.transferwise.autotransfer.model.ExcessMoney;
-import com.transferwise.balance.api.response.AccountResponse;
 import com.transferwise.balance.api.vo.MoneyValue;
-import com.transferwise.balance.api.vo.v2.BalanceValue;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import com.wise.balance.interfaces.query.BalancesQuery;
 import com.wise.balance.interfaces.vo.BalanceTypeValue;
+import com.wise.balance.interfaces.vo.InvestmentStateValue;
 import ee.tw.rate.core.SimpleRateClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,7 +19,6 @@ import lombok.extern.slf4j.Slf4j;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -83,98 +81,46 @@ public class ExcessMoneyConditionService {
     }
 
     private Optional<MoneyValue> getExcessMoney(ExcessMoneyRefundRule config, Long profileId, SiteCurrency depositCurrency) {
-        Optional<MoneyValue> primaryVisibleBalancesOptional = getPrimaryVisibleBalances(profileId, config.getLimitCurrency());
-        Optional<MoneyValue> allBalancesOptional = getAllBalances(profileId, config.getLimitCurrency());
+        var totalCashBalanceValueOptional = getTotalCashBalanceValue(profileId, config.getLimitCurrency());
 
-        Optional<MoneyValue> totalBalanceOptional;
-        if (isFeatureEnabledForProfile(INCLUDE_JARS_IN_LIMIT, profileId)) {
-            totalBalanceOptional = allBalancesOptional;
-        } else {
-            totalBalanceOptional = primaryVisibleBalancesOptional;
-        }
-
-        if (totalBalanceOptional.isEmpty()) {
-            log.warn("[EXCESS MONEY] Missing borderless account for profile={}", profileId);
+        if (totalCashBalanceValueOptional.isEmpty()) {
             return Optional.empty();
         }
 
-        MoneyValue totalBalance = totalBalanceOptional.get();
-        log.info("[EXCESS MONEY] Total balance for profile={} is={}{}", profileId, totalBalance.getValue(), totalBalance.getCurrency());
+        MoneyValue totalCashBalanceValue = totalCashBalanceValueOptional.get();
+        log.info("[EXCESS MONEY] Total balance for profile={} is={} {}", profileId, totalCashBalanceValue.getValue(), totalCashBalanceValue.getCurrency());
 
-        if (totalBalance.getValue().compareTo(config.getLimitAmount()) <= 0) {
+        if (totalCashBalanceValue.getValue().compareTo(config.getLimitAmount()) <= 0) {
             return Optional.empty();
         }
 
-        BigDecimal excessMoney = totalBalance.getValue().subtract(config.getTargetBalanceAmountAfterExcessRefund());
+        BigDecimal excessMoney = totalCashBalanceValue.getValue().subtract(config.getTargetBalanceAmountAfterExcessRefund());
         BigDecimal excessMoneyInDepositCurrency = excessMoney.multiply(getRate(config.getLimitCurrency(), depositCurrency));
 
         return Optional.of(new MoneyValue(excessMoneyInDepositCurrency, depositCurrency));
     }
 
-    public Optional<MoneyValue> getPrimaryVisibleBalances(Long profileId, SiteCurrency cumulativeCurrency) {
-        Optional<AccountResponse> accountResponse = balanceClient.getActiveAccount(profileId);
-        if (accountResponse.isEmpty()) {
-            return Optional.empty();
-        }
-        List<MoneyValue> balanceList = accountResponse.get().getBalances().stream()
-                .map(BalanceValue::getAmount)
-                .collect(Collectors.toList());
-        BigDecimal totalBalance = BigDecimal.ZERO;
-        for (MoneyValue balance : balanceList) {
-            totalBalance = totalBalance.add(balance.getValue().multiply(getRate(balance.getCurrency(), cumulativeCurrency)));
-        }
-        return Optional.of(new MoneyValue(totalBalance, cumulativeCurrency));
+    private Optional<MoneyValue> getTotalCashBalanceValue(Long profileId, SiteCurrency cumulativeCurrency) {
+        BalancesQuery query = new BalancesQuery(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS), false);
+        return getQueriedCashBalanceValue(profileId, cumulativeCurrency, query);
     }
 
-    private Optional<MoneyValue> getAllBalances(Long profileId, SiteCurrency cumulativeCurrency) {
-        List<BalanceTypeValue> values = List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS);
-        BalancesQuery query = new BalancesQuery(values, false);
-        return getQueriedBalances(profileId, cumulativeCurrency, query);
-    }
-
-    private Optional<MoneyValue> getQueriedBalances(Long profileId, SiteCurrency cumulativeCurrency, BalancesQuery query) {
-        List<com.wise.balance.interfaces.vo.v4.BalanceValue> balanceResponse = balanceClient.getProfileBalances(profileId, query);
+    private Optional<MoneyValue> getQueriedCashBalanceValue(Long profileId, SiteCurrency cumulativeCurrency, BalancesQuery query) {
+        var balanceResponse = balanceClient.getProfileBalances(profileId, query);
 
         if (balanceResponse.isEmpty()) {
             return Optional.empty();
         }
 
-        Map<Boolean, List<com.wise.balance.interfaces.vo.v4.BalanceValue>> partitionedByPrimary =
-                balanceResponse.stream()
-                .collect(Collectors.partitioningBy(com.wise.balance.interfaces.vo.v4.BalanceValue::isPrimary));
-
-        List<com.wise.balance.interfaces.vo.MoneyValue> primaryBalanceList =
-                partitionedByPrimary.get(true).stream()
-                .map(com.wise.balance.interfaces.vo.v4.BalanceValue::getAmount)
-                .collect(Collectors.toList());
-
-        Optional<MoneyValue> primaryBalanceValue = calculateBalance(primaryBalanceList, cumulativeCurrency);
-
-        if (primaryBalanceValue.isEmpty()) {
-            log.info("[EXCESS MONEY - Primary] Missing for profile={}", profileId);
-        } else {
-            log.info("[EXCESS MONEY - Primary] Balance for profile={} is={}{}", profileId, primaryBalanceValue.get().getValue(), primaryBalanceValue.get().getCurrency());
-        }
-        List<com.wise.balance.interfaces.vo.MoneyValue> nonPrimaryBalanceList =
-                partitionedByPrimary.get(false).stream()
-                        .map(com.wise.balance.interfaces.vo.v4.BalanceValue::getAmount)
-                        .collect(Collectors.toList());
-
-        Optional<MoneyValue> nonPrimaryBalanceValue = calculateBalance(nonPrimaryBalanceList, cumulativeCurrency);
-
-        if (nonPrimaryBalanceValue.isEmpty()) {
-            log.info("[EXCESS MONEY - NonPrimary] Missing for profile={}", profileId);
-        } else {
-            log.info("[EXCESS MONEY - NonPrimary] Balance for profile={} is={}{}", profileId, nonPrimaryBalanceValue.get().getValue(), nonPrimaryBalanceValue.get().getCurrency());
-        }
-        List<com.wise.balance.interfaces.vo.MoneyValue> balanceList = balanceResponse.stream()
-                .map(com.wise.balance.interfaces.vo.v4.BalanceValue::getAmount)
+        var balanceList = balanceResponse.stream()
+                .filter(balance -> InvestmentStateValue.NOT_INVESTED.name().equals(balance.getInvestmentState()))
+                .map(balance -> new MoneyValue(balance.getAmount().getValue(), balance.getAmount().getCurrency()))
                 .collect(Collectors.toList());
 
         return calculateBalance(balanceList, cumulativeCurrency);
     }
 
-    private Optional<MoneyValue> calculateBalance(List<com.wise.balance.interfaces.vo.MoneyValue> balanceList, SiteCurrency cumulativeCurrency) {
+    private Optional<MoneyValue> calculateBalance(List<MoneyValue> balanceList, SiteCurrency cumulativeCurrency) {
         BigDecimal totalBalance = balanceList
                 .stream()
                 .map(moneyValue ->

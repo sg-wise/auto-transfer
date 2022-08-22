@@ -9,18 +9,22 @@ import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPip
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.utils.BalanceHelper
 import com.transferwise.balance.api.response.AccountResponse
 import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.profile.interfaces.PersonalProfile
+import com.wise.balance.interfaces.query.BalancesQuery
+import com.wise.balance.interfaces.vo.BalanceTypeValue
 
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
 import static org.mockito.ArgumentMatchers.*
 import static org.mockito.Mockito.*
 
 class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
+	def BALANCE_QUERY = new BalancesQuery(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS), false)
 
 	def "Verify full pipeline for a deposit event" () {
 		given:
@@ -35,6 +39,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 			doReturn(profile).when(profileClient).getProfileById(eq(depositEvent.getProfileId()))
 			doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
 			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(eq(depositEvent.getProfileId()))
+			doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(depositEvent.getProfileId()), eq(BALANCE_QUERY))
 		and: "having excess recipient details"
 			doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClient).getExcessMoneyAccount(eq(depositEvent.getProfileId()))
 			doReturn(excessMoneyRefundRecipient).when(accountDetailsClient).getAccount(eq(excessMoneyRefundDetail.recipientId))
@@ -83,6 +88,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 			doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
 			doReturn(true).when(featureServiceClient).isEnabledForProfile(eq(ExcessMoneyCheckPipeline.MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), eq(depositEvent.getProfileId()))
 			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(depositEvent.getProfileId())
+			doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(depositEvent.getProfileId()), eq(BALANCE_QUERY))
 		and: "refund recipient has not been created"
 			doReturn(null).when(asiaGatewayClient).getExcessMoneyAccount(anyLong())
 		when:
@@ -113,6 +119,10 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 			        new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(25000), SiteCurrency.MYR))
 			])
 		.build()
+	}
+
+	def balanceValuesListResponse() {
+		[BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000), SiteCurrency.MYR, true, true)]
 	}
 
 	def aExcessMoneyRefundAccount(profileId) {

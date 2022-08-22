@@ -16,7 +16,8 @@ class BalanceHelper {
             BigDecimal value,
             SiteCurrency currency,
             Boolean visible = true,
-            Boolean primary = true
+            Boolean primary = true,
+            Boolean investing = false
     ) {
         MoneyValue typedAmount = new MoneyValue(value, currency)
         return new BalanceValue(
@@ -29,7 +30,7 @@ class BalanceHelper {
                 BalanceTypeValue.STANDARD as String,
                 "",
                 new IconValue(IconTypeValue.EMOJI.name(), "e"),
-                InvestmentStateValue.DIVESTING.name(),
+                investing ? InvestmentStateValue.INVESTED.name() : InvestmentStateValue.NOT_INVESTED.name(),
                 Instant.now().plusMillis(500).truncatedTo(ChronoUnit.MILLIS),
                 Instant.now().plusMillis(500).truncatedTo(ChronoUnit.MILLIS),
                 visible,
