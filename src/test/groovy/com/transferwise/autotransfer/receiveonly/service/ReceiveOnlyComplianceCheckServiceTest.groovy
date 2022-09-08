@@ -63,7 +63,7 @@ class ReceiveOnlyComplianceCheckServiceTest extends Specification {
 			service.runComplianceCheck(profileId, trigger)
 		then:
 			1 * balanceClient.getActiveAccount(profileId) >> Optional.of(balanceAccount)
-			(balanceAmount != 0 ? 1 : 0) * notificationService.notify({ it.text == String.format("Receive only profile with profileId=%d has non-zero balances, trigger=%s", profileId, trigger) })
+			(balanceAmount != 0 ? 1 : 0) * notificationService.notify({ it.text == String.format(ReceiveOnlyComplianceCheckService.SLACK_MESSAGE, profileId, profileId, trigger, ReceiveOnlyComplianceCheckService.SLACK_GROUP_INR_OPS) })
 		where:
 			outcome                       | balanceAmount
 			"posts slack message"         | 1000

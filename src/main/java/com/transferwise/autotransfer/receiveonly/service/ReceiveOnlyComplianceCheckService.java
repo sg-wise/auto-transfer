@@ -38,11 +38,12 @@ public class ReceiveOnlyComplianceCheckService {
 	private final JsonConverter jsonConverter;
 
 	private static final Duration SCHEDULED_TASK_RUN_AFTER = Duration.ofMinutes(1);
+	private static final String SLACK_MESSAGE = "Receive only profile with profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d> has non-zero balances, trigger=%s cc: %s";
+	private static final String SLACK_GROUP_INR_OPS = "<!subteam^SNZDWERRA>";
 
 	public void runComplianceCheck(@NonNull Long profileId, String trigger) {
 		if (!hasEmptyBalances(profileId)) {
-			String message = String.format("Receive only profile with profileId=%d has non-zero balances, trigger=%s", profileId, trigger);
-			log.info(message);
+			String message = String.format(SLACK_MESSAGE, profileId, profileId, trigger, SLACK_GROUP_INR_OPS);
 			notificationService.notify(Notification.builder()
 					.username("Compliance Check")
 					.channel("#receive-only-monitoring")
