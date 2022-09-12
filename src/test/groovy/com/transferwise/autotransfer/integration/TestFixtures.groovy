@@ -88,15 +88,6 @@ class TestFixtures {
         return response
     }
 
-    def static getDefaultRecipientForUser() {
-        Recipient recipient = new Recipient(id: TEST_RECIPIENT_ID)
-        recipient.setCountryIso2Code(Country.IN.countryISO2code())
-        recipient.setOwnerProfileId(1000L)
-        recipient.setOwnerUserId(1L)
-        recipient.ownRecipient = true
-        return recipient
-    }
-
     def static aBorderlessAccountResponse(accountCurrency = SiteCurrency.EUR) {
         AccountResponse.builder()
             .balances([

@@ -29,10 +29,6 @@ spring:
       enableAutoCommit: false
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-  jmx:
-    enabled: true
-
-jmx.idempotence.enabled: "false"
 
 postgres:
   datasource:
