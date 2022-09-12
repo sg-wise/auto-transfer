@@ -53,7 +53,7 @@ public class ReceiveOnlyComplianceCheckService {
 	}
 
 	@Transactional(rollbackFor = Exception.class)
-	public void addReceiveOnlyComplianceCheckTask(@NonNull Long profileId, String trigger) {
+	public void addReceiveOnlyComplianceCheckTask(@NonNull Long profileId, String trigger, UUID idempotenceId) {
 		if (!systemOptionService.getBooleanValue(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK, false)) {
 			log.info("Receive only compliance check disabled using system-option ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK");
 			return;
@@ -63,6 +63,7 @@ public class ReceiveOnlyComplianceCheckService {
 				.setTaskId(UUID.randomUUID())
 				.setType(TaskType.RECEIVE_ONLY_COMPLIANCE_CHECK.name())
 				.setSubType(trigger)
+				.setUniqueKey("compliance-monitoring-" + trigger + idempotenceId)
 				.setData(jsonConverter.fromObjectToBytes(profileId))
 				.setRunAfterTime(ZonedDateTime.now(ClockHolder.getClock()).plus(SCHEDULED_TASK_RUN_AFTER))
 		);

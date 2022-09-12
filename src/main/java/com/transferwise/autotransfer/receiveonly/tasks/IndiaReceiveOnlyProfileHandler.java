@@ -106,11 +106,20 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
 	private Optional<Account> getVerifiedBankAccountForProfile(Profile profile) {
 		try {
-			return inrOrchestratorClient.getVerifiedAccountForProfile(profile.getId())
-			                            .blockOptional()
-			                            .filter(VerifiedAccountResponse::isSuccessful)
-			                            .map(VerifiedAccountResponse::getVerifiedAccountId)
-			                            .map(accountDetailsClient::getAccount);
+			var verifiedAccountRecord = inrOrchestratorClient.getVerifiedAccountForProfile(profile.getId()).blockOptional();
+			if (verifiedAccountRecord.isEmpty() || !verifiedAccountRecord.get().isSuccessful()) {
+				log.info("Got empty verified account from inr-orchestrator for profile {}", profile.getId());
+				return Optional.empty();
+			}
+
+			var account = accountDetailsClient.getAccount(verifiedAccountRecord.get().getVerifiedAccountId());
+			if (account == null) {
+				log.info("Got empty response from ADS for verified account with id {}",
+				         verifiedAccountRecord.get().getVerifiedAccountId());
+				return Optional.empty();
+			}
+
+			return Optional.of(account);
 		} catch (Exception ex) {
 			log.error("Unable to fetch verified bank account for profile {}", profile.getId(), ex);
 			return Optional.empty();

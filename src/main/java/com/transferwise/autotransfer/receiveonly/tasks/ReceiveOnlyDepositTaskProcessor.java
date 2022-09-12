@@ -90,7 +90,7 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 				payoutToLocalAccount.execute(depositEvent, idempotenceId);
 			}
 		} finally {
-			receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name());
+			receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), idempotenceId);
 		}
 
 		return DONE;

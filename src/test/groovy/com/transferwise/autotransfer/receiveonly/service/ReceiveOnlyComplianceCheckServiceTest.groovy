@@ -77,7 +77,7 @@ class ReceiveOnlyComplianceCheckServiceTest extends Specification {
 			def trigger = ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name()
 			ClockHolder.setClock(Clock.fixed(Instant.now(), ZoneOffset.UTC))
 		when:
-			service.addReceiveOnlyComplianceCheckTask(profileId, trigger)
+			service.addReceiveOnlyComplianceCheckTask(profileId, trigger, UUID.nameUUIDFromBytes("test".getBytes()))
 		then:
 			1 * systemOptionService.getBooleanValue(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK, false) >> enabled
 			(enabled ? 1 : 0) * tasksService.addTask({
