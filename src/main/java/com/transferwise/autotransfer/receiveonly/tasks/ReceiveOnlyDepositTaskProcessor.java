@@ -83,15 +83,22 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 			return DONE;
 		}
 
-		if (isDepositDueToAutoTransferCancellation(depositEvent)) {
-			refundBackToSender.execute(depositEvent, idempotenceId);
-		} else {
-			payoutToLocalAccount.execute(depositEvent, idempotenceId);
+		try {
+			if (isDepositDueToAutoTransferCancellation(depositEvent)) {
+				refundBackToSender.execute(depositEvent, idempotenceId);
+			} else {
+				payoutToLocalAccount.execute(depositEvent, idempotenceId);
+			}
+		} finally {
+			receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name());
 		}
 
-		receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name());
-
 		return DONE;
+	}
+
+	@Override
+	public boolean isTransactional(ITask task) {
+		return false;
 	}
 
 	private boolean isDepositDueToAutoTransferCancellation(DepositEvent depositEvent) {

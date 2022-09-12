@@ -136,7 +136,9 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 		private final String channelReferenceId;
 	}
 
-	private String getPaymentReference(PaymentRequestClient.PayerValue payer) {
-		return payer != null && StringUtils.isNotBlank(payer.getName()) ? payer.getName() : AUTO_TRANSFER_PAYMENT_REF;
+	private static String getPaymentReference(PaymentRequestClient.PayerValue payer) {
+		// limit to 15 as a temporary workaround, since webapp has a limitation on 16 chars for payment reference.
+		// todo: this will be reverted as soon as webapp is fixed
+		return payer != null && StringUtils.isNotBlank(payer.getName()) ? StringUtils.left(payer.getName(), 15) : AUTO_TRANSFER_PAYMENT_REF;
 	}
 }
