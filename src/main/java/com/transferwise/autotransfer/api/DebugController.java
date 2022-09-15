@@ -2,9 +2,9 @@ package com.transferwise.autotransfer.api;
 
 import com.transferwise.autotransfer.model.Permissions;
 import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.tasks.ITasksService;
+import com.wise.balance.interfaces.event.v2.DepositEvent;
 import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.annotation.Secured;

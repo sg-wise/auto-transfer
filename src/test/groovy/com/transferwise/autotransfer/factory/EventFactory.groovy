@@ -1,18 +1,18 @@
 package com.transferwise.autotransfer.factory
 
 import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
-import com.transferwise.balance.api.event.v2.DepositEvent
-import com.transferwise.balance.api.vo.BalanceTypeValue
-import com.transferwise.balance.api.vo.FeeInformationValue
-import com.transferwise.balance.api.vo.LedgerEntryValue
-import com.transferwise.balance.api.vo.LedgerTypeValue
-import com.transferwise.balance.api.vo.MoneyValue
-import com.transferwise.balance.api.vo.RateValue
-import com.transferwise.balance.api.vo.ChannelValue
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
+import com.wise.balance.interfaces.event.v2.DepositEvent
+import com.wise.balance.interfaces.vo.BalanceTypeValue
+import com.wise.balance.interfaces.vo.ChannelValue
+import com.wise.balance.interfaces.vo.FeeInformationValue
+import com.wise.balance.interfaces.vo.LedgerEntryValue
+import com.wise.balance.interfaces.vo.LedgerTypeValue
+import com.wise.balance.interfaces.vo.MoneyValue
+import com.wise.balance.interfaces.vo.RateValue
 
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -65,6 +65,8 @@ class EventFactory {
 					1,
 					BalanceTypeValue.STANDARD.name(),
 					LedgerTypeValue.AVAILABLE.name(),
+					amount(new BigDecimal(10), SiteCurrency.GBP),
+					amount(new BigDecimal(10), SiteCurrency.GBP),
 					amount(new BigDecimal(10), SiteCurrency.GBP)
 			)
 		}

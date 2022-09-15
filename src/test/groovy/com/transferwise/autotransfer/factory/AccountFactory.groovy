@@ -1,9 +1,10 @@
 package com.transferwise.autotransfer.factory
 
-import com.transferwise.balance.api.response.AccountResponse
-import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
-import com.transferwise.balance.api.vo.MoneyValue
+
 import com.transferwise.fx.payment.SiteCurrency
+import com.wise.balance.interfaces.response.AccountResponse
+import com.wise.balance.interfaces.vo.MoneyValue
+import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 
 import java.time.ZonedDateTime
 

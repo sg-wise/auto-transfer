@@ -1,11 +1,11 @@
 package com.transferwise.autotransfer.client.balance;
 
-import com.transferwise.balance.api.command.CreateWithdrawalCommand;
-import com.transferwise.balance.api.response.AccountResponse;
-import com.transferwise.balance.api.response.EligibilityResponse;
-import com.transferwise.balance.api.response.WithdrawalResponse;
-import com.transferwise.balance.api.vo.AccountTypeValue;
+import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
 import com.wise.balance.interfaces.query.BalancesQuery;
+import com.wise.balance.interfaces.response.AccountResponse;
+import com.wise.balance.interfaces.response.EligibilityResponse;
+import com.wise.balance.interfaces.response.WithdrawalResponse;
+import com.wise.balance.interfaces.vo.AccountTypeValue;
 import com.wise.balance.interfaces.vo.BalanceTypeValue;
 import com.wise.balance.interfaces.vo.v4.BalanceValue;
 import org.springframework.beans.factory.annotation.Autowired;

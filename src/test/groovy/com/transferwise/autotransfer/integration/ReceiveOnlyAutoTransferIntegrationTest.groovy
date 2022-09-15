@@ -14,13 +14,13 @@ import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigg
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.util.SystemOptions
-import com.transferwise.balance.api.event.v2.DepositEvent
-import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.transfer.api.RequestStateName
+import com.wise.balance.interfaces.event.v2.DepositEvent
+import com.wise.balance.interfaces.vo.MoneyValue
 import org.springframework.beans.factory.annotation.Autowired
 
 import java.time.Duration

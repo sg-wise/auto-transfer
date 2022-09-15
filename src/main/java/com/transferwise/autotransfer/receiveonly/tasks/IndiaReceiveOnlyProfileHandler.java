@@ -5,16 +5,15 @@ import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.paymentrequest.PaymentRequestClient;
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
-import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
-import com.transferwise.inrorchestrator.interfaces.VerifiedAccountResponse;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
+import com.wise.balance.interfaces.event.v2.DepositEvent;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
@@ -24,10 +23,8 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-import java.util.Collection;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Stream;
 
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRANSFER_PAYMENT_REF;
 

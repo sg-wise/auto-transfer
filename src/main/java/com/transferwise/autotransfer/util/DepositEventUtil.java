@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.util;
 
-import com.transferwise.balance.api.event.v2.DepositEvent;
-import com.transferwise.balance.api.vo.ChannelValue;
+import com.wise.balance.interfaces.event.v2.DepositEvent;
+import com.wise.balance.interfaces.vo.ChannelValue;
 import lombok.experimental.UtilityClass;
 import org.apache.commons.lang3.StringUtils;
 

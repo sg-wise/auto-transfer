@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
-import com.fasterxml.jackson.databind.ObjectMapper
+
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
@@ -15,8 +15,6 @@ import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.utils.SimpleRateImpl
 import com.transferwise.autotransfer.utils.TestObjectMapper
-import com.transferwise.balance.api.event.v2.DepositEvent
-import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.japan.balances.interfaces.BalanceLimitExcess
@@ -26,6 +24,8 @@ import com.transferwise.profile.interfaces.Profile
 import com.transferwise.security.v1.model.DeactivationReason
 import com.transferwise.tasks.ITasksService
 import com.transferwise.tasks.TaskDataSerializer
+import com.wise.balance.interfaces.event.v2.DepositEvent
+import com.wise.balance.interfaces.vo.MoneyValue
 import ee.tw.rate.core.SimpleRateClient
 import reactor.core.publisher.Mono
 import spock.lang.Specification

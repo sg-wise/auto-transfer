@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.receiveonly.tasks;
 
-import com.transferwise.balance.api.event.v2.DepositEvent;
+import com.wise.balance.interfaces.event.v2.DepositEvent;
 
 import java.util.UUID;
 

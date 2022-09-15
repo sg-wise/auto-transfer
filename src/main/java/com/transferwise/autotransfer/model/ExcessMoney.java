@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.model;
 
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
-import com.transferwise.balance.api.vo.MoneyValue;
+import com.wise.balance.interfaces.vo.MoneyValue;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 

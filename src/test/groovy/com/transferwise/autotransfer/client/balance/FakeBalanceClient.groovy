@@ -1,9 +1,10 @@
 package com.transferwise.autotransfer.client.balance
 
-import com.transferwise.balance.api.command.CreateWithdrawalCommand
-import com.transferwise.balance.api.response.AccountResponse
-import com.transferwise.balance.api.response.WithdrawalResponse
+
+import com.wise.balance.interfaces.command.CreateWithdrawalCommand
 import com.wise.balance.interfaces.query.BalancesQuery
+import com.wise.balance.interfaces.response.AccountResponse
+import com.wise.balance.interfaces.response.WithdrawalResponse
 import com.wise.balance.interfaces.vo.v4.BalanceValue
 
 import static java.util.Optional.empty

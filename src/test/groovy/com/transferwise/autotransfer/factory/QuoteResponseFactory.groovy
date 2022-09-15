@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.factory
 
 import com.transferwise.autotransfer.client.quote.QuoteClient
-import com.transferwise.balance.api.vo.MoneyValue
+import com.wise.balance.interfaces.vo.MoneyValue
 
 class QuoteResponseFactory {
     static QuoteClient.QuoteResponse aQuoteResponse(String quoteUuid, Long profileId, MoneyValue source, MoneyValue target, BigDecimal fee) {

@@ -15,16 +15,16 @@ import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.utils.SimpleRateImpl
-import com.transferwise.balance.api.event.v2.DepositEvent
-import com.transferwise.balance.api.response.AccountResponse
-import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
-import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.publictransfer.api.TransferAttribute
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
+import com.wise.balance.interfaces.event.v2.DepositEvent
+import com.wise.balance.interfaces.response.AccountResponse
+import com.wise.balance.interfaces.vo.MoneyValue
+import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 import ee.tw.rate.core.SimpleRateClient
 import spock.lang.Specification
 

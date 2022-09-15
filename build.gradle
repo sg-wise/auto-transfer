@@ -84,29 +84,30 @@ dependencies {
 
 	// Security
 	implementation "org.springframework.boot:spring-boot-starter-security"
-	implementation "org.springframework.security.oauth:spring-security-oauth2:2.3.6.RELEASE"
+	implementation "org.springframework.security.oauth:spring-security-oauth2:2.4.0.RELEASE"
 	implementation "org.springframework.security:spring-security-jwt:1.0.10.RELEASE"
-	implementation "com.transferwise.common:tw-security:${twSecurityVersion}"
-	implementation "com.transferwise.common:tw-bouncer-jwt-client:${twBouncerJwtClientVersion}"
-	implementation "com.transferwise.bouncer:tw-bouncer-client-webclient:${twBouncerClientWebclientVersion}"
-	runtimeOnly "com.transferwise.bouncer:tw-bouncer-client-webclient-starter:${twBouncerClientWebclientVersion}"
+	implementation "com.transferwise.common:tw-security"
+	implementation "com.transferwise.common:tw-bouncer-jwt-client"
+	implementation "com.transferwise.bouncer:tw-bouncer-client-webclient"
+	runtimeOnly "com.transferwise.bouncer:tw-bouncer-client-webclient-starter"
 	testImplementation 'org.springframework.security:spring-security-test'
 
 	// DB
 	implementation("org.springframework.boot:spring-boot-starter-jdbc") {
 		exclude module: "tomcat-jdbc" // exclude it to use HikariCP
 	}
-	implementation "com.transferwise.common:tw-reliable-jdbc-core:${twReliableJdbcVersion}"
-	runtimeOnly "com.transferwise.common:tw-reliable-jdbc-starter:${twReliableJdbcVersion}"
+	implementation "com.transferwise.common:tw-reliable-jdbc-core"
+	runtimeOnly "com.transferwise.common:tw-reliable-jdbc-starter"
 	implementation 'org.springframework.data:spring-data-jdbc'
 
-	implementation "com.zaxxer:HikariCP:${hikariCPVersion}"
+	implementation "com.zaxxer:HikariCP"
 	implementation "org.flywaydb:flyway-core"
 	implementation "org.postgresql:postgresql"
 
 	// TW Services
 	compile "com.transferwise:deposit-account-api:5.0.5"
-	compile "com.transferwise:balance-api:${balanceApiVersion}"
+	implementation 'com.transferwise:balance-interfaces:0.16.+'
+
 	compile "com.transferwise:balance-interfaces:0.12.0"
 	implementation 'com.transferwise:profile-interfaces:13.7.0'
 	compile "com.transferwise.japan-verification-service:client:1.210608.095858-7eb4298"
@@ -122,8 +123,8 @@ dependencies {
 	compile 'com.transferwise.bank-statements:bss-interfaces:2.29822.0-e24eb80'
 	compile 'com.transferwise.bank-statements:bss-grpc-client-starter:1.2.0'
 	compile 'com.transferwise.security:user-security-interface:0.17.7'
-	implementation 'com.transferwise.common:tw-country-state:4.0.0'
-	implementation 'com.transferwise.common:tw-system-option:2.1.1'
+	implementation 'com.transferwise.common:tw-country-state'
+	implementation 'com.transferwise.common:tw-system-option'
 	implementation 'com.transferwise:feature-service-interface:0.0.30'
 	implementation 'com.transferwise:inr-orchestrator-client:1.3.4'
 	testImplementation 'com.transferwise:inr-orchestrator-client:1.3.4:tests'
@@ -132,11 +133,13 @@ dependencies {
 	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
 
 	// TW Deps
-	implementation "com.transferwise.common:tw-graceful-shutdown:${twGracefulShutdownVersion}"
-	implementation "com.transferwise.common:tw-graceful-shutdown-interfaces:${twGracefulShutdownVersion}"
-	implementation "com.transferwise.common:tw-healthcheck:${twHealthCheck}"
+	implementation "com.transferwise.common:tw-graceful-shutdown"
+	implementation "com.transferwise.common:tw-graceful-shutdown-interfaces"
+	implementation "com.transferwise.common:tw-healthcheck"
+	runtimeOnly 'com.transferwise.kafka:tw-kafka-client-starter'
 
-	compile "com.transferwise:tw-rest-client:${twRestClientVersion}"
+
+	compile "com.transferwise:tw-rest-client"
 
 
 	// commenting out as no incident generators implemented as of now
@@ -147,7 +150,7 @@ dependencies {
 	compile "com.github.ben-manes.caffeine:caffeine"
 
 	// Metrics and Monitoring
-	implementation "com.transferwise.observability:tw-observability-base:${twObservabilityVersion}"
+	implementation "com.transferwise.observability:tw-observability-base"
 
 	//Tw Task
 	implementation "com.transferwise.tasks:tw-tasks-core-spring-boot-starter:${twTasksVersion}"
@@ -158,8 +161,8 @@ dependencies {
 	testImplementation "com.transferwise.tasks:tw-tasks-jobs-test:${twTasksVersion}"
 
 	// Tw-tkms
-	implementation "com.transferwise.kafka:tw-tkms-starter:0.9.1"
-	testImplementation "com.transferwise.kafka:tw-tkms-test-starter:0.9.1"
+	implementation "com.transferwise.kafka:tw-tkms-starter"
+	testImplementation "com.transferwise.kafka:tw-tkms-test-starter"
 
 	implementation "com.transferwise.common:tw-base-utils:1.4.1"
 	implementation "com.transferwise:common:2.2"
@@ -173,6 +176,7 @@ dependencies {
 	implementation "com.google.guava:guava:31.0.1-jre"
 	implementation 'org.apache.commons:commons-collections4:4.4'
 	implementation 'org.apache.commons:commons-lang3:3.11'
+	implementation 'org.apache.kafka:kafka-clients:3.0.1'
 
 	// webclient
 	implementation "com.transferwise.common:tw-service-comms-core"
@@ -190,7 +194,7 @@ dependencies {
 	testCompile "com.jayway.jsonpath:json-path:2.1.0"
 	testCompile "com.jayway.jsonpath:json-path-assert:2.1.0"
 	testCompile "com.squareup.okhttp3:mockwebserver:3.11.0"
-	testImplementation "com.github.tomakehurst:wiremock-standalone:2.26.2"
+	testImplementation "com.github.tomakehurst:wiremock-standalone:2.27.2"
 
 	// Required for instantiating beans related to spring security
 	implementation 'javax.xml.bind:jaxb-api'
@@ -230,7 +234,7 @@ bootJar {
 	baseName = project.buildName
 	doFirst {
 		manifest {
-			attributes("Implementation-Title": project.buildName, "Implementation-Version": project.buildVersion)
+			attributes("Implementation-Title": project.buildName, "Implementation-Version": project.buildVersion, 'Implementation-Timestamp': new Date(), 'Spring-Boot-Version': springBootVersion)
 		}
 	}
 

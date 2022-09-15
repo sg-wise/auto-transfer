@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.integration
 
-
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
@@ -9,17 +8,16 @@ import com.transferwise.autotransfer.persistence.model.BalanceDepositWithdrawal
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger
-import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.util.SystemOptions
-import com.transferwise.balance.api.event.v2.DepositEvent
-import com.transferwise.balance.api.response.WithdrawalResponse
-import com.transferwise.balance.api.vo.MoneyValue
-import com.transferwise.balance.api.vo.TransactionStateValue
 import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.transfer.api.RequestStateName
+import com.wise.balance.interfaces.event.v2.DepositEvent
+import com.wise.balance.interfaces.response.WithdrawalResponse
+import com.wise.balance.interfaces.vo.MoneyValue
+import com.wise.balance.interfaces.vo.TransactionStateValue
 import org.springframework.beans.factory.annotation.Autowired
 
 import static com.transferwise.autotransfer.integration.TestFixtures.aTransferDto

@@ -5,13 +5,13 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.util.SystemOptions;
-import com.transferwise.balance.api.response.AccountResponse;
-import com.transferwise.balance.api.vo.MoneyValue;
-import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.tasks.ITasksService;
+import com.wise.balance.interfaces.response.AccountResponse;
+import com.wise.balance.interfaces.vo.MoneyValue;
+import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -73,7 +73,7 @@ public class ReceiveOnlyComplianceCheckService {
 
 	private boolean hasEmptyBalances(Long profileId) {
 		AccountResponse accountResponse = balanceClient.getActiveAccount(profileId)
-				.orElseThrow(() -> new IllegalArgumentException("Unable to get balance account for profileId=" + profileId));
+		                                               .orElseThrow(() -> new IllegalArgumentException("Unable to get balance account for profileId=" + profileId));
 
 		return accountResponse.getBalances().stream()
 				.map(BalanceWithBankDetailsValue::getAmount)

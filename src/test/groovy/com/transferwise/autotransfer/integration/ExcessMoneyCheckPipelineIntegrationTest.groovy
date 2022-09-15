@@ -10,18 +10,22 @@ import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.utils.BalanceHelper
-import com.transferwise.balance.api.response.AccountResponse
-import com.transferwise.balance.api.vo.MoneyValue
-import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.wise.balance.interfaces.query.BalancesQuery
+import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.balance.interfaces.vo.BalanceTypeValue
+import com.wise.balance.interfaces.vo.MoneyValue
+import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
-import static org.mockito.ArgumentMatchers.*
-import static org.mockito.Mockito.*
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.anyLong
+import static org.mockito.ArgumentMatchers.eq
+import static org.mockito.Mockito.doReturn
+import static org.mockito.Mockito.times
+import static org.mockito.Mockito.verify
 
 class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 	def BALANCE_QUERY = new BalancesQuery(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS), false)

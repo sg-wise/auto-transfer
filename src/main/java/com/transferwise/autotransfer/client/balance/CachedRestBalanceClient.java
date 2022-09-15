@@ -1,9 +1,9 @@
 package com.transferwise.autotransfer.client.balance;
 
-import com.transferwise.balance.api.command.CreateWithdrawalCommand;
-import com.transferwise.balance.api.response.AccountResponse;
-import com.transferwise.balance.api.response.WithdrawalResponse;
+import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
 import com.wise.balance.interfaces.query.BalancesQuery;
+import com.wise.balance.interfaces.response.AccountResponse;
+import com.wise.balance.interfaces.response.WithdrawalResponse;
 import com.wise.balance.interfaces.vo.v4.BalanceValue;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.Cacheable;
@@ -30,7 +30,7 @@ public class CachedRestBalanceClient implements BalanceClient {
 	}
 
 	@Override
-	@Cacheable(value="profileBalances")
+	@Cacheable(value = "profileBalances")
 	public List<BalanceValue> getProfileBalances(Long profileId, BalancesQuery query) {
 		return balanceClient.getProfileBalances(profileId, query);
 	}

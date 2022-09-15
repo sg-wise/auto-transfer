@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.client.accountDetails;
 
 import com.transferwise.account.interfaces.v2.Account;
-import com.transferwise.balance.api.response.EligibilityResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;

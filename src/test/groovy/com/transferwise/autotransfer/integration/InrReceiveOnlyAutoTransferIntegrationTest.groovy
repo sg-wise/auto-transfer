@@ -13,12 +13,12 @@ import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
 import com.transferwise.autotransfer.receiveonly.tasks.Constants
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
-import com.transferwise.balance.api.vo.MoneyValue
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.inrorchestrator.interfaces.VerifiedAccountResponse
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.transfer.api.RequestStateName
+import com.wise.balance.interfaces.vo.MoneyValue
 import org.springframework.web.client.HttpClientErrorException
 import reactor.core.publisher.Mono
 

@@ -3,17 +3,15 @@ package com.transferwise.autotransfer.integration
 import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.factory.AddressFactory
-import com.transferwise.balance.api.response.AccountResponse
-import com.transferwise.balance.api.vo.MoneyValue
-import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
-import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
-import com.transferwise.ninjas.interfaces.Recipient
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.transfer.api.RequestStateName
 import com.transferwise.transfer.api.TransferStateChangeEvent
 import com.transferwise.transfer.api.entity.TransferDto
+import com.wise.balance.interfaces.response.AccountResponse
+import com.wise.balance.interfaces.vo.MoneyValue
+import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 
 import java.time.Instant
 

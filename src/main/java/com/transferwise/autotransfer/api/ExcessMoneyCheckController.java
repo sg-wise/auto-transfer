@@ -3,7 +3,7 @@ package com.transferwise.autotransfer.api;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline;
 import com.transferwise.autotransfer.model.Permissions;
-import com.transferwise.balance.api.event.v2.DepositEvent;
+import com.wise.balance.interfaces.event.v2.DepositEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.annotation.Secured;

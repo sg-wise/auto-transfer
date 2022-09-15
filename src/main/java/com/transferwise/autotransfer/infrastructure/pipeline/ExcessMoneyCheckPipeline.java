@@ -8,13 +8,13 @@ import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRe
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.balance.api.event.v2.DepositEvent;
-import com.transferwise.balance.api.event.v2.StepEvent;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.japan.balances.interfaces.BalanceLimitExcess;
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2;
 import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
+import com.wise.balance.interfaces.event.v2.DepositEvent;
+import com.wise.balance.interfaces.event.v2.StepEvent;
 import ee.tw.rate.core.SimpleRateClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;

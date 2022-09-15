@@ -5,15 +5,15 @@ import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigg
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.util.SystemOptions
-import com.transferwise.balance.api.response.AccountResponse
-import com.transferwise.balance.api.vo.MoneyValue
-import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.common.mapper.DefaultJsonConverter
 import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.tasks.ITasksService
+import com.wise.balance.interfaces.response.AccountResponse
+import com.wise.balance.interfaces.vo.MoneyValue
+import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 import spock.lang.Specification
 import spock.lang.Unroll
 

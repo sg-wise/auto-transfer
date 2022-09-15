@@ -8,15 +8,15 @@ import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
 import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException
 import com.transferwise.autotransfer.utils.BalanceHelper
-import com.transferwise.balance.api.response.AccountResponse
-import com.transferwise.balance.api.vo.MoneyValue
-import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.japan.balances.interfaces.BalanceLimitExcess
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.wise.balance.interfaces.query.BalancesQuery
+import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.balance.interfaces.vo.BalanceTypeValue
+import com.wise.balance.interfaces.vo.MoneyValue
+import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 import org.mockito.ArgumentCaptor
 import org.springframework.beans.factory.annotation.Autowired
 import reactor.core.publisher.Mono
@@ -27,7 +27,9 @@ import java.time.ZoneId
 
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
 import static org.mockito.ArgumentMatchers.eq
-import static org.mockito.Mockito.*
+import static org.mockito.Mockito.doReturn
+import static org.mockito.Mockito.times
+import static org.mockito.Mockito.verify
 
 class RecurringExcessMoneyCheckIntegrationTest extends BaseIntegrationSpec {
 

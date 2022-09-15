@@ -2,20 +2,20 @@ package com.transferwise.autotransfer.client.balance
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.utils.BalanceHelper
-import com.transferwise.balance.api.command.CreateWithdrawalCommand
-import com.transferwise.balance.api.response.AccountResponse
-import com.transferwise.balance.api.response.EligibilityResponse
-import com.transferwise.balance.api.response.WithdrawalResponse
-import com.transferwise.balance.api.vo.AccountTypeValue
-import com.transferwise.balance.api.vo.MoneyValue
-import com.transferwise.balance.api.vo.TransactionStateValue
-import com.transferwise.balance.api.vo.TransactionTypeValue
-import com.transferwise.balance.api.vo.v2.BalanceWithBankDetailsValue
 import com.transferwise.common.mapper.DefaultJsonConverter
 import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
+import com.wise.balance.interfaces.command.CreateWithdrawalCommand
 import com.wise.balance.interfaces.query.BalancesQuery
+import com.wise.balance.interfaces.response.AccountResponse
+import com.wise.balance.interfaces.response.EligibilityResponse
+import com.wise.balance.interfaces.response.WithdrawalResponse
+import com.wise.balance.interfaces.vo.AccountTypeValue
 import com.wise.balance.interfaces.vo.BalanceTypeValue
+import com.wise.balance.interfaces.vo.MoneyValue
+import com.wise.balance.interfaces.vo.TransactionStateValue
+import com.wise.balance.interfaces.vo.TransactionTypeValue
+import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 import com.wise.balance.interfaces.vo.v4.BalanceValue
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
@@ -23,7 +23,10 @@ import org.springframework.web.client.RestTemplate
 
 import java.time.ZonedDateTime
 
-import static com.github.tomakehurst.wiremock.client.WireMock.*
+import static com.github.tomakehurst.wiremock.client.WireMock.get
+import static com.github.tomakehurst.wiremock.client.WireMock.okForContentType
+import static com.github.tomakehurst.wiremock.client.WireMock.post
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.DEPOSIT_CHANNEL_TRANSFER
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE
 

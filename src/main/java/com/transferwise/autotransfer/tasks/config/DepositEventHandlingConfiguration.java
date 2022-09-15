@@ -6,12 +6,12 @@ import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskPro
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.balance.api.event.v2.DepositEvent;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
 import com.transferwise.tasks.handler.interfaces.ITaskRetryPolicy;
 import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
+import com.wise.balance.interfaces.event.v2.DepositEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;

@@ -6,14 +6,14 @@ import com.transferwise.autotransfer.persistence.model.AutoTransfer;
 import com.transferwise.autotransfer.persistence.model.BalanceDepositWithdrawal;
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository;
-import com.transferwise.balance.api.command.CreateWithdrawalCommand;
-import com.transferwise.balance.api.event.v2.DepositEvent;
-import com.transferwise.balance.api.response.WithdrawalResponse;
-import com.transferwise.balance.api.vo.MoneyValue;
-import com.transferwise.balance.api.vo.TransactionStateValue;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.transfer.api.entity.TransferDto;
+import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
+import com.wise.balance.interfaces.event.v2.DepositEvent;
+import com.wise.balance.interfaces.response.WithdrawalResponse;
+import com.wise.balance.interfaces.vo.MoneyValue;
+import com.wise.balance.interfaces.vo.TransactionStateValue;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -78,7 +78,7 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
 		var depositAmount = depositTransfer.getTargetValue();
 
 		return balanceClient.createWithdrawal(
-				profileId, // todo: check how this works for direct payins from another profile's balance, where the depos
+				profileId,// todo: check how this works for direct payins from another profile's balance, where the depos
 				UUID.nameUUIDFromBytes(("auto-transfer-balance-withdraw-" + idempotenceId.toString()).getBytes()),
 				CreateWithdrawalCommand.builder()
 				                       .allowedSources(List.of(depositCurrency))
