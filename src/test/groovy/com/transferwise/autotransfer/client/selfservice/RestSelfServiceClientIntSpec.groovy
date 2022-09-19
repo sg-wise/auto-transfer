@@ -3,33 +3,19 @@ package com.transferwise.autotransfer.client.selfservice
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.web.client.RestTemplate
 import spock.lang.Unroll
 
-import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson
-import static com.github.tomakehurst.wiremock.client.WireMock.ok
-import static com.github.tomakehurst.wiremock.client.WireMock.put
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
+import static com.github.tomakehurst.wiremock.client.WireMock.*
 
 class RestSelfServiceClientIntSpec extends BaseIntegrationSpec {
 
 	@Autowired
-	@Qualifier("selfServiceRestTemplate")
-	private RestTemplate selfServiceRestTemplate
-
-	@Autowired
 	private WireMockServer wireMockServer
 
-	private SelfServiceClient selfServiceClient
+	@Autowired
+	private RestSelfServiceClient selfServiceClient
 
 	private static final WIREMOCK_ENDPOINT_TEST_PREFIX = '/self-service'
-
-	def setup() {
-		selfServiceClient = new RestSelfServiceClient(
-				selfServiceRestTemplate,
-		)
-	}
 
 	def cleanup() {
 		wireMockServer.resetAll()

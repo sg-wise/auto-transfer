@@ -129,6 +129,7 @@ transferwise.payment-request.baseUri: http://payment-request.envoy.tw.ee:10101
 transferwise.payout-coordinator.baseUri: http://payout-coordinator.envoy.tw.ee:10101
 transferwise.user-security.baseUri: http://user-security.envoy.tw.ee:10101
 japan-verification-service.url: http://japan-verification-service.envoy.tw.ee:10101
+transferwise.deposit-account.baseUri: http://deposit-account.envoy.tw.ee:10101
 
 
 bank-statement-service:

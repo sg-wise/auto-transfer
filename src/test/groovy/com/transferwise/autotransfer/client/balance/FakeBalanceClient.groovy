@@ -4,12 +4,19 @@ package com.transferwise.autotransfer.client.balance
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand
 import com.wise.balance.interfaces.query.BalancesQuery
 import com.wise.balance.interfaces.response.AccountResponse
+import com.wise.balance.interfaces.response.EligibilityResponse
 import com.wise.balance.interfaces.response.WithdrawalResponse
 import com.wise.balance.interfaces.vo.v4.BalanceValue
+import reactor.core.publisher.Mono
 
 import static java.util.Optional.empty
 
 class FakeBalanceClient implements BalanceClient {
+
+	@Override
+	Mono<EligibilityResponse> getBorderlessEligibility(Long profileId) {
+		return Mono.empty();
+	}
 
 	@Override
 	boolean isProfileReceiveOnlyEligible(Long profileId) {

@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.client.balance;
 
+import com.transferwise.common.servicecomms.ServiceCallManager;
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
 import com.wise.balance.interfaces.query.BalancesQuery;
 import com.wise.balance.interfaces.response.AccountResponse;
@@ -8,105 +9,134 @@ import com.wise.balance.interfaces.response.WithdrawalResponse;
 import com.wise.balance.interfaces.vo.AccountTypeValue;
 import com.wise.balance.interfaces.vo.BalanceTypeValue;
 import com.wise.balance.interfaces.vo.v4.BalanceValue;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.retry.annotation.Retryable;
-import org.springframework.stereotype.Component;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestTemplate;
-
+import java.time.Duration;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
-
-import static java.util.Optional.empty;
-import static java.util.Optional.ofNullable;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.retry.annotation.Retryable;
+import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
 
 @Component
 @Qualifier("non-cached")
+@RequiredArgsConstructor
 public class RestBalanceClient implements BalanceClient {
 
-    protected RestTemplate restTemplate;
+  private static final String IDEMPOTENCE_UUID_HEADER_FIELD = "X-idempotence-uuid";
+  private static final String GET_PROFILE_BORDERLESS_ELIGIBILITY_ENDPOINT = "/v2/borderless-accounts/eligibility?profileId={profileId}";
+  private static final String GET_ACTIVE_ACCOUNT_FOR_PROFILE_ENDPOINT = "/v2/profiles/{profileId}/account";
+  private static final String CREATE_BALANCE_WITHDRAWAL_ENDPOINT = "/v2/profiles/{profileId}/account/withdrawals";
+  private static final String GET_BALANCES_FOR_PROFILE_ENDPOINT = "/v4/internal/profiles/{profileId}/balances";
 
-    private static final String IDEMPOTENCE_UUID_HEADER_FIELD = "X-idempotence-uuid";
-    private static final String GET_PROFILE_BORDERLESS_ELIGIBILITY_ENDPOINT = "/v2/borderless-accounts/eligibility?profileId={profileId}";
-    private static final String GET_ACTIVE_ACCOUNT_FOR_PROFILE_ENDPOINT = "/v2/profiles/{profileId}/account";
-    private static final String CREATE_BALANCE_WITHDRAWAL_ENDPOINT = "/v2/profiles/{profileId}/account/withdrawals";
-    private static final String GET_BALANCES_FOR_PROFILE_ENDPOINT = "/v4/internal/profiles/{profileId}/balances?types={types}&includeHidden={includeHidden}";
+  private static final Duration TIMEOUT = Duration.ofSeconds(6);
+  private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
 
-    @Autowired
-    public RestBalanceClient(@Qualifier("balanceRestTemplate") RestTemplate restTemplate) {
-        this.restTemplate = restTemplate;
-    }
+  @Qualifier("balanceWebClient")
+  private final WebClient webClient;
+  private final ServiceCallManager serviceCallManager;
 
-    @Retryable(value = {Exception.class})
-    public boolean isProfileReceiveOnlyEligible(Long profileId) {
-        try {
-            EligibilityResponse response = restTemplate.getForObject(GET_PROFILE_BORDERLESS_ELIGIBILITY_ENDPOINT, EligibilityResponse.class, profileId);
-            return response.isEligible() && AccountTypeValue.RECEIVE_ONLY.name().equals(response.getAccountType());
-        } catch (Exception e) {
-            throw new BalanceClientException(e);
-        }
-    }
+  @Retryable(value = {Exception.class})
+  public Mono<EligibilityResponse> getBorderlessEligibility(Long profileId) {
+    return serviceCallManager.createServiceCall()
+        .timeout(TIMEOUT)
+        .perTryTimeout(PER_TRY_TIMEOUT)
+        .asIdempotent(true)
+        .endpointName("getBorderlessEligibilityForProfile")
+        .toContext()
+        .execute(
+            () -> webClient.get().uri(GET_PROFILE_BORDERLESS_ELIGIBILITY_ENDPOINT, profileId)
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> Mono.empty())
+                .bodyToMono(EligibilityResponse.class)
+                .onErrorMap(BalanceClientException::new)
+        );
+  }
 
-    @Retryable(value = {Exception.class})
-    public Optional<AccountResponse> getActiveAccount(Long profileId) {
-        try {
-            ResponseEntity<AccountResponse> response = restTemplate.getForEntity(GET_ACTIVE_ACCOUNT_FOR_PROFILE_ENDPOINT, AccountResponse.class, profileId);
-            if (response.getStatusCode().equals(HttpStatus.NOT_FOUND)) {
-                return empty();
-            } else {
-                return ofNullable(response.getBody()).filter(AccountResponse::isActive);
-            }
-        } catch (HttpClientErrorException e) {
-            if (e.getStatusCode().equals(HttpStatus.NOT_FOUND)) {
-                return empty();
-            }
-            throw new BalanceClientException(e);
-        } catch (Exception e) {
-            throw new BalanceClientException(e);
-        }
-    }
+  public boolean isProfileReceiveOnlyEligible(Long profileId) {
+    return getBorderlessEligibility(profileId)
+        .blockOptional()
+        .filter(EligibilityResponse::isEligible)
+        .filter(response -> AccountTypeValue.RECEIVE_ONLY.name().equals(response.getAccountType()))
+        .isPresent();
+  }
 
-    @Override
-    public List<BalanceValue> getProfileBalances(Long profileId, BalancesQuery query) {
-        try {
-            ResponseEntity<BalanceValue[]> response = restTemplate.getForEntity(GET_BALANCES_FOR_PROFILE_ENDPOINT,
-                    BalanceValue[].class, profileId,
-                    query.getTypes().stream().map(BalanceTypeValue::name).collect(Collectors.joining(",")),
-                    query.isIncludeHidden()
-            );
-            if (response.getStatusCode().equals(HttpStatus.NOT_FOUND) || response.getBody() == null) {
-                return List.of();
-            } else {
-                return List.of(response.getBody());
-            }
-        } catch (HttpClientErrorException e) {
-            if (e.getStatusCode().equals(HttpStatus.NOT_FOUND)) {
-                return List.of();
-            }
-            throw new BalanceClientException(e);
-        } catch (Exception e) {
-            throw new BalanceClientException(e);
-        }
-    }
+  @Retryable(value = {Exception.class})
+  public Optional<AccountResponse> getActiveAccount(Long profileId) {
+    return serviceCallManager.createServiceCall()
+        .timeout(TIMEOUT)
+        .perTryTimeout(PER_TRY_TIMEOUT)
+        .asIdempotent(true)
+        .endpointName("getActiveBorderlessAccount")
+        .toContext()
+        .execute(
+            () -> webClient.get().uri(GET_ACTIVE_ACCOUNT_FOR_PROFILE_ENDPOINT, profileId)
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> Mono.empty())
+                .bodyToMono(AccountResponse.class)
+                .onErrorMap(BalanceClientException::new)
+                .blockOptional()
+        );
+  }
 
-    @Override
-    public WithdrawalResponse createWithdrawal(Long profileId, UUID idempotenceUUID, CreateWithdrawalCommand withdrawalCommand) {
-        try {
-            var headers = new HttpHeaders();
-            if (idempotenceUUID != null) {
-                headers.add(IDEMPOTENCE_UUID_HEADER_FIELD, idempotenceUUID.toString());
-            }
+  @Override
+  public List<BalanceValue> getProfileBalances(Long profileId, BalancesQuery query) {
+    return serviceCallManager.createServiceCall()
+        .timeout(TIMEOUT)
+        .perTryTimeout(PER_TRY_TIMEOUT)
+        .asIdempotent(true)
+        .endpointName("getProfileBalances")
+        .toContext()
+        .execute(
+            () -> webClient.get()
+                .uri(uriBuilder ->
+                    uriBuilder.path(GET_BALANCES_FOR_PROFILE_ENDPOINT)
+                        .queryParam("types", query.getTypes().stream().map(BalanceTypeValue::name).collect(Collectors.joining(",")))
+                        .queryParam("includeHidden", query.isIncludeHidden())
+                        .build(profileId)
+                )
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> Mono.empty())
+                .bodyToMono(new ParameterizedTypeReference<List<BalanceValue>>() {
+                })
+                .onErrorMap(BalanceClientException::new)
+                .blockOptional()
+                .orElse(Collections.emptyList())
+        );
+  }
 
-            return restTemplate.postForEntity(CREATE_BALANCE_WITHDRAWAL_ENDPOINT, new HttpEntity<>(withdrawalCommand, headers), WithdrawalResponse.class, profileId).getBody();
-        } catch (Exception ex) {
-            throw new BalanceClientException(ex);
-        }
-    }
+  @Override
+  public WithdrawalResponse createWithdrawal(Long profileId, UUID idempotenceUUID, CreateWithdrawalCommand withdrawalCommand) {
+    return serviceCallManager.createServiceCall()
+        .timeout(TIMEOUT)
+        .endpointName("createWithdrawal")
+        .perTryTimeout(PER_TRY_TIMEOUT)
+        .asIdempotent(false)
+        .toContext()
+        .execute(
+            () -> webClient.post().uri(CREATE_BALANCE_WITHDRAWAL_ENDPOINT, profileId)
+                .bodyValue(withdrawalCommand)
+                .headers(headers -> {
+                  if (idempotenceUUID != null) {
+                    headers.set(IDEMPOTENCE_UUID_HEADER_FIELD, idempotenceUUID.toString());
+                  }
+                })
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .bodyToMono(WithdrawalResponse.class)
+                .onErrorMap(BalanceClientException::new)
+                .blockOptional()
+                .orElse(null)
+        );
+  }
 }

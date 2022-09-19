@@ -1,40 +1,52 @@
 package com.transferwise.autotransfer.client.payin;
 
+import com.transferwise.common.servicecomms.ServiceCallManager;
 import com.transferwise.payin.interfaces.attempt.AttemptType;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptRequest;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
+import java.time.Duration;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.MediaType;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.reactive.function.client.WebClient;
 
-import java.util.Optional;
-
-@Component
 @Slf4j
+@Component
+@RequiredArgsConstructor
 public class RestPayinServiceClient implements PayinServiceClient {
-	private final RestTemplate restTemplate;
 
-	@Autowired
-	public RestPayinServiceClient(@Qualifier("payinRestTemplate") RestTemplate restTemplate) {
-		this.restTemplate = restTemplate;
-	}
+  private static final String MAKE_PAYMENT_ATTEMPT_URL = "/v1/transfers/{transferId}/attempts";
+  private static final Duration TIMEOUT = Duration.ofSeconds(6);
+  private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
 
-	@Override
-	@Retryable(value = {Exception.class})
-	public Optional<PaymentAttemptResponse> makePayment(Long transferId){
-		try {
-			PaymentAttemptRequest req = new PaymentAttemptRequest();
-			req.setType(AttemptType.BALANCE);
-			PaymentAttemptResponse paymentAttemptResponse = restTemplate.postForObject("/v1/transfers/{transferId}/attempts",
-					req,
-					PaymentAttemptResponse.class,
-					String.valueOf(transferId));
-			return Optional.ofNullable(paymentAttemptResponse);
-		} catch (Exception e) {
-			throw new PayinClientException(e);
-		}
-	}
+  @Qualifier("payinServiceWebClient")
+  private final WebClient webClient;
+  private final ServiceCallManager serviceCallManager;
+
+  @Override
+  @Retryable(value = {Exception.class})
+  public Optional<PaymentAttemptResponse> makePayment(Long transferId) {
+    var req = new PaymentAttemptRequest();
+    req.setType(AttemptType.BALANCE);
+
+    return serviceCallManager.createServiceCall()
+        .timeout(TIMEOUT)
+        .endpointName("PayinService.makePayment")
+        .perTryTimeout(PER_TRY_TIMEOUT)
+        .asIdempotent(false)
+        .toContext()
+        .execute(
+            () -> webClient.post().uri(MAKE_PAYMENT_ATTEMPT_URL, transferId)
+                .bodyValue(req)
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .bodyToMono(PaymentAttemptResponse.class)
+                .onErrorMap(PayinClientException::new)
+                .blockOptional()
+        );
+  }
 }

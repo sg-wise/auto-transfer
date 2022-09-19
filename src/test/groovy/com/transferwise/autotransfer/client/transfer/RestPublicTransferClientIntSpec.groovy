@@ -21,24 +21,12 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE
 class RestPublicTransferClientIntSpec extends BaseIntegrationSpec {
 
     @Autowired
-    @Qualifier("publicTransferRestTemplate")
-    private RestTemplate publicTransferRestTemplate
-
-    @Autowired
     private WireMockServer wireMockServer
 
-    private PublicTransferClient transferClient
-
-    private static final JsonConverter jsonConverter = new DefaultJsonConverter()
+    @Autowired
+    private RestPublicPublicTransferClient transferClient
 
     private static final WIREMOCK_ENDPOINT_TEST_PREFIX = '/public-transfer-service'
-
-    def setup() {
-        transferClient = new RestPublicPublicTransferClient(
-                publicTransferRestTemplate,
-                new DefaultJsonConverter()
-        )
-    }
 
     def cleanup() {
         wireMockServer.resetAll()

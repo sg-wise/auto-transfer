@@ -3,37 +3,47 @@ package com.transferwise.autotransfer.client.transfer
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.web.client.RestTemplate
 
-import static com.github.tomakehurst.wiremock.client.WireMock.get
-import static com.github.tomakehurst.wiremock.client.WireMock.notFound
-import static com.github.tomakehurst.wiremock.client.WireMock.okForContentType
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
+import static com.github.tomakehurst.wiremock.client.WireMock.*
 import static com.transferwise.autotransfer.integration.TestFixtures.aTransferDto
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE
 
 class RestTransferClientIntSpec extends BaseIntegrationSpec {
 
 	@Autowired
-	@Qualifier("transferRestTemplate")
-	private RestTemplate restTemplate
-
-	@Autowired
 	private WireMockServer wireMockServer
 
-	private TransferClient transferClient
+	@Autowired
+	private RestTransferClient transferClient
 
 	private static final WIREMOCK_ENDPOINT_TEST_PREFIX = '/transfer-service'
 
-	def setup() {
-		transferClient = new RestTransferClient(
-				restTemplate,
-		)
-	}
-
 	def cleanup() {
 		wireMockServer.resetAll()
+	}
+
+	def "cancelTransfer calls correct endpoint to cancel transfer"() {
+		given:
+			def transferId = 99L
+			def transfer = aTransferDto(transferId)
+		and:
+			wireMockServer
+					.stubFor(put(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/event/TransferService.in.cancelInitiated"))
+							.withRequestBody(equalToJson("""
+							{
+								"transferId": ${transferId},
+								"actor": "auto-transfer",
+								"refundRecipientId": null,
+								"stateChangeReason": null
+							}
+							""".toString().trim()))
+							.willReturn(okForContentType(APPLICATION_JSON_VALUE, """{ "transferId": 99, "newState": "CANCEL_INITIATED"}""")))
+
+		when: "transfer is cancelled"
+			def result = transferClient.cancelTransfer(transferId)
+		then:
+			result.transferId == 99L
+			result.newState == "CANCEL_INITIATED"
 	}
 
 	def "findById calls correct endpoint and returns correct response"() {

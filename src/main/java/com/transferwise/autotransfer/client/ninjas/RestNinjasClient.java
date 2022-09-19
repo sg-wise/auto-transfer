@@ -1,40 +1,51 @@
 package com.transferwise.autotransfer.client.ninjas;
 
+import com.transferwise.common.servicecomms.ServiceCallManager;
 import com.transferwise.ninjas.interfaces.TagDto;
+import java.time.Duration;
+import java.util.Collections;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
-
-import java.util.List;
-
-import static org.springframework.http.HttpMethod.GET;
-import static org.springframework.web.util.UriComponentsBuilder.fromPath;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class RestNinjasClient implements NinjasClient {
 
-	private final RestTemplate restTemplate;
+  private static final String GET_USER_TAGS_URL = "/v1/account/{userId}/tags";
+  private static final Duration TIMEOUT = Duration.ofSeconds(6);
+  private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
 
-	@Autowired
-	public RestNinjasClient(@Qualifier("ninjasRestTemplate") RestTemplate restTemplate) {
-		this.restTemplate = restTemplate;
-	}
+  @Qualifier("ninjasWebClient")
+  private final WebClient webClient;
+  private final ServiceCallManager serviceCallManager;
 
-	@Override
-	public List<TagDto> getUserTags(long userId) {
-		try {
-			String url = fromPath("/v1/account/{userId}/tags").buildAndExpand(userId).toUriString();
-			List<TagDto> tags = restTemplate.exchange(url, GET, null,
-					new ParameterizedTypeReference<List<TagDto>>() {}).getBody();
-			return tags;
-		} catch (Exception e) {
-			log.info("Ninjas Service call failed: {}", e.getMessage());
-			throw new NinjasClientException(e);
-		}
-	}
+  @Override
+  public List<TagDto> getUserTags(long userId) {
 
+    return serviceCallManager.createServiceCall()
+        .timeout(TIMEOUT)
+        .perTryTimeout(PER_TRY_TIMEOUT)
+        .asIdempotent(true)
+        .endpointName("Ninjas.getUserTags")
+        .toContext()
+        .execute(
+            () -> webClient.get().uri(GET_USER_TAGS_URL, userId)
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> Mono.empty())
+                .bodyToMono(new ParameterizedTypeReference<List<TagDto>>() {})
+                .onErrorMap(NinjasClientException::new)
+                .blockOptional()
+                .orElse(Collections.emptyList())
+        );
+  }
 }

@@ -1,31 +1,49 @@
 package com.transferwise.autotransfer.client.profile;
 
+import com.transferwise.common.servicecomms.ServiceCallManager;
 import com.transferwise.profile.interfaces.Profile;
+import java.time.Duration;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
 
 @Slf4j
 @Component
 @Qualifier("non-cached")
+@RequiredArgsConstructor
 public class RestProfileClient implements ProfileClient {
 
-	private final RestTemplate restTemplate;
+  private static final String GET_PROFILE_BY_ID_URL = "/v1/profiles/{profileId}";
+  private static final Duration TIMEOUT = Duration.ofSeconds(6);
+  private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
 
-	public RestProfileClient(@Qualifier("profileRestTemplate") RestTemplate restTemplate) {
-		this.restTemplate = restTemplate;
-	}
+  @Qualifier("profileWebClient")
+  private final WebClient webClient;
+  private final ServiceCallManager serviceCallManager;
 
-	@Retryable(value = {Exception.class})
-	public Profile getProfileById(Long id){
-		try {
-			return restTemplate.getForObject( "/v1/profiles/{profileId}",
-					Profile.class, id);
-		} catch (Exception e) {
-			log.info("Profile Service call failed: {}", e.getMessage());
-			throw new ProfileClientException(e);
-		}
-	}
+  @Retryable(value = {Exception.class})
+  public Profile getProfileById(Long profileId) {
+    return serviceCallManager.createServiceCall()
+        .timeout(TIMEOUT)
+        .perTryTimeout(PER_TRY_TIMEOUT)
+        .asIdempotent(true)
+        .endpointName("getProfileById")
+        .toContext()
+        .execute(
+            () -> webClient.get().uri(GET_PROFILE_BY_ID_URL, profileId)
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> Mono.empty())
+                .bodyToMono(Profile.class)
+                .onErrorMap(ProfileClientException::new)
+                .blockOptional()
+                .orElse(null)
+        );
+  }
 }

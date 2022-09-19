@@ -5,7 +5,7 @@ import com.transferwise.autotransfer.client.ClientException;
 public class QuoteClientException extends ClientException {
 	private static String CLIENT_NAME = "QUOTE_CLIENT";
 
-	QuoteClientException(Exception e) {
+	QuoteClientException(Throwable e) {
 		super(e);
 		this.clientName = CLIENT_NAME;
 		this.originatorException = e;

@@ -10,41 +10,25 @@ import com.wise.balance.interfaces.query.BalancesQuery
 import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.balance.interfaces.response.EligibilityResponse
 import com.wise.balance.interfaces.response.WithdrawalResponse
-import com.wise.balance.interfaces.vo.AccountTypeValue
-import com.wise.balance.interfaces.vo.BalanceTypeValue
-import com.wise.balance.interfaces.vo.MoneyValue
-import com.wise.balance.interfaces.vo.TransactionStateValue
-import com.wise.balance.interfaces.vo.TransactionTypeValue
+import com.wise.balance.interfaces.vo.*
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 import com.wise.balance.interfaces.vo.v4.BalanceValue
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.web.client.RestTemplate
 
 import java.time.ZonedDateTime
 
-import static com.github.tomakehurst.wiremock.client.WireMock.get
-import static com.github.tomakehurst.wiremock.client.WireMock.okForContentType
-import static com.github.tomakehurst.wiremock.client.WireMock.post
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
+import static com.github.tomakehurst.wiremock.client.WireMock.*
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.DEPOSIT_CHANNEL_TRANSFER
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE
 
 class RestBalanceClientIntSpec extends BaseIntegrationSpec {
 
     @Autowired
-    @Qualifier("balanceRestTemplate")
-    private RestTemplate restTemplate
-
-    private BalanceClient balanceClient
+    private RestBalanceClient balanceClient
 
     private JsonConverter jsonConverter = new DefaultJsonConverter()
 
     private static final String WIREMOCK_ENDPOINT_TEST_PREFIX = "/balance-service"
-
-    def setup() {
-        balanceClient = new RestBalanceClient(restTemplate)
-    }
 
     def cleanup() {
         wireMockServer.resetAll()

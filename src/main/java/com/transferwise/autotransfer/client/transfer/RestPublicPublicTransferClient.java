@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.client.transfer;
 
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.common.servicecomms.ServiceCallManager;
 import com.transferwise.ninjas.interfaces.Recipient;
 import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferAttribute;
@@ -10,29 +11,33 @@ import com.transferwise.publictransfer.api.TransferMetadata;
 import com.transferwise.transfer.api.entity.TransferAttributeDto;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
-import lombok.NonNull;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
-
+import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import lombok.NonNull;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.client.WebClient;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class RestPublicPublicTransferClient implements PublicTransferClient {
 
-    private final RestTemplate publicTransferRestTemplate;
-    private final JsonConverter jsonConverter;
-
     private static final String CREATE_TRANSFER_ENDPOINT = "/internal/v2/transfers/";
     private static final String CREATE_TRANSFER_ATTRIBUTE_ENDPOINT = "/v2/transfers/{transferId}/attributes";
     private static final String IDEMPOTENCE_UUID_HEADER_FIELD = "X-idempotence-uuid";
+    private static final Duration TIMEOUT = Duration.ofSeconds(6);
+    private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
+
+    @Qualifier("publicTransferWebClient")
+    private final WebClient webClient;
+    private final ServiceCallManager serviceCallManager;
+    private final JsonConverter jsonConverter;
 
     @Override
     public Long createTransfer(
@@ -70,43 +75,56 @@ public class RestPublicPublicTransferClient implements PublicTransferClient {
 
     @Override
     public PublicTransferDto createTransfer(TransferCreationCommand transferCreationCommand, UUID idempotenceId) {
-        try {
-            var headers = new HttpHeaders();
-            if (idempotenceId != null) {
-                headers.add(IDEMPOTENCE_UUID_HEADER_FIELD, idempotenceId.toString());
-            }
-
-            return publicTransferRestTemplate.postForEntity(
-                    CREATE_TRANSFER_ENDPOINT,
-                    new HttpEntity<>(transferCreationCommand, headers),
-                    PublicTransferDto.class
-            ).getBody();
-        } catch (Exception e) {
-            log.info("Transfer attribute creation failed : {}", e.getLocalizedMessage(), e);
-            throw new TransferClientException(e);
-        }
+        return serviceCallManager.createServiceCall()
+            .timeout(TIMEOUT)
+            .endpointName("PublicTransferClient.createTransfer")
+            .perTryTimeout(PER_TRY_TIMEOUT)
+            .asIdempotent(false)
+            .toContext()
+            .execute(
+                () -> webClient.post()
+                    .uri(CREATE_TRANSFER_ENDPOINT)
+                    .bodyValue(transferCreationCommand)
+                    .headers(headers -> {
+                        if (idempotenceId != null) {
+                            headers.set(IDEMPOTENCE_UUID_HEADER_FIELD, idempotenceId.toString());
+                        }
+                    })
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .bodyToMono(PublicTransferDto.class)
+                    .onErrorMap(TransferClientException::new)
+                    .blockOptional()
+                    .orElse(null)
+            );
     }
 
     @Override
     public TransferAttributeDto createTransferAttribute(@NonNull Long transferId, @NonNull TransferAttributeType attributeType, @NonNull TransferAttributeValue attributeValue) {
-        try {
-            TransferAttributeDto attribute =
-                    TransferAttributeDto.builder()
-                            .transferId(transferId)
-                            .type(attributeType.name())
-                            .value(attributeValue.name())
-                            .active(true)
-                            .build();
-            return publicTransferRestTemplate.postForEntity(
-                    CREATE_TRANSFER_ATTRIBUTE_ENDPOINT,
-                    attribute,
-                    TransferAttributeDto.class,
-                    transferId.toString()
-            ).getBody();
-        } catch (Exception e) {
-            log.info("Transfer attribute creation failed : {}", e.getLocalizedMessage(), e);
-            throw new TransferClientException(e);
-        }
+        var attribute =
+            TransferAttributeDto.builder()
+                .transferId(transferId)
+                .type(attributeType.name())
+                .value(attributeValue.name())
+                .active(true)
+                .build();
+
+        return serviceCallManager.createServiceCall()
+            .timeout(TIMEOUT)
+            .endpointName("PublicTransferClient.createTransferAttribute")
+            .perTryTimeout(PER_TRY_TIMEOUT)
+            .asIdempotent(false)
+            .toContext()
+            .execute(
+                () -> webClient.post().uri(CREATE_TRANSFER_ATTRIBUTE_ENDPOINT, transferId)
+                    .bodyValue(attribute)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .bodyToMono(TransferAttributeDto.class)
+                    .onErrorMap(TransferClientException::new)
+                    .blockOptional()
+                    .orElse(null)
+            );
     }
 
     private TransferCreationCommand createTransferCommand(

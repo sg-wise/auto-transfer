@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.client.balance;
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
 import com.wise.balance.interfaces.query.BalancesQuery;
 import com.wise.balance.interfaces.response.AccountResponse;
+import com.wise.balance.interfaces.response.EligibilityResponse;
 import com.wise.balance.interfaces.response.WithdrawalResponse;
 import com.wise.balance.interfaces.vo.v4.BalanceValue;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +12,7 @@ import org.springframework.cache.annotation.Cacheable;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import reactor.core.publisher.Mono;
 
 @RequiredArgsConstructor
 public class CachedRestBalanceClient implements BalanceClient {
@@ -19,6 +21,12 @@ public class CachedRestBalanceClient implements BalanceClient {
 
 	@Override
 	@Cacheable("balance-client-get-profile-eligibility")
+	public Mono<EligibilityResponse> getBorderlessEligibility(Long profileId) {
+		return balanceClient.getBorderlessEligibility(profileId);
+	}
+
+	@Override
+	@Cacheable("balance-client-is-profile-receive-only")
 	public boolean isProfileReceiveOnlyEligible(Long profileId) {
 		return balanceClient.isProfileReceiveOnlyEligible(profileId);
 	}
