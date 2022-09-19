@@ -6,29 +6,18 @@ import com.transferwise.common.mapper.DefaultJsonConverter
 import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.web.client.RestTemplate
 
-import static com.github.tomakehurst.wiremock.client.WireMock.get
-import static com.github.tomakehurst.wiremock.client.WireMock.okForContentType
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
+import static com.github.tomakehurst.wiremock.client.WireMock.*
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE
 
 class RestPayoutCoordinatorClientIntSpec extends BaseIntegrationSpec {
 
 	@Autowired
-	@Qualifier("payoutCoordinatorRestTemplate")
-	private RestTemplate restTemplate
-
-	private PayoutCoordinatorClient payoutCoordinatorClient
+	private RestPayoutCoordinatorClient payoutCoordinatorClient
 
 	private JsonConverter jsonConverter = new DefaultJsonConverter()
 
 	private static final String WIREMOCK_ENDPOINT_TEST_PREFIX = "/payout-coordinator"
-
-	def setup() {
-		payoutCoordinatorClient = new RestPayoutCoordinatorClient(restTemplate)
-	}
 
 	def cleanup() {
 		wireMockServer.resetAll()

@@ -6,8 +6,6 @@ import com.transferwise.common.mapper.DefaultJsonConverter
 import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.feature.presentation.api.model.AssignmentDTO
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.web.client.RestTemplate
 import spock.lang.Unroll
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*
@@ -16,23 +14,14 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE
 class RestFeatureServiceClientIntSpec extends BaseIntegrationSpec {
 
     @Autowired
-    @Qualifier("featureServiceRestTemplate")
-    private RestTemplate featureServiceRestTemplate
-
-    @Autowired
     private WireMockServer wireMockServer
 
-    private FeatureServiceClient featureServiceClient
+    @Autowired
+    private RestFeatureServiceClient featureServiceClient
 
     private static final JsonConverter jsonConverter = new DefaultJsonConverter()
 
     private static final WIREMOCK_ENDPOINT_TEST_PREFIX = '/feature-service'
-
-    def setup() {
-        featureServiceClient = new RestFeatureServiceClient(
-                featureServiceRestTemplate,
-        )
-    }
 
     def cleanup() {
         wireMockServer.resetAll()

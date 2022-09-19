@@ -52,6 +52,26 @@ class RestBalanceClientIntSpec extends BaseIntegrationSpec {
             response
     }
 
+    def "getBorderlessEligibility works"() {
+        given:
+            def profileId = 123L
+            def expectedResponse = EligibilityResponse.builder()
+                    .eligible(true)
+                    .eligibilityCode("eligible")
+                    .accountType(AccountTypeValue.RECEIVE_ONLY.name())
+                    .build()
+        and:
+            wireMockServer.stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/borderless-accounts/eligibility?profileId=${profileId}"))
+                    .willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonConverter.fromObject(expectedResponse))))
+        when:
+            def response = balanceClient.getBorderlessEligibility(profileId).blockOptional()
+        then:
+            noExceptionThrown()
+            response.get().eligible
+            response.get().eligibilityCode == "eligible"
+            response.get().accountType == "RECEIVE_ONLY"
+    }
+
     def "getActiveAccount works"() {
         given:
             def profileId = 123L

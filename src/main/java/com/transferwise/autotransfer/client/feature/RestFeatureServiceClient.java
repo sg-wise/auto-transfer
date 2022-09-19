@@ -1,35 +1,56 @@
 package com.transferwise.autotransfer.client.feature;
 
+import com.transferwise.common.servicecomms.ServiceCallManager;
 import com.transferwise.feature.presentation.api.model.AssignmentDTO;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class RestFeatureServiceClient implements FeatureServiceClient {
 
-    private final RestTemplate featureServiceRestTemplate;
-    private static final String GET_ASSIGNMENT_FOR_PROFILE_ENDPOINT = "/api/v1/features/{featureName}/assignment?profileId={profileId}";
+  private static final String GET_ASSIGNMENT_FOR_PROFILE_ENDPOINT = "/api/v1/features/{featureName}/assignment";
+  private static final Duration TIMEOUT = Duration.ofSeconds(6);
+  private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
 
-    @Override
-    public boolean isEnabledForProfile(String featureName, Long profileId) {
-        try {
-            var assignmentDTO = featureServiceRestTemplate.getForObject(
-                    GET_ASSIGNMENT_FOR_PROFILE_ENDPOINT,
-                    AssignmentDTO.class,
-                    featureName,
-                    profileId.toString()
-            );
-            if (assignmentDTO == null) {
-                return false;
-            }
-            return assignmentDTO.getEnabled();
-        } catch (Exception e) {
-            log.warn("An error occurred while getting data from feature service for feature {} and profileId {}", featureName, profileId, e);
-            return false;
-        }
-    }
+  @Qualifier("featureServiceWebClient")
+  private final WebClient webClient;
+  private final ServiceCallManager serviceCallManager;
+
+  @Override
+  public boolean isEnabledForProfile(String featureName, Long profileId) {
+
+    return serviceCallManager.createServiceCall()
+        .timeout(TIMEOUT)
+        .perTryTimeout(PER_TRY_TIMEOUT)
+        .asIdempotent(true)
+        .endpointName("FeatureClient.isEnabledForProfile")
+        .toContext()
+        .execute(
+            () -> webClient.get()
+                .uri(uriBuilder ->
+                    uriBuilder.path(GET_ASSIGNMENT_FOR_PROFILE_ENDPOINT)
+                        .queryParam("profileId", profileId)
+                        .build(featureName)
+                )
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> Mono.empty())
+                .bodyToMono(AssignmentDTO.class)
+                .doOnError(err -> log.warn(
+                    "An error occurred while getting data from feature service for feature {} and profileId {}",
+                    featureName, profileId, err))
+                .blockOptional()
+                .map(AssignmentDTO::getEnabled)
+                .orElse(false)
+        );
+  }
 }

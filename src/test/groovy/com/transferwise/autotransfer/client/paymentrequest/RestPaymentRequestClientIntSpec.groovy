@@ -5,35 +5,21 @@ import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.common.mapper.DefaultJsonConverter
 import com.transferwise.common.mapper.JsonConverter
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.web.client.RestTemplate
-import spock.lang.Unroll
 
-import static com.github.tomakehurst.wiremock.client.WireMock.get
-import static com.github.tomakehurst.wiremock.client.WireMock.okForContentType
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
+import static com.github.tomakehurst.wiremock.client.WireMock.*
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE
 
 class RestPaymentRequestClientIntSpec extends BaseIntegrationSpec {
-
-	@Autowired
-	@Qualifier("paymentRequestRestTemplate")
-	private RestTemplate restTemplate
 
 	@Autowired
 	private WireMockServer wireMockServer
 
 	private JsonConverter jsonConverter = new DefaultJsonConverter()
 
-	private PaymentRequestClient paymentRequestClient
+	@Autowired
+	private RestPaymentRequestClient paymentRequestClient
 
 	private static final WIREMOCK_ENDPOINT_TEST_PREFIX = '/payment-request'
-
-	def setup() {
-		paymentRequestClient = new RestPaymentRequestClient(
-				restTemplate,
-		)
-	}
 
 	def cleanup() {
 		wireMockServer.resetAll()
