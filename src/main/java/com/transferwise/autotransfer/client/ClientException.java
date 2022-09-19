@@ -6,7 +6,7 @@ import org.springframework.lang.Nullable;
 @Slf4j
 public class ClientException extends RuntimeException {
 	protected String clientName = "EXTERNAL_CLIENT";
-	protected Exception originatorException;
+	protected Throwable originatorException;
 	@Nullable
 	protected int errorCode;
 	@Nullable

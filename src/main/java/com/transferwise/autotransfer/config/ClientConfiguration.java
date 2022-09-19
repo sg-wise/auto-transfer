@@ -35,15 +35,6 @@ public class ClientConfiguration {
     @Value("${transferwise.deposit-account.baseUri:http://deposit-account.envoy.tw.ee:10101}")
     private String depositAccountBaseUri;
 
-    @Value("${transferwise.account-details.baseUri:http://account-details.envoy.tw.ee:10101}")
-    private String accountDetailsBaseUri;
-
-    @Value("${transferwise.asia-gateway.baseUri:http://asia-gateway.envoy.tw.ee:10101}")
-    private String asiaGatewayBaseUri;
-
-    @Value("${transferwise.user-security.baseUri:http://user-security.envoy.tw.ee:10101}")
-    private String userSecurityBaseUri;
-
     @Value("${transferwise.ninja.baseUri:http://ninjas.envoy.tw.ee:10101}")
     private String ninjasBaseUri;
 
@@ -76,39 +67,6 @@ public class ClientConfiguration {
 
     @Value("${transferwise.payout-coordinator.baseUri:http://payout-coordinator.envoy.tw.ee:10101}")
     private String payoutCoordinatorBaseUri;
-
-    @Bean
-    @BouncerJwt
-    @Qualifier("accountDetailsRestTemplate")
-    RestTemplate accountDetailsRestTemplate() {
-        return RestTemplateBuilder.aBuilder()
-                .withHttpClient(httpClientBuilder().build())
-                .withInterceptor(new XRequestIdInterceptor())
-                .withBaseUrl(accountDetailsBaseUri)
-                .build();
-    }
-
-    @Bean
-    @BouncerJwt
-    @Qualifier("asiaGatewayRestTemplate")
-    RestTemplate asiaGatewayRestTemplate() {
-        return RestTemplateBuilder.aBuilder()
-                .withHttpClient(httpClientBuilder().build())
-                .withInterceptor(new XRequestIdInterceptor())
-                .withBaseUrl(asiaGatewayBaseUri)
-                .build();
-    }
-
-    @Bean
-    @BouncerJwt
-    @Qualifier("userSecurityRestTemplate")
-    RestTemplate userSecurityRestTemplate() {
-        return RestTemplateBuilder.aBuilder()
-                .withHttpClient(httpClientBuilder().build())
-                .withInterceptor(new XRequestIdInterceptor())
-                .withBaseUrl(userSecurityBaseUri)
-                .build();
-    }
 
     @Bean
     @BouncerJwt
