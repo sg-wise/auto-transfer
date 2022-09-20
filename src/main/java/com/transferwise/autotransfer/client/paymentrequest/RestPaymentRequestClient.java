@@ -36,7 +36,8 @@ public class RestPaymentRequestClient implements PaymentRequestClient {
         .toContext()
         .execute(
             () -> webClient.get()
-                .uri(uriBuilder -> uriBuilder.path(FETCH_PAYMENT_REQUESTS)
+                .uri(FETCH_PAYMENT_REQUESTS, uriBuilder ->
+                    uriBuilder
                     .queryParam("linkedPaymentType", linkedPaymentType)
                     .queryParam("linkedPaymentId", linkedPaymentId)
                     .build())

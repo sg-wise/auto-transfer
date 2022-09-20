@@ -36,8 +36,8 @@ public class RestFeatureServiceClient implements FeatureServiceClient {
         .toContext()
         .execute(
             () -> webClient.get()
-                .uri(uriBuilder ->
-                    uriBuilder.path(GET_ASSIGNMENT_FOR_PROFILE_ENDPOINT)
+                .uri(GET_ASSIGNMENT_FOR_PROFILE_ENDPOINT, uriBuilder ->
+                    uriBuilder
                         .queryParam("profileId", profileId)
                         .build(featureName)
                 )

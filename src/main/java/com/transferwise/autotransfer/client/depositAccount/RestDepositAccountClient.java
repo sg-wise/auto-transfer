@@ -44,8 +44,8 @@ public class RestDepositAccountClient implements DepositAccountClient {
         .toContext()
         .execute(
             () -> webClient.get()
-                .uri(uriBuilder ->
-                    uriBuilder.path(GET_ACTIVE_BANK_DETAILS_FOR_PROFILE)
+                .uri(GET_ACTIVE_BANK_DETAILS_FOR_PROFILE, uriBuilder ->
+                    uriBuilder
                         .queryParam("profileId", profileId)
                         .queryParam("currency", currency.getCode())
                         .queryParam("settlementType", AccountSettlementType.BALANCE.name())

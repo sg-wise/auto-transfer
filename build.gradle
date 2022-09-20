@@ -120,8 +120,10 @@ dependencies {
 	implementation ("com.transferwise:rate-api-v2:24.5.+") {
 		exclude group: "com.transferwise", module: "kafka-messaging"
 	}
-	compile 'com.transferwise.bank-statements:bss-interfaces:2.29822.0-e24eb80'
-	compile 'com.transferwise.bank-statements:bss-grpc-client-starter:1.2.0'
+	implementation 'com.transferwise.bank-statements:bss-interfaces:3.3.3'
+	implementation 'com.transferwise.bank-statements:bss-grpc-client-starter:2.2.0'
+	testImplementation 'com.transferwise.bank-statements:bss-grpc-client-starter:2.2.0:tests'
+
 	compile 'com.transferwise.security:user-security-interface:0.17.7'
 	implementation 'com.transferwise.common:tw-country-state'
 	implementation 'com.transferwise.common:tw-system-option'

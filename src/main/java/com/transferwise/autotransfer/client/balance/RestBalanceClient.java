@@ -98,8 +98,8 @@ public class RestBalanceClient implements BalanceClient {
         .toContext()
         .execute(
             () -> webClient.get()
-                .uri(uriBuilder ->
-                    uriBuilder.path(GET_BALANCES_FOR_PROFILE_ENDPOINT)
+                .uri(GET_BALANCES_FOR_PROFILE_ENDPOINT, uriBuilder ->
+                    uriBuilder
                         .queryParam("types", query.getTypes().stream().map(BalanceTypeValue::name).collect(Collectors.joining(",")))
                         .queryParam("includeHidden", query.isIncludeHidden())
                         .build(profileId)

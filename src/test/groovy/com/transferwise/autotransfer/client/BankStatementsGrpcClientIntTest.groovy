@@ -1,0 +1,9 @@
+package com.transferwise.autotransfer.client
+
+import com.transferwise.autotransfer.integration.common.IntegrationTest
+import com.transferwise.bankstatements.client.AbstractBankStatementsGrpcClientIntTest
+
+@IntegrationTest
+class BankStatementsGrpcClientIntTest extends AbstractBankStatementsGrpcClientIntTest {
+
+}
