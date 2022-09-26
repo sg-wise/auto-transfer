@@ -35,6 +35,7 @@ class RestSelfServiceClientIntSpec extends BaseIntegrationSpec {
 		when:
 			selfServiceClient.openSelfServiceCase(transferId, caseType, payload)
 		then:
+			wireMockServer.verify(1, putRequestedFor(urlEqualTo("/self-service/cases?transferId=${transferId}&type=${caseType.name()}")))
 			noExceptionThrown()
 	}
 }

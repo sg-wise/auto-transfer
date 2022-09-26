@@ -33,6 +33,7 @@ public class RestSelfServiceClient implements SelfServiceClient {
                 .accept(MediaType.APPLICATION_JSON)
                 .retrieve()
                 .bodyToMono(Void.class)
+                .block()
         );
   }
 }
