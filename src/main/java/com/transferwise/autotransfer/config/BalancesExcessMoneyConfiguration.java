@@ -1,5 +1,7 @@
 package com.transferwise.autotransfer.config;
 
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableSet;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
@@ -18,9 +20,7 @@ import java.time.Duration;
 import java.time.ZoneId;
 import java.util.Collection;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static com.transferwise.autotransfer.config.ExcessMoneyRefundRule.RefundTime;
 
@@ -53,50 +53,47 @@ public class BalancesExcessMoneyConfiguration {
     }
 
     public static Collection<ExcessMoneyRefundRule> getExcessMoneyLimitRules() {
-        return Set.of(
+        return ImmutableSet.of(
 
             // For Singapore CST cannot cross 5k SGD at EOD
             // owner: #south-east-asia-currencies
             ExcessMoneyRefundRule.builder()
                 .profileCountry(Country.SG)
-                .profileTypes(Set.of(ProfileType.PERSONAL))
+                .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
                 .limitCurrency(SiteCurrency.SGD)
                 .limitAmount(BigDecimal.valueOf(5020))
                 .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(5000))
                 .refundTime(RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
                 .missingExcessRecipientNotificationId("sgd-psa-auto-notification")
-                .deactivationConfig(DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION)
                 .build(),
 
             // For Malaysia CST cannot cross 20k RM at any point
             // owner: #south-east-asia-currencies
             ExcessMoneyRefundRule.builder()
                 .profileCountry(Country.MY)
-                .profileTypes(Set.of(ProfileType.PERSONAL))
+                .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
                 .limitCurrency(SiteCurrency.MYR)
                 .limitAmount(BigDecimal.valueOf(20_000))
                 .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(20_000))
                 .refundTime(RefundTime.refundImmediately())
                 .missingExcessRecipientNotificationId("myr-balance-limit-exceed-add-recipient")
-                .deactivationConfig(DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION)
                 .build(),
 
             // For Japan, CST cannot hold more than 1M¥ for more than 30 days
             // owner: #east-asia-currencies
             ExcessMoneyRefundRule.builder()
-                .profileCountry(Country.JP)
-                .profileTypes(Set.of(ProfileType.PERSONAL, ProfileType.BUSINESS))
-                .limitCurrency(SiteCurrency.JPY)
-                .limitAmount(BigDecimal.valueOf(1_000_000))
-                .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(990_000)) // 1% buffer for subsequent market movements
-                .refundTime(RefundTime.refundAfterBufferPeriod(Duration.ofDays(30), ZoneId.of("Asia/Tokyo")))
-                .includeProfilesWithFeature(Optional.of("jpn_profiles_with_type1_balance_limit")) // for new CSTs & testing
-                .excludeProfilesWithFeature(Optional.of("jpn_profiles_excluded_from_type1_balance_limit"))
-                .missingExcessRecipientNotificationId(null)
-                .excessMoneyNotificationId("balance-limit-exceed-add-recipient")
-                .excessMoneyNotificationIntervals(Stream.of(1, 28).map(Duration::ofDays).collect(Collectors.toList()))
-                .deactivationConfig(DeactivationConfig.END_OF_BUFFER_PERIOD)
-                .build()
+                    .profileCountry(Country.JP)
+                    .profileTypes(ImmutableSet.of(ProfileType.PERSONAL, ProfileType.BUSINESS))
+                    .limitCurrency(SiteCurrency.JPY)
+                    .limitAmount(BigDecimal.valueOf(1_000_000))
+                    .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(990_000)) // 1% buffer for subsequent market movements
+                    .refundTime(RefundTime.refundAfterBufferPeriod(Duration.ofDays(30), ZoneId.of("Asia/Tokyo")))
+                    .includeProfilesWithFeature(Optional.of("jpn_profiles_with_type1_balance_limit")) // for new CSTs & testing
+                    .excludeProfilesWithFeature(Optional.of("jpn_profiles_excluded_from_type1_balance_limit"))
+                    .missingExcessRecipientNotificationId(null)
+                    .excessMoneyNotificationId("balance-limit-exceed-add-recipient")
+                    .excessMoneyNotificationIntervals(ImmutableList.of(1, 28).stream().map(Duration::ofDays).collect(Collectors.toList()))
+                    .build()
         );
     }
 }

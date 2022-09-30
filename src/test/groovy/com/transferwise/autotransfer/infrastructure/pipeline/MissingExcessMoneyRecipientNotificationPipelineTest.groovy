@@ -2,24 +2,20 @@ package com.transferwise.autotransfer.infrastructure.pipeline
 
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
-import com.transferwise.autotransfer.client.usersecurity.FakeUserSecurityClient
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
-import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
 import com.wise.balance.interfaces.event.v2.DepositEvent
 import com.wise.balance.interfaces.vo.MoneyValue
 import spock.lang.Specification
-import spock.lang.Unroll
 
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForSingapore
-import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleGivenCurrency
 
 class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification {
 
@@ -31,7 +27,6 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
         missingExcessMoneyRecipientNotificationPipeline.notificationService = Mock(NotificationService)
         missingExcessMoneyRecipientNotificationPipeline.notificationClient = Mock(INotificationServiceClient)
         missingExcessMoneyRecipientNotificationPipeline.profileClient = Mock(FakeProfileClient)
-        missingExcessMoneyRecipientNotificationPipeline.userSecurityClient = Mock(FakeUserSecurityClient)
     }
 
     def "missing excess money recipient notification pipeline skips notifications for profiles without excess money or recipient added"() {
@@ -44,7 +39,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             0 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification(_)
     }
 
-    def "missing excess money recipient notification pipeline sends notification to customer when excess money and no recipient"() {
+    def "missing excess money recipient notification pipeline sends notification to customer when excess money and no recipient"(){
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
             MoneyValue excessAmount = new MoneyValue(BigDecimal.valueOf(1000L), SiteCurrency.SGD)
@@ -64,48 +59,35 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             thrown(MissingExcessMoneyRecipientException)
     }
 
-    @Unroll
-    def "missing excess money recipient notification pipeline after 3rd attempt correct behaviour"() {
+    def "missing excess money recipient notification pipeline after 3rd attempt also sends slack notification when excess money and no recipient"(){
         given:
-            Map<SiteCurrency, Country> mapCurrencyToCountry = Map.of(SiteCurrency.SGD, Country.SG, SiteCurrency.JPY, Country.JP, SiteCurrency.MYR, Country.MY)
             DepositEvent depositEvent = EventFactory.aDepositEvent()
-            MoneyValue excessAmount = new MoneyValue(BigDecimal.valueOf(1000L), currency)
+            MoneyValue excessAmount = new MoneyValue(BigDecimal.valueOf(1000L), SiteCurrency.SGD)
             Profile profile = new PersonalProfile(
                     id: depositEvent.getProfileId(),
                     userId: 2L
             )
             String slackMessage = String.format(
-                    "Customer total balance has gone over limit and %d email notifications have been sent. Auto-Deactivation: Succeeded.\nPlease action on user account %s and profile ID %s",
+                    "Customer total balance has gone over limit and %d email notifications have been sent.\nPlease action on user account %s and profile ID %s",
                     MissingExcessMoneyRecipientNotificationPipeline.MAX_EMAIL_TRIES,
                     NotificationService.getFriendlyUserString(profile.getUserId()),
                     NotificationService.getFriendlyProfileString(depositEvent.getProfileId()))
 
             Notification notification = Notification.builder()
-                    .username("auto-transfer")
-                    .channel(String.format("#%s-balance-limit-cs-handling", mapCurrencyToCountry.get(currency).name().toLowerCase()))
-                    .text(slackMessage)
-                    .build()
+                            .username("auto-transfer")
+                            .channel("#sg-balance-limit-cs-handling")
+                            .text(slackMessage)
+                            .build()
         when:
             missingExcessMoneyRecipientNotificationPipeline.process(depositEvent, UUID.randomUUID(), 3L)
         then:
             1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
-                throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleGivenCurrency(currency), excessAmount))
+                throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount))
             }
             1 * missingExcessMoneyRecipientNotificationPipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
             1 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification(_)
             1 * missingExcessMoneyRecipientNotificationPipeline.notificationService.notify(notification)
-
-            if (shouldDeactivate) {
-                1 * missingExcessMoneyRecipientNotificationPipeline.userSecurityClient.addDeactivation(*_)
-            } else {
-                0 * missingExcessMoneyRecipientNotificationPipeline.userSecurityClient.addDeactivation(*_)
-            }
             // since we mark task as done after 3rd attempt
             notThrown(MissingExcessMoneyRecipientException)
-        where:
-            currency         | shouldDeactivate
-            SiteCurrency.SGD | true
-            SiteCurrency.JPY | false
-            SiteCurrency.MYR | true
     }
 }
