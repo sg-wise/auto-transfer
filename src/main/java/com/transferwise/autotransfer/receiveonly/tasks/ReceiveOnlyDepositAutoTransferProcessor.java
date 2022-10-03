@@ -94,9 +94,8 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 		persistAutoTransferRecord(depositEvent, transfer.getId());
 		sendAutoTransferCreatedEvent(createAutoTransferCreatedEventPayload(depositEvent, transfer));
 
-		notifyAutotransferCreatedOnSlack(depositEvent, transfer);
-		meterRegistry.counter("auto_transfer_successfully_created", "type", "receive_only");
-		log.info("Processing deposit event with stepId:{} for profile:{} done.", depositEvent.getStepId(), depositEvent.getProfileId());
+		meterRegistry.counter("auto_transfer_successfully_created", "type", "receive_only", "target_ccy", transfer.getTargetCurrency()).increment();
+		log.info("Processing deposit event with stepId:{} for profile:{} done. Created transfer:{}", depositEvent.getStepId(), depositEvent.getProfileId(), transfer.getId());
 	}
 
 	private void persistAutoTransferRecord(DepositEvent depositEvent, Long transferId) {
@@ -214,21 +213,5 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 				.findFirst()
 				.orElseThrow(() -> new IllegalArgumentException(
 						"No applicable profile handler found for RECEIVE_ONLY profile:" + profile.getId()));
-	}
-
-	private void notifyAutotransferCreatedOnSlack(DepositEvent depositEvent, PublicTransferDto transfer) {
-		// temporary logging method - for MVP.
-		var message = String.format(
-				"Auto-transfer processing deposit with transferId=%s for profile=%d. Withdrawal transfer with id=%d created.",
-				depositEvent.getChannel().getReferenceId(),
-				depositEvent.getProfileId(),
-				transfer.getId());
-
-		notificationService.notify(
-				Notification.builder()
-				                 .username("auto-transfer")
-				                 .channel("#receive-only-monitoring")
-				                 .text(message)
-				                 .build());
 	}
 }
