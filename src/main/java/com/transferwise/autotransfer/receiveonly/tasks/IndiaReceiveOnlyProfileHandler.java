@@ -5,6 +5,8 @@ import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.paymentrequest.PaymentRequestClient;
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
+import com.transferwise.autotransfer.service.messaging.notification.Notification;
+import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
@@ -37,6 +39,8 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 	private final PaymentRequestClient paymentRequestClient;
 	private final AccountDetailsClient accountDetailsClient;
 	private final SelfServiceClient selfServiceClient;
+	private final NotificationService notificationService;
+	private static final String SLACK_MESSAGE = "Empty recipient created for profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d>";
 
 	private final Set<TransferAttribute> TRANSFER_ATTRIBUTES =
 			Set.of(new TransferAttribute(TransferAttributeType.USER_CANCELLATION.name(),
@@ -47,13 +51,14 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 	IndiaReceiveOnlyProfileHandler(AccountDetailsClient accountDetailsClient,
 	                               InrOrchestratorClient inrOrchestratorClient,
 	                               @Qualifier("cached") PaymentRequestClient paymentRequestClient,
-	                               SelfServiceClient selfServiceClient) {
+	                               SelfServiceClient selfServiceClient, NotificationService notificationService) {
 
 		super(accountDetailsClient);
 		this.inrOrchestratorClient = inrOrchestratorClient;
 		this.paymentRequestClient = paymentRequestClient;
 		this.accountDetailsClient = accountDetailsClient;
 		this.selfServiceClient = selfServiceClient;
+		this.notificationService = notificationService;
 	}
 
 	@Override
@@ -64,7 +69,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 	@Override
 	public Account getPayoutRecipient(Profile profile) {
 		return getVerifiedBankAccountForProfile(profile)
-				.orElseGet(() -> getOrCreateEmptyRecipient(profile, SiteCurrency.INR));
+				.orElseGet(() -> logAndCreateEmptyAccount(profile));
 	}
 
 	@Override
@@ -134,6 +139,16 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 		                           .map(PaymentRequestClient.PaginatedPaymentRequestList::getContent)
 		                           .filter(CollectionUtils::isNotEmpty)
 		                           .map(c -> c.get(0));
+	}
+
+	private Account logAndCreateEmptyAccount(Profile profile) {
+		String message = String.format(SLACK_MESSAGE, profile.getId(), profile.getId());
+		notificationService.notify(Notification.builder()
+						.username("auto-transfer")
+						.channel("#receive-only-monitoring")
+						.text(message)
+						.build());
+		return getOrCreateEmptyRecipient(profile, SiteCurrency.INR);
 	}
 
 	@Data
