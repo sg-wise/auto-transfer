@@ -53,6 +53,7 @@ public class ExcessMoneyRefundRule {
      */
     private List<Duration> excessMoneyNotificationIntervals;
 
+    private DeactivationConfig deactivationConfig;
 
     // if includeProfilesWithFeature is present, only profiles tagged with the feature will be subjected to the limit
     // if both exclude & include features are present, exclude feature takes precedence.
@@ -64,7 +65,6 @@ public class ExcessMoneyRefundRule {
     @Data
     @AllArgsConstructor
     public static class RefundTime {
-
         private RefundTime.RefundFrequency refundFrequency;
         private ZoneId refundTimeZone;
         private Duration bufferPeriod;
@@ -98,6 +98,15 @@ public class ExcessMoneyRefundRule {
             Preconditions.checkArgument(
                 super.limitAmount.compareTo(super.targetBalanceAmountAfterExcessRefund) >= 0,
                 "targetBalanceAmountAfterExcessRefund should be less than or equal to limitAmount");
+
+
+            DeactivationConfig deactivationConfig = super.deactivationConfig;
+            if (deactivationConfig != null && deactivationConfig.equals(DeactivationConfig.END_OF_BUFFER_PERIOD)) {
+                Preconditions.checkArgument(
+                    super.refundTime.refundFrequency == RefundTime.RefundFrequency.POST_BUFFER_PERIOD,
+                    "RefundFreq should be post buffer period if deactivationConfig is end of buffer period."
+                );
+            }
             return super.build();
         }
     }
