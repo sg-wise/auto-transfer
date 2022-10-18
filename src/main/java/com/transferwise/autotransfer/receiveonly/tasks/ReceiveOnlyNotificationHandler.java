@@ -24,6 +24,7 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -48,7 +49,8 @@ public class ReceiveOnlyNotificationHandler {
 	private static final String BORDERLESS_DEPOSIT_NOTIFICATION_ID = "borderless-money-received";
 	private final INotificationServiceClient kafkaNotificationClient;
 	private final NinjasClient ninjasClient;
-	private final ProfileClient profileClient;
+    @Qualifier("cached")
+    private final ProfileClient profileClient;
 	private final TransferClient transferClient;
 	private final ISystemOptionService systemOptionService;
 
