@@ -8,6 +8,7 @@ import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.transfer.api.RequestStateName
 import com.transferwise.transfer.api.TransferStateChangeEvent
+import com.transferwise.transfer.api.entity.TransferAttributeDto
 import com.transferwise.transfer.api.entity.TransferDto
 import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.balance.interfaces.vo.MoneyValue
@@ -46,13 +47,15 @@ class TestFixtures {
                 .build()
     }
 
-    def static aTransferDto(id, RequestStateName state = RequestStateName.NEW) {
+    def static aTransferDto(id, RequestStateName state = RequestStateName.NEW, transferAttributes = null, profileId = null) {
         new TransferDto(
                 id: id,
                 sourceCurrency: SiteCurrency.INR.name(),
                 targetCurrency: SiteCurrency.USD.name(),
                 invoiceValue: 123.45,
-                state: state?.name()
+                state: state?.name(),
+                profileId: profileId,
+                attributes: transferAttributes,
         )
     }
 

@@ -11,7 +11,6 @@ import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
 import com.transferwise.autotransfer.persistence.model.AutoTransfer
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger
-import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.util.SystemOptions
@@ -70,7 +69,6 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
 			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
-
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
 

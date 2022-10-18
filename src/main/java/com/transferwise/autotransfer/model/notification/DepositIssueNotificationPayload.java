@@ -18,14 +18,7 @@ public class DepositIssueNotificationPayload {
 	@Builder
 	@Data
 	public static class TransferInformation {
-		private AmountInformation source;
-		private AmountInformation target;
-	}
-
-	@Builder
-	@Data
-	public static class AmountInformation {
-		private BigDecimal amount;
-		private String currency;
+		private AmountInformationPayload source;
+		private AmountInformationPayload target;
 	}
 }

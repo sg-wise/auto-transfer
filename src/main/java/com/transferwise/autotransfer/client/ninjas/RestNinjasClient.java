@@ -5,6 +5,8 @@ import com.transferwise.ninjas.interfaces.TagDto;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -21,6 +23,7 @@ import reactor.core.publisher.Mono;
 public class RestNinjasClient implements NinjasClient {
 
   private static final String GET_USER_TAGS_URL = "/v1/account/{userId}/tags";
+  private static final String GET_SENDER_NAME_URL = "/v1/transfers/{transferId}/sender-name";
   private static final Duration TIMEOUT = Duration.ofSeconds(6);
   private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
 
@@ -46,6 +49,26 @@ public class RestNinjasClient implements NinjasClient {
                 .onErrorMap(NinjasClientException::new)
                 .blockOptional()
                 .orElse(Collections.emptyList())
+        );
+  }
+
+  @Override
+  public Optional<String> getSenderName(Long transferId) {
+    return serviceCallManager.createServiceCall()
+        .timeout(Duration.ofMillis(1500))
+        .asIdempotent(true)
+        .endpointName("Ninjas.getSenderName")
+        .perTryTimeout(Duration.ofMillis(500))
+        .toContext()
+        .execute(() -> webClient.get()
+            .uri(GET_SENDER_NAME_URL, transferId)
+            .accept(MediaType.APPLICATION_JSON)
+            .retrieve()
+            .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> Mono.empty())
+            .bodyToMono(NinjasClient.SenderNameResponse.class)
+            .onErrorMap(NinjasClientException::new)
+            .blockOptional()
+            .map(SenderNameResponse::getSenderName)
         );
   }
 }

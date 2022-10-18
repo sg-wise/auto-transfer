@@ -13,11 +13,15 @@ import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
 import com.transferwise.autotransfer.receiveonly.tasks.Constants
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.inrorchestrator.interfaces.VerifiedAccountResponse
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.transfer.api.RequestStateName
+import com.transferwise.transfer.api.entity.TransferAttributeDto
+import com.transferwise.transfer.api.entity.enums.TransferAttributeType
+import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
 import com.wise.balance.interfaces.vo.MoneyValue
 import org.springframework.web.client.HttpClientErrorException
 import reactor.core.publisher.Mono
@@ -31,12 +35,14 @@ import static org.awaitility.Awaitility.await
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.argThat
 import static org.mockito.ArgumentMatchers.eq
+import static org.mockito.Mockito.doNothing
 import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.doThrow
 import static org.mockito.Mockito.inOrder
 import static org.mockito.Mockito.never
 import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
+import static org.mockito.Mockito.when
 
 class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
@@ -53,11 +59,15 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			def linkedPaymentRequestResponse = new PaymentRequestClient.PaginatedPaymentRequestList([
 				new PaymentRequestClient.PaymentRequestValue("123", profileId, "ref-123", PaymentRequestClient.PayerSummary.builder().id("3333").build())])
 			def payer = Optional.of(PaymentRequestClient.PayerValue.builder().name("MONEY BAGS").build())
+			def transferAttributes = Set.of(
+					new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+					value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
+			def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
 		and: "profile is receive_only"
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(profile).when(profileClient).getProfileById(profileId)
 		and: "Topup transfer exists"
-			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
+			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes))).when(transferClient).findById(any())
 		and: "verified account exists"
 			doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
 			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
@@ -69,7 +79,11 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "make payment for transfer"
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
 		and: "payer for the payment request is returned"
-				doReturn(payer).when(paymentRequestClient).fetchPayer(any())
+			doReturn(payer).when(paymentRequestClient).fetchPayer(any())
+		and: "deposit notification is enabled"
+			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(SystemOptions.ENABLE_RECEIVE_ONLY_DEPOSIT_NOTIFICATION, false)
+			doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
+			doNothing().when(kafkaNotificationClient).sendNotification(any())
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
 
@@ -109,6 +123,108 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			}), any(UUID.class))
 
 			verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+
+		and: "Deposit notification is sent"
+			verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
+				it.payload.senderName == "Rich guy"
+				it.notificationId == "borderless-money-received"
+				it.profileId == depositEvent.profileId
+				it.payload.transferId == transfer.id
+				it.payload.fee.currency != null
+				it.payload.money == null
+			}))
+
+		then:
+			noExceptionThrown()
+	}
+
+	def "Happy scenario - Automatically create transfer to pay out on deposit events to receive-only accounts for balance transfer payin"() {
+		given:
+			def depositEvent = EventFactory.aDepositEvent()
+			def profileId = depositEvent.profileId
+			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+			def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateIndianRecipient().asDefault(true).build()
+			def quote = aQuote(profile.id,
+					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
+			def linkedPaymentRequestResponse = new PaymentRequestClient.PaginatedPaymentRequestList([
+					new PaymentRequestClient.PaymentRequestValue("123", profileId, "ref-123", PaymentRequestClient.PayerSummary.builder().id("3333").build())])
+			def payer = Optional.of(PaymentRequestClient.PayerValue.builder().name("MONEY BAGS").build())
+			def transferAttributes = Set.of(
+					new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+							value: TransferAttributeValue.BALANCE_DEPOSIT.name()))
+			def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
+		and: "profile is receive_only"
+			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+			doReturn(profile).when(profileClient).getProfileById(profileId)
+		and: "Topup transfer exists"
+			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes, profileId))).when(transferClient).findById(any())
+		and: "verified account exists"
+			doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
+			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
+		and: "quote + transfer is created successfully"
+			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
+			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == payer.get().getName() }), any())
+		and: "linked payment request for the deposit exists"
+			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestClient).fetchLinkedPaymentRequests(eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()))
+		and: "make payment for transfer"
+			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+		and: "payer for the payment request is returned"
+			doReturn(payer).when(paymentRequestClient).fetchPayer(any())
+		and: "deposit notification is enabled"
+			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(SystemOptions.ENABLE_RECEIVE_ONLY_DEPOSIT_NOTIFICATION, false)
+			doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
+			doNothing().when(kafkaNotificationClient).sendNotification(any())
+		when: "On Deposit event"
+			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+
+		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+
+		and: "AutoTransferCreated event is sent"
+			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+				def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
+				return messages.size() >= 1 &&
+						messages.stream().anyMatch {
+							it.profileId == profile.id &&
+									it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT &&
+									it.source.sourceMetadata &&
+									it.source.sourceMetadata["DEPOSIT_EVENT_STEP_ID"] == depositEvent.getStepId().toString() &&
+									it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL"] == depositEvent.getChannel().getName() &&
+									it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL_REFERENCE"] == depositEvent.getChannel().getReferenceId() &&
+									it.createdTransfer &&
+									it.createdTransfer.id == transfer.id &&
+									it.createdTransfer.quoteUuid == quote.id &&
+									it.createdTransfer.sourceCurrency == transfer.sourceCurrency &&
+									it.createdTransfer.targetCurrency == transfer.targetCurrency &&
+									it.createdTransfer.targetRecipientId == transfer.targetAccount
+						}
+			}
+
+		and: "Transfer is created & funded"
+			verify(publicTransferClient, times(1)).createTransfer(argThat({
+				it.recipientId == payoutAccount.id &&
+						it.quoteUuid == quote.id &&
+						it.userId == profile.userId &&
+						it.transferAttributes &&
+						it.transferAttributes*.type.contains("USER_CANCELLATION") &&
+						it.transferAttributes*.value.contains("FORBIDDEN") &&
+						it.transferAttributes*.type.contains("INITIATION_FLOW") &&
+						it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
+			}), any(UUID.class))
+
+			verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+
+		and: "Deposit notification is sent"
+			verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
+				it.payload.senderName == "Rich guy"
+				it.notificationId == "borderless-money-received"
+				it.profileId == depositEvent.profileId
+				it.payload.transferId == transfer.id
+				it.payload.money.currency != null
+				it.payload.fee == null
+			}))
 
 		then:
 			noExceptionThrown()
@@ -188,6 +304,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
 					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
 			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
+			def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
 		and:
 			def inOrder = inOrder(publicTransferClient, selfServiceClient, payinServiceClient)
 
@@ -208,6 +325,11 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
 		and: "make payment for transfer"
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+
+		and: "deposit notification is enabled"
+			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(SystemOptions.ENABLE_PAYMENT_REQUEST_SELF_SERVICE_NOTIFICATION, false)
+			doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
+			doNothing().when(kafkaNotificationClient).sendNotification(any())
 
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
@@ -244,6 +366,14 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
 		and: "Payer is not fetched"
 				verify(paymentRequestClient, never()).fetchPayer(any())
+
+		and: "Deposit notification is sent"
+			verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
+				it.payload.sender.name == "Rich guy"
+				it.notificationId == "self-service-balance-payment-request"
+				it.profileId == depositEvent.profileId
+				it.payload.transfer.id == transfer.id
+			}))
 		then:
 			noExceptionThrown()
 	}

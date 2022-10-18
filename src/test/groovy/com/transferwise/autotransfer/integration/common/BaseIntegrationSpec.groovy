@@ -144,6 +144,9 @@ class BaseIntegrationSpec extends Specification {
     @Autowired
     ISystemOptionService systemOptionServiceSpy
 
+    @Autowired
+    INotificationServiceClient kafkaNotificationClient
+
     JsonConverter jsonConverter = new DefaultJsonConverter()
 
     static {
@@ -185,7 +188,8 @@ class BaseIntegrationSpec extends Specification {
                 selfServiceClient,
                 inrOrchestratorClient,
                 paymentRequestClient,
-                systemOptionServiceSpy
+                systemOptionServiceSpy,
+                kafkaNotificationClient
         )
         rateClient.cleanup()
     }

@@ -1,10 +1,8 @@
 package com.transferwise.autotransfer.client.ninjas
 
 import com.github.tomakehurst.wiremock.WireMockServer
-import com.transferwise.autotransfer.client.accountDetails.RestAccountDetailsClient
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import org.springframework.beans.factory.annotation.Autowired
-import spock.lang.Specification
 
 import static com.github.tomakehurst.wiremock.client.WireMock.get
 import static com.github.tomakehurst.wiremock.client.WireMock.okForContentType
@@ -38,5 +36,17 @@ class RestNinjasClientIntSpec extends BaseIntegrationSpec {
             response[0].name == "email-verification-sent"
             response[0].actorId == 8780657
             response[0].dateCreated
+    }
+
+    def "getSenderName calls correct endpoint and returns correct response"() {
+        given:
+            def transferId = 123L
+            wireMockServer
+                    .stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/transfers/${transferId}/sender-name"))
+                            .willReturn(okForContentType(APPLICATION_JSON_VALUE, '{"senderName": "Rich guy"}')))
+        when:
+            def response = client.getSenderName(transferId)
+        then:
+            response.get() == "Rich guy"
     }
 }

@@ -54,7 +54,6 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 	private final MeterRegistry meterRegistry;
 	private final AutoTransferRepository autoTransferRepository;
 	private final JsonConverter jsonConverter;
-	private final NotificationService notificationService;
 
 	private final List<ReceiveOnlyProfileHandler> receiveOnlyProfileHandlers;
 

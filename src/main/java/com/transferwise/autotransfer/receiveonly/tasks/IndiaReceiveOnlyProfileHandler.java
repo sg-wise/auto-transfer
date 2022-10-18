@@ -40,6 +40,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 	private final AccountDetailsClient accountDetailsClient;
 	private final SelfServiceClient selfServiceClient;
 	private final NotificationService notificationService;
+	private final ReceiveOnlyNotificationHandler notificationHandler;
 	private static final String SLACK_MESSAGE = "Empty recipient created for profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d>";
 
 	private final Set<TransferAttribute> TRANSFER_ATTRIBUTES =
@@ -51,7 +52,8 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 	IndiaReceiveOnlyProfileHandler(AccountDetailsClient accountDetailsClient,
 	                               InrOrchestratorClient inrOrchestratorClient,
 	                               @Qualifier("cached") PaymentRequestClient paymentRequestClient,
-	                               SelfServiceClient selfServiceClient, NotificationService notificationService) {
+	                               SelfServiceClient selfServiceClient, NotificationService notificationService,
+								   ReceiveOnlyNotificationHandler notificationHandler) {
 
 		super(accountDetailsClient);
 		this.inrOrchestratorClient = inrOrchestratorClient;
@@ -59,6 +61,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 		this.accountDetailsClient = accountDetailsClient;
 		this.selfServiceClient = selfServiceClient;
 		this.notificationService = notificationService;
+		this.notificationHandler = notificationHandler;
 	}
 
 	@Override
@@ -86,6 +89,9 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 						createdTransferId,
 						SelfServiceClient.Type.MISSING_PAYMENT_REQUEST,
 						new MissingPaymentRequestPayloadDto(depositEvent.getChannel().getReferenceId()));
+				notificationHandler.sendSelfServiceNotification(depositEvent, createdTransfer);
+			} else {
+				notificationHandler.sendBorderlessDepositNotification(depositEvent);
 			}
 		} catch (Exception ex) {
 			log.error("Error post-processing auto-transfer created transfer with id {}", createdTransferId, ex);

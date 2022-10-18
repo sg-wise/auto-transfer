@@ -19,6 +19,7 @@ import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService;
+import com.transferwise.autotransfer.model.notification.AmountInformationPayload;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.autotransfer.model.notification.DepositIssueNotificationPayload;
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient;
@@ -390,13 +391,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                         .transfer(
                                 DepositIssueNotificationPayload.TransferInformation.builder()
                                         .source(
-                                                DepositIssueNotificationPayload.AmountInformation.builder()
+                                                AmountInformationPayload.builder()
                                                         .amount(transfer.getSourceValue())
                                                         .currency(transfer.getSourceCurrency())
                                                         .build()
                                         )
                                         .target(
-                                                DepositIssueNotificationPayload.AmountInformation.builder()
+                                                AmountInformationPayload.builder()
                                                         .amount(transfer.getTargetValue())
                                                         .currency(transfer.getTargetCurrency())
                                                         .build()
