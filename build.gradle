@@ -130,7 +130,8 @@ dependencies {
 	implementation 'com.transferwise:feature-service-interface:0.0.30'
 	implementation 'com.transferwise:inr-orchestrator-client:1.3.4'
 	testImplementation 'com.transferwise:inr-orchestrator-client:1.3.4:tests'
-
+	implementation 'com.transferwise.service.payment-request:payment-request-client-starter:0.6.0'
+	testImplementation 'com.transferwise.service.payment-request:payment-request-client-starter:0.6.0:tests'
 
 	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
 

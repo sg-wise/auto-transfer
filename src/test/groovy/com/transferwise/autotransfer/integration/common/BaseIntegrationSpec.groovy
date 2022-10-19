@@ -12,7 +12,7 @@ import com.transferwise.autotransfer.client.identity.IdentityClient
 import com.transferwise.autotransfer.client.ninjas.NinjasClient
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.payin.PayinServiceClient
-import com.transferwise.autotransfer.client.paymentrequest.PaymentRequestClient
+import com.transferwise.autotransfer.client.paymentrequest.PaymentRequestsClient
 import com.transferwise.autotransfer.client.payoutcoordinator.PayoutCoordinatorClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
@@ -130,7 +130,7 @@ class BaseIntegrationSpec extends Specification {
     InrOrchestratorClient inrOrchestratorClient
 
     @Autowired
-    PaymentRequestClient paymentRequestClient
+    PaymentRequestsClient paymentRequestsClient
 
     @Autowired
     PayoutCoordinatorClient payoutCoordinatorClient
@@ -187,9 +187,9 @@ class BaseIntegrationSpec extends Specification {
                 japanVerificationServiceClientSpy,
                 selfServiceClient,
                 inrOrchestratorClient,
-                paymentRequestClient,
                 systemOptionServiceSpy,
-                kafkaNotificationClient
+                kafkaNotificationClient,
+                paymentRequestsClient
         )
         rateClient.cleanup()
     }

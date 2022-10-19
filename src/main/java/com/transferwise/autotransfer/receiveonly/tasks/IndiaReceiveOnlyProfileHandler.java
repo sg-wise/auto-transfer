@@ -3,13 +3,16 @@ package com.transferwise.autotransfer.receiveonly.tasks;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
-import com.transferwise.autotransfer.client.paymentrequest.PaymentRequestClient;
+import com.transferwise.autotransfer.client.paymentrequest.PaymentRequestsClient;
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
+import com.transferwise.payer.interfaces.PayerValue;
+import com.transferwise.paymentrequest.interfaces.PaginatedPaymentRequestList;
+import com.transferwise.paymentrequest.interfaces.PaymentRequestValue;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferAttribute;
@@ -27,6 +30,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRANSFER_PAYMENT_REF;
 
@@ -36,7 +40,7 @@ import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRA
 public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHandler {
 
 	private final InrOrchestratorClient inrOrchestratorClient;
-	private final PaymentRequestClient paymentRequestClient;
+	private final PaymentRequestsClient paymentRequestsClient;
 	private final AccountDetailsClient accountDetailsClient;
 	private final SelfServiceClient selfServiceClient;
 	private final NotificationService notificationService;
@@ -51,13 +55,13 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
 	IndiaReceiveOnlyProfileHandler(AccountDetailsClient accountDetailsClient,
 	                               InrOrchestratorClient inrOrchestratorClient,
-	                               @Qualifier("cached") PaymentRequestClient paymentRequestClient,
+	                               @Qualifier("cached") PaymentRequestsClient paymentRequestsClient,
 	                               SelfServiceClient selfServiceClient, NotificationService notificationService,
 								   ReceiveOnlyNotificationHandler notificationHandler) {
 
 		super(accountDetailsClient);
 		this.inrOrchestratorClient = inrOrchestratorClient;
-		this.paymentRequestClient = paymentRequestClient;
+		this.paymentRequestsClient = paymentRequestsClient;
 		this.accountDetailsClient = accountDetailsClient;
 		this.selfServiceClient = selfServiceClient;
 		this.notificationService = notificationService;
@@ -100,10 +104,10 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
 	@Override
 	public String getPaymentReference(DepositEvent depositEvent) {
-		PaymentRequestClient.PayerValue payer = null;
+		PayerValue payer = null;
 		try {
 			payer = fetchLinkedPaymentRequest(depositEvent)
-					.flatMap(pr -> paymentRequestClient.fetchPayer(pr.getPayer().getId()))
+					.flatMap(pr -> paymentRequestsClient.fetchPayer(depositEvent.getProfileId(), UUID.fromString(pr.getPayer().getId())))
 					.orElse(null);
 		} catch (Exception ex) {
 			log.error("Error fetching payer from payment-request service for profile={}. Defaulting payment reference to {}", depositEvent.getProfileId(), AUTO_TRANSFER_PAYMENT_REF, ex);
@@ -138,13 +142,12 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 		return fetchLinkedPaymentRequest(depositEvent).isPresent();
 	}
 
-	private Optional<PaymentRequestClient.PaymentRequestValue> fetchLinkedPaymentRequest(DepositEvent depositEvent) {
-		return paymentRequestClient.fetchLinkedPaymentRequests(
-				                           depositEvent.getChannel().getName(),
-				                           depositEvent.getChannel().getReferenceId())
-		                           .map(PaymentRequestClient.PaginatedPaymentRequestList::getContent)
-		                           .filter(CollectionUtils::isNotEmpty)
-		                           .map(c -> c.get(0));
+	private Optional<PaymentRequestValue> fetchLinkedPaymentRequest(DepositEvent depositEvent) {
+		return paymentRequestsClient.fetchLinkedPaymentRequests(
+            depositEvent.getProfileId(), depositEvent.getChannel().getName(), depositEvent.getChannel().getReferenceId())
+            .map(PaginatedPaymentRequestList::getContent)
+            .filter(CollectionUtils::isNotEmpty)
+            .map(c -> c.get(0));
 	}
 
 	private Account logAndCreateEmptyAccount(Profile profile) {
@@ -163,9 +166,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 		private final String channelReferenceId;
 	}
 
-	private static String getPaymentReference(PaymentRequestClient.PayerValue payer) {
-		// limit to 15 as a temporary workaround, since webapp has a limitation on 16 chars for payment reference.
-		// todo: this will be reverted as soon as webapp is fixed
-		return payer != null && StringUtils.isNotBlank(payer.getName()) ? StringUtils.left(payer.getName(), 15) : AUTO_TRANSFER_PAYMENT_REF;
+	private static String getPaymentReference(PayerValue payer) {
+		return payer != null && StringUtils.isNotBlank(payer.getName()) ? payer.getName() : AUTO_TRANSFER_PAYMENT_REF;
 	}
 }

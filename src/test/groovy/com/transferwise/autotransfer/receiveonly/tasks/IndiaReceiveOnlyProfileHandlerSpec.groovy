@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.receiveonly.tasks
 
-import com.transferwise.autotransfer.client.paymentrequest.PaymentRequestClient
+import com.transferwise.payer.interfaces.PayerValue
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -14,12 +14,12 @@ class IndiaReceiveOnlyProfileHandlerSpec extends Specification {
 			expectedRef == IndiaReceiveOnlyProfileHandler.getPaymentReference(aPayer(payer))
 		where:
 			payer               || expectedRef
-			null                || AUTO_TRANSFER_PAYMENT_REF
+			""                  || AUTO_TRANSFER_PAYMENT_REF
 			"Test Name"         || "Test Name"
-			"Really long names" || "Really long nam"
+			"Really long names" || "Really long names"
 	}
 
 	def aPayer(payerName) {
-		new PaymentRequestClient.PayerValue(payerName)
+		new PayerValue(UUID.fromString("a915881f-7efc-43d4-b09b-d5031773b768"), payerName, null)
 	}
 }
