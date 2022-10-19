@@ -40,6 +40,7 @@ public class RestUserSecurityClient implements UserSecurityClient {
                 .toContext()
                 .execute(
                     () -> webClient.post().uri(DEACTIVATION_REASONS_ENDPOINT, userId)
+                        .header("actor", "auto-transfer")
                         .bodyValue(command)
                         .accept(MediaType.APPLICATION_JSON)
                         .retrieve()
