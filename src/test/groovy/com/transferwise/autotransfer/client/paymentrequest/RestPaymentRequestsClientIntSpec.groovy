@@ -19,7 +19,7 @@ class RestPaymentRequestsClientIntSpec extends BaseIntegrationSpec {
 	private RestPaymentRequestsClient restPaymentRequestsClient
 
 	def setup() {
-		restPaymentRequestsClient = new RestPaymentRequestsClient(paymentRequestClient: paymentRequestClient)
+		restPaymentRequestsClient = new RestPaymentRequestsClient(paymentRequestClient)
 	}
 
 	def "fetchLinkedPaymentRequests calls the correct payment-request endpoint"() {

@@ -309,6 +309,9 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
 			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
 			def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
+			def transferAttributes = Set.of(
+					new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+							value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
 		and:
 			def inOrder = inOrder(publicTransferClient, selfServiceClient, payinServiceClient)
 
@@ -316,7 +319,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(profile).when(profileClient).getProfileById(profileId)
 		and: "Topup transfer exists"
-			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
+			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes))).when(transferClient).findById(any())
 		and: "verified account exists"
 			doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
 			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))

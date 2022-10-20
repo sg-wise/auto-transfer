@@ -59,7 +59,12 @@ public class ReceiveOnlyNotificationHandler {
 			log.info("System option is disabled for sending self service notifications");
 			return;
 		}
-		var senderName = getSenderNameFromDepositEvent(depositEvent);
+        var depositTransfer = getTransferFromDepositEvent(depositEvent);
+        if (depositTransfer.isEmpty()) {
+            log.info("Failed to derive transfer: {} from deposit event. Skipping notification", depositEvent.getChannel().getReferenceId());
+            return;
+        }
+		var senderName = getSenderNameFromDepositEvent(depositEvent, depositTransfer.get());
 		var payload = createSelfServiceNotificationCommand(depositEvent, transfer, senderName.orElse(null));
 		kafkaNotificationClient.sendNotification(payload);
 	}
@@ -75,15 +80,14 @@ public class ReceiveOnlyNotificationHandler {
 			log.info("System option is disabled for sending receive only deposit notifications");
 			return;
 		}
+        var senderName = getSenderNameFromDepositEvent(depositEvent, depositTransfer.get());
 		if (isBankDepositTransfer(depositTransfer.get())) {
-			var senderName = getSenderNameFromDepositEvent(depositEvent);
 			kafkaNotificationClient.sendNotification(createBorderlessBankDepositNotification(depositEvent, depositTransfer.get(),
 					senderName.orElse(null)));
 			return;
 		}
-		var sender = profileClient.getProfileById(depositTransfer.get().getProfileId());
 		kafkaNotificationClient.sendNotification(createBorderlessOtherProfileDepositNotification(depositEvent, depositTransfer.get(),
-				sender));
+				senderName.orElse(null)));
 	}
 
 	private CreateMessageCommand createSelfServiceNotificationCommand(DepositEvent depositEvent, PublicTransferDto transfer, String senderName) {
@@ -129,10 +133,10 @@ public class ReceiveOnlyNotificationHandler {
 				.build();
 	}
 
-	private CreateMessageCommand createBorderlessOtherProfileDepositNotification(DepositEvent depositEvent, TransferDto depositTransfer, Profile sender) {
+	private CreateMessageCommand createBorderlessOtherProfileDepositNotification(DepositEvent depositEvent, TransferDto depositTransfer, String senderName) {
 		var payload = BorderlessDepositNotificationPayload.builder()
 				.transferId(depositTransfer.getId())
-				.senderName(getSenderNameFromProfile(sender))
+				.senderName(senderName)
 				.moneyReceived(AmountInformationPayload.builder()
 						.currency(depositEvent.getTarget().getAmount().getCurrency().getAlpha3Code())
 						.amount(depositEvent.getTarget().getAmount().getValue())
@@ -152,12 +156,16 @@ public class ReceiveOnlyNotificationHandler {
 				.build();
 	}
 
-	private Optional<String> getSenderNameFromDepositEvent(DepositEvent depositEvent) {
+	private Optional<String> getSenderNameFromDepositEvent(DepositEvent depositEvent, TransferDto depositTransfer) {
 		var transferId = getTransferIdFromDepositEvent(depositEvent);
-		if (transferId.isPresent()) {
-			return ninjasClient.getSenderName(transferId.get());
-		}
-		return Optional.empty();
+        if (transferId.isEmpty()) {
+            return Optional.empty();
+        }
+        if (isBankDepositTransfer(depositTransfer)) {
+            return ninjasClient.getSenderName(transferId.get());
+        }
+        var sender = profileClient.getProfileById(depositTransfer.getProfileId());
+        return getSenderNameFromProfile(sender);
 	}
 
 	private Optional<TransferDto> getTransferFromDepositEvent(DepositEvent depositEvent) {
@@ -195,16 +203,16 @@ public class ReceiveOnlyNotificationHandler {
 				.collect(Collectors.toMap(TransferAttributeDto::getType, TransferAttributeDto::getValue, (c1, c2) -> c1));
 	}
 
-	private String getSenderNameFromProfile(Profile profile) {
+	private Optional<String> getSenderNameFromProfile(Profile profile) {
 		if (ProfileType.PERSONAL.equals(profile.getType())) {
 			var personalProfile = (PersonalProfile) profile;
 			var firstName = personalProfile.getFirstName();
 			var lastName = personalProfile.getLastName();
-			return (firstName == null || lastName == null) ? null : firstName + " " + lastName;
+			return (firstName == null || lastName == null) ? Optional.empty() : Optional.of(firstName + " " + lastName);
 		} else if (ProfileType.BUSINESS.equals(profile.getType())) {
 			var businessProfile = (BusinessProfile) profile;
-			return businessProfile.getBusinessName();
+			return Optional.of(businessProfile.getBusinessName());
 		}
-		return null;
+		return Optional.empty();
 	}
 }

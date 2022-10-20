@@ -15,7 +15,7 @@ import java.util.UUID;
 @Qualifier("non-cached")
 @RequiredArgsConstructor
 public class RestPaymentRequestsClient implements PaymentRequestsClient {
-    PaymentRequestClient paymentRequestClient;
+    private final PaymentRequestClient paymentRequestClient;
 
     @Override
     public Optional<PaginatedPaymentRequestList> fetchLinkedPaymentRequests(Long profileId, String linkedPaymentType, String linkedPaymentId) {
