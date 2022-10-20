@@ -379,7 +379,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 				it.payload.sender.name == "Rich guy"
 				it.notificationId == "self-service-balance-payment-request"
 				it.profileId == depositEvent.profileId
-				it.payload.transfer.id == transfer.id
+				it.payload.transferId == transfer.id
 			}))
 		then:
 			noExceptionThrown()

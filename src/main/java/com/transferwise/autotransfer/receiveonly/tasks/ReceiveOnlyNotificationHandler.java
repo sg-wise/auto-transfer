@@ -93,9 +93,9 @@ public class ReceiveOnlyNotificationHandler {
 	private CreateMessageCommand createSelfServiceNotificationCommand(DepositEvent depositEvent, PublicTransferDto transfer, String senderName) {
 		var payload = MissingPaymentRequestSelfServiceNotificationPayload.builder()
 				.sender(MissingPaymentRequestSelfServiceNotificationPayload.SenderInformation.builder().name(senderName).build())
+                .transferId(transfer.getId())
 				.transfer(MissingPaymentRequestSelfServiceNotificationPayload.TransferInformation.builder()
-						.id(transfer.getId())
-						.target(AmountInformationPayload.builder()
+						.source(AmountInformationPayload.builder()
 								.amount(depositEvent.getTarget().getAmount().getValue())
 								.currency(depositEvent.getTarget().getAmount().getCurrency().getAlpha3Code())
 								.build())

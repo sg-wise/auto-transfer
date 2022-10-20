@@ -8,12 +8,12 @@ import lombok.Data;
 public class MissingPaymentRequestSelfServiceNotificationPayload {
 	private TransferInformation transfer;
 	private SenderInformation sender;
+    private Long transferId;
 
 	@Data
 	@Builder
 	public static class TransferInformation {
-		private long id;
-		private AmountInformationPayload target;
+		private AmountInformationPayload source;
 	}
 
 	@Data
