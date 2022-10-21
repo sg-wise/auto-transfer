@@ -80,7 +80,8 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-web'
 	implementation 'org.springframework.boot:spring-boot-starter-webflux'
 	implementation 'org.springframework.retry:spring-retry'
-	implementation 'org.springframework.kafka:spring-kafka'
+	// Temporarily set a version to resolve https://stackoverflow.com/questions/73571243/ until spring framework upgrades the default version
+	implementation 'org.springframework.kafka:spring-kafka:2.8.9'
 
 	// Security
 	implementation "org.springframework.boot:spring-boot-starter-security"
