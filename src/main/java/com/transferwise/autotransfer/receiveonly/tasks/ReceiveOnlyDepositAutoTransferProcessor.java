@@ -9,8 +9,6 @@ import com.transferwise.autotransfer.model.AutoTransferCreatedEvent;
 import com.transferwise.autotransfer.persistence.model.AutoTransfer;
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
-import com.transferwise.autotransfer.service.messaging.notification.Notification;
-import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;

@@ -13,10 +13,13 @@ class IndiaReceiveOnlyProfileHandlerSpec extends Specification {
 		expect:
 			expectedRef == IndiaReceiveOnlyProfileHandler.getPaymentReference(aPayer(payer))
 		where:
-			payer               || expectedRef
-			""                  || AUTO_TRANSFER_PAYMENT_REF
-			"Test Name"         || "Test Name"
-			"Really long names" || "Really long names"
+			payer                           || expectedRef
+			""                              || AUTO_TRANSFER_PAYMENT_REF
+			"Test Name"                     || "Test Name"
+			"Really long names"             || "Really long names"
+			"Johann Manuel Peña Jimenez"    || "Johann Manuel Pena Jimenez"
+			"Tĥïŝ ĩš â fůňķŷ Šťŕĭńġ"        || "This is a funky String"
+			"Johann Manuel Peña Jimenez..." || "Johann Manuel Pena Jimenez"
 	}
 
 	def aPayer(payerName) {

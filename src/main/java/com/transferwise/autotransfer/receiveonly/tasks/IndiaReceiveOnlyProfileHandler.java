@@ -28,6 +28,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
+import java.text.Normalizer;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -167,6 +168,11 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 	}
 
 	private static String getPaymentReference(PayerValue payer) {
-		return payer != null && StringUtils.isNotBlank(payer.getName()) ? payer.getName() : AUTO_TRANSFER_PAYMENT_REF;
+		return payer != null && StringUtils.isNotBlank(payer.getName()) ? sanitizePayerName(payer.getName()) : AUTO_TRANSFER_PAYMENT_REF;
 	}
+
+    private static String sanitizePayerName(String payerName) {
+        // Regex based on https://github.com/transferwise/webapp/blob/master/tw-web/grails-app/controllers/com/transferwise/fx/api/ApiPaymentController.groovy#L1914
+        return Normalizer.normalize(payerName, Normalizer.Form.NFD).replaceAll("[^a-zA-Z0-9- ]", "");
+    }
 }
