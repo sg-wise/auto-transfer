@@ -19,22 +19,34 @@ public class MissingExcessMoneyRecipientNotificationTaskHandler implements ITask
     private final ITaskProcessingPolicy processingPolicy = new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(1));
 
     @Override
-    public ITaskProcessor getProcessor(IBaseTask task) { return processor; }
-
-    @Override
-    public ITaskRetryPolicy getRetryPolicy(IBaseTask task) {
-        return new ExponentialTaskRetryPolicy()
-                .setDelay(Duration.ofDays(1))
-                .setMaxCount(3);
+    public ITaskProcessor getProcessor(IBaseTask task) {
+        return processor;
     }
 
     @Override
-    public ITaskConcurrencyPolicy getConcurrencyPolicy(IBaseTask task) { return concurrencyPolicy; }
+    public ITaskRetryPolicy getRetryPolicy(IBaseTask task) {
+        // Expected retry will be done on day 0, 1 and 7
+        // Day 7 is obtained by Day 1 + (3^2 = 9 BUT capped at maxDelay = 6) = 1 + 6
+        return new ExponentialTaskRetryPolicy()
+            .setDelay(Duration.ofDays(1))
+            .setMaxDelay(Duration.ofDays(6))
+            .setMultiplier(3)
+            .setMaxCount(3);
+    }
 
     @Override
-    public ITaskProcessingPolicy getProcessingPolicy(IBaseTask task) { return processingPolicy; }
+    public ITaskConcurrencyPolicy getConcurrencyPolicy(IBaseTask task) {
+        return concurrencyPolicy;
+    }
 
     @Override
-    public boolean handles(IBaseTask task) { return TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name().equals(task.getType()); }
+    public ITaskProcessingPolicy getProcessingPolicy(IBaseTask task) {
+        return processingPolicy;
+    }
+
+    @Override
+    public boolean handles(IBaseTask task) {
+        return TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name().equals(task.getType());
+    }
 
 }
