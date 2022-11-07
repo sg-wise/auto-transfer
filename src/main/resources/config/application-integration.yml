@@ -24,6 +24,7 @@ transferwise.inr-orchestrator-client.base-url: "http://localhost:${wiremock.serv
 approved-sender-accounts.url: "http://localhost:${wiremock.server.port}/approved-sender-accounts"
 transferwise.user-security.baseUri: "http://localhost:${wiremock.server.port}/user-security"
 transferwise.deposit-account.baseUri: "http://localhost:${wiremock.server.port}/deposit-account"
+manual-linker.url: "http://localhost:${wiremock.server.port}/manual-linker"
 
 ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
 ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101

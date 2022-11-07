@@ -117,7 +117,7 @@ dependencies {
 	compile "com.transferwise:ninjas-interfaces:0.322"
 	compile "com.transferwise:transfer-service-interface:5.16.0"
 	compile "com.transferwise:public-transfer-interface:1.0.174"
-	implementation 'com.transferwise.linking:interfaces:2.6.0'
+	implementation 'com.transferwise.linking:interfaces:2.8.0'
 	implementation ("com.transferwise:rate-api-v2:24.5.+") {
 		exclude group: "com.transferwise", module: "kafka-messaging"
 	}

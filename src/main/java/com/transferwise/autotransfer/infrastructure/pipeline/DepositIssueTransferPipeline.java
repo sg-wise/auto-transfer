@@ -17,6 +17,7 @@ import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient.QuoteType;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService;
+import com.transferwise.autotransfer.infrastructure.service.DoubleApprovalService;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService;
 import com.transferwise.autotransfer.model.notification.AmountInformationPayload;
@@ -26,6 +27,7 @@ import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClien
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse;
 import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
@@ -38,6 +40,7 @@ import com.wise.balance.interfaces.response.AccountResponse;
 import com.wise.balance.interfaces.vo.v2.BalanceValue;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
@@ -158,6 +161,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Autowired
     ApprovedSenderClient approvedSenderClient;
 
+    @Autowired
+    DoubleApprovalService doubleApprovalService;
+
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
@@ -195,7 +201,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                         meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip").increment();
                     } else {
                         transferId = Optional.of(createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, event.getBankTransactionId(), eventId));
-                        triggerLinkCreateEvent(event, transferId.get(), true, reviewerId);
+                        triggerConfirmedLinkCreateEvent(event, transferId.get(), true, reviewerId);
                         meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback").increment();
                     }
                 } catch (Exception e) {
@@ -208,7 +214,8 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                 PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, balanceRecipientId, eventId, true, null);
                 transferId = Optional.of(createdTransfer.getId());
                 kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer, profile));
-                triggerLinkCreateEvent(event, createdTransfer.getId(), true, reviewerId);
+                DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, reviewerId));
+                triggerLinkCreateEvent(event, createdTransfer.getId(), true, reviewerId, doubleApprovalResponse);
             }
         } catch (BalanceTopupNotPossibleException e) {
             log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}, because {}", event.getBankTransactionId(), event.getSenderProfileId(), e.getMessage());
@@ -216,7 +223,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             transferId = Optional.of(createdTransfer.getId());
             triggerRefundByCancellingTransfer(createdTransfer.getId());
             kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_NO_PAYMENT_REFUND, createdTransfer, profile));
-            triggerLinkCreateEvent(event, createdTransfer.getId(), false, reviewerId);
+            triggerConfirmedLinkCreateEvent(event, createdTransfer.getId(), false, reviewerId);
         }
 
          transferId.filter(tId -> event.getCreateSenderAccount() != null && event.getCreateSenderAccount()).ifPresent(tId -> approvedSenderClient.saveApprovedSender(event.getBankTransactionId(), tId, reviewerId));
@@ -282,13 +289,24 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         asyncTransferClient.publishCancelInitiatedEvent(transferId, ACTOR);
     }
 
-    private void triggerLinkCreateEvent(DepositIssueFoundEvent event, long transferId, boolean isBalanceTopup, Long reviewerId) {
-        String remark = isBalanceTopup ? BALANCE_TOPUP_REMARK : REFUND_TRANSFER_REMARK;
+    private void triggerConfirmedLinkCreateEvent(DepositIssueFoundEvent event, long transferId, boolean isBalanceTopup, Long reviewerId) {
+        triggerLinkCreateEvent(event, transferId, isBalanceTopup, reviewerId, null);
+    }
+
+    private void triggerLinkCreateEvent(DepositIssueFoundEvent event, long transferId, boolean isBalanceTopup, Long reviewerId, DoubleApprovalResponse doubleApprovalResponse) {
+        StringBuilder remarkBuilder = new StringBuilder();
         boolean confirmLink = true;
-        if (event.getIdentifiedBy() == SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT) {
-            remark = remark + VIA_ASA_REMARK;
+        if (doubleApprovalResponse != null && doubleApprovalResponse.isRequired()) {
+            remarkBuilder.append(StringUtils.defaultIfEmpty(doubleApprovalResponse.getRemark(), "Double approval required"));
+            remarkBuilder.append(" - ");
+            confirmLink = !doubleApprovalResponse.isRequired();
         }
-        asyncLinkingClient.publishCreateLinksCommand(transferId, event.getBankTransactionId(), event.getCurrency(), event.getAmount(), remark, reviewerId, confirmLink);
+
+        remarkBuilder.append(isBalanceTopup ? BALANCE_TOPUP_REMARK : REFUND_TRANSFER_REMARK);
+        if (event.getIdentifiedBy() == SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT) {
+            remarkBuilder.append(VIA_ASA_REMARK);
+        }
+        asyncLinkingClient.publishCreateLinksCommand(transferId, event.getBankTransactionId(), event.getCurrency(), event.getAmount(), remarkBuilder.toString(), reviewerId, confirmLink);
     }
 
     private Optional<Long> getBalanceRecipientIfAvailable(Profile profile, SiteCurrency currency) {

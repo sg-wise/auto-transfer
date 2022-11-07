@@ -16,12 +16,14 @@ import com.transferwise.autotransfer.client.transfer.FakePublicTransferClient
 import com.transferwise.autotransfer.factory.AccountFactory
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService
+import com.transferwise.autotransfer.infrastructure.service.DoubleApprovalService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse
 import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
@@ -54,6 +56,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 	MeterRegistry meterRegistry
 	BssClient bssClient
 	ApprovedSenderClient approvedSenderClient
+	DoubleApprovalService doubleApprovalService
 
 	def setup() {
 		depositIssueTransferPipeline = new DepositIssueTransferPipeline()
@@ -89,6 +92,8 @@ class DepositIssueTransferPipelineTest extends Specification {
 		depositIssueTransferPipeline.bssClient = bssClient
 		approvedSenderClient = Mock(ApprovedSenderClient)
 		depositIssueTransferPipeline.approvedSenderClient = approvedSenderClient
+		doubleApprovalService = Mock(DoubleApprovalService)
+		depositIssueTransferPipeline.doubleApprovalService = doubleApprovalService
 	}
 
 	def "auto refund amount to sender account when no balance account found"() {
@@ -143,10 +148,19 @@ class DepositIssueTransferPipelineTest extends Specification {
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
 			depositIssueFoundEvent.setAmount(5.0) // the fee in mock quote response is 1.0
 			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+			doubleApprovalService.shouldRequireDoubleApproval(_) >> { args ->
+				DoubleApprovalService.DoubleApprovalRequest request = args[0]
+				assert request.bankTransactionId == depositIssueFoundEvent.bankTransactionId
+				return DoubleApprovalResponse
+						.builder()
+						.required(isDoubleApproval)
+						.remark(remarkPrefix)
+						.build()
+			}
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, expectedRemarkPrefix + depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, !isDoubleApproval)
 			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 			1 * kafkaNotificationClient.sendNotification({
 				it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
@@ -158,6 +172,12 @@ class DepositIssueTransferPipelineTest extends Specification {
 				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
 				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
 			} as CreateMessageCommand)
+		where:
+			isDoubleApproval | remarkPrefix    | expectedRemarkPrefix
+			true             | "prefix String" | "prefix String - "
+			true             | null            | "Double approval required - "
+			true             | ""              | "Double approval required - "
+			false            | "prefix String" | ""
 	}
 
 	def "auto refund amount to sender account when balance quote fee is higher than 20% of the amount"() {
@@ -351,6 +371,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		given:
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
 			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+			doubleApprovalService.shouldRequireDoubleApproval(_) >> DoubleApprovalResponse.builder().build()
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
