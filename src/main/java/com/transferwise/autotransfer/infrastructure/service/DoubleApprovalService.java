@@ -53,10 +53,11 @@ public class DoubleApprovalService {
         return DoubleApprovalResponse.builder().required(true).remark("Forced double approval - system error").build();
     }
 
-    public static DoubleApprovalRequest buildDoubleApprovalRequestForReceiveLink(DepositIssueFoundEvent event, Long reviewerId) {
+    public static DoubleApprovalRequest buildDoubleApprovalRequestForReceiveLink(DepositIssueFoundEvent event, Long reviewerId, Long transferId) {
         return DoubleApprovalRequest.builder()
             .isManual(event.getIdentifiedBy() == SenderIdentificationMethod.MANUAL)
             .bankTransactionId(event.getBankTransactionId())
+            .linkableObjectId(transferId)
             .linkType(LinkType.RECEIVE)
             .reviewerId(reviewerId)
             .build();

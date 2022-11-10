@@ -25,14 +25,16 @@ public class AsyncLinkingClient {
 	public static final Long DEFAULT_REVIEWER_ID = 61227L;
 
 	public void publishCreateLinksCommand(Long transferId, Long transactionId, String currency, double amount, String remark, Long reviewerId, boolean confirm) {
-		CreateLinksCommand command = CreateLinksCommand.builder()
+        Long reviewerIdOrDefault = reviewerId == null ? DEFAULT_REVIEWER_ID : reviewerId;
+        CreateLinksCommand command = CreateLinksCommand.builder()
 				.eventSenderName(EVENT_SENDER_NAME)
 				.linkType(LinkType.RECEIVE)
 				.transactionId(transactionId)
 				.currency(currency)
 				.remarks(remark)
-				.reviewedById(reviewerId == null ? DEFAULT_REVIEWER_ID : reviewerId)
+				.reviewedById(reviewerIdOrDefault)
 				.proposedBy(reviewerId == null ? ProposedBy.FAST_HASH_SEARCH : ProposedBy.MANUAL)
+				.proposedById(!confirm ? reviewerIdOrDefault : null) // if link is not confirmed, proposedById is used instead of reviewedById
 				.amountConfidence(ConfidenceDegree.GREEN)
 				.referenceConfidence(ConfidenceDegree.GREEN)
 				.nameConfidence(ConfidenceDegree.GREEN)
