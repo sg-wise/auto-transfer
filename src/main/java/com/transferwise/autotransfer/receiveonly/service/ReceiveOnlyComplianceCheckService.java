@@ -12,17 +12,17 @@ import com.transferwise.tasks.ITasksService;
 import com.wise.balance.interfaces.response.AccountResponse;
 import com.wise.balance.interfaces.vo.MoneyValue;
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.ZonedDateTime;
+import java.util.UUID;
+import lombok.Data;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.math.BigDecimal;
-import java.time.Duration;
-import java.time.ZonedDateTime;
-import java.util.UUID;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -41,15 +41,19 @@ public class ReceiveOnlyComplianceCheckService {
 	private static final String SLACK_MESSAGE = "Receive only profile with profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d> has non-zero balances, trigger=%s cc: %s";
 	private static final String SLACK_GROUP_INR_OPS = "<!subteam^SNZDWERRA>";
 
-	public void runComplianceCheck(@NonNull Long profileId, String trigger) {
-		if (!hasEmptyBalances(profileId)) {
-			String message = String.format(SLACK_MESSAGE, profileId, profileId, trigger, SLACK_GROUP_INR_OPS);
-			notificationService.notify(Notification.builder()
-					.username("Compliance Check")
-					.channel("#receive-only-monitoring")
-					.text(message)
-					.build());
+	public CheckResult runComplianceCheck(@NonNull Long profileId, String trigger) {
+		if (hasEmptyBalances(profileId)) {
+			return new CheckResult(true);
 		}
+
+		var message = String.format(SLACK_MESSAGE, profileId, profileId, trigger, SLACK_GROUP_INR_OPS);
+		notificationService.notify(Notification.builder()
+				.username("Compliance Check")
+				.channel("#receive-only-monitoring")
+				.text(message)
+				.build());
+
+		return new CheckResult(false);
 	}
 
 	@Transactional(rollbackFor = Exception.class)
@@ -79,5 +83,10 @@ public class ReceiveOnlyComplianceCheckService {
 				.map(BalanceWithBankDetailsValue::getAmount)
 				.map(MoneyValue::getValue)
 				.allMatch(value -> BigDecimal.ZERO.compareTo(value) >= 0);
+	}
+
+	@Data
+	public static class CheckResult {
+		private final boolean isCheckSuccessful;
 	}
 }

@@ -60,14 +60,15 @@ class ReceiveOnlyComplianceCheckServiceTest extends Specification {
 							.build()))
 					.build()
 		when:
-			service.runComplianceCheck(profileId, trigger)
+			var result = service.runComplianceCheck(profileId, trigger)
 		then:
 			1 * balanceClient.getActiveAccount(profileId) >> Optional.of(balanceAccount)
 			(balanceAmount != 0 ? 1 : 0) * notificationService.notify({ it.text == String.format(ReceiveOnlyComplianceCheckService.SLACK_MESSAGE, profileId, profileId, trigger, ReceiveOnlyComplianceCheckService.SLACK_GROUP_INR_OPS) })
+			result.isCheckSuccessful == isSuccess
 		where:
-			outcome                       | balanceAmount
-			"posts slack message"         | 1000
-			"does not post slack message" | 0
+			outcome                       || balanceAmount  | isSuccess
+			"posts slack message"         || 1000           | false
+			"does not post slack message" || 0              | true
 	}
 
 	@Unroll

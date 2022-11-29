@@ -31,8 +31,8 @@ public class DepositEventHandlingConfiguration {
 
 	public final ITaskRetryPolicy receiveOnlyDepositProcessingRetryPolicy =
 			new ExponentialTaskRetryPolicy().setDelay(Duration.ofSeconds(15))
-			                                .setMaxDelay(Duration.ofMinutes(5))
-			                                .setMaxCount(30); // ~2hrs
+			                                .setMaxDelay(Duration.ofMinutes(10))
+			                                .setMaxCount(432); // ~72hrs
 
 	@Qualifier("cached")
 	private final BalanceClient balanceClient;
