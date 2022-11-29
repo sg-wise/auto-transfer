@@ -9,14 +9,27 @@ import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRe
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
+import com.transferwise.autotransfer.tasks.handler.MissingExcessMoneyRecipientNotificationTaskHandler
+import com.transferwise.autotransfer.tasks.processor.MissingExcessMoneyRecipientNotificationTaskProcessor
+import com.transferwise.common.context.TwContextClockHolder
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
+import com.transferwise.tasks.domain.Task
 import com.wise.balance.interfaces.event.v2.DepositEvent
 import com.wise.balance.interfaces.vo.MoneyValue
+import org.springframework.beans.factory.annotation.Autowired
 import spock.lang.Specification
 import spock.lang.Unroll
+
+import java.time.Clock
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForSingapore
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleGivenCurrency
@@ -25,6 +38,11 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
 
     MissingExcessMoneyRecipientNotificationPipeline missingExcessMoneyRecipientNotificationPipeline
 
+    MissingExcessMoneyRecipientNotificationTaskHandler missingExcessMoneyRecipientNotificationTaskHandler
+
+    @Autowired
+    MissingExcessMoneyRecipientNotificationTaskProcessor missingExcessMoneyRecipientNotificationTaskProcessor
+
     def setup() {
         missingExcessMoneyRecipientNotificationPipeline = new MissingExcessMoneyRecipientNotificationPipeline()
         missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService = Mock(ExcessMoneyTransferService)
@@ -32,6 +50,8 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
         missingExcessMoneyRecipientNotificationPipeline.notificationClient = Mock(INotificationServiceClient)
         missingExcessMoneyRecipientNotificationPipeline.profileClient = Mock(FakeProfileClient)
         missingExcessMoneyRecipientNotificationPipeline.userSecurityClient = Mock(FakeUserSecurityClient)
+
+        missingExcessMoneyRecipientNotificationTaskHandler = new MissingExcessMoneyRecipientNotificationTaskHandler(missingExcessMoneyRecipientNotificationTaskProcessor)
     }
 
     def "missing excess money recipient notification pipeline skips notifications for profiles without excess money or recipient added"() {
@@ -107,5 +127,29 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             SiteCurrency.SGD | true
             SiteCurrency.JPY | false
             SiteCurrency.MYR | true
+    }
+
+    @Unroll
+    def "missing excess money recipient notifs task handler correct retry policy"() {
+        given:
+            TwContextClockHolder.setClock(Clock.fixed(LocalDateTime.of(LocalDate.of(1996, 1, 1), LocalTime.of(14, 0)).toInstant(ZoneOffset.UTC), ZoneOffset.UTC))
+            def handler = new MissingExcessMoneyRecipientNotificationTaskHandler(missingExcessMoneyRecipientNotificationTaskProcessor);
+            def task = new Task()
+            task.processingTriesCount = retriesCount
+
+            def retryPolicy = handler.getRetryPolicy(task)
+        when:
+            def retryTime = retryPolicy.getRetryTime(task, Mock(Throwable))
+        then:
+            if (retriesCount < missingExcessMoneyRecipientNotificationPipeline.MAX_EMAIL_TRIES) {
+                retryTime == ZonedDateTime.of(1996, 1, expectedDay, 14, 0, 0, 0, ZoneId.of("Asia/Singapore"))
+            } else {
+                retryTime == null
+            }
+        where:
+            retriesCount | expectedDay
+            1            | 2
+            2            | 8
+            3            | null
     }
 }

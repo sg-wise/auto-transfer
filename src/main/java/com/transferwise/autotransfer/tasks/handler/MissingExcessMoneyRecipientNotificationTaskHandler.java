@@ -26,11 +26,12 @@ public class MissingExcessMoneyRecipientNotificationTaskHandler implements ITask
     @Override
     public ITaskRetryPolicy getRetryPolicy(IBaseTask task) {
         // Expected retry will be done on day 0, 1 and 7
-        // Day 7 is obtained by Day 1 + (3^2 = 9 BUT capped at maxDelay = 6) = 1 + 6
+        // Day 1 is obtained by Day 0 + 3^ (1-1) = 0 + 1 = 1
+        // Day 7 is obtained by Day 1 + 6^ (2-1) = 1 + 6 = 7
         return new ExponentialTaskRetryPolicy()
             .setDelay(Duration.ofDays(1))
             .setMaxDelay(Duration.ofDays(6))
-            .setMultiplier(3)
+            .setMultiplier(6)
             .setMaxCount(3);
     }
 
