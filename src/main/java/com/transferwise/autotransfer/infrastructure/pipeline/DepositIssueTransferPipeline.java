@@ -11,6 +11,7 @@ import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.bss.BssClient;
 import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient;
+import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
@@ -93,7 +94,7 @@ import static java.util.Optional.of;
 public class DepositIssueTransferPipeline implements AutoTransferPipeline<DepositIssueFoundEvent> {
 
     private static final List<SiteCurrency> CURRENCIES_WITH_FORCED_REFUND = ImmutableList.of(
-            AED, BDT, CLP, CRC, EGP, HKD, GEL, IDR, ILS, INR, JPY, KES, MXN, LKR,
+            AED, BDT, CLP, CRC, EGP, HKD, GEL, IDR, ILS, INR, KES, MXN, LKR,
             NGN, NPR, MAD, MYR, PEN, PHP, PKR, RUB, THB, UAH, VND, ZAR, CNY, BRL);
 
     private static final String ACTOR = "auto-transfer";
@@ -107,6 +108,8 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private static final String BALANCE_FALLBACK_REFERENCE = "Balance topup";
     private static final String PAYIN_CHANNEL = "BANK_TRANSFER";
     private static final String VIA_ASA_REMARK = " via ASA";
+    private static final String JPY_DEPO_NO_ORDER_TOP_UP = "jpy-depo-no-order-top-up";
+    public static final int MAX_JPY_NO_DEPO_TOP_UP_AMOUNT = 1000000;
 
     @Autowired
     @Qualifier("non-cached")
@@ -164,6 +167,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Autowired
     DoubleApprovalService doubleApprovalService;
 
+    @Autowired
+    FeatureServiceClient featureServiceClient;
+
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
@@ -191,7 +197,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         Optional<Long> transferId = Optional.empty();
 
         try {
-            long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency)
+            long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency, event.getAmount())
                     .orElseThrow(() -> new BalanceTopupNotPossibleException("no active balance for this profile and currency"));
 
             if (isBalanceFallback) {
@@ -309,9 +315,27 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         asyncLinkingClient.publishCreateLinksCommand(transferId, event.getBankTransactionId(), event.getCurrency(), event.getAmount(), remarkBuilder.toString(), reviewerId, confirmLink);
     }
 
-    private Optional<Long> getBalanceRecipientIfAvailable(Profile profile, SiteCurrency currency) {
+    private boolean isJpyDepoNoOrderTopUpAllowed(Profile profile, SiteCurrency currency, Double amount) {
+        if (currency != JPY) {
+            return true;
+        }
+
+        if (featureServiceClient.isEnabledForProfile(JPY_DEPO_NO_ORDER_TOP_UP, profile.getId())) {
+            log.info("[JPY DEPO NO ORDER] Permitted JPY depo no order topup for amount {}, profile {}", amount, profile.getId());
+            return amount <= MAX_JPY_NO_DEPO_TOP_UP_AMOUNT;
+        } else {
+            return false;
+        }
+    }
+
+    private Optional<Long> getBalanceRecipientIfAvailable(Profile profile, SiteCurrency currency, Double amount) {
         if (isSingaporeanResidentWithoutExcessAccount(profile)) {
             log.info("[DEPO NO ORDER] Forced {} refund for Singaporean customer profile {}", currency, profile.getId());
+            return empty();
+        }
+
+        if (!isJpyDepoNoOrderTopUpAllowed(profile, currency, amount)) {
+            log.info("[JPY DEPO NO ORDER] Forced JPY refund for amount {}. profile {}", amount, profile.getId());
             return empty();
         }
 

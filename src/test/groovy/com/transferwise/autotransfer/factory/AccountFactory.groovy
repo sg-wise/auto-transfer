@@ -24,11 +24,11 @@ class AccountFactory {
 		])
 	}
 
-	static aBalanceWithBankDetailsValue() {
+	static aBalanceWithBankDetailsValue(SiteCurrency currency = SiteCurrency.EUR) {
 		return new BalanceWithBankDetailsValue([
-			currency: SiteCurrency.EUR,
-			amount: new MoneyValue(new BigDecimal(0), SiteCurrency.EUR),
-			reservedAmount: new MoneyValue(new BigDecimal(0), SiteCurrency.EUR),
+			currency: currency,
+			amount: new MoneyValue(new BigDecimal(0), currency),
+			reservedAmount: new MoneyValue(new BigDecimal(0), currency),
 			visible: true,
 			creationTime: ZonedDateTime.now(),
 			modificationTime: ZonedDateTime.now(),

@@ -7,6 +7,7 @@ import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.bss.BssClient
 import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient
+import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.autotransfer.client.helper.TestConstantsHelper
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
@@ -29,11 +30,18 @@ import com.transferwise.linking.constant.LinkType
 import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
 import com.transferwise.profile.interfaces.Profile
+import com.wise.balance.interfaces.response.AccountResponse
+import com.wise.balance.interfaces.vo.MoneyValue
+import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.MeterRegistry
 import spock.lang.Specification
 import spock.lang.Unroll
 
+import java.time.ZonedDateTime
+
+import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_PROFILE_ID
+import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_REVIEWER_ID
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_SOURCE_AMOUNT
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_SOURCE_CURRENCY
@@ -58,6 +66,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 	BssClient bssClient
 	ApprovedSenderClient approvedSenderClient
 	DoubleApprovalService doubleApprovalService
+    FeatureServiceClient featureServiceClient
 
 	def setup() {
 		depositIssueTransferPipeline = new DepositIssueTransferPipeline()
@@ -95,6 +104,8 @@ class DepositIssueTransferPipelineTest extends Specification {
 		depositIssueTransferPipeline.approvedSenderClient = approvedSenderClient
 		doubleApprovalService = Mock(DoubleApprovalService)
 		depositIssueTransferPipeline.doubleApprovalService = doubleApprovalService
+        featureServiceClient = Mock(FeatureServiceClient)
+        depositIssueTransferPipeline.featureServiceClient = featureServiceClient
 	}
 
 	def "auto refund amount to sender account when no balance account found"() {
@@ -124,6 +135,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		given:
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
 			depositIssueFoundEvent.currency = currency
+            depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> false
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
@@ -142,6 +154,30 @@ class DepositIssueTransferPipelineTest extends Specification {
 			} as CreateMessageCommand)
 		where:
 			currency << [AED, BDT, CLP, CRC, EGP, HKD, GEL, IDR, ILS, INR, JPY, KES, MXN, LKR, NGN, NPR, MAD, MYR, PEN, PHP, PKR, RUB, THB, UAH, VND, ZAR, CNY, BRL]
+	}
+
+	def "auto refund amount to sender account when credit to balance for JPY above 1M is not allowed"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+			depositIssueFoundEvent.currency = JPY
+			depositIssueFoundEvent.amount = 1000001
+			depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
+		then:
+			0 * balanceClient.getActiveAccount(_ as Long)
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, "JPY", depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
+			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+			1 * kafkaNotificationClient.sendNotification({
+				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
+				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+				it.id
+				it.userId == 1L
+				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+			} as CreateMessageCommand)
 	}
 
 	def "auto credit amount to balance account when balance account found"() {
@@ -397,6 +433,41 @@ class DepositIssueTransferPipelineTest extends Specification {
 			} as CreateMessageCommand)
 	}
 
+	def "topup for JPY customers with balance account"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+			depositIssueFoundEvent.currency = JPY
+			depositIssueFoundEvent.amount = 1000000
+			depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
+
+			AccountResponse response = new AccountResponse([
+					id         : 112233L,
+					profileId  : TEST_PROFILE_ID,
+					active     : true,
+					eligible   : true,
+					recipientId: TEST_RECIPIENT_ID,
+					balances   : Arrays.asList(AccountFactory.aBalanceWithBankDetailsValue(JPY))
+			])
+
+			balanceClient.getActiveAccount(_ as Long) >> Optional.of(response)
+
+			doubleApprovalService.shouldRequireDoubleApproval(_) >> DoubleApprovalResponse.builder().build()
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
+		then:
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'JPY', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
+			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+			1 * kafkaNotificationClient.sendNotification({
+				it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
+				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+				it.id
+				it.userId == 1L
+				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+			} as CreateMessageCommand)
+	}
 
 	def "balance fallback creates a balance topup"() {
 		given:
