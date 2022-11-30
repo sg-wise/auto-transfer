@@ -70,7 +70,7 @@ public class ReceiveOnlyNotificationHandler {
 	}
 
 	// Logic based on https://github.com/transferwise/balance/blob/master/balance-service/src/main/java/com/transferwise/balance/application/task/handler/NotifyCustomerAboutMoneyReceivedTaskHandler.java
-	public void sendBorderlessDepositNotification(DepositEvent depositEvent) {
+	public void sendBorderlessDepositNotification(DepositEvent depositEvent, PublicTransferDto transfer) {
 		var depositTransfer = getTransferFromDepositEvent(depositEvent);
 		if (depositTransfer.isEmpty()) {
 			log.info("Failed to derive transfer: {} from deposit event. Skipping notification", depositEvent.getChannel().getReferenceId());
@@ -83,11 +83,11 @@ public class ReceiveOnlyNotificationHandler {
         var senderName = getSenderNameFromDepositEvent(depositEvent, depositTransfer.get());
 		if (isBankDepositTransfer(depositTransfer.get())) {
 			kafkaNotificationClient.sendNotification(createBorderlessBankDepositNotification(depositEvent, depositTransfer.get(),
-					senderName.orElse(null)));
+					senderName.orElse(null), transfer.getUser()));
 			return;
 		}
 		kafkaNotificationClient.sendNotification(createBorderlessOtherProfileDepositNotification(depositEvent, depositTransfer.get(),
-				senderName.orElse(null)));
+				senderName.orElse(null), transfer.getUser()));
 	}
 
 	private CreateMessageCommand createSelfServiceNotificationCommand(DepositEvent depositEvent, PublicTransferDto transfer, String senderName) {
@@ -105,12 +105,12 @@ public class ReceiveOnlyNotificationHandler {
 				.id(UUID.randomUUID().toString())
 				.notificationId(SELF_SERVICE_NOTIFICATION_ID)
 				.profileId(depositEvent.getProfileId())
-				.userId(depositEvent.getAccountId())
+				.userId(transfer.getUser())
 				.payload(payload)
 				.build();
 	}
 
-	private CreateMessageCommand createBorderlessBankDepositNotification(DepositEvent depositEvent, TransferDto depositTransfer, String senderName) {
+	private CreateMessageCommand createBorderlessBankDepositNotification(DepositEvent depositEvent, TransferDto depositTransfer, String senderName, Long userId) {
 		var payload = BorderlessDepositNotificationPayload.builder()
 				.transferId(depositTransfer.getId())
 				.senderName(senderName)
@@ -128,12 +128,12 @@ public class ReceiveOnlyNotificationHandler {
 				.id(UUID.randomUUID().toString())
 				.notificationId(BORDERLESS_DEPOSIT_NOTIFICATION_ID)
 				.profileId(depositEvent.getProfileId())
-				.userId(depositEvent.getAccountId())
+				.userId(userId)
 				.payload(payload)
 				.build();
 	}
 
-	private CreateMessageCommand createBorderlessOtherProfileDepositNotification(DepositEvent depositEvent, TransferDto depositTransfer, String senderName) {
+	private CreateMessageCommand createBorderlessOtherProfileDepositNotification(DepositEvent depositEvent, TransferDto depositTransfer, String senderName, Long userId) {
 		var payload = BorderlessDepositNotificationPayload.builder()
 				.transferId(depositTransfer.getId())
 				.senderName(senderName)
@@ -151,7 +151,7 @@ public class ReceiveOnlyNotificationHandler {
 				.id(UUID.randomUUID().toString())
 				.notificationId(BORDERLESS_DEPOSIT_NOTIFICATION_ID)
 				.profileId(depositEvent.getProfileId())
-				.userId(depositEvent.getAccountId())
+				.userId(userId)
 				.payload(payload)
 				.build();
 	}

@@ -96,7 +96,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 						new MissingPaymentRequestPayloadDto(depositEvent.getChannel().getReferenceId()));
 				notificationHandler.sendSelfServiceNotification(depositEvent, createdTransfer);
 			} else {
-				notificationHandler.sendBorderlessDepositNotification(depositEvent);
+				notificationHandler.sendBorderlessDepositNotification(depositEvent, createdTransfer);
 			}
 		} catch (Exception ex) {
 			log.error("Error post-processing auto-transfer created transfer with id {}", createdTransferId, ex);

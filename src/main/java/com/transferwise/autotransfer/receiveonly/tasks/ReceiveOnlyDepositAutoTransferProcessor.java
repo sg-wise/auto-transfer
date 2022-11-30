@@ -84,7 +84,7 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 
 		profileHandler.postProcessTransfer(depositEvent, transfer);
 
-		log.info("Transfer with id:{} created to handle deposit to RECEIVE_ONLY profile:{}", transfer.getId(), depositEvent.getProfileId());
+		log.info("Transfer with id:{} created to handle deposit to RECEIVE_ONLY profile:{} and user:{}", transfer.getId(), depositEvent.getProfileId(), transfer.getUser());
 
 		payForTransferUsingBalance(transfer.getId());
 
