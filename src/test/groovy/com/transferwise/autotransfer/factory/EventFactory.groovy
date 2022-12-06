@@ -106,6 +106,11 @@ class EventFactory {
 			return this
 		}
 
+		def withSourceAmount(MoneyValue sourceAmount) {
+			this.event.source.amount = sourceAmount
+			return this
+		}
+
 		def DepositEvent build() {
 			return event
 		}

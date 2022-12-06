@@ -22,6 +22,7 @@ import com.transferwise.transfer.api.RequestStateName
 import com.wise.balance.interfaces.event.v2.DepositEvent
 import com.wise.balance.interfaces.vo.MoneyValue
 import org.springframework.beans.factory.annotation.Autowired
+import spock.lang.Unroll
 
 import java.time.Duration
 import java.time.temporal.ChronoUnit
@@ -239,6 +240,39 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
 		then:
 			noExceptionThrown()
+	}
+
+	@Unroll
+	def "Do not create transfer if deposit-event contains an invalid amount (exceeds limit)"() {
+		given:
+			def depositEvent = EventFactory.DepositEventBuilder.aDepositEvent()
+					.withSourceAmount(new MoneyValue(BigDecimal.valueOf(amount), currency))
+					.build()
+			def profileId = depositEvent.profileId
+
+		and: "profile is RECEIVE_ONLY"
+			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+
+		when: "On Deposit event"
+			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+
+		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+
+		and: "Transfer is not created"
+			verify(transferClient, times(0)).findById(any())
+			verify(publicTransferClient, times(0)).createTransfer(any(), any(UUID.class))
+			verify(payinServiceClient, times(0)).makePayment(any())
+
+		then:
+			noExceptionThrown()
+
+		where:
+			currency         | amount
+			SiteCurrency.USD | 10001
+			SiteCurrency.EUR | 10001
+			SiteCurrency.GBP | 8501
+			SiteCurrency.SGD | 1000
 	}
 
 	def aQuote(profileId, source, target, fee) {

@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.receiveonly.service
 
 import com.transferwise.autotransfer.client.balance.BalanceClient
+import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.tasks.TaskType
@@ -91,5 +92,25 @@ class ReceiveOnlyComplianceCheckServiceTest extends Specification {
 			outcome                  | enabled
 			"adds task successfully" | true
 			"does not add task"      | false
+	}
+
+	def "isValidAmount returns #result when currency is #currency and amount is #amount"() {
+		given:
+			def depositEvent = EventFactory.DepositEventBuilder.aDepositEvent()
+					.withSourceAmount(new MoneyValue(BigDecimal.valueOf(amount), currency))
+					.build()
+		when:
+			def isValidAmount = service.isValidAmount(depositEvent)
+		then:
+			isValidAmount == result
+			(!result ? 1 : 0) * notificationService.notify({ it.text == String.format(ReceiveOnlyComplianceCheckService.SLACK_MESSAGE_AMOUNT_LIMIT, depositEvent.profileId, depositEvent.profileId, ReceiveOnlyComplianceCheckService.SLACK_GROUP_INR_OPS) })
+		where:
+			currency         | amount | result
+			SiteCurrency.USD | 1000   | true
+			SiteCurrency.USD | 10001  | false
+			SiteCurrency.EUR | 1000   | true
+			SiteCurrency.EUR | 10001  | false
+			SiteCurrency.GBP | 1000   | true
+			SiteCurrency.GBP | 8001   | false
 	}
 }

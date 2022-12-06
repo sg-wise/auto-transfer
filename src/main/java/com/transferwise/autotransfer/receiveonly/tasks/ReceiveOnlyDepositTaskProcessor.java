@@ -83,6 +83,11 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 			return DONE;
 		}
 
+        if (!receiveOnlyComplianceCheckService.isValidAmount(depositEvent)) {
+            log.info("Skip processing of deposit event for profile {} as amount is not valid", profileId);
+            return DONE;
+        }
+
 		try {
 			if (isDepositDueToAutoTransferCancellation(depositEvent)) {
 				refundBackToSender.execute(depositEvent, idempotenceId);
