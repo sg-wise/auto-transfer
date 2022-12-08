@@ -56,7 +56,7 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 	private final List<ReceiveOnlyProfileHandler> receiveOnlyProfileHandlers;
 
 	@Transactional
-	public void execute(DepositEvent depositEvent, UUID idempotenceId) {
+	public void execute(DepositEvent depositEvent, UUID idempotenceId, ProcessingEventType processingEventType) {
 		autoTransfer(depositEvent, idempotenceId);
 	}
 
