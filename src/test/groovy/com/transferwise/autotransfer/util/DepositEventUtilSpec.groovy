@@ -6,14 +6,14 @@ import com.wise.balance.interfaces.vo.ChannelValue
 import spock.lang.Specification
 import spock.lang.Unroll
 
-class BorderlessDepositUtilSpec extends Specification {
+class DepositEventUtilSpec extends Specification {
 
 	@Unroll
 	def "getTransferIdFromDepositEvent works"() {
 		given:
 			def depositEvent = new DepositEvent([channel: depositChannel])
 		expect:
-			expectedResult == BorderlessDepositUtil.getTransferIdFromDepositEvent(depositEvent)
+			expectedResult == DepositEventUtil.getTransferIdFromDepositEvent(depositEvent)
 		where:
 			depositChannel                             || expectedResult
 			new ChannelValue("TRANSFER", "1234") || Optional.of(1234L)

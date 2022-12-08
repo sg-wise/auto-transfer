@@ -47,14 +47,12 @@ class TestFixtures {
                 .build()
     }
 
-    def static aTransferDto(id, RequestStateName state = RequestStateName.NEW, transferAttributes = null, profileId = null,
-                            targetValue = 123.45, targetCurrency = SiteCurrency.USD.name()) {
+    def static aTransferDto(id, RequestStateName state = RequestStateName.NEW, transferAttributes = null, profileId = null) {
         new TransferDto(
                 id: id,
                 sourceCurrency: SiteCurrency.INR.name(),
-                targetCurrency: targetCurrency,
+                targetCurrency: SiteCurrency.USD.name(),
                 invoiceValue: 123.45,
-                targetValue: targetValue,
                 state: state?.name(),
                 profileId: profileId,
                 attributes: transferAttributes,

@@ -10,7 +10,6 @@ import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
 import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
 import com.transferwise.autotransfer.persistence.model.AutoTransfer
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
-import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
@@ -21,10 +20,7 @@ import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.transfer.api.RequestStateName
 import com.wise.balance.interfaces.event.v2.DepositEvent
-import com.wise.balance.interfaces.response.WithdrawalResponse
 import com.wise.balance.interfaces.vo.MoneyValue
-import com.wise.balance.interfaces.vo.TransactionStateValue
-import com.wise.balance.interfaces.vo.TransactionTypeValue
 import org.springframework.beans.factory.annotation.Autowired
 import spock.lang.Unroll
 
@@ -45,9 +41,6 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
 	@Autowired
 	AutoTransferRepository autoTransferRepository
-
-	@Autowired
-	BalanceDepositWithdrawalRepository balanceDepositWithdrawalRepository
 
 	@Autowired
 	JsonConverter jsonConverter
@@ -256,16 +249,9 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					.withSourceAmount(new MoneyValue(BigDecimal.valueOf(amount), currency))
 					.build()
 			def profileId = depositEvent.profileId
-			def withdrawalResponse = aWithdrawalResponse()
 
 		and: "profile is RECEIVE_ONLY"
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
-
-		and:
-			doReturn(Optional.of(aTransferDto(1L, RequestStateName.TRANSFERRED, null, profileId, amount, currency.name()))).when(transferClient).findById(any())
-			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
-			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
-			doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
 
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
@@ -273,20 +259,10 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
 			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
 
-		and: "fetches transfer details and performs balance withdrawal"
-			verify(transferClient, times(2)).findById(any())
-			verify(balanceClient, times(1)).createWithdrawal(any(), any(), any())
-
 		and: "Transfer is not created"
+			verify(transferClient, times(0)).findById(any())
 			verify(publicTransferClient, times(0)).createTransfer(any(), any(UUID.class))
 			verify(payinServiceClient, times(0)).makePayment(any())
-
-		and: "Balance withdrawal record is persisted"
-			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
-				var record = balanceDepositWithdrawalRepository.findFirstByWithdrawalTransactionIdOrderByIdDesc(withdrawalResponse.getId())
-				return record.isPresent() &&
-						record.get().getWithdrawalTransactionId() == withdrawalResponse.getId()
-			}
 
 		then:
 			noExceptionThrown()
@@ -296,35 +272,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			SiteCurrency.USD | 10001
 			SiteCurrency.EUR | 10001
 			SiteCurrency.GBP | 8501
-			SiteCurrency.USD | 1
-			SiteCurrency.EUR | 1
-			SiteCurrency.GBP | 1
-	}
-
-	def "Do not create transfer if deposit-event contains an invalid deposit currency"() {
-		given:
-			def depositEvent = EventFactory.aDepositEvent()
-			def profileId = depositEvent.profileId
-
-		and: "profile is RECEIVE_ONLY"
-			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
-
-		and:
-			doReturn(Optional.of(aTransferDto(1L, RequestStateName.TRANSFERRED, null, profileId, 100.0, SiteCurrency.SGD.name()))).when(transferClient).findById(any())
-
-		when: "On Deposit event"
-			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
-
-		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
-			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
-
-		and: "Transfer is not created"
-			verify(transferClient, times(1)).findById(any())
-			verify(publicTransferClient, times(0)).createTransfer(any(), any(UUID.class))
-			verify(payinServiceClient, times(0)).makePayment(any())
-
-		then:
-			noExceptionThrown()
+			SiteCurrency.SGD | 1000
 	}
 
 	def aQuote(profileId, source, target, fee) {
@@ -345,15 +293,5 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 				targetCurrency: targetCcy,
 				targetAccount: targetAccount,
 		)
-	}
-
-	def static aWithdrawalResponse() {
-		WithdrawalResponse.builder()
-		.type(TransactionTypeValue.WITHDRAWAL)
-		.state(TransactionStateValue.COMPLETED)
-		.transactionId(111L)
-		.amount(new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD))
-		.debits(Collections.emptyList())
-		.build()
 	}
 }

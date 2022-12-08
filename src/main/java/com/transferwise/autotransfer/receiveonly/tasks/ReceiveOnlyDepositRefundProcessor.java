@@ -6,7 +6,6 @@ import com.transferwise.autotransfer.persistence.model.AutoTransfer;
 import com.transferwise.autotransfer.persistence.model.BalanceDepositWithdrawal;
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository;
-import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.transfer.api.entity.TransferDto;
@@ -23,12 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import static com.transferwise.autotransfer.persistence.model.AutoTransfer.SourceEventType.BALANCE_DEPOSIT_EVENT;
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.DEPOSIT_CHANNEL_TRANSFER;
-import static com.transferwise.autotransfer.util.BorderlessDepositUtil.getTransferIdFromDepositEvent;
+import static com.transferwise.autotransfer.util.DepositEventUtil.getTransferIdFromDepositEvent;
 
 @Slf4j
 @Component
@@ -45,42 +43,34 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
 	private final JsonConverter jsonConverter;
 
 	@Transactional
-	public void execute(DepositEvent depositEvent, UUID idempotenceId, ProcessingEventType processingEventType) {
-        Optional<Long> depositTransferId = Optional.empty();
-        if (processingEventType.equals(ProcessingEventType.CANCEL_DEPOSIT)) {
-            depositTransferId = fetchTransferIdFromRepository(depositEvent);
-        } else if (processingEventType.equals(ProcessingEventType.INVALID_DEPOSIT_AMOUNT)) {
-            depositTransferId = BorderlessDepositUtil.getTransferIdFromDepositEvent(depositEvent);
-        }
-
-        var depositTransfer = depositTransferId.flatMap(transferClient::findById);
-        if (depositTransfer.isEmpty()) {
-            log.warn("Unable to find deposit transfer to refund for deposit={} for profile={}",
-                depositEvent.getStepId(), depositEvent.getProfileId());
-            return;
-        }
-
-		refundDepositTransfer(depositEvent, depositTransfer.get(), idempotenceId);
+	public void execute(DepositEvent depositEvent, UUID idempotenceId) {
+		refundDepositTransfer(depositEvent, idempotenceId);
 	}
 
-	private void refundDepositTransfer(DepositEvent depositEvent, TransferDto depositTransfer, UUID idempotenceId) {
+	private void refundDepositTransfer(DepositEvent depositEvent, UUID idempotenceId) {
 
-		log.info("Processing refund for deposit={} for profile={}",
+		log.info("Processing cancellation deposit={} for profile={}",
 		         depositEvent.getStepId(), depositEvent.getProfileId());
 
-		var withdrawalResponse = withdrawFromBalanceAndRefundDeposit(depositTransfer, depositEvent.getProfileId(), idempotenceId);
-		persistWithdrawal(withdrawalResponse, depositTransfer);
+		var depositTransfer =
+				getTransferIdFromDepositEvent(depositEvent)
+						.flatMap(autoTransferRepository::findFirstByTransferIdOrderByIdDesc)
+						.filter(at -> BALANCE_DEPOSIT_EVENT.name().equals(at.getSourceEventType()))
+						.map(this::getDepositTransferIdForDepositAutoTransfer)
+						.flatMap(transferClient::findById);
+
+		if (depositTransfer.isEmpty()) {
+			log.warn("Unable to find deposit transfer to refund for cancellation deposit={} for profile={}",
+			         depositEvent.getStepId(), depositEvent.getProfileId());
+			return;
+		}
+
+		var withdrawalResponse = withdrawFromBalanceAndRefundDeposit(depositTransfer.get(), depositEvent.getProfileId(), idempotenceId);
+		persistWithdrawal(withdrawalResponse, depositTransfer.get());
 
 		log.info("Created withdrawal with id={} for cancellation deposit={} for profile={}",
 		         withdrawalResponse.getId(), depositEvent.getStepId(), depositEvent.getProfileId());
 	}
-
-    private Optional<Long> fetchTransferIdFromRepository(DepositEvent depositEvent) {
-        return getTransferIdFromDepositEvent(depositEvent)
-                .flatMap(autoTransferRepository::findFirstByTransferIdOrderByIdDesc)
-                .filter(at -> BALANCE_DEPOSIT_EVENT.name().equals(at.getSourceEventType()))
-                .map(this::getDepositTransferIdForDepositAutoTransfer);
-    }
 
 	private WithdrawalResponse withdrawFromBalanceAndRefundDeposit(TransferDto depositTransfer, Long profileId, UUID idempotenceId) {
 		var depositTransferId = depositTransfer.getId();
@@ -88,7 +78,7 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
 		var depositAmount = depositTransfer.getTargetValue();
 
 		return balanceClient.createWithdrawal(
-				profileId,
+				profileId,// todo: check how this works for direct payins from another profile's balance, where the depos
 				UUID.nameUUIDFromBytes(("auto-transfer-balance-withdraw-" + idempotenceId.toString()).getBytes()),
 				CreateWithdrawalCommand.builder()
 				                       .allowedSources(List.of(depositCurrency))
