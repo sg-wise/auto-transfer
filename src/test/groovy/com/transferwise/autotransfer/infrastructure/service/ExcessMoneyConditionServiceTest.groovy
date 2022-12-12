@@ -15,6 +15,7 @@ import spock.lang.Specification
 
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForMalaysia
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForSingapore
+import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForJapan
 
 class ExcessMoneyConditionServiceTest extends Specification {
 
@@ -37,7 +38,8 @@ class ExcessMoneyConditionServiceTest extends Specification {
                 featureServiceClient,
                 [
                         getDefaultTestRuleForSingapore(),
-                        getDefaultTestRuleForMalaysia()
+                        getDefaultTestRuleForMalaysia(),
+                        getDefaultTestRuleForJapan(),
                 ]
         )
     }
@@ -237,6 +239,20 @@ class ExcessMoneyConditionServiceTest extends Specification {
             _ * rateClient.getRate(SiteCurrency.MYR, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
     }
 
+    def "isApplicable"() {
+        when:
+            boolean result = excessMoneyConditionService.isApplicable(getPersonalProfile(profileCountry), inputCountry)
+
+        then:
+            result == expected
+
+        where:
+            profileCountry | inputCountry || expected
+            Country.SG     | Country.SG   || true
+            Country.MY     | Country.MY   || true
+
+    }
+
     static Profile getPersonalProfile(Country country) {
         return PersonalProfile.builder()
                 .id(10L)
@@ -246,6 +262,5 @@ class ExcessMoneyConditionServiceTest extends Specification {
                 .firstName("Jane")
                 .lastName("Doe")
                 .build()
-
     }
 }

@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
 import com.transferwise.autotransfer.model.ExcessMoney;
+import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import com.wise.balance.interfaces.query.BalancesQuery;
@@ -35,8 +36,9 @@ public class ExcessMoneyConditionService {
 
     private static final String INCLUDE_JARS_IN_LIMIT = "sgd_myr_include_jars_limits";
 
-    public boolean isApplicable(Profile profile) {
+    public boolean isApplicable(Profile profile, Country country) {
         return excessMoneyConfigs.stream()
+            .filter(c -> c.getProfileCountry() == country)
             .anyMatch(isApplicableForProfile(profile));
     }
 

@@ -10,11 +10,12 @@ import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.autotransfer.client.helper.TestConstantsHelper
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
-import com.transferwise.autotransfer.client.profile.FakeProfileClient
+import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.quote.FakeQuoteClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.transfer.FakePublicTransferClient
 import com.transferwise.autotransfer.factory.AccountFactory
+import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.AuthenticationService
 import com.transferwise.autotransfer.infrastructure.service.DoubleApprovalService
@@ -23,31 +24,22 @@ import com.transferwise.autotransfer.infrastructure.service.UserTagsService
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
+import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse
 import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.LinkType
 import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
+import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
 import com.wise.balance.interfaces.response.AccountResponse
-import com.wise.balance.interfaces.vo.MoneyValue
-import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.MeterRegistry
 import spock.lang.Specification
 import spock.lang.Unroll
 
-import java.time.ZonedDateTime
-
-import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_PROFILE_ID
-import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
-import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_REVIEWER_ID
-import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_SOURCE_AMOUNT
-import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_SOURCE_CURRENCY
-import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_TARGET_AMOUNT
-import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_TARGET_CURRENCY
-import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_TRANSFER_ID_11
+import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.*
 import static com.transferwise.fx.payment.SiteCurrency.*
 
 class DepositIssueTransferPipelineTest extends Specification {
@@ -72,7 +64,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		depositIssueTransferPipeline = new DepositIssueTransferPipeline()
 
 		depositIssueTransferPipeline.quoteClient = new FakeQuoteClient()
-		depositIssueTransferPipeline.profileClient = new FakeProfileClient()
+		depositIssueTransferPipeline.profileClient = Mock(ProfileClient)
 		depositIssueTransferPipeline.accountDetailsClient = new FakeAccountDetailsClient()
 		depositIssueTransferPipeline.publicTransferClient = new FakePublicTransferClient()
 
@@ -106,6 +98,19 @@ class DepositIssueTransferPipelineTest extends Specification {
 		depositIssueTransferPipeline.doubleApprovalService = doubleApprovalService
         featureServiceClient = Mock(FeatureServiceClient)
         depositIssueTransferPipeline.featureServiceClient = featureServiceClient
+
+		depositIssueTransferPipeline.profileClient.getProfileById(_) >> getPersonalProfile(Country.IN)
+	}
+
+	private Profile getPersonalProfile(Country country) {
+		return PersonalProfile.builder()
+				.id(TEST_PROFILE_ID)
+				.userId(1L)
+				.address(AddressFactory.anAddress(country))
+				.email("jane.doe@example.com")
+				.firstName("Jane")
+				.lastName("Doe")
+				.build()
 	}
 
 	def "auto refund amount to sender account when no balance account found"() {
@@ -393,7 +398,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
-			1 * excessMoneyConditionService.isApplicable(_ as Profile) >> true
+			1 * excessMoneyConditionService.isApplicable(_ as Profile, Country.SG) >> true
 			1 * asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> null
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
 			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -414,11 +419,11 @@ class DepositIssueTransferPipelineTest extends Specification {
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
 			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
 			doubleApprovalService.shouldRequireDoubleApproval(_) >> DoubleApprovalResponse.builder().build()
+			excessMoneyConditionService.isApplicable(_ as Profile, Country.SG) >> true
+			asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> Mock(ExcessMoneyAccountModel)
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
-			1 * excessMoneyConditionService.isApplicable(_ as Profile) >> true
-			1 * asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> Mock(ExcessMoneyAccountModel)
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
 			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 			1 * kafkaNotificationClient.sendNotification({
@@ -433,7 +438,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 			} as CreateMessageCommand)
 	}
 
-	def "topup for JPY customers with balance account"() {
+	def "topup for JPY customers with balance account is valid for amounts < 1M, profile is japan, and currency is JPY"() {
 		given:
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
 			depositIssueFoundEvent.currency = JPY
@@ -450,15 +455,40 @@ class DepositIssueTransferPipelineTest extends Specification {
 			])
 
 			balanceClient.getActiveAccount(_ as Long) >> Optional.of(response)
-
 			doubleApprovalService.shouldRequireDoubleApproval(_) >> DoubleApprovalResponse.builder().build()
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
 		then:
+			1 * depositIssueTransferPipeline.profileClient.getProfileById(_) >> getPersonalProfile(Country.JP)
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'JPY', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, null, true)
 			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 			1 * kafkaNotificationClient.sendNotification({
 				it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
+				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+				it.id
+				it.userId == 1L
+				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+			} as CreateMessageCommand)
+	}
+
+	def "topup for JPY customers with balance account should not work if profile address is not in Japan"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+			depositIssueFoundEvent.currency = JPY
+			depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
+			doubleApprovalService.shouldRequireDoubleApproval(_) >> DoubleApprovalResponse.builder().build()
+
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
+		then:
+			0 * balanceClient.getActiveAccount(_ as Long)
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, "JPY", depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
+			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+			1 * kafkaNotificationClient.sendNotification({
+				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
 				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
 				it.id
 				it.userId == 1L
@@ -488,7 +518,6 @@ class DepositIssueTransferPipelineTest extends Specification {
 			null                 | 0
 			false                | 0
 			true                 | 1
-
 	}
 
 	def "balance fallback does not create a balance topup when balance details not found"() {
@@ -510,6 +539,6 @@ class DepositIssueTransferPipelineTest extends Specification {
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 5L)
 		then:
-			0 * excessMoneyConditionService.isApplicable(_ as Profile)
+			0 * excessMoneyConditionService.isApplicable(_ as Profile, _)
 	}
 }

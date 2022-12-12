@@ -27,6 +27,7 @@ import com.transferwise.autotransfer.model.notification.DepositIssueNotification
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient;
+import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse;
 import com.transferwise.linking.constant.DepositIssueType;
@@ -322,15 +323,24 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
         if (featureServiceClient.isEnabledForProfile(JPY_DEPO_NO_ORDER_TOP_UP, profile.getId())) {
             log.info("[JPY DEPO NO ORDER] Permitted JPY depo no order topup for amount {}, profile {}", amount, profile.getId());
-            return amount <= MAX_JPY_NO_DEPO_TOP_UP_AMOUNT;
+            return amount <= MAX_JPY_NO_DEPO_TOP_UP_AMOUNT && profileAddressIsCountry(profile, Country.JP);
         } else {
             return false;
         }
     }
 
+    private boolean profileAddressIsCountry(Profile profile, Country country) {
+        return profile.getAddress() != null && profile.getAddress().getCountryIso3Code() != null && country.countryISO3code().equals(profile.getAddress().getCountryIso3Code());
+    }
+
     private Optional<Long> getBalanceRecipientIfAvailable(Profile profile, SiteCurrency currency, Double amount) {
-        if (isSingaporeanResidentWithoutExcessAccount(profile)) {
+        if (isResidentInCountryAndWithoutExcessAccount(profile, Country.SG)) {
             log.info("[DEPO NO ORDER] Forced {} refund for Singaporean customer profile {}", currency, profile.getId());
+            return empty();
+        }
+
+        if (isResidentInCountryAndWithoutExcessAccount(profile, Country.MY)) {
+            log.info("[DEPO NO ORDER] Forced {} refund for Malaysian customer profile {}", currency, profile.getId());
             return empty();
         }
 
@@ -362,8 +372,8 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
     }
 
-    private boolean isSingaporeanResidentWithoutExcessAccount(Profile profile) {
-        return excessMoneyConditionService.isApplicable(profile)
+    private boolean isResidentInCountryAndWithoutExcessAccount(Profile profile, Country country) {
+        return excessMoneyConditionService.isApplicable(profile, country)
                 && asiaGatewayClient.getExcessMoneyAccount(profile.getId()) == null;
     }
 
