@@ -499,6 +499,46 @@ class DepositIssueTransferPipelineTest extends Specification {
 			} as CreateMessageCommand)
 	}
 
+	def "money is added to balance if balance in currency is not present and if feature flag is enabled"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderManual().withCreateApprovedSender(true).build()
+			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponseWithoutBalances())
+			featureServiceClient.assignForProfile(DepositIssueTransferPipeline.SKIP_EXISTING_BALANCE_CHECK, TEST_PROFILE_ID) >> true
+			authenticationService.currentUserId() >> TEST_REVIEWER_ID
+			userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> false
+			approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
+		then:
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
+			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+			1 * kafkaNotificationClient.sendNotification({
+				it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
+				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+				it.id
+				it.userId == 1L
+				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+			} as CreateMessageCommand)
+	}
+
+	def "deposit is refunded if no balance in currency and if feature flag is not enabled"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderManual().withCreateApprovedSender(true).build()
+			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponseWithoutBalances())
+			featureServiceClient.assignForProfile(DepositIssueTransferPipeline.SKIP_EXISTING_BALANCE_CHECK, TEST_PROFILE_ID) >> false
+			authenticationService.currentUserId() >> TEST_REVIEWER_ID
+			userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> false
+			approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
+		then:
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, TEST_REVIEWER_ID, true)
+			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+	}
+
 	def "balance fallback creates a balance topup"() {
 		given:
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).withCreateApprovedSender(createApprovedSender).build()

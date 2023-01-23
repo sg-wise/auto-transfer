@@ -110,6 +110,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private static final String PAYIN_CHANNEL = "BANK_TRANSFER";
     private static final String VIA_ASA_REMARK = " via ASA";
     private static final String JPY_DEPO_NO_ORDER_TOP_UP = "jpy-depo-no-order-top-up";
+
+    private static final String SKIP_EXISTING_BALANCE_CHECK = "skip-existing-balance-check";
+
     public static final int MAX_JPY_NO_DEPO_TOP_UP_AMOUNT = 1000000;
 
     @Autowired
@@ -355,20 +358,29 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
         Optional<AccountResponse> borderlessAccount = balanceClient.getActiveAccount(profile.getId());
         log.info("[DEPO NO ORDER] borderless account exists: {}", borderlessAccount.isPresent());
-        if (borderlessAccount.isPresent() && borderlessAccount.get().isActive()) {
+        if (borderlessAccount.isEmpty() || !borderlessAccount.get().isActive()) {
+            return empty();
+        } else {
+
             AccountResponse account = borderlessAccount.get();
-            Optional<SiteCurrency> targetBalance = account.getBalances().stream()
+
+            boolean isActive;
+
+            if (featureServiceClient.assignForProfile(SKIP_EXISTING_BALANCE_CHECK, profile.getId())) {
+                isActive = true;
+                log.info("[DEPO NO ORDER] isActive, profile: {}: enabled with feature flag", profile.getId());
+            } else {
+                Optional<SiteCurrency> targetBalance = account.getBalances().stream()
                     .filter(BalanceValue::isVisible)
                     .map(BalanceValue::getCurrency)
                     .filter(currency::equals).findFirst();
 
-            boolean isActive = targetBalance.isPresent();
+                isActive = targetBalance.isPresent();
 
-            log.info("[DEPO NO ORDER] target balance: {}, isActive: {}", targetBalance.orElse(null), isActive);
+                log.info("[DEPO NO ORDER] target balance: {}, isActive: {}", targetBalance.orElse(null), isActive);
+            }
 
             return isActive ? of(account.getRecipientId()) : empty();
-        } else {
-            return empty();
         }
     }
 

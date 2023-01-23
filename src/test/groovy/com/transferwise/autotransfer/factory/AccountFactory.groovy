@@ -24,6 +24,17 @@ class AccountFactory {
 		])
 	}
 
+	static aAccountResponseWithoutBalances() {
+		return new AccountResponse([
+				id: 112233L,
+				profileId: TEST_PROFILE_ID,
+				active: true,
+				eligible : true,
+				recipientId: TEST_RECIPIENT_ID,
+				balances : []
+		])
+	}
+
 	static aBalanceWithBankDetailsValue(SiteCurrency currency = SiteCurrency.EUR) {
 		return new BalanceWithBankDetailsValue([
 			currency: currency,
