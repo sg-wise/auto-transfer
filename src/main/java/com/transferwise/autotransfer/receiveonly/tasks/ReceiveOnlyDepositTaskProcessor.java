@@ -5,7 +5,9 @@ import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger;
 import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyComplianceCheckService;
+import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.autotransfer.util.LogUtil;
+import com.transferwise.common.domain.Country;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
@@ -20,7 +22,7 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.TRANSFER_CANCELLED_STATES;
-import static com.transferwise.autotransfer.util.DepositEventUtil.getTransferIdFromDepositEvent;
+import static com.transferwise.autotransfer.util.BorderlessDepositUtil.getTransferIdFromDepositEvent;
 
 
 @Slf4j
@@ -70,11 +72,11 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 		}
 	}
 
-	public ProcessResult processInternal(DepositEvent depositEvent, UUID idempotenceId) {
+    public ProcessResult processInternal(DepositEvent depositEvent, UUID idempotenceId) {
 
 		var profileId = depositEvent.getProfileId();
 		if (!balanceClient.isProfileReceiveOnlyEligible(profileId)) {
-			log.info("Skip processing of deposit event as profile is not RECEIVE_ONLY");
+			log.info("Skip processing of deposit event as profile is not RECEIVE_ONLY for profile {}", profileId);
 			return DONE;
 		}
 
@@ -83,34 +85,54 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 			return DONE;
 		}
 
-        if (!receiveOnlyComplianceCheckService.isValidAmount(depositEvent)) {
-            log.info("Skip processing of deposit event for profile {} as amount is not valid", profileId);
-            return DONE;
-        }
+        var depositTransfer = getTransferIdFromDepositEvent(depositEvent).flatMap(transferClient::findById).orElseThrow(
+            () -> new IllegalStateException("Unable to retrieve transfer")
+        );
 
-		try {
-			if (isDepositDueToAutoTransferCancellation(depositEvent)) {
-				refundBackToSender.execute(depositEvent, idempotenceId);
-			} else {
-				payoutToLocalAccount.execute(depositEvent, idempotenceId);
-			}
-		} finally {
-			receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), idempotenceId);
-		}
+        try {
+            processDepositEvent(depositEvent, depositTransfer, idempotenceId);
+        } finally {
+            receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), idempotenceId);
+        }
 
 		return DONE;
 	}
+
+    private void processDepositEvent(DepositEvent depositEvent, TransferDto depositTransfer, UUID idempotenceId) {
+        if (isDepositDueToAutoTransferCancellation(depositTransfer)) {
+            refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT);
+            return;
+        }
+
+        // Hardcoding india as profile country for now, until we have more countries
+        var amountLimitConfiguration = BorderlessDepositUtil.getAmountConfiguration(depositTransfer.getTargetCurrency(), Country.IN);
+        if (amountLimitConfiguration.isEmpty()) {
+            log.warn("No configuration exists for deposit transfer currency: {}. Marking task as done", depositTransfer.getTargetCurrency());
+            return;
+        }
+
+        if (!isDepositAmountAllowed(depositTransfer, amountLimitConfiguration.get())) {
+            log.info("Amount: {} {} is not within the allowed limit for profile: {}. Processing refund of pay-in",
+                depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue(), depositEvent.getProfileId());
+            refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.INVALID_DEPOSIT_AMOUNT);
+            receiveOnlyComplianceCheckService.notifyForInvalidAmount(depositEvent);
+            return;
+        }
+
+        payoutToLocalAccount.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.DEPOSIT);
+    }
 
 	@Override
 	public boolean isTransactional(ITask task) {
 		return false;
 	}
 
-	private boolean isDepositDueToAutoTransferCancellation(DepositEvent depositEvent) {
-		return getTransferIdFromDepositEvent(depositEvent)
-				.flatMap(transferClient::findById)
-				.map(TransferDto::getState)
-				.filter(TRANSFER_CANCELLED_STATES::contains)
-				.isPresent();
-	}
+    private boolean isDepositDueToAutoTransferCancellation(TransferDto depositTransfer) {
+        return TRANSFER_CANCELLED_STATES.contains(depositTransfer.getState());
+    }
+
+    private boolean isDepositAmountAllowed(TransferDto depositTransfer, BorderlessDepositUtil.AmountLimit amountLimit) {
+        return depositTransfer.getTargetValue() <= amountLimit.getMaxAmountLimit() &&
+            depositTransfer.getTargetValue() >= amountLimit.getMinAmountLimit();
+    }
 }

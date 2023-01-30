@@ -5,5 +5,10 @@ import com.wise.balance.interfaces.event.v2.DepositEvent;
 import java.util.UUID;
 
 public interface ReceiveOnlyDepositProcessor {
-	 void execute(DepositEvent depositEvent, UUID idempotenceId);
+    enum ProcessingEventType {
+        DEPOSIT,
+        CANCEL_DEPOSIT,
+        INVALID_DEPOSIT_AMOUNT
+    }
+	 void execute(DepositEvent depositEvent, UUID idempotenceId, ProcessingEventType processingEventType);
 }
