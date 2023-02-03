@@ -27,6 +27,8 @@ public class BorderlessDepositUtil {
         ))
     );
 
+    private static final Map<String, Double> MICRO_DEPOSIT_LIMIT_OVERRIDE = Map.of(SiteCurrency.USD.name(), 1.0);
+
     public static Optional<Long> getTransferIdFromDepositEvent(DepositEvent depositEvent) {
         return Optional.of(depositEvent.getChannel())
             .filter(ch -> DEPOSIT_CHANNEL_TRANSFER.equals(ch.getName()))
@@ -42,6 +44,13 @@ public class BorderlessDepositUtil {
             return Optional.empty();
         }
         return Optional.of(AMOUNT_LIMIT_CONFIGURATION.get(profileCountry.countryISO3code()).get(currency));
+    }
+
+    public static boolean isAllowedForMicroDeposit(String currency, Double amount) {
+        if (MICRO_DEPOSIT_LIMIT_OVERRIDE.containsKey(currency)) {
+            return amount < MICRO_DEPOSIT_LIMIT_OVERRIDE.get(currency);
+        }
+        return false;
     }
 
     @Data

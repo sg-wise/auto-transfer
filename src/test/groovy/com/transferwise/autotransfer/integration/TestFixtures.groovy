@@ -48,7 +48,7 @@ class TestFixtures {
     }
 
     def static aTransferDto(id, RequestStateName state = RequestStateName.NEW, transferAttributes = null, profileId = null,
-                            targetValue = 123.45, targetCurrency = SiteCurrency.USD.name()) {
+                            targetValue = 123.45, targetCurrency = SiteCurrency.USD.name(), quoteId = "quote-1") {
         new TransferDto(
                 id: id,
                 sourceCurrency: SiteCurrency.INR.name(),
@@ -58,6 +58,7 @@ class TestFixtures {
                 state: state?.name(),
                 profileId: profileId,
                 attributes: transferAttributes,
+                quoteUuid: quoteId
         )
     }
 
