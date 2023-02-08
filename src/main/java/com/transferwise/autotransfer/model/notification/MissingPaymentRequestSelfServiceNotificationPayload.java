@@ -9,6 +9,7 @@ public class MissingPaymentRequestSelfServiceNotificationPayload {
 	private TransferInformation transfer;
 	private SenderInformation sender;
     private Long transferId;
+    private String accountNoMasked;
 
 	@Data
 	@Builder

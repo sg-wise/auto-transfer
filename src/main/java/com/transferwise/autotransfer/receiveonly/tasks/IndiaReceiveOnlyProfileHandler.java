@@ -76,7 +76,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
 	@Override
 	public Account getPayoutRecipient(Profile profile) {
-		return getVerifiedBankAccountForProfile(profile)
+		return getVerifiedBankAccountForProfile(profile.getId())
 				.orElseGet(() -> logAndCreateEmptyAccount(profile));
 	}
 
@@ -94,9 +94,11 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 						createdTransferId,
 						SelfServiceClient.Type.MISSING_PAYMENT_REQUEST,
 						new MissingPaymentRequestPayloadDto(depositEvent.getChannel().getReferenceId()));
-				notificationHandler.sendSelfServiceNotification(depositEvent, createdTransfer);
+				notificationHandler.sendSelfServiceNotification(depositEvent, createdTransfer,
+                    getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null));
 			} else {
-				notificationHandler.sendBorderlessDepositNotification(depositEvent, createdTransfer);
+				notificationHandler.sendBorderlessDepositNotification(depositEvent, createdTransfer,
+                    getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null));
 			}
 		} catch (Exception ex) {
 			log.error("Error post-processing auto-transfer created transfer with id {}", createdTransferId, ex);
@@ -117,11 +119,11 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 		return getPaymentReference(payer);
 	}
 
-	private Optional<Account> getVerifiedBankAccountForProfile(Profile profile) {
+	private Optional<Account> getVerifiedBankAccountForProfile(Long profileId) {
 		try {
-			var verifiedAccountRecord = inrOrchestratorClient.getVerifiedAccountForProfile(profile.getId()).blockOptional();
+			var verifiedAccountRecord = inrOrchestratorClient.getVerifiedAccountForProfile(profileId).blockOptional();
 			if (verifiedAccountRecord.isEmpty() || !verifiedAccountRecord.get().isSuccessful()) {
-				log.info("Got empty verified account from inr-orchestrator for profile {}", profile.getId());
+				log.info("Got empty verified account from inr-orchestrator for profile {}", profileId);
 				return Optional.empty();
 			}
 
@@ -134,7 +136,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
 			return Optional.of(account);
 		} catch (Exception ex) {
-			log.error("Unable to fetch verified bank account for profile {}", profile.getId(), ex);
+			log.error("Unable to fetch verified bank account for profile {}", profileId, ex);
 			return Optional.empty();
 		}
 	}

@@ -12,4 +12,5 @@ public class BorderlessDepositNotificationPayload {
 	private AmountInformationPayload fee;
 	private AmountInformationPayload moneyReceived;
 	private AmountInformationPayload money;
+    private String accountNoMasked;
 }

@@ -86,8 +86,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
 		and: "payer for the payment request is returned"
 			doReturn(payer).when(paymentRequestsClient).fetchPayer(any(), any())
-		and: "deposit notification is enabled"
-			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(SystemOptions.ENABLE_RECEIVE_ONLY_DEPOSIT_NOTIFICATION, false)
+		and: "fetches notification metadata"
 			doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
 			doNothing().when(kafkaNotificationClient).sendNotification(any())
 		when: "On Deposit event"
@@ -133,9 +132,10 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "Deposit notification is sent"
 			verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
 				it.payload.senderName == "Rich guy"
-				it.notificationId == "borderless-money-received"
+				it.notificationId == "borderless-money-received-inr"
 				it.profileId == depositEvent.profileId
 				it.payload.transferId == transfer.id
+				it.payload.accountNoMasked == "3456"
 				it.payload.fee.currency != null
 				it.payload.money == null
 			}))
@@ -177,8 +177,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
 		and: "payer for the payment request is returned"
 			doReturn(payer).when(paymentRequestsClient).fetchPayer(any(), any())
-		and: "deposit notification is enabled"
-			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(SystemOptions.ENABLE_RECEIVE_ONLY_DEPOSIT_NOTIFICATION, false)
+		and: "fetches notification metadata"
 			doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
 			doNothing().when(kafkaNotificationClient).sendNotification(any())
 		when: "On Deposit event"
@@ -224,9 +223,10 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "Deposit notification is sent"
 			verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
 				it.payload.senderName == "Rich guy"
-				it.notificationId == "borderless-money-received"
+				it.notificationId == "borderless-money-received-inr"
 				it.profileId == depositEvent.profileId
 				it.payload.transferId == transfer.id
+				it.payload.accountNoMasked == "3456"
 				it.payload.money.currency != null
 				it.payload.fee == null
 			}))
@@ -247,12 +247,16 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
 			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), emptyRecipient.id)
 			def linkedPaymentRequestResponse = new PaginatedPaymentRequestList([aPaymentRequest(paymentRequestId, profileId, "ref-123", payerId)], null)
+			def transferAttributes = Set.of(
+					new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+							value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
+			def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
 
 		and: "profile is receive_only"
 			doReturn(profile).when(profileClient).getProfileById(profileId)
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 		and: "Topup transfer exists"
-			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
+			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes, profileId))).when(transferClient).findById(any())
 		and: "no verified account exists for user"
 			doReturn(Mono.just(VerifiedAccountResponse.fail())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
 		and: "empty recipient is created"
@@ -264,6 +268,9 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestsClient).fetchLinkedPaymentRequests(any(), eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()))
 		and: "make payment for transfer"
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(transfer.id)
+		and: "fetches notification metadata"
+			doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
+			doNothing().when(kafkaNotificationClient).sendNotification(any())
 
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
@@ -293,6 +300,17 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			}), any(UUID.class))
 
 			verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+
+		and: "Deposit notification is sent"
+			verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
+				it.payload.senderName == "Rich guy"
+				it.notificationId == "borderless-money-received-inr"
+				it.profileId == depositEvent.profileId
+				it.payload.transferId == transfer.id
+				it.payload.accountNoMasked == null
+				it.payload.moneyReceived.currency != null
+				it.payload.fee != null
+			}))
 
 		then:
 			noExceptionThrown()
@@ -333,8 +351,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "make payment for transfer"
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
 
-		and: "deposit notification is enabled"
-			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(SystemOptions.ENABLE_PAYMENT_REQUEST_SELF_SERVICE_NOTIFICATION, false)
+		and: "fetches notification metadata"
 			doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
 			doNothing().when(kafkaNotificationClient).sendNotification(any())
 
@@ -372,7 +389,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			inOrder.verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
 
 		and: "Payer is not fetched"
-				verify(paymentRequestsClient, never()).fetchPayer(any(), any())
+			verify(paymentRequestsClient, never()).fetchPayer(any(), any())
 
 		and: "Deposit notification is sent"
 			verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
@@ -380,6 +397,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 				it.notificationId == "self-service-balance-payment-request"
 				it.profileId == depositEvent.profileId
 				it.payload.transferId == transfer.id
+				it.payload.accountNoMasked == "3456"
 			}))
 		then:
 			noExceptionThrown()
@@ -397,12 +415,16 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
 			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), emptyRecipient.id)
 			def linkedPaymentRequestResponse = new PaginatedPaymentRequestList([aPaymentRequest(paymentRequestId, profileId, "ref-123", payerId)], null)
+			def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
+			def transferAttributes = Set.of(
+					new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+							value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
 
 		and: "profile is receive_only"
 			doReturn(profile).when(profileClient).getProfileById(profileId)
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 		and: "Topup transfer exists"
-			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
+			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes, profileId))).when(transferClient).findById(any())
 		and: "no verified account exists for user"
 			doThrow(HttpClientErrorException.class).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
 		and: "empty recipient is created"
@@ -414,6 +436,9 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestsClient).fetchLinkedPaymentRequests(any(), eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()))
 		and: "make payment for transfer"
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(transfer.id)
+		and: "fetches notification metadata"
+			doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
+			doNothing().when(kafkaNotificationClient).sendNotification(any())
 
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
@@ -443,6 +468,17 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			}), any(UUID.class))
 
 			verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+
+		and: "Deposit notification is sent"
+			verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
+				it.payload.senderName == "Rich guy"
+				it.notificationId == "borderless-money-received-inr"
+				it.profileId == depositEvent.profileId
+				it.payload.transferId == transfer.id
+				it.payload.accountNoMasked == null
+				it.payload.moneyReceived.currency != null
+				it.payload.fee != null
+			}))
 
 		then:
 			noExceptionThrown()
