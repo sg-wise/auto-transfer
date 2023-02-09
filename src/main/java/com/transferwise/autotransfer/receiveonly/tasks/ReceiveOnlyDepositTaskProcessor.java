@@ -132,9 +132,6 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
     }
 
     private boolean isDepositAmountAllowed(TransferDto depositTransfer, BorderlessDepositUtil.AmountLimit amountLimit) {
-        if (BorderlessDepositUtil.isAllowedForMicroDeposit(depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue())) {
-            return true;
-        }
         return depositTransfer.getTargetValue() <= amountLimit.getMaxAmountLimit() &&
             depositTransfer.getTargetValue() >= amountLimit.getMinAmountLimit();
     }
