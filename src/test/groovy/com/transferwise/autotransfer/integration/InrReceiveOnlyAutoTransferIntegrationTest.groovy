@@ -136,8 +136,9 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 				it.profileId == depositEvent.profileId
 				it.payload.transferId == transfer.id
 				it.payload.accountNoMasked == "3456"
-				it.payload.fee.currency != null
-				it.payload.money == null
+				it.payload.fee != null
+				it.payload.money != null
+				it.payload.moneyReceived != null
 			}))
 
 		then:
@@ -227,8 +228,9 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 				it.profileId == depositEvent.profileId
 				it.payload.transferId == transfer.id
 				it.payload.accountNoMasked == "3456"
-				it.payload.money.currency != null
-				it.payload.fee == null
+				it.payload.fee != null
+				it.payload.money != null
+				it.payload.moneyReceived != null
 			}))
 
 		then:
@@ -308,8 +310,9 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 				it.profileId == depositEvent.profileId
 				it.payload.transferId == transfer.id
 				it.payload.accountNoMasked == null
-				it.payload.moneyReceived.currency != null
 				it.payload.fee != null
+				it.payload.money != null
+				it.payload.moneyReceived != null
 			}))
 
 		then:
@@ -476,8 +479,9 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 				it.profileId == depositEvent.profileId
 				it.payload.transferId == transfer.id
 				it.payload.accountNoMasked == null
-				it.payload.moneyReceived.currency != null
 				it.payload.fee != null
+				it.payload.money != null
+				it.payload.moneyReceived != null
 			}))
 
 		then:
