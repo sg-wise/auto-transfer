@@ -327,6 +327,79 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			noExceptionThrown()
 	}
 
+	def "Automatically create transfer to pay out for microdeposits"() {
+		given:
+			def depositEvent = EventFactory.aDepositEvent()
+			def profileId = depositEvent.profileId
+			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofUsCustomer().build()
+			def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateUsRecipient().asDefault(true).build()
+			def quote = aQuote(profile.id,
+					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+					new MoneyValue(BigDecimal.valueOf(0.5), SiteCurrency.USD), 0.05)
+			def depositTransfer = aTransferDto(1L, RequestStateName.TRANSFERRED, null, profileId, 0.5, SiteCurrency.USD.name(), quote.id)
+			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.USD.name(), payoutAccount.id)
+
+		and:
+			doReturn(profile).when(profileClient).getProfileById(profileId)
+			doReturn(Optional.of(payoutAccount)).when(accountDetailsClient).getDefaultAccount(argThat({ it.userId == profile.userId && it.currency == SiteCurrency.USD}))
+			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.USD, depositEvent.target.amount.value, profile)
+			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
+			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+			doReturn(Optional.of(depositTransfer)).when(transferClient).findById(any())
+			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
+			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
+		when: "On Deposit event"
+			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+
+		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+
+		and: "AutoTransferCreated event is sent"
+			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+				def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
+				return messages.size() >= 1 &&
+						messages.stream().anyMatch {
+							it.eventId && it.profileId == profile.id &&
+									it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT &&
+									it.source.sourceMetadata &&
+									it.source.sourceMetadata["DEPOSIT_EVENT_STEP_ID"] == depositEvent.getStepId().toString() &&
+									it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL"] == depositEvent.getChannel().getName() &&
+									it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL_REFERENCE"] == depositEvent.getChannel().getReferenceId() &&
+									it.createdTransfer
+						}
+			}
+
+		and: "Auto transfer created record is persisted"
+			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+				var record = autoTransferRepository.findFirstByTransferIdOrderByIdDesc(transfer.id)
+				return record.isPresent() &&
+						record.get().getFlowType() == AutoTransfer.FlowType.RECEIVE_ONLY_PAYOUT.name() &&
+						record.get().getSourceEventId() == depositEvent.stepId.toString() &&
+						record.get().getSourceEventType() == AutoTransfer.SourceEventType.BALANCE_DEPOSIT_EVENT.name() &&
+						record.get().sourceEventMetadata &&
+						jsonConverter.toObject(record.get().sourceEventMetadata, DepositEvent.class) == depositEvent
+			}
+
+		and: "Transfer is created & funded"
+			verify(publicTransferClient, times(1)).createTransfer(argThat({
+				it.recipientId == payoutAccount.id &&
+						it.quoteUuid == quote.id &&
+						it.userId == profile.userId &&
+						it.transferAttributes &&
+						it.transferAttributes*.type.contains("USER_CANCELLATION") &&
+						it.transferAttributes*.value.contains("FORBIDDEN")
+			}), any(UUID.class))
+
+			verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+
+		and: "RECEIVE_ONLY_COMPLIANCE_CHECK task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_COMPLIANCE_CHECK.name(), ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), 10)
+
+		then:
+			noExceptionThrown()
+	}
+
 	def aQuote(profileId, source, target, fee) {
 		QuoteResponseFactory.aQuoteResponse(
 				"quote-1",
