@@ -104,6 +104,11 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
             return;
         }
 
+        if (BorderlessDepositUtil.isAllowedForMicroDeposit(depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue())) {
+            log.info("Amount eligible as a micro-deposit. Skipping auto-transfer processing for profile: {}", depositEvent.getProfileId());
+            return;
+        }
+
         // Hardcoding india as profile country for now, until we have more countries
         var amountLimitConfiguration = BorderlessDepositUtil.getAmountConfiguration(depositTransfer.getTargetCurrency(), Country.IN);
         if (amountLimitConfiguration.isEmpty()) {
@@ -132,9 +137,6 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
     }
 
     private boolean isDepositAmountAllowed(TransferDto depositTransfer, BorderlessDepositUtil.AmountLimit amountLimit) {
-        if (BorderlessDepositUtil.isAllowedForMicroDeposit(depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue())) {
-            return true;
-        }
         return depositTransfer.getTargetValue() <= amountLimit.getMaxAmountLimit() &&
             depositTransfer.getTargetValue() >= amountLimit.getMinAmountLimit();
     }
