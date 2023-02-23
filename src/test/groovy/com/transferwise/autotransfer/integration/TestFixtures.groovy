@@ -92,11 +92,11 @@ class TestFixtures {
         return response
     }
 
-    def static aBorderlessAccountResponse(accountCurrency = SiteCurrency.EUR) {
+    def static aBorderlessAccountResponse(accountCurrency = SiteCurrency.EUR, amount = BigDecimal.ZERO) {
         AccountResponse.builder()
             .balances([
                     BalanceWithBankDetailsValue.builder()
-                        .amount(new MoneyValue(BigDecimal.ZERO, accountCurrency))
+                        .amount(new MoneyValue(amount, accountCurrency))
                         .visible(true)
                         .currency(accountCurrency)
                         .build()

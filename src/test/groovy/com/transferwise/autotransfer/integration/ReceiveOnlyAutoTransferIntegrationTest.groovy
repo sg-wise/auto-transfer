@@ -327,7 +327,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			noExceptionThrown()
 	}
 
-	def "Skips auto transfer processing for microdeposits"() {
+	def "Skips auto transfer processing for microdeposits and runs compliance check"() {
 		given:
 			def depositEvent = EventFactory.aDepositEvent()
 			def profileId = depositEvent.profileId
@@ -342,16 +342,73 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(Optional.of(depositTransfer)).when(transferClient).findById(any())
 			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
+			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_MICRO_DEPOSIT_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
+
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
 			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
 
-		and: "Transfer is created & funded"
+		and: "Transfer is not created or funded"
 			verify(publicTransferClient, times(0)).createTransfer(any(), any())
 			verify(payinServiceClient, times(0)).makePayment(any())
+
+		and: "RECEIVE_ONLY_MICRO_DEPOSIT_COMPLIANCE_CHECK task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_MICRO_DEPOSIT_COMPLIANCE_CHECK.name(), ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), 10)
+
+		then:
+			noExceptionThrown()
+	}
+
+	def "Refunds to sender for microdeposits after compliance check returns non empty balances"() {
+		given:
+			def depositEvent = EventFactory.aDepositEvent()
+			def profileId = depositEvent.profileId
+			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofUsCustomer().build()
+			def quote = aQuote(profile.id,
+					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+					new MoneyValue(BigDecimal.valueOf(0.5), SiteCurrency.USD), 0.05)
+			def depositTransfer = aTransferDto(1L, RequestStateName.TRANSFERRED, null, profileId, 0.5, SiteCurrency.USD.name(), quote.id)
+			def withdrawalResponse = aWithdrawalResponse()
+
+		and:
+			doReturn(profile).when(profileClient).getProfileById(profileId)
+			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+			doReturn(Optional.of(depositTransfer)).when(transferClient).findById(any())
+			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
+			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_MICRO_DEPOSIT_COMPLIANCE_CHECK), anyBoolean())
+			doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
+
+		and: "Returns non zero balance and then returns zero balance after withdrawal is successful"
+			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD, BigDecimal.valueOf(0.5))))
+					.doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD)))
+					.when(balanceClient).getActiveAccount(eq(profileId))
+
+		when: "On Deposit event"
+			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+
+		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+
+		and: "RECEIVE_ONLY_MICRO_DEPOSIT_COMPLIANCE_CHECK task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_MICRO_DEPOSIT_COMPLIANCE_CHECK.name(), ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), 10)
+
+		and: "fetches transfer details and performs balance withdrawal"
+			verify(transferClient, times(2)).findById(any())
+			verify(balanceClient, times(1)).createWithdrawal(any(), any(), any())
+
+		and: "Transfer is not created"
+			verify(publicTransferClient, times(0)).createTransfer(any(), any(UUID.class))
+			verify(payinServiceClient, times(0)).makePayment(any())
+
+		and: "Balance withdrawal record is persisted"
+			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+				var record = balanceDepositWithdrawalRepository.findFirstByWithdrawalTransactionIdOrderByIdDesc(withdrawalResponse.getId())
+				return record.isPresent() &&
+						record.get().getWithdrawalTransactionId() == withdrawalResponse.getId()
+			}
 
 		and: "RECEIVE_ONLY_COMPLIANCE_CHECK task completes successfully"
 			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_COMPLIANCE_CHECK.name(), ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), 10)

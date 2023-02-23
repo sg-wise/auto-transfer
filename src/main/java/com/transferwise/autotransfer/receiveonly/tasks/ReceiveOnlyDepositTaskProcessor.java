@@ -89,10 +89,16 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
             () -> new IllegalStateException("Unable to retrieve transfer")
         );
 
+        if (BorderlessDepositUtil.isAllowedForMicroDeposit(depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue())) {
+            log.info("Amount eligible as a micro-deposit. Skipping auto-transfer processing for profile: {}", depositEvent.getProfileId());
+            receiveOnlyComplianceCheckService.addReceiveOnlyMicroDepositComplianceCheckTask(depositEvent, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), idempotenceId);
+            return DONE;
+        }
+
         try {
             processDepositEvent(depositEvent, depositTransfer, idempotenceId);
         } finally {
-            receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), idempotenceId);
+            receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), idempotenceId, ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER);
         }
 
 		return DONE;
@@ -101,11 +107,6 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
     private void processDepositEvent(DepositEvent depositEvent, TransferDto depositTransfer, UUID idempotenceId) {
         if (isDepositDueToAutoTransferCancellation(depositTransfer)) {
             refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT);
-            return;
-        }
-
-        if (BorderlessDepositUtil.isAllowedForMicroDeposit(depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue())) {
-            log.info("Amount eligible as a micro-deposit. Skipping auto-transfer processing for profile: {}", depositEvent.getProfileId());
             return;
         }
 
