@@ -5,7 +5,6 @@ import com.transferwise.autotransfer.client.asiagateway.RestAsiaGatewayClient
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer
-import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.event.v2.DepositEvent
 import com.wise.balance.interfaces.vo.MoneyValue
@@ -20,7 +19,6 @@ class ExcessMoneyTransferServiceTest extends Specification {
         excessMoneyTransferService = new ExcessMoneyTransferService()
         excessMoneyTransferService.excessMoneyConditionService = Mock(ExcessMoneyConditionService)
         excessMoneyTransferService.asiaGatewayClient = Mock(RestAsiaGatewayClient)
-        excessMoneyTransferService.notificationService = Mock(NotificationService)
     }
 
     def "excess money transfer service skips profiles without excess money"() {
@@ -37,18 +35,18 @@ class ExcessMoneyTransferServiceTest extends Specification {
 
     def "excess money transfer service throws exception when excess money without recipient"() {
         given:
-        DepositEvent depositEvent = EventFactory.aDepositEvent()
+            DepositEvent depositEvent = EventFactory.aDepositEvent()
         when:
-        excessMoneyTransferService.getExcessMoneyTransfer(depositEvent)
+            excessMoneyTransferService.getExcessMoneyTransfer(depositEvent)
         then:
-        1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
-                depositEvent.getProfileId(),
-                depositEvent.getTarget().getAmount().getCurrency()) >> Optional.of(new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)))
-        1 * excessMoneyTransferService.asiaGatewayClient
-                .getExcessMoneyAccount(depositEvent.getProfileId()) >> new ExcessMoneyAccountModel(
-                userProfileId: depositEvent.getProfileId(),
-                recipientId: null)
-        thrown(MissingExcessMoneyRecipientException)
+            1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
+                    depositEvent.getProfileId(),
+                    depositEvent.getTarget().getAmount().getCurrency()) >> Optional.of(new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)))
+            1 * excessMoneyTransferService.asiaGatewayClient
+                    .getExcessMoneyAccount(depositEvent.getProfileId()) >> new ExcessMoneyAccountModel(
+                    userProfileId: depositEvent.getProfileId(),
+                    recipientId: null)
+            thrown(MissingExcessMoneyRecipientException)
     }
 
     def "excess money transfer service returns the excess money transfer"() {

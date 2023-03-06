@@ -27,6 +27,7 @@ public class MissingExcessMoneyRecipientNotificationTaskProcessor implements ISy
         DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
 
         try {
+            // The missingExcessMoneyRecipientNotification task will stop during the max email tries. We will fire off 1 last deactivation event if necessary.
             missingExcessMoneyRecipientNotificationPipeline.process(event, task.getId(), task.getProcessingTriesCount());
             return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
 

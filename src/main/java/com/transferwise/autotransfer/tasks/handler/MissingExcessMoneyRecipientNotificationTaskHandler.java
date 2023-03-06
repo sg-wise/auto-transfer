@@ -1,15 +1,17 @@
 package com.transferwise.autotransfer.tasks.handler;
 
+import com.transferwise.autotransfer.tasks.CustomTaskRetryPolicy;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.tasks.processor.MissingExcessMoneyRecipientNotificationTaskProcessor;
 import com.transferwise.tasks.domain.IBaseTask;
-import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.SimpleTaskConcurrencyPolicy;
 import com.transferwise.tasks.handler.SimpleTaskProcessingPolicy;
 import com.transferwise.tasks.handler.interfaces.*;
 import lombok.RequiredArgsConstructor;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 @RequiredArgsConstructor
 public class MissingExcessMoneyRecipientNotificationTaskHandler implements ITaskHandler {
@@ -25,14 +27,10 @@ public class MissingExcessMoneyRecipientNotificationTaskHandler implements ITask
 
     @Override
     public ITaskRetryPolicy getRetryPolicy(IBaseTask task) {
-        // Expected retry will be done on day 0, 1 and 7
-        // Day 1 is obtained by Day 0 + 3^ (1-1) = 0 + 1 = 1
-        // Day 7 is obtained by Day 1 + 6^ (2-1) = 1 + 6 = 7
-        return new ExponentialTaskRetryPolicy()
-            .setDelay(Duration.ofDays(1))
-            .setMaxDelay(Duration.ofDays(6))
-            .setMultiplier(6)
-            .setMaxCount(3);
+        // Note that the value is with reference from the current day that this function is executed NOT from the start
+        // of when the task was first executed
+        ArrayList<Long> customRetriesDays = new ArrayList<>(List.of(3L, 3L, 1L));
+        return new CustomTaskRetryPolicy(customRetriesDays);
     }
 
     @Override
