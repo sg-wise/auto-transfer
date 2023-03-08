@@ -40,7 +40,8 @@ class MissingExcessMoneyRecipientNotificationTaskHandlerSpec extends Specificati
             } else {
                 assert retryTime == null
             }
-
+        cleanup:
+            TwContextClockHolder.setClock(Clock.systemDefaultZone())
         where:
             triesCount | startDay | expectedNextDay
             1          | 1        | 1 + 3
