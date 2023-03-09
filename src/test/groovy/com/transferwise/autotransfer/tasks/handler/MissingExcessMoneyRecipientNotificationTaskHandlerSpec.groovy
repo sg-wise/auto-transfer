@@ -9,7 +9,9 @@ import spock.lang.Specification
 import spock.lang.Unroll
 
 import java.time.Clock
-import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.ZonedDateTime;
 
@@ -20,18 +22,9 @@ class MissingExcessMoneyRecipientNotificationTaskHandlerSpec extends Specificati
     @Unroll
     def "missing excess money recipient notifs task handler correct retry policy"() {
         given:
-            def intendedStartInstant = Instant.now()
-                    .atZone(ZoneOffset.UTC)
-                    .withDayOfMonth(startDay)
-                    .withMonth(3)
-                    .withYear(2023)
-                    .withHour(6)
-                    .withMinute(0)
-                    .withSecond(0)
-                    .withNano(0)
-                    .toInstant()
-            TwContextClockHolder.setClock(Clock.fixed(intendedStartInstant, ZoneOffset.UTC))
-
+            TwContextClockHolder.setClock(Clock.fixed(
+                    LocalDateTime.of(LocalDate.of(1996, 1, startDay), LocalTime.of(14, 0)).toInstant(ZoneOffset.UTC)
+                    , ZoneOffset.UTC))
             def handler = new MissingExcessMoneyRecipientNotificationTaskHandler(missingExcessMoneyRecipientNotificationTaskProcessor);
             def task = new Task()
             task.processingTriesCount = triesCount
@@ -43,7 +36,7 @@ class MissingExcessMoneyRecipientNotificationTaskHandlerSpec extends Specificati
             assert retryPolicy instanceof CustomTaskRetryPolicy
 
             if (expectedNextDay != null) {
-                assert retryTime == ZonedDateTime.of(2023, 3, expectedNextDay, 06, 0, 0, 0, ZoneOffset.UTC)
+                assert retryTime == ZonedDateTime.of(1996, 1, expectedNextDay, 14, 0, 0, 0, ZoneOffset.UTC)
             } else {
                 assert retryTime == null
             }
@@ -51,10 +44,9 @@ class MissingExcessMoneyRecipientNotificationTaskHandlerSpec extends Specificati
             TwContextClockHolder.setClock(Clock.systemDefaultZone())
         where:
             triesCount | startDay | expectedNextDay
-            1          | 10       | 10 + 3
-            2          | 13       | 13 + 3
-            3          | 16       | 16 + 1
-            4          | 17       | null
-            2          | 9        | 9 + 5
+            1          | 1        | 1 + 3
+            2          | 1 + 3    | 4 + 3
+            3          | 4 + 3    | 7 + 1
+            4          | 7 + 1    | null
     }
 }
