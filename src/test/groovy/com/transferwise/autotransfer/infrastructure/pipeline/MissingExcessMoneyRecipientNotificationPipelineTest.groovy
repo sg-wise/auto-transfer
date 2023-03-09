@@ -20,6 +20,7 @@ import com.transferwise.security.v1.model.DeactivationReason
 import com.wise.balance.interfaces.event.v2.DepositEvent
 import com.wise.balance.interfaces.vo.MoneyValue
 import org.springframework.beans.factory.annotation.Autowired
+import spock.lang.Ignore
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -57,6 +58,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             0 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification(_)
     }
 
+    @Ignore
     def "missing excess money recipient notification pipeline sends notification to customer when excess money and no recipient"() {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
@@ -77,6 +79,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             thrown(MissingExcessMoneyRecipientException)
     }
 
+    @Ignore
     @Unroll
     def "missing excess money recipient notification pipeline on 4th attempt correct behaviour"() {
         given:

@@ -74,11 +74,13 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
     }
 
     private boolean shouldDeactivate(Long processingTriesCount, DeactivationConfig deactivationConfig) {
-        return processingTriesCount > MAX_EMAIL_TRIES && DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION.equals(deactivationConfig);
+        return false;
+//        return processingTriesCount > MAX_EMAIL_TRIES && DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION.equals(deactivationConfig);
     }
 
     private boolean shouldRetry(Long processingTriesCount) {
-        return processingTriesCount <= MAX_EMAIL_TRIES;
+        return true;
+//        return processingTriesCount <= MAX_EMAIL_TRIES;
     }
 
     private void notifyCustomerToCreateExternalAccount(Profile profile, ExcessMoney excessMoney, long processingTriesCount) {
