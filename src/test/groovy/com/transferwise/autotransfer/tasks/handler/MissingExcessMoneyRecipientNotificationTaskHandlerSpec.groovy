@@ -5,7 +5,6 @@ import com.transferwise.autotransfer.tasks.processor.MissingExcessMoneyRecipient
 import com.transferwise.common.context.TwContextClockHolder
 import com.transferwise.tasks.domain.Task
 import org.springframework.beans.factory.annotation.Autowired
-import spock.lang.Ignore
 import spock.lang.Specification
 import spock.lang.Unroll
 
@@ -20,7 +19,6 @@ class MissingExcessMoneyRecipientNotificationTaskHandlerSpec extends Specificati
     @Autowired
     MissingExcessMoneyRecipientNotificationTaskProcessor missingExcessMoneyRecipientNotificationTaskProcessor
 
-    @Ignore
     @Unroll
     def "missing excess money recipient notifs task handler correct retry policy"() {
         given:

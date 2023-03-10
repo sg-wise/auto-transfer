@@ -27,7 +27,9 @@ public class MissingExcessMoneyRecipientNotificationTaskHandler implements ITask
 
     @Override
     public ITaskRetryPolicy getRetryPolicy(IBaseTask task) {
-        ArrayList<Long> customRetriesDays = new ArrayList<>(List.of(1L, 6L, 6L, 1L));
+        // Note that the value is with reference from the current day that this function is executed NOT from the start
+        // of when the task was first executed
+        ArrayList<Long> customRetriesDays = new ArrayList<>(List.of(3L, 3L, 1L));
         return new CustomTaskRetryPolicy(customRetriesDays);
     }
 
