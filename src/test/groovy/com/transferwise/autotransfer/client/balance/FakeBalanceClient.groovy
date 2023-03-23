@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.client.balance
 
 
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand
+import com.wise.balance.interfaces.command.UpdateAccountCommand
 import com.wise.balance.interfaces.query.BalancesQuery
 import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.balance.interfaces.response.EligibilityResponse
@@ -15,26 +16,31 @@ class FakeBalanceClient implements BalanceClient {
 
 	@Override
 	Mono<EligibilityResponse> getBorderlessEligibility(Long profileId) {
-		return Mono.empty();
+		return Mono.empty()
 	}
 
 	@Override
 	boolean isProfileReceiveOnlyEligible(Long profileId) {
-		return true;
+		return true
 	}
 
 	@Override
 	Optional<AccountResponse> getActiveAccount(Long profileId) {
-		return empty();
+		return empty()
+	}
+
+	@Override
+	Optional<AccountResponse> updateAccount(Long profileId, UpdateAccountCommand command) {
+		return empty()
 	}
 
 	@Override
 	List<BalanceValue> getProfileBalances(Long profileId, BalancesQuery query) {
-		return List.of();
+		return List.of()
 	}
 
 	@Override
 	WithdrawalResponse createWithdrawal(Long profileId, UUID idempotenceUUID, CreateWithdrawalCommand withdrawalCommand) {
-		return null;
+		return null
 	}
 }

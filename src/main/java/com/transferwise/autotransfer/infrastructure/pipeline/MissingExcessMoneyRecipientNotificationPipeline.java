@@ -3,10 +3,10 @@ package com.transferwise.autotransfer.infrastructure.pipeline;
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.config.DeactivationConfig;
+import com.transferwise.autotransfer.infrastructure.service.BalanceLimitExceedDeactivationService;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException;
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService;
-import com.transferwise.autotransfer.infrastructure.service.UserDeactivationService;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
@@ -37,7 +37,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
     @Qualifier("cached")
     private ProfileClient profileClient;
     @Autowired
-    private UserDeactivationService userDeactivationService;
+    private BalanceLimitExceedDeactivationService balanceLimitExceedDeactivationService;
     @Autowired
     private NotificationHandlerService notificationHandlerService;
 
@@ -59,8 +59,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
         if (shouldDeactivate(processingTriesCount, excessMoney.getTriggeredRule().getDeactivationConfig())) {
             boolean deactivationSucceeded = true;
             try {
-                CreateMessageCommand command = notificationHandlerService.getBalanceLimitExceedDeactivationCommand(profile, excessMoney.getTriggeredRule().getProfileCountry());
-                userDeactivationService.deactivateAndNotify(profile, DeactivationReason.BALANCE_OVER_LIMIT_AUTOMATIC, command);
+                balanceLimitExceedDeactivationService.performBalanceLimitDeactivationWithUser(profile.getId(), DeactivationReason.BALANCE_OVER_LIMIT_AUTOMATIC, excessMoney.getTriggeredRule().getProfileCountry());
             } catch (DeactivationFailedException deactivationFailedException) {
                 deactivationSucceeded = false;
             }
