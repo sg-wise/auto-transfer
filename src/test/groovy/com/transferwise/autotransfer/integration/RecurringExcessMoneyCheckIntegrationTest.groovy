@@ -57,7 +57,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends BaseIntegrationSpec {
 			doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(depositEvent.getProfileId()), eq(BALANCE_QUERY))
 			doReturn(Mono.just(new BalanceLimitExcess(userProfileId: depositEvent.getProfileId()))).when(japanVerificationServiceClientSpy).getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId())
 		when:
-			pipeline.process(depositEvent, UUID.randomUUID(), 0L)
+			pipeline.process(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), depositEvent.getCreationTime(), UUID.randomUUID(), 0L)
 		then:
 			ArgumentCaptor<CreateMessageCommand> argument = ArgumentCaptor.forClass(CreateMessageCommand.class);
 			verify(notificationServiceClient, times(1)).sendNotification(argument.capture())

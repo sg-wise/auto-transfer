@@ -54,9 +54,9 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 		given:
 			DepositEvent depositEvent = EventFactory.aDepositEvent()
 		when:
-			excessMoneyTransferPipeline.process(depositEvent, UUID.randomUUID(), 1L)
+			excessMoneyTransferPipeline.process(depositEvent.getProfileId(),depositEvent.getProfileId(),  depositEvent.getTarget().getAmount().getCurrency(), UUID.randomUUID())
 		then:
-			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> null
+			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> null
 			0 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(_)
 	}
 
@@ -86,9 +86,9 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 			List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(4000), SiteCurrency.EUR),
 											new MoneyValue(BigDecimal.valueOf(3000), SiteCurrency.USD)]
 		when:
-			excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId, 1L)
+			excessMoneyTransferPipeline.process(depositEvent.getProfileId(), depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), uniqueTransferId)
 		then:
-			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
+			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> excessMoneyTransfer
 			1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
 					id: 1L,
 					creatorId: 2L,
@@ -146,9 +146,9 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 			List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.EUR),
 											new MoneyValue(BigDecimal.valueOf(5), SiteCurrency.USD)]
 		when:
-			excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId, 1L)
+			excessMoneyTransferPipeline.process(depositEvent.getProfileId(), depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), uniqueTransferId)
 		then:
-			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
+			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> excessMoneyTransfer
 			1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
 					id: 1L,
 					creatorId: 2L,
@@ -229,9 +229,9 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 			List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.EUR),
 											new MoneyValue(BigDecimal.valueOf(10000), SiteCurrency.USD)]
 		when:
-			excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId, 1L)
+			excessMoneyTransferPipeline.process(depositEvent.getProfileId(), depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), uniqueTransferId)
 		then:
-			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
+			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> excessMoneyTransfer
 			1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
 					id: 1L,
 					creatorId: 2L,
@@ -312,9 +312,9 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 			List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(10000), SiteCurrency.SGD),
 											new MoneyValue(BigDecimal.valueOf(6000), SiteCurrency.USD)]
 		when:
-			excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId, 1L)
+			excessMoneyTransferPipeline.process(depositEvent.getProfileId(), depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), uniqueTransferId)
 		then:
-			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
+			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> excessMoneyTransfer
 			1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
 					id: 1L,
 					creatorId: 2L,
@@ -394,9 +394,9 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 			)
 			List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(6000), SiteCurrency.SGD)]
 		when:
-			excessMoneyTransferPipeline.process(depositEvent, uniqueTransferId, 1L)
+			excessMoneyTransferPipeline.process(depositEvent.getProfileId(), depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), uniqueTransferId)
 		then:
-			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
+			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> excessMoneyTransfer
 			1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
 					id: 1L,
 					creatorId: 2L,

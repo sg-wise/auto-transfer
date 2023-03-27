@@ -10,6 +10,7 @@ import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferS
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
+import com.transferwise.autotransfer.model.ExcessMoneyTransferEvent;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException;
@@ -47,7 +48,7 @@ import java.util.UUID;
 
 @Slf4j
 @Component
-public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent> {
+public class RecurringExcessMoneyCheckPipeline {
     @Autowired
     protected ExcessMoneyTransferService excessMoneyTransferService;
 
@@ -76,87 +77,74 @@ public class RecurringExcessMoneyCheckPipeline implements AutoTransferPipeline<S
     @Autowired
     private ITaskDataSerializer taskDataSerializer;
 
-    @Override
-    public void process(StepEvent event, UUID taskId, long processingTriesCount) {
+    public void process(Long profileId, SiteCurrency depositTargetCurrency, Instant depositCreationTime, UUID taskId, long processingTriesCount) {
         Instant now = Instant.now(ClockHolder.getClock());
-        long hoursSinceEvent = ChronoUnit.HOURS.between(event.getCreationTime(), now);
-        if (event instanceof DepositEvent) {
-            log.info("[RECURRING EXCESS MONEY CHECK] Running excess money check {}d{}h after deposit event for profile {} try count {}",
-                hoursSinceEvent / 24L,
-                hoursSinceEvent % 24,
-                event.getProfileId(),
-                processingTriesCount);
-            processEvent((DepositEvent) event, taskId);
-        } else {
-            log.error("[RECURRING EXCESS MONEY CHECK] Pipeline cannot process with this type of event for profile {} try count {} ", event.getProfileId(), processingTriesCount);
-        }
-    }
-
-    private void processEvent(DepositEvent event, UUID taskId) {
+        long hoursSinceEvent = ChronoUnit.HOURS.between(depositCreationTime, now);
         try {
             // check if excess money is still there
-            ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event);
+            ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositTargetCurrency);
             if (excessMoneyTransfer == null) {
-                log.info("[RECURRING EXCESS MONEY CHECK] No excess money ready to be transferred for profile {}", event.getProfileId());
-                japanVerificationClient.stopBalanceLimitExcessesForProfile(event.getProfileId()).block();
+                log.info("[RECURRING EXCESS MONEY CHECK] No excess money ready to be transferred for profile {}", profileId);
+                japanVerificationClient.stopBalanceLimitExcessesForProfile(profileId).block();
             } else {
-                processExcessMoney(event, taskId, excessMoneyTransfer.getExcessMoney(), true);
+                processExcessMoney(profileId, depositTargetCurrency, depositCreationTime, taskId, excessMoneyTransfer.getExcessMoney(), true);
             }
         } catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
             MoneyValue excessAmount = missingExcessMoneyRecipientException.getExcessMoney().getExcessAmount();
             log.info("[RECURRING EXCESS MONEY CHECK] MissingExcessMoneyRecipientException thrown for profile {} " +
-                "and excess money {}{}", event.getProfileId(), excessAmount.getValue(), excessAmount.getCurrency().getCode());
-            processExcessMoney(event, taskId, missingExcessMoneyRecipientException.getExcessMoney(), false);
+                "and excess money {}{}", profileId, excessAmount.getValue(), excessAmount.getCurrency().getCode());
+            processExcessMoney(profileId, depositTargetCurrency, depositCreationTime, taskId, missingExcessMoneyRecipientException.getExcessMoney(), false);
         }
     }
 
-    public void processExcessMoney(DepositEvent event, UUID taskId, ExcessMoney excessMoney, boolean hasExternalAccountSetup) {
+    public void processExcessMoney(Long profileId, SiteCurrency depositTargetCurrency, Instant depositCreationTime, UUID taskId, ExcessMoney excessMoney, boolean hasExternalAccountSetup) {
         ExcessMoneyRefundRule rule = excessMoney.getTriggeredRule();
-        Duration between = Duration.between(event.getCreationTime(), Instant.now(ClockHolder.getClock()));
+        Duration between = Duration.between(depositCreationTime, Instant.now(ClockHolder.getClock()));
         if (between.compareTo(rule.getRefundTime().getBufferPeriod()) >= 0) {
             if (!hasExternalAccountSetup) {
-                log.info("[RECURRING EXCESS MONEY CHECK] Profile {} doesn't have external account set up. Deactivating account..", event.getProfileId());
-                Profile profile = profileClient.getProfileById(event.getProfileId());
+                log.info("[RECURRING EXCESS MONEY CHECK] Profile {} doesn't have external account set up. Deactivating account..", profileId);
+                Profile profile = profileClient.getProfileById(profileId);
 
                 if (rule.getDeactivationConfig() == DeactivationConfig.END_OF_BUFFER_PERIOD) {
                     try {
                         userSecurityClient.addDeactivation(profile.getUserId(), DeactivationReason.BALANCE_OVER_LIMIT_AUTOMATIC);
-                        log.info("[RECURRING EXCESS MONEY CHECK] Profile {}, User {} deactivated", event.getProfileId(), profile.getUserId());
+                        log.info("[RECURRING EXCESS MONEY CHECK] Profile {}, User {} deactivated", profileId, profile.getUserId());
                     } catch (Exception e) {
-                        notifyMissingExternalAccountSlack(event.getProfileId(), excessMoney.getExcessAmount());
+                        notifyMissingExternalAccountSlack(profileId, excessMoney.getExcessAmount());
                     }
                 }
             } else {
-                log.info("[RECURRING EXCESS MONEY CHECK] Profile {} has excess balance post buffer period. Scheduling refund transfer", event.getProfileId());
-                scheduleImmediateTransfer(event, rule);
+                log.info("[RECURRING EXCESS MONEY CHECK] Profile {} has excess balance post buffer period. Scheduling refund transfer", profileId);
+                scheduleImmediateTransfer(profileId, depositTargetCurrency, rule);
             }
-            japanVerificationClient.stopBalanceLimitExcessesForProfile(event.getProfileId()).block();
+            japanVerificationClient.stopBalanceLimitExcessesForProfile(profileId).block();
         } else {
-            ZonedDateTime deadline = event.getCreationTime().plus(rule.getRefundTime().getBufferPeriod()).atZone(rule.getRefundTime().getRefundTimeZone());
-            if (isNotificationNeeded(rule, event.getCreationTime())) {
-                notifyCustomer(event.getProfileId(), excessMoney, deadline, hasExternalAccountSetup);
+            ZonedDateTime deadline = depositCreationTime.plus(rule.getRefundTime().getBufferPeriod()).atZone(rule.getRefundTime().getRefundTimeZone());
+            if (isNotificationNeeded(rule, depositCreationTime)) {
+                notifyCustomer(profileId, excessMoney, deadline, hasExternalAccountSetup);
             }
-            startBalanceLimitExcessForProfileIfNeeded(event.getProfileId(), taskId, event.getCreationTime());
-            throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + event.getProfileId() + " has until " + deadline + " to withdraw excess, hasExternalAccount=" + hasExternalAccountSetup + ". Scheduling retry..");
+            startBalanceLimitExcessForProfileIfNeeded(profileId, taskId, depositCreationTime);
+            throw new PipelineTaskScheduledRetryException("[RECURRING EXCESS MONEY CHECK] Profile " + profileId+ " has until " + deadline + " to withdraw excess, hasExternalAccount=" + hasExternalAccountSetup + ". Scheduling retry..");
         }
     }
 
-    private void scheduleImmediateTransfer(DepositEvent event, ExcessMoneyRefundRule rule) {
+    private void scheduleImmediateTransfer(Long profileId, SiteCurrency depositCurrency, ExcessMoneyRefundRule rule) {
         ZonedDateTime scheduledTime = ZonedDateTime.now(ClockHolder.getClock());
         UUID taskId = UUID.randomUUID();
-        log.info("[RECURRING EXCESS MONEY CHECK] Scheduling {} task with id {} at {} for profile {}", TaskType.EXCESS_MONEY_TRANSFER.name(), taskId, scheduledTime, event.getProfileId());
+        log.info("[RECURRING EXCESS MONEY CHECK] Scheduling {} task with id {} at {} for profile {}", TaskType.EXCESS_MONEY_TRANSFER.name(), taskId, scheduledTime, profileId);
         try {
+            ExcessMoneyTransferEvent data = new ExcessMoneyTransferEvent(profileId, profileId, depositCurrency);
             tasksService.addTask(new ITasksService
                 .AddTaskRequest()
                 .setTaskId(taskId)
-                .setData(taskDataSerializer.serializeToJson(event))
+                .setData(taskDataSerializer.serializeToJson(data))
                 .setType(TaskType.EXCESS_MONEY_TRANSFER.name())
                 .setRunAfterTime(scheduledTime));
         } catch (Exception exception) {
             log.error("[RECURRING EXCESS MONEY CHECK] Failed to schedule refund transfer for profile {} with exception {} ",
-                event.getProfileId(),
+                profileId,
                 exception.getMessage());
-            notifyRefundFailureSlack(event.getProfileId(), new MoneyValue(rule.getLimitAmount(), rule.getLimitCurrency()));
+            notifyRefundFailureSlack(profileId, new MoneyValue(rule.getLimitAmount(), rule.getLimitCurrency()));
             throw exception; // so that the task is retried
         }
     }

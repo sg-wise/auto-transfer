@@ -51,9 +51,9 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
 		given:
 			DepositEvent depositEvent = EventFactory.aDepositEvent()
 		when:
-			missingExcessMoneyRecipientNotificationPipeline.process(depositEvent, UUID.randomUUID(), 1L)
+			missingExcessMoneyRecipientNotificationPipeline.process(depositEvent.getProfileId(), depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), 1L)
 		then:
-			1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> null
+			1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> null
 			0 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification(_)
 	}
 
@@ -66,9 +66,9 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
 					userId: 2L
 			)
 		when:
-			missingExcessMoneyRecipientNotificationPipeline.process(depositEvent, UUID.randomUUID(), 3L)
+			missingExcessMoneyRecipientNotificationPipeline.process(depositEvent.getProfileId(), depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), 3L)
 		then:
-			1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
+			1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> {
 				throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount))
 			}
 			1 * missingExcessMoneyRecipientNotificationPipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
@@ -99,9 +99,9 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
 					.text(slackMessage)
 					.build()
 		when:
-			missingExcessMoneyRecipientNotificationPipeline.process(depositEvent, UUID.randomUUID(), 4L)
+			missingExcessMoneyRecipientNotificationPipeline.process(depositEvent.getProfileId(), depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), 4L)
 		then:
-			1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
+			1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> {
 				throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleGivenCurrency(currency), excessAmount))
 			}
 			1 * missingExcessMoneyRecipientNotificationPipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
@@ -116,7 +116,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
 
 			notThrown(MissingExcessMoneyRecipientException)
 		where:
-			currency         | shouldDeactivate
+			currency		 | shouldDeactivate
 			SiteCurrency.SGD | true
 			SiteCurrency.JPY | false
 			SiteCurrency.MYR | true

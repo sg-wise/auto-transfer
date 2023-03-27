@@ -71,7 +71,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
     private void processDepositEvent(DepositEvent event, UUID taskId) {
         try {
             log.info("[EXCESS MONEY] Starting task {}", taskId);
-            ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event);
+            ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event.getProfileId(), event.getTarget().getAmount().getCurrency());
             if (excessMoneyTransfer == null) {
                 log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", event.getProfileId());
                 return;

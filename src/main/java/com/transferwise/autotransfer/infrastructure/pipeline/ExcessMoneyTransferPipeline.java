@@ -46,7 +46,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Component
-public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEvent> {
+public class ExcessMoneyTransferPipeline {
 
 	private static final String PAYMENT_REFERENCE = "Excess money";
 	private static final String USD_PAYMENT_REFERENCE = "TW";
@@ -81,20 +81,11 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
 	@Autowired
 	private PayinServiceClient payinServiceClient;
 
-	@Override
-	public void process(StepEvent event, UUID transferId, long processingTriesCount) {
-		if (event instanceof DepositEvent) {
-			processDepositEvent((DepositEvent) event, transferId);
-		} else {
-			log.error("[EXCESS MONEY] Pipeline cannot process with this type of event");
-		}
-	}
-
-	public void processDepositEvent(DepositEvent event, UUID uniqueTransferId) {
+	public void process(Long depositProfileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, UUID uniqueTransferId) {
 		try {
-			ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event);
+			ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(depositProfileId, depositCurrency);
 			if (excessMoneyTransfer == null) {
-				log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", event.getProfileId());
+				log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", depositProfileId);
 				return;
 			}
 
@@ -103,20 +94,20 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
 			Long recipientId = excessMoneyTransfer.getRecipientId();
 
 			try {
-				Long transferId = transferExcessMoney(event, excessAmount, excessMoneyAccount, uniqueTransferId);
+				Long transferId = transferExcessMoney(depositProfileId, excessAmount, excessMoneyAccount, uniqueTransferId);
 				if (transferId != null) {
-					notifySuccessSlack(excessAmount, event.getProfileId(), recipientId, transferId);
+					notifySuccessSlack(excessAmount, depositProfileId, recipientId, transferId);
 				} else {
-					notifySkipSlack(excessAmount, event.getProfileId(), recipientId);
+					notifySkipSlack(excessAmount, depositProfileId, recipientId);
 				}
 			} catch (Exception ex) {
-				notifyFailureSlack(excessAmount, event.getProfileId(), recipientId);
+				notifyFailureSlack(excessAmount, depositProfileId, recipientId);
 				throw ex;
 			}
 
 		} catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
 			missingExcessMoneyRecipientException.print();
-			notifyMissingRecipientSlack(missingExcessMoneyRecipientException.getExcessMoney(), event.getProfileId());
+			notifyMissingRecipientSlack(missingExcessMoneyRecipientException.getExcessMoney(), depositProfileId);
 			return;
 		}
 	}
@@ -161,18 +152,18 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
 		notificationService.notify(slackMessage);
 	}
 
-	private Long transferExcessMoney(DepositEvent event, MoneyValue excessMoney, ExcessMoneyAccountModel excessMoneyAccount, UUID uniqueTransferId) {
+	private Long transferExcessMoney(Long profileId, MoneyValue excessMoney, ExcessMoneyAccountModel excessMoneyAccount, UUID uniqueTransferId) {
 		// Retrieve the recipient
 		Account recipientAccount = accountDetailsClient.getAccount(excessMoneyAccount.getRecipientId());
 		if (recipientAccount == null) {
 			log.warn("[EXCESS MONEY] Failed to retrieve account {} for profile {}",
 					excessMoneyAccount.getRecipientId(),
-					event.getProfileId());
+                profileId);
 			return null;
 		}
 
 		// Verify the ownership
-		Profile profile = profileClient.getProfileById(event.getProfileId());
+		Profile profile = profileClient.getProfileById(profileId);
 		if (!recipientAccount.getCreatorId().equals(profile.getUserId())) {
 			log.warn("[EXCESS MONEY] Recipient {} belongs to user {} and not user {}",
 					excessMoneyAccount.getRecipientId(),
@@ -214,7 +205,7 @@ public class ExcessMoneyTransferPipeline implements AutoTransferPipeline<StepEve
 				source.getValue(),
 				source.getCurrency(),
 				excessMoneyAccount.getRecipientId(),
-				event.getProfileId());
+                profileId);
 		return transferId;
 	}
 

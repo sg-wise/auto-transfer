@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.tasks.processor;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyTransferPipeline;
+import com.transferwise.autotransfer.model.ExcessMoneyTransferEvent;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.domain.Task;
@@ -9,22 +10,30 @@ import com.wise.balance.interfaces.event.v2.DepositEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-
 @Slf4j
 @Component
 public class ExcessMoneyTransferTaskProcessor implements ISyncTaskProcessor {
+
     @Autowired
     private ExcessMoneyTransferPipeline excessMoneyTransferPipeline;
 
     @Autowired
     private JsonConverter jsonConverter;
-
     @Override
     public ProcessResult process(ITask iTask) {
         Task task = (Task)iTask;
-        DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
+        String data = new String (task.getData());
         try {
-            excessMoneyTransferPipeline.process(event, task.getId(), task.getProcessingTriesCount());
+            // temporary support for deposit events
+            if (data.contains("stepId")) {
+                DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
+                excessMoneyTransferPipeline.process(event.getProfileId(), event.getProfileId(),
+                    event.getTarget().getAmount().getCurrency(), task.getId());
+            } else {
+                ExcessMoneyTransferEvent event = jsonConverter.toObject(task.getData(), ExcessMoneyTransferEvent.class);
+                excessMoneyTransferPipeline.process(event.getDepositProfileId(), event.getExcessMoneyProfileId(),
+                    event.getDepositCurrency(), task.getId());
+            }
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
         } catch (Exception ex) {
             log.error("Error occurred while processing. Will commit and retry. Exception: {}", ex.getMessage(), ex);

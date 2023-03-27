@@ -25,7 +25,7 @@ class ExcessMoneyTransferServiceTest extends Specification {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
         when:
-            excessMoneyTransferService.getExcessMoneyTransfer(depositEvent)
+            excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency())
         then:
             1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
                     depositEvent.getProfileId(),
@@ -37,7 +37,7 @@ class ExcessMoneyTransferServiceTest extends Specification {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
         when:
-            excessMoneyTransferService.getExcessMoneyTransfer(depositEvent)
+            excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency())
         then:
             1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
                     depositEvent.getProfileId(),
@@ -57,7 +57,7 @@ class ExcessMoneyTransferServiceTest extends Specification {
                     recipientId: 10L)
             MoneyValue excessAmount = new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)
         when:
-            ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(depositEvent)
+            ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency())
         then:
             1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoney(
                     depositEvent.getProfileId(),

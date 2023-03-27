@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.tasks.processor;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.RecurringExcessMoneyCheckPipeline;
+import com.transferwise.autotransfer.model.RecurringExcessMoneyEvent;
 import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.common.mapper.JsonConverter;
@@ -11,29 +12,38 @@ import com.wise.balance.interfaces.event.v2.DepositEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-
 @Slf4j
 @Component
 public class RecurringExcessMoneyCheckTaskProcessor implements ISyncTaskProcessor {
-	@Autowired
-	private RecurringExcessMoneyCheckPipeline pipeline;
-
-	@Autowired
-	private JsonConverter jsonConverter;
-
-	@Override
-	public ProcessResult process(ITask iTask) {
-		Task task = (Task) iTask;
-		DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
-		try {
-			pipeline.process(event, task.getId(), task.getProcessingTriesCount());
-			return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
-		} catch (PipelineTaskScheduledRetryException e1) {
-			log.info(e1.getMessage());
-			return new ProcessResult().setResultCode(ProcessResult.ResultCode.COMMIT_AND_RETRY);
-		} catch (Exception e2) {
-			log.error("Error occurred while processing {} task for profile {}.", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), event.getProfileId(), e2);
-			throw e2;
-		}
-	}
+    @Autowired
+    private RecurringExcessMoneyCheckPipeline pipeline;
+    @Autowired
+    private JsonConverter jsonConverter;
+    @Override
+    public ProcessResult process(ITask iTask) {
+        Task task = (Task) iTask;
+        String data = new String (task.getData());
+        Long profileId = null;
+        try {
+            // temporary support for deposit events
+            if (data.contains("stepId")) {
+                DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
+                profileId = event.getProfileId();
+                pipeline.process(event.getProfileId(),
+                    event.getTarget().getAmount().getCurrency(), event.getCreationTime(), task.getId(), task.getProcessingTriesCount());
+            } else {
+                RecurringExcessMoneyEvent event = jsonConverter.toObject(task.getData(), RecurringExcessMoneyEvent.class);
+                profileId = event.getDepositProfileId();
+                pipeline.process(event.getDepositProfileId(),
+                    event.getDepositCurrency(), event.getDepositCreationTime(), task.getId(), task.getProcessingTriesCount());
+            }
+            return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
+        } catch (PipelineTaskScheduledRetryException e1) {
+            log.info(e1.getMessage());
+            return new ProcessResult().setResultCode(ProcessResult.ResultCode.COMMIT_AND_RETRY);
+        } catch (Exception e2) {
+            log.error("Error occurred while processing {} task for profile {}.", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), profileId, e2);
+            throw e2;
+        }
+    }
 }

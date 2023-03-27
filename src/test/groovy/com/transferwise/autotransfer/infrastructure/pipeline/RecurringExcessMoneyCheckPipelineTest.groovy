@@ -65,9 +65,9 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             DepositEvent depositEvent = EventFactory.aDepositEvent()
         when:
             pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(depositEvent.getProfileId()) >> Mono.empty()
-            pipeline.process(depositEvent, UUID.randomUUID(), 1L)
+            pipeline.process(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), depositEvent.getCreationTime(), UUID.randomUUID(), 1L)
         then:
-            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> null
+            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> null
             0 * pipeline.tasksService.addTask(_)
         and:
             noExceptionThrown()
@@ -88,12 +88,12 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             )
         when:
             try {
-                pipeline.process(depositEvent, UUID.randomUUID(), 1L)
+                pipeline.process(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), depositEvent.getCreationTime(), UUID.randomUUID(), 1L)
             } catch (PipelineTaskScheduledRetryException ignored) {
                 retryExceptionThrown = true
             }
         then:
-            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> {
+            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> {
                 throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(new BigDecimal("13.02348"), SiteCurrency.EUR)))
             }
             pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
@@ -135,12 +135,12 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
                     recipientId)
         when:
             try {
-                pipeline.process(depositEvent, UUID.randomUUID(), 1L)
+                pipeline.process(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), depositEvent.getCreationTime(), UUID.randomUUID(), 1L)
             } catch (PipelineTaskScheduledRetryException ignored) {
                 retryExceptionThrown = true
             }
         then:
-            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent) >> excessMoneyTransfer
+            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> excessMoneyTransfer
             pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
             pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(depositEvent.getProfileId()) >> Mono.empty()
             pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
@@ -205,7 +205,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             Mono<BalanceLimitExcess> balanceLimitExcess = (hasActiveBalanceLimitExcess ? Mono.just(new BalanceLimitExcess(userProfileId: 1)) : Mono.empty()) as Mono<BalanceLimitExcess>
         when:
             try {
-                pipeline.processExcessMoney(depositEvent, uuid, excessMoney, true)
+                pipeline.processExcessMoney(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), depositEvent.getCreationTime(), uuid, excessMoney, true)
             } catch (PipelineTaskScheduledRetryException ignored) {
                 // this exception can be ignored
             }

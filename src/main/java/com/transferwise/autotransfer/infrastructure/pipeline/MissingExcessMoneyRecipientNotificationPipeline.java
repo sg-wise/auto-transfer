@@ -12,6 +12,7 @@ import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.common.domain.Country;
+import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.security.v1.model.DeactivationReason;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
@@ -25,7 +26,7 @@ import java.util.UUID;
 
 @Slf4j
 @Component
-public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTransferPipeline<StepEvent> {
+public class MissingExcessMoneyRecipientNotificationPipeline  {
     public static final Long MAX_EMAIL_TRIES = 3L;
     @Autowired
     private ExcessMoneyTransferService excessMoneyTransferService;
@@ -41,20 +42,18 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
     @Autowired
     private NotificationHandlerService notificationHandlerService;
 
-    @Override
-    public void process(StepEvent event, UUID transferId, long processingTriesCount) {
-        log.info("[MISSING EXCESS MONEY RECIPIENT] Processing notification for profile {} try count {}", event.getProfileId(), processingTriesCount);
-
+    public void process(Long profileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, long processingTriesCount) {
+        log.info("[MISSING EXCESS MONEY RECIPIENT] Processing notification for profile {} try count {}", profileId, processingTriesCount);
         try {
-            excessMoneyTransferService.getExcessMoneyTransfer((DepositEvent) event);
+            excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency);
         } catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
-            log.info("[MISSING EXCESS MONEY RECIPIENT] Handling missing excess money recipient for profile {} try count {}", event.getProfileId(), processingTriesCount);
-            handleMissingExcessMoneyRecipientEvent((DepositEvent) event, missingExcessMoneyRecipientException.getExcessMoney(), processingTriesCount);
+            log.info("[MISSING EXCESS MONEY RECIPIENT] Handling missing excess money recipient for profile {} try count {}", profileId, processingTriesCount);
+            handleMissingExcessMoneyRecipientEvent(profileId, missingExcessMoneyRecipientException.getExcessMoney(), processingTriesCount);
         }
     }
 
-    private void handleMissingExcessMoneyRecipientEvent(DepositEvent event, ExcessMoney excessMoney, Long processingTriesCount) {
-        Profile profile = profileClient.getProfileById(event.getProfileId());
+    private void handleMissingExcessMoneyRecipientEvent(Long profileId, ExcessMoney excessMoney, Long processingTriesCount) {
+        Profile profile = profileClient.getProfileById(profileId);
 
         if (shouldDeactivate(processingTriesCount, excessMoney.getTriggeredRule().getDeactivationConfig())) {
             boolean deactivationSucceeded = true;
@@ -64,11 +63,11 @@ public class MissingExcessMoneyRecipientNotificationPipeline implements AutoTran
                 deactivationSucceeded = false;
             }
 
-            log.info("[MISSING EXCESS MONEY RECIPIENT] Deactivation of profile {} succeeded:{}", event.getProfileId(), deactivationSucceeded);
+            log.info("[MISSING EXCESS MONEY RECIPIENT] Deactivation of profile {} succeeded:{}", profileId, deactivationSucceeded);
             sendSlackNotificationLimitReached(profile.getUserId(), profile.getId(), excessMoney.getTriggeredRule().getProfileCountry(), deactivationSucceeded);
         } else if (shouldRetry(processingTriesCount)) {
             notifyCustomerToCreateExternalAccount(profile, excessMoney, processingTriesCount);
-            throw new MissingExcessMoneyRecipientException(event.getProfileId(), excessMoney);
+            throw new MissingExcessMoneyRecipientException(profileId, excessMoney);
         }
     }
 
