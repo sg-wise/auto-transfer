@@ -22,4 +22,26 @@ class FakeProfileClient implements ProfileClient {
 				.lastName("Doe")
 				.build();
 	}
+
+	@Override
+	List<Profile> getDuplicatesForProfile(Long profileId) {
+		return List.of(
+				PersonalProfile.builder()
+						.id(TEST_PROFILE_ID)
+						.userId(1L)
+						.address(AddressFactory.anInAddress())
+						.email("jane.doe@example.com")
+						.firstName("Jane")
+						.lastName("Doe")
+						.build(),
+				PersonalProfile.builder()
+						.id(TEST_PROFILE_ID)
+						.userId(3L)
+						.address(AddressFactory.anInAddress())
+						.email("jane.doe@example.com")
+						.firstName("Jane")
+						.lastName("Doe")
+						.build()
+		)
+	}
 }

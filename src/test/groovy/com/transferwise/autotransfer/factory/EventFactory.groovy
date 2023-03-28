@@ -6,13 +6,7 @@ import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
 import com.wise.balance.interfaces.event.v2.DepositEvent
-import com.wise.balance.interfaces.vo.BalanceTypeValue
-import com.wise.balance.interfaces.vo.ChannelValue
-import com.wise.balance.interfaces.vo.FeeInformationValue
-import com.wise.balance.interfaces.vo.LedgerEntryValue
-import com.wise.balance.interfaces.vo.LedgerTypeValue
-import com.wise.balance.interfaces.vo.MoneyValue
-import com.wise.balance.interfaces.vo.RateValue
+import com.wise.balance.interfaces.vo.*
 
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -118,7 +112,6 @@ class EventFactory {
 	static DepositEvent aDepositEvent() {
 		return DepositEventBuilder.aDepositEvent().build()
 	}
-
 
 	static class DepositIssueFoundEventBuilder {
 		private DepositIssueFoundEvent event

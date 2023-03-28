@@ -9,7 +9,6 @@ import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
-import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
@@ -18,8 +17,6 @@ import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
-import com.wise.balance.interfaces.event.v2.DepositEvent;
-import com.wise.balance.interfaces.event.v2.StepEvent;
 import com.wise.balance.interfaces.response.AccountResponse;
 import com.wise.balance.interfaces.vo.MoneyValue;
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue;
@@ -81,35 +78,33 @@ public class ExcessMoneyTransferPipeline {
 	@Autowired
 	private PayinServiceClient payinServiceClient;
 
-	public void process(Long depositProfileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, UUID uniqueTransferId) {
-		try {
-			ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(depositProfileId, depositCurrency);
-			if (excessMoneyTransfer == null) {
-				log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", depositProfileId);
-				return;
-			}
+    public void process(Long depositProfileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, UUID uniqueTransferId) {
+        List<ExcessMoneyTransfer> excessMoneyTransfers = excessMoneyTransferService.getExcessMoneyTransferList(depositProfileId, depositCurrency);
+        if (excessMoneyTransfers.isEmpty()  || excessMoneyTransfers.stream().noneMatch(emt -> emt.getExcessMoney().getProfile().getId().equals(excessMoneyProfileId))) {
+            log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", excessMoneyProfileId);
+            return;
+        }
+        ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransfers.stream().filter(emt -> emt.getExcessMoney().getProfile().getId().equals(excessMoneyProfileId)).findFirst().get();
 
-			MoneyValue excessAmount = excessMoneyTransfer.getExcessMoney().getExcessAmount();
-			ExcessMoneyAccountModel excessMoneyAccount = excessMoneyTransfer.getExcessMoneyAccount();
-			Long recipientId = excessMoneyTransfer.getRecipientId();
+        MoneyValue excessAmount = excessMoneyTransfer.getExcessMoney().getExcessAmount();
+        ExcessMoneyAccountModel excessMoneyAccount = excessMoneyTransfer.getExcessMoneyAccount();
+        Long recipientId = excessMoneyTransfer.getRecipientId();
 
-			try {
-				Long transferId = transferExcessMoney(depositProfileId, excessAmount, excessMoneyAccount, uniqueTransferId);
-				if (transferId != null) {
-					notifySuccessSlack(excessAmount, depositProfileId, recipientId, transferId);
-				} else {
-					notifySkipSlack(excessAmount, depositProfileId, recipientId);
-				}
-			} catch (Exception ex) {
-				notifyFailureSlack(excessAmount, depositProfileId, recipientId);
-				throw ex;
-			}
-
-		} catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
-			missingExcessMoneyRecipientException.print();
-			notifyMissingRecipientSlack(missingExcessMoneyRecipientException.getExcessMoney(), depositProfileId);
-			return;
-		}
+        if (recipientId == null) {
+            notifyMissingRecipientSlack(excessMoneyTransfer.getExcessMoney(), excessMoneyProfileId);
+            return;
+        }
+        try {
+            Long transferId = transferExcessMoney(excessMoneyProfileId, excessAmount, excessMoneyAccount, uniqueTransferId);
+            if (transferId != null) {
+                notifySuccessSlack(excessAmount, excessMoneyProfileId, recipientId, transferId);
+            } else {
+                notifySkipSlack(excessAmount, excessMoneyProfileId, recipientId);
+            }
+        } catch (Exception ex) {
+            notifyFailureSlack(excessAmount, excessMoneyProfileId, recipientId);
+            throw ex;
+        }
 	}
 
 	private void notifySuccessSlack(MoneyValue excessMoney, Long profileId, Long recipientId, Long transferId) {
@@ -158,7 +153,7 @@ public class ExcessMoneyTransferPipeline {
 		if (recipientAccount == null) {
 			log.warn("[EXCESS MONEY] Failed to retrieve account {} for profile {}",
 					excessMoneyAccount.getRecipientId(),
-                profileId);
+					profileId);
 			return null;
 		}
 

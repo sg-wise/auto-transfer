@@ -26,31 +26,31 @@ class MissingExcessMoneyRecipientNotificationTaskProcessorTest extends Specifica
 
     def "MissingExcessMoneyRecipientNotificationTaskProcessor processes DepositEvent"() {
         given:
-        def event = aDepositEvent()
-        byte[] eventBytes = mapper.writeValueAsBytes(event)
-        def task = new Task(type: TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION,
-                data: eventBytes)
+            def event = aDepositEvent()
+            byte[] eventBytes = mapper.writeValueAsBytes(event)
+            def task = new Task(type: TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION,
+                    data: eventBytes)
         when:
-        processor.process(task)
+            processor.process(task)
         then:
-        1 * processor.jsonConverter.toObject(eventBytes, DepositEvent.class) >> event
-        1 * processor.missingExcessMoneyRecipientNotificationPipeline.process(*_)
+            1 * processor.jsonConverter.toObject(eventBytes, DepositEvent.class) >> event
+            1 * processor.missingExcessMoneyRecipientNotificationPipeline.process(*_)
     }
 
     def "MissingExcessMoneyRecipientNotificationTaskProcessor processes MissingExcessMoneyRecipientNotificationEvent"() {
         given:
-        def event = MissingExcessMoneyRecipientNotificationEvent.builder()
-                .depositProfileId(10L)
-                .excessMoneyProfileId(20L)
-                .depositCurrency(SiteCurrency.SGD)
-                .build()
-        byte[] eventBytes = mapper.writeValueAsBytes(event)
-        def task = new Task(type: TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION,
-                data: eventBytes)
+            def event = MissingExcessMoneyRecipientNotificationEvent.builder()
+                    .depositProfileId(10L)
+                    .excessMoneyProfileId(20L)
+                    .depositCurrency(SiteCurrency.SGD)
+                    .build()
+            byte[] eventBytes = mapper.writeValueAsBytes(event)
+            def task = new Task(type: TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION,
+                    data: eventBytes)
         when:
-        processor.process(task)
+            processor.process(task)
         then:
-        1 * processor.jsonConverter.toObject(eventBytes, MissingExcessMoneyRecipientNotificationEvent.class) >> event
-        1 * processor.missingExcessMoneyRecipientNotificationPipeline.process(*_)
+            1 * processor.jsonConverter.toObject(eventBytes, MissingExcessMoneyRecipientNotificationEvent.class) >> event
+            1 * processor.missingExcessMoneyRecipientNotificationPipeline.process(*_)
     }
 }

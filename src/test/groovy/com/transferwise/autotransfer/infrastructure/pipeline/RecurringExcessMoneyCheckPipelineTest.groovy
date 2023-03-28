@@ -1,13 +1,11 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
-
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
-import com.transferwise.autotransfer.factory.EventFactory
+import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
-import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
@@ -24,18 +22,14 @@ import com.transferwise.profile.interfaces.Profile
 import com.transferwise.security.v1.model.DeactivationReason
 import com.transferwise.tasks.ITasksService
 import com.transferwise.tasks.TaskDataSerializer
-import com.wise.balance.interfaces.event.v2.DepositEvent
 import com.wise.balance.interfaces.vo.MoneyValue
 import ee.tw.rate.core.SimpleRateClient
 import reactor.core.publisher.Mono
 import spock.lang.Specification
 import spock.lang.Unroll
 
-import java.time.Clock
-import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.ZonedDateTime
+import java.time.*
+import java.time.temporal.ChronoUnit
 
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForJapan
 
@@ -62,45 +56,48 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
 
     def "recurring excess money check pipeline skips profiles without excess money rule defined"() {
         given:
-            DepositEvent depositEvent = EventFactory.aDepositEvent()
+            def profileId = 10L
+            def depositCurrency = SiteCurrency.GBP
+            def depositCreationTime = Instant.now().plusMillis(500).truncatedTo(ChronoUnit.MILLIS)
         when:
-            pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(depositEvent.getProfileId()) >> Mono.empty()
-            pipeline.process(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), depositEvent.getCreationTime(), UUID.randomUUID(), 1L)
+            pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(profileId) >> Mono.empty()
+            pipeline.process(profileId, depositCurrency, depositCreationTime, UUID.randomUUID(), 1L)
         then:
-            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> null
+            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of()
             0 * pipeline.tasksService.addTask(_)
         and:
             noExceptionThrown()
     }
 
     @Unroll
-    def "recurring excess money check pipeline schedules subsequent check & sends notification when missing excess money recipient exception is thrown"() {
+    def "recurring excess money check pipeline schedules subsequent check & sends notification when missing excess money recipient"() {
         given:
-            DepositEvent depositEvent = EventFactory.aDepositEvent()
-            depositEvent.setCreationTime(creationTime)
+            def profileId = 10L
+            def depositCurrency = SiteCurrency.GBP
             Instant now = Instant.parse("2021-02-20T10:00:00Z")
             ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
             boolean retryExceptionThrown = false
         and:
             Profile profile = new PersonalProfile(
-                    id: depositEvent.getProfileId(),
+                    id: profileId,
                     userId: 2L
             )
         when:
             try {
-                pipeline.process(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), depositEvent.getCreationTime(), UUID.randomUUID(), 1L)
+                pipeline.process(profileId, depositCurrency, creationTime, UUID.randomUUID(), 1L)
             } catch (PipelineTaskScheduledRetryException ignored) {
                 retryExceptionThrown = true
             }
         then:
-            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> {
-                throw new MissingExcessMoneyRecipientException(depositEvent.getProfileId(), new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(new BigDecimal("13.02348"), SiteCurrency.EUR)))
-            }
-            pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
-            profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
+            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> [new ExcessMoneyTransfer(
+                    new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: profileId])),
+                    null,
+                    null)]
+            pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(profileId) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
+            profileCalls * pipeline.profileClient.getProfileById(profileId) >> profile
             notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
             notificationCalls * pipeline.notificationServiceClient.sendNotification(_)
-            stopStateCalls * pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(depositEvent.getProfileId()) >> Mono.empty()
+            stopStateCalls * pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(profileId) >> Mono.empty()
             deactivationCalls * pipeline.userSecurityClient.addDeactivation(2, DeactivationReason.BALANCE_OVER_LIMIT_AUTOMATIC)
         and:
             retryExceptionThrown == recurringCheckScheduled
@@ -115,36 +112,36 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
     @Unroll
     def "recurring excess money check pipeline schedules subsequent check & sends notification when excess money recipient is available"() {
         given:
-            DepositEvent depositEvent = EventFactory.aDepositEvent()
-            depositEvent.setCreationTime(creationTime)
+            def profileId = 10L
+            def depositCurrency = SiteCurrency.GBP
             Instant now = Instant.parse("2021-02-20T10:00:00Z")
             ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
             boolean retryExceptionThrown = false
         and:
             Profile profile = new PersonalProfile(
-                    id: depositEvent.getProfileId(),
+                    id: profileId,
                     userId: 2L
             )
             Long recipientId = 10L
             ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
-                    userProfileId: depositEvent.getProfileId(),
+                    userProfileId: profileId,
                     recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR)),
+                    new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: profileId])),
                     excessMoneyAccountModel,
                     recipientId)
         when:
             try {
-                pipeline.process(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), depositEvent.getCreationTime(), UUID.randomUUID(), 1L)
+                pipeline.process(profileId, depositCurrency, creationTime, UUID.randomUUID(), 1L)
             } catch (PipelineTaskScheduledRetryException ignored) {
                 retryExceptionThrown = true
             }
         then:
-            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> excessMoneyTransfer
-            pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
-            pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(depositEvent.getProfileId()) >> Mono.empty()
-            pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
-            profileCalls * pipeline.profileClient.getProfileById(depositEvent.getProfileId()) >> profile
+            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of(excessMoneyTransfer)
+            pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(profileId) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
+            pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(profileId) >> Mono.empty()
+            pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(profileId) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
+            profileCalls * pipeline.profileClient.getProfileById(profileId) >> profile
             notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
             notificationCalls * pipeline.notificationServiceClient.sendNotification({ command ->
                 command.getNotificationId().equals("balance-limit-exceed-add-recipient")
@@ -174,7 +171,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
                     id: 1L,
                     userId: 2L
             )
-            ExcessMoney excess = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR))
+            ExcessMoney excess = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: 1L]))
         when:
             pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
             pipeline.notifyCustomer(1L, excess, ZonedDateTime.of(2021, 3, 11, 0, 0, 0, 0, ZoneId.of("Asia/Tokyo")), false)
@@ -195,23 +192,24 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
     @Unroll
     def "starts a BalanceLimitExcess if one doesn't exist for the profile"() {
         given:
-            DepositEvent depositEvent = EventFactory.aDepositEvent()
-            depositEvent.setCreationTime(Instant.parse("2021-02-19T10:01:00Z"))
+            def profileId = 10L
+            def depositCurrency = SiteCurrency.GBP
+            def creationTime = Instant.parse("2021-02-19T10:01:00Z")
             Instant now = Instant.parse("2021-02-24T10:00:00Z")
             ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
             UUID uuid = UUID.randomUUID()
         and:
-            ExcessMoney excessMoney = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR))
+            ExcessMoney excessMoney = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: profileId]))
             Mono<BalanceLimitExcess> balanceLimitExcess = (hasActiveBalanceLimitExcess ? Mono.just(new BalanceLimitExcess(userProfileId: 1)) : Mono.empty()) as Mono<BalanceLimitExcess>
         when:
             try {
-                pipeline.processExcessMoney(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), depositEvent.getCreationTime(), uuid, excessMoney, true)
+                pipeline.processExcessMoney(profileId, depositCurrency, creationTime, uuid, excessMoney, true)
             } catch (PipelineTaskScheduledRetryException ignored) {
                 // this exception can be ignored
             }
         then:
-            pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId()) >> balanceLimitExcess
-            startBalanceLimitExcess * pipeline.japanVerificationClient.startBalanceLimitExcessForProfile(depositEvent.getProfileId(), uuid.toString(), Optional.of(depositEvent.getCreationTime().atZone(ZoneOffset.UTC))) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
+            pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(profileId) >> balanceLimitExcess
+            startBalanceLimitExcess * pipeline.japanVerificationClient.startBalanceLimitExcessForProfile(profileId, uuid.toString(), Optional.of(creationTime.atZone(ZoneOffset.UTC))) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
         where:
             description                       | hasActiveBalanceLimitExcess | startBalanceLimitExcess
             "has active balance limit excess" | true                        | 0

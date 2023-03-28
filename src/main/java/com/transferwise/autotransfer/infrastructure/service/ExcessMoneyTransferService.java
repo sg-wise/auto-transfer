@@ -5,44 +5,43 @@ import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.fx.payment.SiteCurrency;
-import com.wise.balance.interfaces.event.v2.DepositEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.Optional;
+import java.util.ArrayList;
+import java.util.List;
 
 @Slf4j
 @Service
 public class ExcessMoneyTransferService {
     @Autowired
     private ExcessMoneyConditionService excessMoneyConditionService;
+
     @Autowired
     private AsiaGatewayClient asiaGatewayClient;
 
-    public ExcessMoneyTransfer getExcessMoneyTransfer(Long profileId, SiteCurrency currency) {
+    public List<ExcessMoneyTransfer> getExcessMoneyTransferList(Long profileId, SiteCurrency currency) {
 
-        Optional<ExcessMoney> excessMoney = excessMoneyConditionService.getExcessMoney(
+        List<ExcessMoney> excessBalances = excessMoneyConditionService.getExcessMoneyList(
             profileId,
             currency);
 
-        if (excessMoney.isEmpty()) {
+        if (excessBalances.isEmpty()) {
             log.info("[EXCESS MONEY] Balance for profile={} is below the threshold", profileId);
-            return null;
+            return List.of();
         }
+        List<ExcessMoneyTransfer> excessMoneyTransfers = new ArrayList<>(excessBalances.size());
+        excessBalances.forEach(e -> {
+            log.info("[EXCESS MONEY] Excess money for profile {} is {} {}",
+                e.getProfile().getId(),
+                e.getExcessAmount().getValue().toString(),
+                e.getExcessAmount().getCurrency().getCode());
+            ExcessMoneyAccountModel excessMoneyAccount = asiaGatewayClient.getExcessMoneyAccount(e.getProfile().getId());
+            Long recipientId = excessMoneyAccount == null ? null : excessMoneyAccount.getRecipientId();
 
-        log.info("[EXCESS MONEY] Excess money for profile {} is {} {}",
-            profileId,
-            excessMoney.get().getExcessAmount().getValue().toString(),
-            excessMoney.get().getExcessAmount().getCurrency().getCode());
-
-        ExcessMoneyAccountModel excessMoneyAccount = asiaGatewayClient.getExcessMoneyAccount(profileId);
-        Long recipientId = excessMoneyAccount == null ? null : excessMoneyAccount.getRecipientId();
-
-        if (recipientId == null) {
-            throw new MissingExcessMoneyRecipientException(profileId, excessMoney.get());
-        }
-
-        return new ExcessMoneyTransfer(excessMoney.get(), excessMoneyAccount, recipientId);
+            excessMoneyTransfers.add(new ExcessMoneyTransfer(e, excessMoneyAccount, recipientId));
+        });
+        return excessMoneyTransfers;
     }
 }

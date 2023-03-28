@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.config;
 
+import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
@@ -41,6 +42,9 @@ public class BalancesExcessMoneyConfiguration {
     @Autowired
     private FeatureServiceClient featureServiceClient;
 
+    @Autowired
+    private AsiaGatewayClient asiaGatewayClient;
+
     @Bean
     public ExcessMoneyConditionService excessMoneyConditionService() {
         return new ExcessMoneyConditionService(
@@ -48,6 +52,7 @@ public class BalancesExcessMoneyConfiguration {
             balanceClient,
             rateClient,
             featureServiceClient,
+            asiaGatewayClient,
             getExcessMoneyLimitRules()
         );
     }
@@ -66,6 +71,7 @@ public class BalancesExcessMoneyConfiguration {
                 .refundTime(RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
                 .missingExcessRecipientNotificationId("sgd-psa-auto-notification")
                 .deactivationConfig(DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION)
+                .checkDuplicatePartnerPersonalProfiles(true)
                 .build(),
 
             // For Malaysia CST cannot cross 20k RM at any point

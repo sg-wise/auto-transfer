@@ -1,21 +1,25 @@
 package com.transferwise.autotransfer.infrastructure.service
 
+import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
+import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
-import com.transferwise.autotransfer.factory.AddressFactory
+import com.transferwise.autotransfer.factory.ProfileFactory
+import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.utils.BalanceHelper
 import com.transferwise.autotransfer.utils.SimpleRateImpl
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
-import com.transferwise.profile.interfaces.PersonalProfile
-import com.transferwise.profile.interfaces.Profile
+import com.wise.balance.interfaces.query.BalancesQuery
+import com.wise.balance.interfaces.vo.BalanceTypeValue
 import ee.tw.rate.core.SimpleRateClient
 import spock.lang.Specification
 
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForMalaysia
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForSingapore
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForJapan
+import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService.CHECK_DUPLICATE_PROFILES_FEATURE;
 
 class ExcessMoneyConditionServiceTest extends Specification {
 
@@ -24,24 +28,94 @@ class ExcessMoneyConditionServiceTest extends Specification {
     BalanceClient balanceClient
     SimpleRateClient rateClient
     FeatureServiceClient featureServiceClient
+    AsiaGatewayClient asiaGatewayClient
 
     def setup() {
         profileClient = Mock(ProfileClient)
         balanceClient = Mock(BalanceClient)
         rateClient = Mock(SimpleRateClient)
         featureServiceClient = Mock(FeatureServiceClient)
+        asiaGatewayClient = Mock(AsiaGatewayClient)
 
         excessMoneyConditionService = new ExcessMoneyConditionService(
                 profileClient,
                 balanceClient,
                 rateClient,
                 featureServiceClient,
+                asiaGatewayClient,
                 [
                         getDefaultTestRuleForSingapore(),
                         getDefaultTestRuleForMalaysia(),
                         getDefaultTestRuleForJapan(),
                 ]
         )
+    }
+    def "excess money condition service returns a list of excess money for Singapore profiles"() {
+        given:
+            Long depositProfileId = 10L
+
+        and:
+            def balanceValues = [
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1500), SiteCurrency.EUR, true, true), // 4500 SGD
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000), SiteCurrency.USD, true, true) // 2000 SGD
+            ]
+            def balanceValues2 = [
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(500), SiteCurrency.EUR, true, true), // 1500 SGD
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(0), SiteCurrency.USD, true, true) // 0 SGD
+            ]
+            def balanceValues3 = [
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1500), SiteCurrency.EUR, true, true), // 4500 SGD
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(0), SiteCurrency.USD, true, true) // 0 SGD
+            ]
+            def balanceValues4 = [
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1500), SiteCurrency.EUR, true, true), // 4500 SGD
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(0), SiteCurrency.USD, true, true) // 0 SGD
+            ]
+
+            balanceClient.getProfileBalances(10L, new BalancesQuery(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS), false)) >> balanceValues
+            balanceClient.getProfileBalances(20L, new BalancesQuery(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS), false)) >> balanceValues2
+            balanceClient.getProfileBalances(30L, new BalancesQuery(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS), false)) >> balanceValues3
+            balanceClient.getProfileBalances(40L, new BalancesQuery(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS), false)) >> balanceValues4
+
+        and:
+            rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(3)
+            rateClient.getRate(SiteCurrency.USD, SiteCurrency.SGD) >> new SimpleRateImpl(2)
+            rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
+
+        and:
+            asiaGatewayClient.getExcessMoneyAccount(10L) >> new ExcessMoneyAccountModel()
+            asiaGatewayClient.getExcessMoneyAccount(20L) >> new ExcessMoneyAccountModel()
+            asiaGatewayClient.getExcessMoneyAccount(30L) >> new ExcessMoneyAccountModel()
+            asiaGatewayClient.getExcessMoneyAccount(40L) >> null
+
+        when:
+            List<ExcessMoney> result = excessMoneyConditionService.getExcessMoneyList(depositProfileId, SiteCurrency.EUR)
+
+        then:
+            1 * profileClient.getProfileById(depositProfileId) >> ProfileFactory.aProfileWithProperties([id: depositProfileId, country: Country.SG, creatorClientId: "fwd-insurance"])
+            1 * featureServiceClient.assignForProfile(CHECK_DUPLICATE_PROFILES_FEATURE, depositProfileId) >> true
+            1 * profileClient.getDuplicatesForProfile(depositProfileId) >> List.of(
+                    ProfileFactory.aProfileWithProperties([id: 20L, country: Country.SG, creatorClientId: "fwd-insurance"]),
+                    ProfileFactory.aProfileWithProperties([id: 30L, country: Country.SG]),
+                    ProfileFactory.aProfileWithProperties([id: 40L, country: Country.SG, creatorClientId: "fwd-insurance"]),
+                    ProfileFactory.aProfileWithProperties([firstName: "John", lastName: "Doe", id: 50L, country: Country.SG])
+            )
+
+            result.size() == 3
+            result.get(0).getProfile().getId() == 30L
+            result.get(0).getExcessAmount().getValue() == 4500
+            result.get(0).getExcessAmount().getCurrency() == SiteCurrency.SGD
+            result.get(0).getTriggeredRule() != null
+
+            result.get(1).getProfile().getId() == 10L
+            result.get(1).getExcessAmount().getValue() == 6500
+            result.get(1).getExcessAmount().getCurrency() == SiteCurrency.SGD
+            result.get(1).getTriggeredRule() != null
+
+            result.get(2).getProfile().getId() == 20L
+            result.get(2).getExcessAmount().getValue() == 980
+            result.get(2).getExcessAmount().getCurrency() == SiteCurrency.SGD
+            result.get(2).getTriggeredRule() != null
     }
 
     def "excess money condition service return the excess money for Singapore profiles with an excess of money"() {
@@ -55,24 +129,25 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.USD, SiteCurrency.SGD) >> new SimpleRateImpl(2)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoney(
+            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
                     10L,
-                    SiteCurrency.EUR).get()
+                    SiteCurrency.EUR).get(0)
         then:
-            1 * profileClient.getProfileById(10) >> getPersonalProfile(Country.SG)
+            1 * profileClient.getProfileById(10) >> ProfileFactory.aProfileWithProperties([country:Country.SG])
             1 * balanceClient.getProfileBalances(*_) >> balanceValues
         and:
             excessMoney.excessAmount.currency == SiteCurrency.EUR
             excessMoney.excessAmount.value == BigDecimal.valueOf(300) // 1500 SGD over limit * 0.2 = 300 SGD
     }
 
+
     def "excess money condition service return empty for profiles without a cash balance"() {
         given:
             balanceClient.getProfileBalances(*_) >> []
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoney(10L, SiteCurrency.EUR)
+            def excessMoney = excessMoneyConditionService.getExcessMoneyList(10L, SiteCurrency.EUR)
         then:
-            1 * profileClient.getProfileById(10) >> getPersonalProfile(Country.SG)
+            1 * profileClient.getProfileById(10) >> ProfileFactory.aProfileWithProperties([country:Country.SG])
         and:
             excessMoney.isEmpty()
         and:
@@ -90,11 +165,11 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.USD, SiteCurrency.SGD) >> new SimpleRateImpl(2)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoney(
+            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
                     10L,
                     SiteCurrency.EUR)
         then:
-            1 * profileClient.getProfileById(10) >> getPersonalProfile(Country.SG)
+            1 * profileClient.getProfileById(10) >> ProfileFactory.aProfileWithProperties([country:Country.SG])
             1 * balanceClient.getProfileBalances(*_) >> balanceValues
         and:
             excessMoney.isEmpty()
@@ -113,11 +188,11 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.SGD) >> new SimpleRateImpl(1)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoney(
+            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
                     10L,
-                    SiteCurrency.EUR).get()
+                    SiteCurrency.EUR).get(0)
         then:
-            1 * profileClient.getProfileById(10) >> getPersonalProfile(Country.SG)
+            1 * profileClient.getProfileById(10) >> ProfileFactory.aProfileWithProperties([country:Country.SG])
             1 * balanceClient.getProfileBalances(*_) >> balanceValues
         and:
             excessMoney.excessAmount.currency == SiteCurrency.EUR
@@ -138,11 +213,11 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.SGD) >> new SimpleRateImpl(1)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoney(
+            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
                     10L,
                     SiteCurrency.EUR)
         then:
-            1 * profileClient.getProfileById(10) >> getPersonalProfile(Country.SG)
+            1 * profileClient.getProfileById(10) >> ProfileFactory.aProfileWithProperties([country:Country.SG])
             1 * balanceClient.getProfileBalances(*_) >> balanceValues
         and:
             excessMoney.isEmpty()
@@ -162,11 +237,11 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.SGD) >> new SimpleRateImpl(1)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoney(
+            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
                     10L,
-                    SiteCurrency.EUR).get()
+                    SiteCurrency.EUR).get(0)
         then:
-            1 * profileClient.getProfileById(10) >> getPersonalProfile(Country.SG)
+            1 * profileClient.getProfileById(10) >> ProfileFactory.aProfileWithProperties([country:Country.SG])
             1 * balanceClient.getProfileBalances(*_) >> balanceValues
         and:
             excessMoney.excessAmount.currency == SiteCurrency.EUR
@@ -175,15 +250,15 @@ class ExcessMoneyConditionServiceTest extends Specification {
 
     def "excess money condition service doesn't check limit for non-Singapore profiles"() {
         given:
-            profileClient.getProfileById(10) >> getPersonalProfile(Country.GB)
+            profileClient.getProfileById(10) >> ProfileFactory.aProfileWithProperties([country:Country.GB])
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoney(
+            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
                     10L,
                     SiteCurrency.EUR)
         then:
             0 * balanceClient.getProfileBalances(*_)
         and:
-            !excessMoney.isPresent()
+            excessMoney.isEmpty()
     }
 
     def "excess money condition service excludes investment balances"() {
@@ -200,11 +275,11 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.SGD) >> new SimpleRateImpl(1)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoney(
+            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
                     10L,
                     SiteCurrency.EUR)
         then:
-            1 * profileClient.getProfileById(10) >> getPersonalProfile(Country.SG)
+            1 * profileClient.getProfileById(10) >> ProfileFactory.aProfileWithProperties([country:Country.SG])
             1 * balanceClient.getProfileBalances(*_) >> balanceValues
         and:
             excessMoney.isEmpty()
@@ -219,9 +294,9 @@ class ExcessMoneyConditionServiceTest extends Specification {
 
             def profileId = 10L
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoney(
+            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
                     profileId,
-                    SiteCurrency.EUR).get()
+                    SiteCurrency.EUR).get(0)
 
         then:
             excessMoney.excessAmount.currency == SiteCurrency.EUR
@@ -230,7 +305,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
             excessMoney.triggeredRule.limitAmount == 20_000
 
         and:
-            1 * profileClient.getProfileById(profileId) >> getPersonalProfile(Country.MY)
+            1 * profileClient.getProfileById(profileId) >> ProfileFactory.aProfileWithProperties([country:Country.MY])
             1 * balanceClient.getProfileBalances(*_) >> balanceValues
 
         and:
@@ -241,7 +316,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
 
     def "isApplicable"() {
         when:
-            boolean result = excessMoneyConditionService.isApplicable(getPersonalProfile(profileCountry), inputCountry)
+            boolean result = excessMoneyConditionService.isApplicable(ProfileFactory.aProfileWithProperties([country: profileCountry]), inputCountry)
 
         then:
             result == expected
@@ -251,16 +326,5 @@ class ExcessMoneyConditionServiceTest extends Specification {
             Country.SG     | Country.SG   || true
             Country.MY     | Country.MY   || true
 
-    }
-
-    static Profile getPersonalProfile(Country country) {
-        return PersonalProfile.builder()
-                .id(10L)
-                .userId(1L)
-                .address(AddressFactory.anAddress(country))
-                .email("jane.doe@example.com")
-                .firstName("Jane")
-                .lastName("Doe")
-                .build()
     }
 }

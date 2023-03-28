@@ -15,16 +15,18 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 public class RecurringExcessMoneyCheckTaskProcessor implements ISyncTaskProcessor {
-    @Autowired
-    private RecurringExcessMoneyCheckPipeline pipeline;
-    @Autowired
-    private JsonConverter jsonConverter;
-    @Override
-    public ProcessResult process(ITask iTask) {
-        Task task = (Task) iTask;
+	@Autowired
+	private RecurringExcessMoneyCheckPipeline pipeline;
+
+	@Autowired
+	private JsonConverter jsonConverter;
+
+	@Override
+	public ProcessResult process(ITask iTask) {
+		Task task = (Task) iTask;
         String data = new String (task.getData());
         Long profileId = null;
-        try {
+		try {
             // temporary support for deposit events
             if (data.contains("stepId")) {
                 DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
@@ -37,13 +39,13 @@ public class RecurringExcessMoneyCheckTaskProcessor implements ISyncTaskProcesso
                 pipeline.process(event.getDepositProfileId(),
                     event.getDepositCurrency(), event.getDepositCreationTime(), task.getId(), task.getProcessingTriesCount());
             }
-            return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
-        } catch (PipelineTaskScheduledRetryException e1) {
-            log.info(e1.getMessage());
-            return new ProcessResult().setResultCode(ProcessResult.ResultCode.COMMIT_AND_RETRY);
-        } catch (Exception e2) {
-            log.error("Error occurred while processing {} task for profile {}.", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), profileId, e2);
-            throw e2;
-        }
-    }
+			return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
+		} catch (PipelineTaskScheduledRetryException e1) {
+			log.info(e1.getMessage());
+			return new ProcessResult().setResultCode(ProcessResult.ResultCode.COMMIT_AND_RETRY);
+		} catch (Exception e2) {
+			log.error("Error occurred while processing {} task for profile {}.", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), profileId, e2);
+			throw e2;
+		}
+	}
 }

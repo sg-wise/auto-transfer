@@ -2,7 +2,6 @@ package com.transferwise.autotransfer.integration
 
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.factory.AddressFactory
-import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.pipeline.RecurringExcessMoneyCheckPipeline
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
@@ -27,9 +26,7 @@ import java.time.ZoneId
 
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
 import static org.mockito.ArgumentMatchers.eq
-import static org.mockito.Mockito.doReturn
-import static org.mockito.Mockito.times
-import static org.mockito.Mockito.verify
+import static org.mockito.Mockito.*
 
 class RecurringExcessMoneyCheckIntegrationTest extends BaseIntegrationSpec {
 
@@ -40,8 +37,9 @@ class RecurringExcessMoneyCheckIntegrationTest extends BaseIntegrationSpec {
 
 	def "Verify full pipeline for a deposit event" () {
 		given:
-			def depositEvent = EventFactory.aDepositEvent()
-			depositEvent.setCreationTime(Instant.parse("2021-02-19T10:01:00Z"))
+			def profileId = 10L
+			def depositCurrency = SiteCurrency.GBP
+			def creationTime = Instant.parse("2021-02-19T10:01:00Z")
 			Instant now = Instant.parse("2021-02-20T10:00:00Z")
 			ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
 		and:
@@ -50,14 +48,14 @@ class RecurringExcessMoneyCheckIntegrationTest extends BaseIntegrationSpec {
 			rateClient.addRate(SiteCurrency.JPY, SiteCurrency.GBP, 0.1)
 			rateClient.addRate(SiteCurrency.GBP, SiteCurrency.JPY, 10)
 
-			doReturn(aJapaneseProfile(depositEvent.getProfileId())).when(profileClient).getProfileById(eq(depositEvent.getProfileId()))
-			doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("jpn_profiles_with_type1_balance_limit"), eq(depositEvent.getProfileId()))
-			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(depositEvent.getProfileId())
-			doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClient).getExcessMoneyAccount(depositEvent.getProfileId())
-			doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(depositEvent.getProfileId()), eq(BALANCE_QUERY))
-			doReturn(Mono.just(new BalanceLimitExcess(userProfileId: depositEvent.getProfileId()))).when(japanVerificationServiceClientSpy).getActiveBalanceLimitExcessForProfile(depositEvent.getProfileId())
+			doReturn(aJapaneseProfile(profileId)).when(profileClient).getProfileById(eq(profileId))
+			doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("jpn_profiles_with_type1_balance_limit"), eq(profileId))
+			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(profileId)
+			doReturn(aExcessMoneyRefundAccount(profileId)).when(asiaGatewayClient).getExcessMoneyAccount(profileId)
+			doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+			doReturn(Mono.just(new BalanceLimitExcess(userProfileId: profileId))).when(japanVerificationServiceClientSpy).getActiveBalanceLimitExcessForProfile(profileId)
 		when:
-			pipeline.process(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), depositEvent.getCreationTime(), UUID.randomUUID(), 0L)
+			pipeline.process(profileId, depositCurrency, creationTime, UUID.randomUUID(), 0L)
 		then:
 			ArgumentCaptor<CreateMessageCommand> argument = ArgumentCaptor.forClass(CreateMessageCommand.class);
 			verify(notificationServiceClient, times(1)).sendNotification(argument.capture())

@@ -68,7 +68,7 @@ public class DepositEventHandlingConfiguration {
 
 	private boolean profileHasExcessMoney(Long profileId, SiteCurrency depositCurrency) {
 		try {
-			return excessMoneyConditionService.getExcessMoney(profileId, depositCurrency).isPresent();
+			return !excessMoneyConditionService.getExcessMoneyList(profileId, depositCurrency).isEmpty();
 		} catch (Exception ex) {
 			log.error("Unable to check excess-money for profile {}: {}", profileId, ex.getMessage(), ex);
 			return false;

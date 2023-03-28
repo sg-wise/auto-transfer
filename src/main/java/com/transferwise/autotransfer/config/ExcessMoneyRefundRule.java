@@ -40,6 +40,9 @@ public class ExcessMoneyRefundRule {
     @NonNull
     private RefundTime refundTime;
 
+    @NonNull
+    private boolean checkDuplicatePartnerPersonalProfiles;
+
     // For customer notification if they do not have an external account setup
     private String missingExcessRecipientNotificationId;
 

@@ -26,31 +26,31 @@ class ExcessMoneyTransferTaskProcessorTest extends Specification {
 
     def "ExcessMoneyTransferTask processes DepositEvent"() {
         given:
-        def event = aDepositEvent()
-        byte[] eventBytes = mapper.writeValueAsBytes(event)
-        def task = new Task(type: TaskType.EXCESS_MONEY_TRANSFER,
-                data: eventBytes)
+            def event = aDepositEvent()
+            byte[] eventBytes = mapper.writeValueAsBytes(event)
+            def task = new Task(type: TaskType.EXCESS_MONEY_TRANSFER,
+                    data: eventBytes)
         when:
-        processor.process(task)
+            processor.process(task)
         then:
-        1 * processor.jsonConverter.toObject(eventBytes, DepositEvent.class) >> event
-        1 * processor.excessMoneyTransferPipeline.process(*_)
+            1 * processor.jsonConverter.toObject(eventBytes, DepositEvent.class) >> event
+            1 * processor.excessMoneyTransferPipeline.process(*_)
     }
 
     def "ExcessMoneyTransferTask processes ExcessMoneyTransferEvent"() {
         given:
-        def event = ExcessMoneyTransferEvent.builder()
-                .depositProfileId(10L)
-                .excessMoneyProfileId(20L)
-                .depositCurrency(SiteCurrency.SGD)
-                .build()
-        byte[] eventBytes = mapper.writeValueAsBytes(event)
-        def task = new Task(type: TaskType.EXCESS_MONEY_TRANSFER,
-                data: eventBytes)
+            def event = ExcessMoneyTransferEvent.builder()
+                    .depositProfileId(10L)
+                    .excessMoneyProfileId(20L)
+                    .depositCurrency(SiteCurrency.SGD)
+                    .build()
+            byte[] eventBytes = mapper.writeValueAsBytes(event)
+            def task = new Task(type: TaskType.EXCESS_MONEY_TRANSFER,
+                    data: eventBytes)
         when:
-        processor.process(task)
+            processor.process(task)
         then:
-        1 * processor.jsonConverter.toObject(eventBytes, ExcessMoneyTransferEvent.class) >> event
-        1 * processor.excessMoneyTransferPipeline.process(*_)
+            1 * processor.jsonConverter.toObject(eventBytes, ExcessMoneyTransferEvent.class) >> event
+            1 * processor.excessMoneyTransferPipeline.process(*_)
     }
 }

@@ -4,13 +4,16 @@ import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
-import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
+import com.transferwise.autotransfer.model.ExcessMoneyTransferEvent;
+import com.transferwise.autotransfer.model.MissingExcessMoneyRecipientNotificationEvent;
+import com.transferwise.autotransfer.model.RecurringExcessMoneyEvent;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.japan.balances.interfaces.BalanceLimitExcess;
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2;
+import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
@@ -24,11 +27,13 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static com.transferwise.autotransfer.config.ExcessMoneyRefundRule.RefundTime;
 import static com.transferwise.autotransfer.config.ExcessMoneyRefundRule.RefundTime.RefundFrequency;
+import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService.CUMULATIVE_AGGREGATION_PARTNERS;
 
 @Slf4j
 @Component
@@ -69,46 +74,63 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
     }
 
     private void processDepositEvent(DepositEvent event, UUID taskId) {
-        try {
             log.info("[EXCESS MONEY] Starting task {}", taskId);
-            ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(event.getProfileId(), event.getTarget().getAmount().getCurrency());
-            if (excessMoneyTransfer == null) {
+            List<ExcessMoneyTransfer> excessMoneyTransfers = excessMoneyTransferService.getExcessMoneyTransferList(event.getProfileId(), event.getTarget().getAmount().getCurrency());
+            if (excessMoneyTransfers.isEmpty()) {
                 log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", event.getProfileId());
                 return;
             }
-            ExcessMoneyRefundRule triggeredRule = excessMoneyTransfer.getExcessMoney().getTriggeredRule();
+            if (excessMoneyTransfers.size() > 1) {
+                log.info("[EXCESS MONEY] Multiple excess money transfers required for deposit event {} from profile {}", event.getStepId(), event.getProfileId());
+            }
+
+            ExcessMoneyRefundRule triggeredRule = excessMoneyTransfers.stream().findFirst().get().getExcessMoney().getTriggeredRule();
             if (triggeredRule.getRefundTime().getRefundFrequency() == RefundFrequency.POST_BUFFER_PERIOD) {
                 scheduleRecurringExcessMoneyCheck(event);
-            } else {
-                scheduleTransfer(event, triggeredRule.getRefundTime());
+                return;
             }
-        } catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
-            // this block is reached if there is excess money but no recipient
-            log.info("[EXCESS MONEY] Missing excess money recipient for profile {}", event.getProfileId());
-            if (isMissingExternalAccountTaskRequired(missingExcessMoneyRecipientException.getExcessMoney())) {
-                createTaskForMissingExternalAccount(event);
-            }
-            ExcessMoneyRefundRule triggeredRule = missingExcessMoneyRecipientException.getExcessMoney().getTriggeredRule();
-            if (triggeredRule.getRefundTime().getRefundFrequency() == RefundFrequency.POST_BUFFER_PERIOD) {
-                scheduleRecurringExcessMoneyCheck(event);
-            }
-        }
+
+            excessMoneyTransfers.forEach(emt -> {
+                try {
+                    event.setProfileId(emt.getExcessMoney().getProfile().getId());
+                    if (emt.getRecipientId() == null) {
+                        // this block is reached if there is excess money but no recipient
+                        log.info("[EXCESS MONEY] Missing excess money recipient for profile {}", emt.getExcessMoney().getProfile().getId());
+                        if (isMissingExternalAccountTaskRequired(emt.getExcessMoney())) {
+                            if (isDummyEmailPartnerProfile(emt.getExcessMoney().getProfile())) {
+                                log.warn("[EXCESS MONEY] Missing excess money recipient for partner profile {} with dummy email", emt.getExcessMoney().getProfile().getId());
+                                return;
+                            }
+                            createTaskForMissingExternalAccount(event, emt.getExcessMoney().getProfile().getId());
+                        }
+                    } else {
+                        scheduleTransfer(event, emt.getExcessMoney().getProfile().getId(), triggeredRule.getRefundTime());
+                    }
+                } catch (Exception e) {
+                    log.info("[EXCESS MONEY] Unable to retrieve Excess Money Transfer for profile {}", emt.getExcessMoney().getProfile().getId());
+                }
+            });
+    };
+
+    private boolean isDummyEmailPartnerProfile(Profile profile) {
+        return (profile.getCreatorClientId() != null && CUMULATIVE_AGGREGATION_PARTNERS.contains(profile.getCreatorClientId()));
     }
 
     private boolean isMissingExternalAccountTaskRequired(ExcessMoney excessMoney) {
         return excessMoney.getTriggeredRule().getMissingExcessRecipientNotificationId() != null;
     }
 
-    private void createTaskForMissingExternalAccount(DepositEvent event) {
+    private void createTaskForMissingExternalAccount(DepositEvent event, Long excessMoneyProfileId) {
         if (featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
             event.getProfileId())) {
             ZonedDateTime scheduledTime = getMissingExternalAccountNotificationScheduledTime();
             UUID taskId = UUID.randomUUID();
             log.info("[EXCESS MONEY]  Missing external account notification task {}", taskId);
+            MissingExcessMoneyRecipientNotificationEvent data = new MissingExcessMoneyRecipientNotificationEvent(event.getProfileId(), excessMoneyProfileId, event.getTarget().getAmount().getCurrency());
             tasksService.addTask(new ITasksService
                 .AddTaskRequest()
                 .setTaskId(taskId)
-                .setData(taskDataSerializer.serializeToJson(event))
+                .setData(taskDataSerializer.serializeToJson(data))
                 .setRunAfterTime(scheduledTime)
                 .setType(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name()));
         }
@@ -118,11 +140,12 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
         if (shouldStartNewRecurringExcessCheckChain(event)) {
             ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
             UUID newRecurringExcessMoneyCheckTaskId = UUID.randomUUID();
+            RecurringExcessMoneyEvent data = new RecurringExcessMoneyEvent(event.getProfileId(), event.getTarget().getAmount().getCurrency(), event.getCreationTime());
             log.info("[EXCESS MONEY] Scheduling task {} with id {} at {} for profile {}", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), newRecurringExcessMoneyCheckTaskId, now, event.getProfileId());
             tasksService.addTask(new ITasksService
                     .AddTaskRequest()
                     .setTaskId(newRecurringExcessMoneyCheckTaskId)
-                    .setData(taskDataSerializer.serializeToJson(event))
+                    .setData(taskDataSerializer.serializeToJson(data))
                     .setType(TaskType.RECURRING_EXCESS_MONEY_CHECK.name())
                     .setRunAfterTime(now));
             BalanceLimitExcess result = japanVerificationClient.startBalanceLimitExcessForProfile(event.getProfileId(), newRecurringExcessMoneyCheckTaskId.toString(), Optional.of(event.getCreationTime().atZone(ZoneOffset.UTC))).block();
@@ -134,9 +157,10 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
         }
     }
 
-    private void scheduleTransfer(DepositEvent event, RefundTime refundTime) {
+    private void scheduleTransfer(DepositEvent event, Long excessMoneyProfileId, RefundTime refundTime) {
 
         ZonedDateTime scheduledTime = getNextTaskRuntime(refundTime);
+        ExcessMoneyTransferEvent data = new ExcessMoneyTransferEvent(event.getProfileId(), excessMoneyProfileId, event.getTarget().getAmount().getCurrency());
 
         UUID taskId = UUID.randomUUID();
         log.info("[EXCESS MONEY] Scheduling task {} to {}", taskId, scheduledTime);
@@ -144,7 +168,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
         tasksService.addTask(new ITasksService
             .AddTaskRequest()
             .setTaskId(taskId)
-            .setData(taskDataSerializer.serializeToJson(event))
+            .setData(taskDataSerializer.serializeToJson(data))
             .setType(TaskType.EXCESS_MONEY_TRANSFER.name())
             .setRunAfterTime(scheduledTime));
     }

@@ -1,13 +1,13 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
-import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.config.DeactivationConfig;
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitExceedDeactivationService;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException;
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService;
 import com.transferwise.autotransfer.model.ExcessMoney;
+import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
@@ -15,18 +15,15 @@ import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.security.v1.model.DeactivationReason;
-import com.wise.balance.interfaces.event.v2.DepositEvent;
-import com.wise.balance.interfaces.event.v2.StepEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-import java.util.UUID;
+import java.util.List;
 
 @Slf4j
 @Component
-public class MissingExcessMoneyRecipientNotificationPipeline  {
+public class MissingExcessMoneyRecipientNotificationPipeline {
     public static final Long MAX_EMAIL_TRIES = 3L;
     @Autowired
     private ExcessMoneyTransferService excessMoneyTransferService;
@@ -35,25 +32,31 @@ public class MissingExcessMoneyRecipientNotificationPipeline  {
     @Autowired
     private NotificationService notificationService;
     @Autowired
-    @Qualifier("cached")
-    private ProfileClient profileClient;
-    @Autowired
     private BalanceLimitExceedDeactivationService balanceLimitExceedDeactivationService;
     @Autowired
     private NotificationHandlerService notificationHandlerService;
 
     public void process(Long profileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, long processingTriesCount) {
-        log.info("[MISSING EXCESS MONEY RECIPIENT] Processing notification for profile {} try count {}", profileId, processingTriesCount);
-        try {
-            excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency);
-        } catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
-            log.info("[MISSING EXCESS MONEY RECIPIENT] Handling missing excess money recipient for profile {} try count {}", profileId, processingTriesCount);
-            handleMissingExcessMoneyRecipientEvent(profileId, missingExcessMoneyRecipientException.getExcessMoney(), processingTriesCount);
+        log.info("[MISSING EXCESS MONEY RECIPIENT] Processing notification for profile {} try count {}", excessMoneyProfileId, processingTriesCount);
+        List<ExcessMoneyTransfer> excessMoneyTransfers = excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency);
+        if (excessMoneyTransfers.isEmpty() || excessMoneyTransfers.stream().noneMatch(emt -> emt.getExcessMoney().getProfile().getId().equals(excessMoneyProfileId))) {
+            log.info("[MISSING EXCESS MONEY RECIPIENT] No excess money ready to be transferred for profile {}", excessMoneyProfileId);
+            return;
+        }
+        ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransfers.stream().filter(emt -> emt.getExcessMoney().getProfile().getId().equals(excessMoneyProfileId)).findFirst().get();
+        if (excessMoneyTransfer.getRecipientId() == null) {
+            log.info("[MISSING EXCESS MONEY RECIPIENT] start handle missingExcessMoneyRecipientException for profile {} " +
+                "and excess money {}", excessMoneyProfileId, excessMoneyTransfer.getExcessMoney().getExcessAmount().getValue());
+            handleMissingExcessMoneyRecipientEvent(excessMoneyProfileId, excessMoneyTransfer.getExcessMoney(), processingTriesCount);
+            if (processingTriesCount < MAX_EMAIL_TRIES) {
+                log.info("[MISSING EXCESS MONEY RECIPIENT] throwing missingExcessMoneyRecipientException for profile {} for retry", excessMoneyProfileId);
+                throw new MissingExcessMoneyRecipientException(excessMoneyProfileId, excessMoneyTransfer.getExcessMoney());
+            }
         }
     }
 
     private void handleMissingExcessMoneyRecipientEvent(Long profileId, ExcessMoney excessMoney, Long processingTriesCount) {
-        Profile profile = profileClient.getProfileById(profileId);
+        Profile profile = excessMoney.getProfile();
 
         if (shouldDeactivate(processingTriesCount, excessMoney.getTriggeredRule().getDeactivationConfig())) {
             boolean deactivationSucceeded = true;

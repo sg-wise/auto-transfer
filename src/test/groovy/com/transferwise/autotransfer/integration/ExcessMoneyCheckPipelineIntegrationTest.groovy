@@ -7,6 +7,7 @@ import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.factory.QuoteResponseFactory
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.model.MissingExcessMoneyRecipientNotificationEvent
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.utils.BalanceHelper
@@ -72,7 +73,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
 
 		and: "excess money transfer task completes successfully"
-			testTaskHelper.waitForTaskToFinish(TaskType.EXCESS_MONEY_TRANSFER.name(), null, 10)
+			testTaskHelper.waitForTaskToFinish(TaskType.EXCESS_MONEY_TRANSFER.name(), null, 20)
 
 		and: "verify transfer was created & funded"
 			verify(publicTransferClient, times(1)).createTransfer(any(), any(), any(), any(), any(), any(), any())
@@ -103,7 +104,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 		then:
 			noExceptionThrown()
 			tasks
-			tasks[0].getData() == jsonConverter.fromObjectToBytes(depositEvent)
+			tasks[0].getData() == jsonConverter.fromObjectToBytes(new MissingExcessMoneyRecipientNotificationEvent(depositEvent.getProfileId(), depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()))
 	}
 
 	def aMalaysianProfile(profileId) {

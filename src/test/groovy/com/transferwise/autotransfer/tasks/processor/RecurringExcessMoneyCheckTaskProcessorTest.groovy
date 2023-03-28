@@ -29,31 +29,31 @@ class RecurringExcessMoneyCheckTaskProcessorTest extends Specification {
 
     def "ExcessMoneyTransferTask processes DepositEvent"() {
         given:
-        def event = aDepositEvent()
-        byte[] eventBytes = mapper.writeValueAsBytes(event)
-        def task = new Task(type: TaskType.RECURRING_EXCESS_MONEY_CHECK,
-                data: eventBytes)
+            def event = aDepositEvent()
+            byte[] eventBytes = mapper.writeValueAsBytes(event)
+            def task = new Task(type: TaskType.RECURRING_EXCESS_MONEY_CHECK,
+                    data: eventBytes)
         when:
-        processor.process(task)
+            processor.process(task)
         then:
-        1 * processor.jsonConverter.toObject(eventBytes, DepositEvent.class) >> event
-        1 * processor.pipeline.process(*_)
+            1 * processor.jsonConverter.toObject(eventBytes, DepositEvent.class) >> event
+            1 * processor.pipeline.process(*_)
     }
 
     def "ExcessMoneyTransferTask processes ExcessMoneyTransferEvent"() {
         given:
-        def event = RecurringExcessMoneyEvent.builder()
-                .depositProfileId(10L)
-                .depositCurrency(SiteCurrency.SGD)
-                .depositCreationTime(Instant.now())
-                .build()
-        byte[] eventBytes = mapper.writeValueAsBytes(event)
-        def task = new Task(type: TaskType.RECURRING_EXCESS_MONEY_CHECK,
-                data: eventBytes)
+            def event = RecurringExcessMoneyEvent.builder()
+                    .depositProfileId(10L)
+                    .depositCurrency(SiteCurrency.SGD)
+                    .depositCreationTime(Instant.now())
+                    .build()
+            byte[] eventBytes = mapper.writeValueAsBytes(event)
+            def task = new Task(type: TaskType.RECURRING_EXCESS_MONEY_CHECK,
+                    data: eventBytes)
         when:
-        processor.process(task)
+            processor.process(task)
         then:
-        1 * processor.jsonConverter.toObject(eventBytes, RecurringExcessMoneyEvent.class) >> event
-        1 * processor.pipeline.process(*_)
+            1 * processor.jsonConverter.toObject(eventBytes, RecurringExcessMoneyEvent.class) >> event
+            1 * processor.pipeline.process(*_)
     }
 }
