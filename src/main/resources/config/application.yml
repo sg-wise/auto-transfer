@@ -65,6 +65,8 @@ transferwise:
       check-token-url: ${transferwise.bouncer.baseUri}/oauth/check_token
       jwk-set-url: ${transferwise.bouncer.baseUri}/jwt/oauth/jwks
       jwt-token-url: ${transferwise.bouncer.baseUri}/jwt/oauth/token
+    back-office:
+      enabled: true
   observability:
     base:
       logging:
@@ -148,3 +150,15 @@ rate:
   use-kafka-client: true # Default, can be omitted. Set to false to use REST instead of kafka clients
   historical.use-caching-client: false # Default, can be omitted
   time-to-live: 300000 # Default, can be omitted
+
+switch-off:
+  domain: "Auto transfer"
+  api:
+    base-url: /admin
+    read-roles: # intentionally empty as we want staff to be logged in but don't require any particular role
+    write-roles: ROLE_UPDATE_AUTO_TRANSFER_GLOBAL_SWITCHOFF
+  db:
+    type: POSTGRES
+#  notification:
+#    enabled: true
+#    slack-channel: "switch-off-notifications"

@@ -18,6 +18,6 @@ public class AutoTransferController {
 
 	@RequestMapping("/")
 	public String index() {
-		return "Greetings from Auto Transfer Service!";
+        return "Greetings from Auto Transfer Service!";
 	}
 }

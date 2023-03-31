@@ -22,3 +22,8 @@ transferwise:
           environment: ${ENV_ROLLBAR_ACCESS_ENVIRONMENT}
           deployment-notification-enabled: ${ENV_ROLLBAR_NOTIFY_ABOUT_DEPLOYMENT}
           threshold-filter-level: ERROR
+
+switch-off:
+  api:
+    read-roles: # everyone can read on staging
+    write-roles: # everyone can write on staging

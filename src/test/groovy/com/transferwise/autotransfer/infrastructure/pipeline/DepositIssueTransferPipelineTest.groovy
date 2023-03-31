@@ -24,6 +24,7 @@ import com.transferwise.autotransfer.infrastructure.service.UserTagsService
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
+import com.transferwise.autotransfer.switchoff.GlobalSwitchOffService
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse
@@ -59,6 +60,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 	ApprovedSenderClient approvedSenderClient
 	DoubleApprovalService doubleApprovalService
     FeatureServiceClient featureServiceClient
+	GlobalSwitchOffService globalSwitchOffService
 
 	def setup() {
 		depositIssueTransferPipeline = new DepositIssueTransferPipeline()
@@ -98,8 +100,11 @@ class DepositIssueTransferPipelineTest extends Specification {
 		depositIssueTransferPipeline.doubleApprovalService = doubleApprovalService
         featureServiceClient = Mock(FeatureServiceClient)
         depositIssueTransferPipeline.featureServiceClient = featureServiceClient
+		globalSwitchOffService = Mock(GlobalSwitchOffService)
+        depositIssueTransferPipeline.globalSwitchOffService = globalSwitchOffService
 
 		depositIssueTransferPipeline.profileClient.getProfileById(_) >> getPersonalProfile(Country.IN)
+		globalSwitchOffService.isOff(_) >> false
 	}
 
 	private Profile getPersonalProfile(Country country) {
@@ -580,5 +585,17 @@ class DepositIssueTransferPipelineTest extends Specification {
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 5L)
 		then:
 			0 * excessMoneyConditionService.isApplicable(_ as Profile, _)
+	}
+
+	def "should skip processing if global switch off"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+			globalSwitchOffService.isOff(_) >> false
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 5L)
+		then:
+			0 * excessMoneyConditionService.isApplicable(_ as Profile, _)
+			0 * depositIssueTransferPipeline.profileClient.getProfileById(_)
+			0 * kafkaNotificationClient.sendNotification(_)
 	}
 }

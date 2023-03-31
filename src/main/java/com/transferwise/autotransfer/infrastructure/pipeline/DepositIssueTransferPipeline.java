@@ -27,6 +27,8 @@ import com.transferwise.autotransfer.model.notification.DepositIssueNotification
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient;
+import com.transferwise.autotransfer.switchoff.AutoTransferSwitchOffContext;
+import com.transferwise.autotransfer.switchoff.GlobalSwitchOffService;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse;
@@ -174,9 +176,18 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Autowired
     FeatureServiceClient featureServiceClient;
 
+    @Autowired
+    GlobalSwitchOffService globalSwitchOffService;
+
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
+
+        SiteCurrency currency = SiteCurrency.valueOf(event.getCurrency());
+        if (globalSwitchOffService.isOff(new AutoTransferSwitchOffContext(currency, event.getBankAccountId()))) {
+            log.info("[global-switch-off] BankAccountId {} and Currency {} is turned off, skipping processing for transferId: {}; bankTransactionId: {}.", event.getBankAccountId(), event.getCurrency(), event.getTransferId(), event.getBankTransactionId());
+            return;
+        };
 
         if (processingTriesCount > 4) {
             log.info("[DEPO NO ORDER] Task {} for transaction #{} failed 4 times, mark as DONE", event, event.getBankTransactionId());
@@ -184,7 +195,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
 
         Profile profile = profileClient.getProfileById(event.getSenderProfileId());
-        SiteCurrency currency = SiteCurrency.valueOf(event.getCurrency());
         BigDecimal amount = BigDecimal.valueOf(event.getAmount());
         boolean manual = event.getIdentifiedBy() == SenderIdentificationMethod.MANUAL;
         Long reviewerId = manual ? authenticationService.currentUserId() : null;
