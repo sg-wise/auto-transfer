@@ -99,7 +99,7 @@ public class RestBalanceClient implements BalanceClient {
             .endpointName("updateAccount")
             .toContext()
             .execute(
-                () -> webClient.post().uri(ACCOUNT_FOR_PROFILE_ENDPOINT, profileId)
+                () -> webClient.put().uri(ACCOUNT_FOR_PROFILE_ENDPOINT, profileId)
                     .bodyValue(command)
                     .accept(MediaType.APPLICATION_JSON)
                     .retrieve()
