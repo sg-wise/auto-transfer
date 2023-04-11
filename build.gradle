@@ -64,17 +64,17 @@ dependencies {
 	testCompileOnly lombok
 	testAnnotationProcessor lombok
 
-	annotationProcessor enforcedPlatform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
-	implementation enforcedPlatform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
-	runtimeOnly enforcedPlatform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
-	testImplementation enforcedPlatform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
-	testAnnotationProcessor enforcedPlatform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
+	annotationProcessor platform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
+	implementation platform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
+	runtimeOnly platform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
+	testImplementation platform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
+	testAnnotationProcessor platform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}!!")
 
-	annotationProcessor enforcedPlatform("com.transferwise.common:tw-dependencies:${twDependenciesVersion}!!")
-	implementation enforcedPlatform("com.transferwise.common:tw-dependencies:${twDependenciesVersion}!!")
-	runtimeOnly enforcedPlatform("com.transferwise.common:tw-dependencies:${twDependenciesVersion}!!")
-	testImplementation enforcedPlatform("com.transferwise.common:tw-dependencies:${twDependenciesVersion}!!")
-	testAnnotationProcessor enforcedPlatform("com.transferwise.common:tw-dependencies:${twDependenciesVersion}!!")
+	annotationProcessor platform("com.transferwise.common:tw-dependencies:${twDependenciesVersion}!!")
+	implementation platform("com.transferwise.common:tw-dependencies:${twDependenciesVersion}!!")
+	runtimeOnly platform("com.transferwise.common:tw-dependencies:${twDependenciesVersion}!!")
+	testImplementation platform("com.transferwise.common:tw-dependencies:${twDependenciesVersion}!!")
+	testAnnotationProcessor platform("com.transferwise.common:tw-dependencies:${twDependenciesVersion}!!")
 
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	implementation 'org.springframework.boot:spring-boot-starter-web'
@@ -87,7 +87,7 @@ dependencies {
 	implementation "org.springframework.boot:spring-boot-starter-security"
 	implementation "org.springframework.security.oauth:spring-security-oauth2:2.4.0.RELEASE"
 	implementation "org.springframework.security:spring-security-jwt:1.0.10.RELEASE"
-	implementation "com.transferwise.common:tw-security"
+	implementation "com.transferwise.common:tw-security:2.11.2"
 	implementation "com.transferwise.common:tw-bouncer-jwt-client"
 	implementation "com.transferwise.bouncer:tw-bouncer-client-webclient"
 	runtimeOnly "com.transferwise.bouncer:tw-bouncer-client-webclient-starter"
@@ -106,17 +106,17 @@ dependencies {
 	implementation "org.postgresql:postgresql"
 
 	// TW Services
-	compile "com.transferwise:deposit-account-api:5.0.5"
+	implementation "com.transferwise:deposit-account-api:10.7.0"
 	implementation 'com.transferwise:balance-interfaces:0.16.+'
 
-	compile "com.transferwise:balance-interfaces:0.12.0"
+	implementation "com.transferwise:balance-interfaces:0.12.0"
 	implementation 'com.transferwise:profile-interfaces:13.7.0'
-	compile "com.transferwise.japan-verification-service:client:1.210608.095858-7eb4298"
-	compile "com.transferwise:account-details-interface:1.1.17"
-	compile "com.transferwise:payin-interfaces:4.14.1"
-	compile "com.transferwise:ninjas-interfaces:0.322"
-	compile "com.transferwise:transfer-service-interface:5.16.0"
-	compile "com.transferwise:public-transfer-interface:1.0.174"
+	implementation "com.transferwise.japan-verification-service:client:1.210608.095858-7eb4298"
+	implementation "com.transferwise:account-details-interface:1.1.17"
+	implementation "com.transferwise:payin-interfaces:4.14.1"
+	implementation "com.transferwise:ninjas-interfaces:0.322"
+	implementation "com.transferwise:transfer-service-interface:5.16.0"
+	implementation "com.transferwise:public-transfer-interface:1.0.174"
 	implementation 'com.transferwise.linking:interfaces:2.10.0'
 	implementation ("com.transferwise:rate-api-v2:24.5.+") {
 		exclude group: "com.transferwise", module: "kafka-messaging"
@@ -125,7 +125,7 @@ dependencies {
 	implementation 'com.transferwise.bank-statements:bss-grpc-client-starter:2.2.0'
 	testImplementation 'com.transferwise.bank-statements:bss-grpc-client-starter:2.2.0:tests'
 
-	compile 'com.transferwise.security:user-security-interface:0.17.7'
+	implementation 'com.transferwise.security:user-security-interface:0.17.7'
 	implementation 'com.transferwise.common:tw-country-state'
 	implementation 'com.transferwise.common:tw-system-option'
 	implementation 'com.transferwise:feature-service-interface:0.0.30'
@@ -145,15 +145,15 @@ dependencies {
 	runtimeOnly 'com.transferwise.kafka:tw-kafka-client-starter'
 
 
-	compile "com.transferwise:tw-rest-client"
+	implementation "com.transferwise:tw-rest-client"
 
 
 	// commenting out as no incident generators implemented as of now
 	// compile "com.transferwise.common:tw-incidents:${twIncidentsVersion}"
 
 	// Caching
-	compile "org.springframework.boot:spring-boot-starter-cache"
-	compile "com.github.ben-manes.caffeine:caffeine"
+	implementation "org.springframework.boot:spring-boot-starter-cache"
+	implementation "com.github.ben-manes.caffeine:caffeine"
 
 	// Metrics and Monitoring
 	implementation "com.transferwise.observability:tw-observability-base"
@@ -167,7 +167,7 @@ dependencies {
 	testImplementation "com.transferwise.tasks:tw-tasks-jobs-test:${twTasksVersion}"
 
 	// Tw-tkms
-	implementation "com.transferwise.kafka:tw-tkms-starter"
+	implementation "com.transferwise.kafka:tw-tkms-starter:0.21.4"
 	testImplementation "com.transferwise.kafka:tw-tkms-test-starter"
 
 	implementation "com.transferwise.common:tw-base-utils:1.4.1"
@@ -182,7 +182,7 @@ dependencies {
 	implementation "com.google.guava:guava:31.0.1-jre"
 	implementation 'org.apache.commons:commons-collections4:4.4'
 	implementation 'org.apache.commons:commons-lang3:3.11'
-	implementation 'org.apache.kafka:kafka-clients:3.0.1'
+	implementation 'org.apache.kafka:kafka-clients:3.1.2'
 
 	// webclient
 	implementation "com.transferwise.common:tw-service-comms-core"
@@ -193,13 +193,13 @@ dependencies {
 	testImplementation('org.springframework.boot:spring-boot-starter-test') {
 		exclude group: 'com.vaadin.external.google', module: 'android-json'
 	}
-	testCompile "org.spockframework:spock-core:${spockVersion}"
-	testCompile "org.spockframework:spock-spring:${spockVersion}"
-	testCompile "org.awaitility:awaitility:4.0.3"
-	testCompile "org.mockito:mockito-core:2.18.3"
-	testCompile "com.jayway.jsonpath:json-path:2.1.0"
-	testCompile "com.jayway.jsonpath:json-path-assert:2.1.0"
-	testCompile "com.squareup.okhttp3:mockwebserver:3.11.0"
+	testImplementation "org.spockframework:spock-core:${spockVersion}"
+	testImplementation "org.spockframework:spock-spring:${spockVersion}"
+	testImplementation "org.awaitility:awaitility:4.0.3"
+	testImplementation "org.mockito:mockito-core:2.18.3"
+	testImplementation "com.jayway.jsonpath:json-path:2.1.0"
+	testImplementation "com.jayway.jsonpath:json-path-assert:2.1.0"
+	testImplementation "com.squareup.okhttp3:mockwebserver:3.11.0"
 	testImplementation "com.github.tomakehurst:wiremock-standalone:2.27.2"
 
 	// Required for instantiating beans related to spring security

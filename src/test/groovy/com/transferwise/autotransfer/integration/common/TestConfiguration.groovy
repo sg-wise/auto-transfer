@@ -93,7 +93,7 @@ class TestConfiguration {
 
     @Bean
     @Primary
-    DepositAccountClient depositAccountClient() {
+    DepositAccountClient mockDepositAccountClient() {
         return mock(DepositAccountClient.class)
     }
 

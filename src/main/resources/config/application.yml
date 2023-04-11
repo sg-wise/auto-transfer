@@ -17,13 +17,13 @@ management:
 spring:
   application:
     name: auto-transfer
-
+  jpa:
+    open-in-view: false
   kafka:
     bootstrap-servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
     client-id: ${tw-tasks.core.clientIdFromHostname}
     producer:
       acks: 'all'
-      retries: 1
       batch-size: 163840
       value-serializer: org.springframework.kafka.support.serializer.StringOrBytesSerializer
       client-id: ${tw-tasks.core.clientIdFromHostname}
