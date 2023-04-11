@@ -87,7 +87,7 @@ dependencies {
 	implementation "org.springframework.boot:spring-boot-starter-security"
 	implementation "org.springframework.security.oauth:spring-security-oauth2:2.4.0.RELEASE"
 	implementation "org.springframework.security:spring-security-jwt:1.0.10.RELEASE"
-	implementation "com.transferwise.common:tw-security:2.11.2"
+	implementation "com.transferwise.common:tw-security"
 	implementation "com.transferwise.common:tw-bouncer-jwt-client"
 	implementation "com.transferwise.bouncer:tw-bouncer-client-webclient"
 	runtimeOnly "com.transferwise.bouncer:tw-bouncer-client-webclient-starter"
@@ -167,7 +167,7 @@ dependencies {
 	testImplementation "com.transferwise.tasks:tw-tasks-jobs-test:${twTasksVersion}"
 
 	// Tw-tkms
-	implementation "com.transferwise.kafka:tw-tkms-starter:0.21.4"
+	implementation "com.transferwise.kafka:tw-tkms-starter"
 	testImplementation "com.transferwise.kafka:tw-tkms-test-starter"
 
 	implementation "com.transferwise.common:tw-base-utils:1.4.1"

@@ -10,8 +10,8 @@ import org.springframework.boot.autoconfigure.flyway.FlywayMigrationInitializer;
 import org.springframework.boot.autoconfigure.flyway.FlywayMigrationStrategy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.context.annotation.Primary;
-import org.springframework.core.env.Environment;
 
 import javax.sql.DataSource;
 
@@ -21,6 +21,7 @@ public class DataSourceConfiguration {
 
 	@Primary
 	@Bean(name = "postgresDataSource")
+    @DependsOn("mariaFlywayInitializer")
 	public DataSource postgresDataSource(
 			@Value("${postgres.datasource.url}") String url,
 			@Value("${postgres.datasource.username}") String user,

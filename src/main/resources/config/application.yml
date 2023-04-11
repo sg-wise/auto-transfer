@@ -104,6 +104,8 @@ tw-tkms:
   kafka.bootstrap.servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
   environment:
     previous-version: 0.9.1
+  notification-levels:
+    NO_ACTIVE_TRANSACTION: WARN
 
 tw-curator:
   zookeeper-connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING}
