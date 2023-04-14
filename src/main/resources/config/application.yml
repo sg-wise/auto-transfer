@@ -106,6 +106,9 @@ tw-tkms:
     previous-version: 0.9.1
   notification-levels:
     NO_ACTIVE_TRANSACTION: WARN
+  earliest-visible-messages:
+    enabled: true
+    look-back-period: 5m
 
 tw-curator:
   zookeeper-connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING}
