@@ -28,11 +28,11 @@ spring:
       value-serializer: org.springframework.kafka.support.serializer.StringOrBytesSerializer
       client-id: ${tw-tasks.core.clientIdFromHostname}
     consumer:
-      groupId: auto-transfer
+      group-id: auto-transfer
       client-id: ${tw-tasks.core.clientIdFromHostname}
-      maxPollRecords: 2
-      autoOffsetReset: earliest
-      enableAutoCommit: false
+      max-poll-records: 2
+      auto-offset-reset: earliest
+      enable-auto-commit: false
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 
