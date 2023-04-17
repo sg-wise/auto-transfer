@@ -82,7 +82,7 @@ public class BalancesExcessMoneyConfiguration {
                 .limitCurrency(SiteCurrency.MYR)
                 .limitAmount(BigDecimal.valueOf(20_000))
                 .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(20_000))
-                .refundTime(RefundTime.refundImmediately())
+                .refundTime(RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Kuala_Lumpur")))
                 .missingExcessRecipientNotificationId("myr-balance-limit-exceed-add-recipient")
                 .deactivationConfig(DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION)
                 .build(),

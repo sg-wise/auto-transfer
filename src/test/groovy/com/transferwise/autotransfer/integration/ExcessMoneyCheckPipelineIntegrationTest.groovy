@@ -21,17 +21,13 @@ import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
-import static org.mockito.ArgumentMatchers.any
-import static org.mockito.ArgumentMatchers.anyLong
-import static org.mockito.ArgumentMatchers.eq
+import static org.mockito.ArgumentMatchers.*
 import static org.mockito.Mockito.doReturn
-import static org.mockito.Mockito.times
-import static org.mockito.Mockito.verify
 
 class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 	def BALANCE_QUERY = new BalancesQuery(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS), false)
 
-	def "Verify full pipeline for a deposit event" () {
+	def "Verify full pipeline for a deposit event"() {
 		given:
 			def depositEvent = EventFactory.aDepositEvent()
 			def profile = aMalaysianProfile(depositEvent.getProfileId())
@@ -52,7 +48,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 			doReturn(aQuote(profile.id,
 					new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.GBP),
 					new MoneyValue(BigDecimal.valueOf(4999),
-					SiteCurrency.MYR), 1.23)
+							SiteCurrency.MYR), 1.23)
 			).when(quoteClient).newQuote(
 					eq(depositEvent.source.amount.currency),
 					eq(SiteCurrency.findByCode(excessMoneyRefundRecipient.currency)),
@@ -62,7 +58,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 		and: "best refund quote MYR-to-MYR"
 			doReturn(
 					aQuote(profile.id, new MoneyValue(BigDecimal.valueOf(5000), SiteCurrency.MYR),
-					new MoneyValue(BigDecimal.valueOf(4999), SiteCurrency.MYR), 1.23)
+							new MoneyValue(BigDecimal.valueOf(4999), SiteCurrency.MYR), 1.23)
 			).when(quoteClient).newQuote(
 					any(), any(), any(), any(), any()
 			)
@@ -72,18 +68,14 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 		when:
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
 
-		and: "excess money transfer task completes successfully"
-			testTaskHelper.waitForTaskToFinish(TaskType.EXCESS_MONEY_TRANSFER.name(), null, 20)
-
-		and: "verify transfer was created & funded"
-			verify(publicTransferClient, times(1)).createTransfer(any(), any(), any(), any(), any(), any(), any())
-			verify(payinServiceClient, times(1)).makePayment(eq(9999L))
+		and: "f.MYR refunds at EOD, excess money transfer task will be queued"
+			testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_TRANSFER.name(), null, 20)
 
 		then:
 			noExceptionThrown()
 	}
 
-	def "Verify missing external account task is setup if refunding account hasn't been set up by CST" () {
+	def "Verify missing external account task is setup if refunding account hasn't been set up by CST"() {
 		given:
 			def depositEvent = EventFactory.aDepositEvent()
 		and:
@@ -120,10 +112,10 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 
 	def aExcessBalanceAccountResponse() {
 		AccountResponse.builder()
-			.balances([
-			        new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(25000), SiteCurrency.MYR))
-			])
-		.build()
+				.balances([
+						new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(25000), SiteCurrency.MYR))
+				])
+				.build()
 	}
 
 	def balanceValuesListResponse() {
