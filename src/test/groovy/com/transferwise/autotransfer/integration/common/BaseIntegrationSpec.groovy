@@ -21,6 +21,8 @@ import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
+import com.transferwise.autotransfer.switchoff.condition.bankaccount.BankAccountMatchesConditionParameters
+import com.transferwise.autotransfer.switchoff.condition.currency.SourceCurrencyMatchesConditionParameters
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.common.baseutils.transactionsmanagement.ITransactionsHelper
 import com.transferwise.common.mapper.DefaultJsonConverter
@@ -30,6 +32,9 @@ import com.transferwise.inrorchestrator.client.InrOrchestratorClient
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.kafka.tkms.test.ITkmsRegisteredMessagesCollector
 import com.transferwise.kafka.tkms.test.ITkmsSentMessagesCollector
+import com.transferwise.switchoff.condition.ConditionData
+import com.transferwise.switchoff.domain.CreateSwitchOffRequest
+import com.transferwise.switchoff.service.SwitchOffService
 import com.transferwise.tasks.test.ITestTasksService
 import groovy.transform.TypeChecked
 import groovy.util.logging.Slf4j
@@ -147,6 +152,9 @@ class BaseIntegrationSpec extends Specification {
     @Autowired
     INotificationServiceClient kafkaNotificationClient
 
+    @Autowired
+    SwitchOffService switchOffService
+
     JsonConverter jsonConverter = new DefaultJsonConverter()
 
     static {
@@ -156,6 +164,22 @@ class BaseIntegrationSpec extends Specification {
     }
 
     def setup() {
+        def sourceCurrencyMatches = ConditionData.builder()
+                .type("SOURCE_CURRENCY_MATCHES")
+                .parameters(new SourceCurrencyMatchesConditionParameters(Set.of("SGD", "USD")))
+                .build()
+
+        def bankAccountIdMatches = ConditionData.builder()
+                .type("BANK_ACCOUNT_ID_MATCHES")
+                .parameters(new BankAccountMatchesConditionParameters(Set.of(123L, 456L)))
+                .build()
+
+        def createSwitchOffRequest = CreateSwitchOffRequest.builder()
+                .comment("Test switch")
+                .conditions(List.of(sourceCurrencyMatches, bankAccountIdMatches))
+                .build()
+
+        switchOffService.create(createSwitchOffRequest, "PrincipalName")
         tkmsRegisteredMessagesCollector.clear()
         tkmsSentMessagesCollector.clear()
     }

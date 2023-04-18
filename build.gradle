@@ -1,10 +1,3 @@
-apply plugin: 'java'
-apply plugin: 'maven'
-apply plugin: 'maven-publish'
-apply plugin: 'org.springframework.boot'
-apply plugin: 'io.spring.dependency-management'
-apply plugin: "org.sonarqube"
-
 buildscript {
 	repositories {
 		maven { url 'https://arti.tw.ee/artifactory/plugins-release' }
@@ -13,9 +6,20 @@ buildscript {
 	dependencies {
 		classpath "com.avast.gradle:gradle-docker-compose-plugin:0.14.13"
 		classpath("org.springframework.boot:spring-boot-gradle-plugin:${springBootVersion}")
-		classpath "org.sonarsource.scanner.gradle:sonarqube-gradle-plugin:3.2.0"
+		classpath "org.sonarsource.scanner.gradle:sonarqube-gradle-plugin:3.4.0.2513"
 	}
 }
+
+plugins {
+	id 'java'
+	id 'groovy'
+	id 'idea'
+	id 'jacoco'
+	id 'org.sonarqube' version '3.4.0.2513'
+	id 'org.springframework.boot' version "${springBootVersion}"
+}
+
+apply plugin: 'io.spring.dependency-management'
 
 if (!runningInCi()) {
 	apply plugin: 'docker-compose'
@@ -228,8 +232,12 @@ test {
 	useJUnitPlatform()
 }
 
-tasks.withType(JavaCompile) {
+tasks.withType(JavaCompile).configureEach {
 	options.incremental = true
+}
+
+wrapper {
+	gradleVersion = '7.3.3'
 }
 
 jar {
@@ -237,7 +245,6 @@ jar {
 }
 
 bootJar {
-	baseName = project.buildName
 	doFirst {
 		manifest {
 			attributes("Implementation-Title": project.buildName, "Implementation-Version": project.buildVersion, 'Implementation-Timestamp': new Date(), 'Spring-Boot-Version': springBootVersion)
@@ -273,16 +280,8 @@ bootRun  {
 allprojects {
 	group = 'com.transferwise'
 
-	sourceCompatibility = JavaVersion.VERSION_15
-	targetCompatibility = JavaVersion.VERSION_15
-
-	apply plugin: 'java'
-	apply plugin: 'groovy'
-	apply plugin: 'idea'
-	apply plugin: 'org.springframework.boot'
-	apply plugin: 'io.spring.dependency-management'
-	apply plugin: 'maven'
-	apply plugin: 'jacoco'
+	sourceCompatibility = JavaVersion.VERSION_17
+	targetCompatibility = JavaVersion.VERSION_17
 
 	configurations {
 		all {

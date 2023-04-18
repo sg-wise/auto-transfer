@@ -2,7 +2,7 @@ package com.transferwise.autotransfer.client.manuallinker;
 
 import com.transferwise.bouncer.client.webclient.BouncerAuthHeaderExchangeFilterFunction;
 import com.transferwise.common.servicecomms.ServiceClientUsage;
-import com.transferwise.common.servicecomms.webclient.HttpClientBuilder;
+import com.transferwise.common.servicecomms.webclient.HttpClientBuilderFactory;
 import com.transferwise.common.servicecomms.webclient.WebClientBuilder;
 import com.transferwise.common.servicecomms.webclient.WebClientDefaults;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +21,7 @@ public class ManualLinkerClientConfiguration {
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
 
     private final WebClientDefaults webClientDefaults;
+    private final HttpClientBuilderFactory httpClientBuilderFactory;
     private final BouncerAuthHeaderExchangeFilterFunction bouncerAuthHeaderExchangeFilterFunction;
 
     @Value("${manual-linker.url:http://manual-linker.envoy.tw.ee:10101}")
@@ -28,7 +29,7 @@ public class ManualLinkerClientConfiguration {
 
     @Bean("manualLinkerWebClient")
     public WebClient linkStateWebClient() {
-        HttpClient httpClient = HttpClientBuilder.builder()
+        HttpClient httpClient = httpClientBuilderFactory.builder("manual-linker", ServiceClientUsage.FOR_INTERNAL_CALLS)
             .connectTimeout(CONNECT_TIMEOUT)
             .readTimeout(READ_TIMEOUT)
             .build();

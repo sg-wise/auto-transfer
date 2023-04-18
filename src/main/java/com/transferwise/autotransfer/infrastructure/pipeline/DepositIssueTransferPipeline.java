@@ -187,7 +187,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         if (globalSwitchOffService.isOff(new AutoTransferSwitchOffContext(currency, event.getBankAccountId()))) {
             log.info("[global-switch-off] BankAccountId {} and Currency {} is turned off, skipping processing for transferId: {}; bankTransactionId: {}.", event.getBankAccountId(), event.getCurrency(), event.getTransferId(), event.getBankTransactionId());
             return;
-        };
+        }
 
         if (processingTriesCount > 4) {
             log.info("[DEPO NO ORDER] Task {} for transaction #{} failed 4 times, mark as DONE", event, event.getBankTransactionId());
