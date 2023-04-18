@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.Optional;
 
+import static com.transferwise.autotransfer.persistence.model.MCADeactivationLog.activationStatus.DEACTIVATE;
+
 @Service
 public class MCADeactivationLogService {
     @Autowired
@@ -23,5 +25,10 @@ public class MCADeactivationLogService {
 
     public Optional<MCADeactivationLog> getLatestLog(Long profileId) {
         return repository.findFirstByProfileIdOrderByCreatedAtDesc(profileId);
+    }
+
+    public boolean latestLogIsDeactivate(Long profileId) {
+        Optional<MCADeactivationLog> log = getLatestLog(profileId);
+        return log.isPresent() && DEACTIVATE.name().equals(log.get().getActivationStatus());
     }
 }

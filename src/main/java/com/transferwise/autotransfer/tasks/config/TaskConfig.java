@@ -1,10 +1,12 @@
 package com.transferwise.autotransfer.tasks.config;
 
+import com.transferwise.autotransfer.tasks.handler.BalanceLimitActivationTaskHandler;
 import com.transferwise.autotransfer.tasks.handler.DepositIssueTaskHandler;
 import com.transferwise.autotransfer.tasks.handler.ExcessMoneyCheckTaskHandler;
 import com.transferwise.autotransfer.tasks.handler.ExcessMoneyTransferTaskHandler;
 import com.transferwise.autotransfer.tasks.handler.MissingExcessMoneyRecipientNotificationTaskHandler;
 import com.transferwise.autotransfer.tasks.handler.RecurringExcessMoneyCheckTaskHandler;
+import com.transferwise.autotransfer.tasks.processor.BalanceLimitActivationTaskProcessor;
 import com.transferwise.autotransfer.tasks.processor.DepositIssueTaskProcessor;
 import com.transferwise.autotransfer.tasks.processor.ExcessMoneyCheckTaskProcessor;
 import com.transferwise.autotransfer.tasks.processor.ExcessMoneyTransferTaskProcessor;
@@ -17,28 +19,33 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class TaskConfig {
 
-	@Bean
-	ITaskHandler excessMoneyTransferTaskHandler(ExcessMoneyTransferTaskProcessor processor) {
-		return new ExcessMoneyTransferTaskHandler(processor);
-	}
+    @Bean
+    ITaskHandler excessMoneyTransferTaskHandler(ExcessMoneyTransferTaskProcessor processor) {
+        return new ExcessMoneyTransferTaskHandler(processor);
+    }
 
-	@Bean
-	ITaskHandler excessMoneyCheckTaskHandler(ExcessMoneyCheckTaskProcessor processor) {
-		return new ExcessMoneyCheckTaskHandler(processor);
-	}
+    @Bean
+    ITaskHandler excessMoneyCheckTaskHandler(ExcessMoneyCheckTaskProcessor processor) {
+        return new ExcessMoneyCheckTaskHandler(processor);
+    }
 
-	@Bean
-	ITaskHandler depositIssueTaskHandler(DepositIssueTaskProcessor processor) {
-		return new DepositIssueTaskHandler(processor);
-	}
+    @Bean
+    ITaskHandler depositIssueTaskHandler(DepositIssueTaskProcessor processor) {
+        return new DepositIssueTaskHandler(processor);
+    }
 
-	@Bean
-	ITaskHandler missingExcessMoneyRecipientNotificationTaskHandler(MissingExcessMoneyRecipientNotificationTaskProcessor processor) {
-		return new MissingExcessMoneyRecipientNotificationTaskHandler(processor);
-	}
+    @Bean
+    ITaskHandler missingExcessMoneyRecipientNotificationTaskHandler(MissingExcessMoneyRecipientNotificationTaskProcessor processor) {
+        return new MissingExcessMoneyRecipientNotificationTaskHandler(processor);
+    }
 
-	@Bean
-	ITaskHandler recurringExcessMoneyCheckTaskHandler(RecurringExcessMoneyCheckTaskProcessor processor) {
-		return new RecurringExcessMoneyCheckTaskHandler(processor);
-	}
+    @Bean
+    ITaskHandler recurringExcessMoneyCheckTaskHandler(RecurringExcessMoneyCheckTaskProcessor processor) {
+        return new RecurringExcessMoneyCheckTaskHandler(processor);
+    }
+
+    @Bean
+    ITaskHandler mcaActivationTaskHandler(BalanceLimitActivationTaskProcessor processor) {
+        return new BalanceLimitActivationTaskHandler(processor);
+    }
 }

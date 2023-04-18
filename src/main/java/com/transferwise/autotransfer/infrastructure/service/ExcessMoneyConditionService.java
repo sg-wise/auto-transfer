@@ -43,7 +43,6 @@ public class ExcessMoneyConditionService {
     private final AsiaGatewayClient asiaGatewayClient;
     private final Collection<ExcessMoneyRefundRule> excessMoneyConfigs;
 
-    private static final String INCLUDE_JARS_IN_LIMIT = "sgd_myr_include_jars_limits";
     private static final String CHECK_DUPLICATE_PROFILES_FEATURE = "sgd_include_duplicate_profiles_for_holding_limit";
     public static final Set<String> CUMULATIVE_AGGREGATION_PARTNERS = Set.of("fwd-insurance");
 
@@ -51,6 +50,24 @@ public class ExcessMoneyConditionService {
         return excessMoneyConfigs.stream()
             .filter(c -> c.getProfileCountry() == country)
             .anyMatch(isApplicableForProfile(profile));
+    }
+
+    public boolean hasExcessMoney(Long profileId) {
+        return !getExcessMoneyList(profileId).isEmpty();
+    }
+
+    private List<ExcessMoney> getExcessMoneyList(Long profileId) {
+        try {
+            Profile profile = profileClient.getProfileById(profileId);
+            Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);
+            return excessMoneyConfigs.stream()
+                .filter(isApplicableForProfile(profile))
+                .findFirst()
+                .map(config -> getExcessMoneyList(config, profile)).orElse(List.of());
+        } catch (Exception ex) {
+            log.error("Failed to compute excess money for profile id={} [{}]", profileId, ex.getMessage(), ex);
+            return List.of();
+        }
     }
 
     public List<ExcessMoney> getExcessMoneyList(Long profileId, SiteCurrency depositCurrency) {
@@ -67,6 +84,7 @@ public class ExcessMoneyConditionService {
             return List.of();
         }
     }
+
 
     private Predicate<ExcessMoneyRefundRule> isApplicableForProfile(Profile profile) {
         return (config) ->
@@ -111,7 +129,7 @@ public class ExcessMoneyConditionService {
                     new MoneyValue(
                         excessMoneyValue,
                         config.getLimitCurrency()),
-                        profile));
+                    profile));
             profileIndex++;
             log.info("[EXCESS MONEY] Must deduct {} {} from profile {}", excessMoneyValue, config.getLimitCurrency(), profile.getId());
         }
@@ -154,7 +172,7 @@ public class ExcessMoneyConditionService {
             && profile instanceof PersonalProfile) {
             List<PersonalProfile> duplicateProfiles = getDuplicateProfiles((PersonalProfile) profile, config);
             // Check that at least one profile is a partner
-            if (duplicateProfiles.stream().anyMatch(p ->  featureServiceClient.isEnabledForProfile(CHECK_DUPLICATE_PROFILES_FEATURE, p.getId()) ||
+            if (duplicateProfiles.stream().anyMatch(p -> featureServiceClient.isEnabledForProfile(CHECK_DUPLICATE_PROFILES_FEATURE, p.getId()) ||
                 (p.getCreatorClientId() != null && CUMULATIVE_AGGREGATION_PARTNERS.contains(p.getCreatorClientId())))) {
                 List<TotalCashBalanceProfile> totalCashBalances = getCashBalancesSortedByNonPartnerThenAmount(duplicateProfiles, config.getLimitCurrency());
                 BigDecimal totalAboveLimit = getTotalCashBalanceAboveLimit(totalCashBalances, config.getLimitAmount());
@@ -167,23 +185,40 @@ public class ExcessMoneyConditionService {
             }
         }
 
+        Optional<ExcessMoney> excessMoneyInLimitCurrencyOptional = getExcessMoneyInLimitCurrency(config, profile);
+        if (excessMoneyInLimitCurrencyOptional.isEmpty()) {
+            return List.of();
+        }
+
+        BigDecimal excessMoney = excessMoneyInLimitCurrencyOptional.get().getExcessAmount().getValue();
+        BigDecimal excessMoneyInDepositCurrency = excessMoney.multiply(getRate(config.getLimitCurrency(), depositCurrency));
+
+        return List.of(new ExcessMoney(config, new MoneyValue(excessMoneyInDepositCurrency, depositCurrency), profile));
+    }
+
+    private List<ExcessMoney> getExcessMoneyList(ExcessMoneyRefundRule config, Profile profile) {
+        Optional<ExcessMoney> excessMoneyInLimitCurrencyOptional = getExcessMoneyInLimitCurrency(config, profile);
+
+        return excessMoneyInLimitCurrencyOptional.map(List::of).orElseGet(List::of);
+
+    }
+
+    public Optional<ExcessMoney> getExcessMoneyInLimitCurrency(ExcessMoneyRefundRule config, Profile profile) {
         var totalCashBalanceValueOptional = getTotalCashBalanceValue(profile.getId(), config.getLimitCurrency());
 
         if (totalCashBalanceValueOptional.isEmpty()) {
-            return List.of();
+            return Optional.empty();
         }
 
         MoneyValue totalCashBalanceValue = totalCashBalanceValueOptional.get();
         log.info("[EXCESS MONEY] Total balance for profile={} is={} {}", profile.getId(), totalCashBalanceValue.getValue(), totalCashBalanceValue.getCurrency());
 
         if (totalCashBalanceValue.getValue().compareTo(config.getLimitAmount()) <= 0) {
-            return List.of();
+            return Optional.empty();
         }
 
         BigDecimal excessMoney = totalCashBalanceValue.getValue().subtract(config.getTargetBalanceAmountAfterExcessRefund());
-        BigDecimal excessMoneyInDepositCurrency = excessMoney.multiply(getRate(config.getLimitCurrency(), depositCurrency));
-
-        return List.of(new ExcessMoney(config, new MoneyValue(excessMoneyInDepositCurrency, depositCurrency), profile));
+        return Optional.of(new ExcessMoney(config, new MoneyValue(excessMoney, config.getLimitCurrency()), profile));
     }
 
     private Optional<MoneyValue> getTotalCashBalanceValue(Long profileId, SiteCurrency cumulativeCurrency) {
@@ -199,20 +234,20 @@ public class ExcessMoneyConditionService {
         }
 
         var balanceList = balanceResponse.stream()
-                .filter(balance -> InvestmentStateValue.NOT_INVESTED.name().equals(balance.getInvestmentState()))
-                .map(balance -> new MoneyValue(balance.getAmount().getValue(), balance.getAmount().getCurrency()))
-                .collect(Collectors.toList());
+            .filter(balance -> InvestmentStateValue.NOT_INVESTED.name().equals(balance.getInvestmentState()))
+            .map(balance -> new MoneyValue(balance.getAmount().getValue(), balance.getAmount().getCurrency()))
+            .collect(Collectors.toList());
 
         return calculateBalance(balanceList, cumulativeCurrency);
     }
 
     private Optional<MoneyValue> calculateBalance(List<MoneyValue> balanceList, SiteCurrency cumulativeCurrency) {
         BigDecimal totalBalance = balanceList
-                .stream()
-                .map(moneyValue ->
-                        moneyValue.getValue().multiply(getRate(moneyValue.getCurrency(), cumulativeCurrency))
-                    )
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+            .stream()
+            .map(moneyValue ->
+                moneyValue.getValue().multiply(getRate(moneyValue.getCurrency(), cumulativeCurrency))
+            )
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
         return Optional.of(new MoneyValue(totalBalance, cumulativeCurrency));
     }
 

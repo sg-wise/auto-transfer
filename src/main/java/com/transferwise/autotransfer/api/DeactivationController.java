@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.api;
 
-import com.transferwise.autotransfer.infrastructure.service.BalanceLimitExceedDeactivationService;
-import com.transferwise.autotransfer.infrastructure.service.ProfileNotFoundException;
+import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
 import com.transferwise.autotransfer.model.Permissions;
 import com.transferwise.common.domain.Country;
 import com.transferwise.security.v1.model.DeactivationReason;
@@ -22,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Secured(Permissions.ROLE_SOUTHEAST_ASIA_DEV)
 public class DeactivationController {
     @Autowired
-    private BalanceLimitExceedDeactivationService balanceLimitExceedDeactivationService;
+    private BalanceLimitService balanceLimitService;
 
     @PostMapping(path = "/{profileId}/user/deactivate", consumes = "application/json")
     public ResponseEntity<String> deactivate(@PathVariable("profileId") Long profileId, @RequestBody String countryISO2Code) {
@@ -33,7 +32,7 @@ public class DeactivationController {
                 return new ResponseEntity<>(HttpStatus.NOT_FOUND);
             }
 
-            balanceLimitExceedDeactivationService.performBalanceLimitDeactivationWithUser(profileId, DeactivationReason.BALANCE_OVER_LIMIT_MANUAL, country);
+            balanceLimitService.performBalanceLimitDeactivationWithUser(profileId, DeactivationReason.BALANCE_OVER_LIMIT_MANUAL, country);
             return new ResponseEntity<>(HttpStatus.OK);
         } catch (Exception exception) {
             log.error("userDeactivation failed for {}. Error message: {}", profileId, exception.getMessage());
@@ -44,10 +43,10 @@ public class DeactivationController {
     @PostMapping(path = "/{profileId}/mca/deactivate", consumes = "application/json")
     public ResponseEntity<String> deactivate(@PathVariable("profileId") Long profileId) {
         try {
-            balanceLimitExceedDeactivationService.mcaDeactivate(profileId);
+            balanceLimitService.mcaDeactivate(profileId);
             return new ResponseEntity<>(HttpStatus.OK);
-        } catch (ProfileNotFoundException profileNotFoundException) {
-            return new ResponseEntity<>(profileNotFoundException.getMessage(), HttpStatus.NOT_FOUND);
+        } catch (NullPointerException nullPointerException) {
+            return new ResponseEntity<>(nullPointerException.getMessage(), HttpStatus.NOT_FOUND);
         } catch (Exception exception) {
             log.error("mcaDeactivation failed for {}. Error message: {}", profileId, exception.getMessage());
             return new ResponseEntity<>(exception.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
@@ -57,10 +56,10 @@ public class DeactivationController {
     @PostMapping(path = "/{profileId}/mca/activate", consumes = "application/json")
     public ResponseEntity<String> activate(@PathVariable("profileId") Long profileId) {
         try {
-            balanceLimitExceedDeactivationService.mcaActivate(profileId);
+            balanceLimitService.mcaActivate(profileId);
             return new ResponseEntity<>(HttpStatus.OK);
-        } catch (ProfileNotFoundException profileNotFoundException) {
-            return new ResponseEntity<>(profileNotFoundException.getMessage(), HttpStatus.NOT_FOUND);
+        } catch (NullPointerException nullPointerException) {
+            return new ResponseEntity<>(nullPointerException.getMessage(), HttpStatus.NOT_FOUND);
         } catch (Exception exception) {
             log.error("mcaActivation failed for {}. Error message: {}", profileId, exception.getMessage());
             return new ResponseEntity<>(exception.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);

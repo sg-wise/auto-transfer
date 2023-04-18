@@ -2,7 +2,7 @@ package com.transferwise.autotransfer.infrastructure.pipeline
 
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
-import com.transferwise.autotransfer.infrastructure.service.BalanceLimitExceedDeactivationService
+import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException
@@ -27,9 +27,9 @@ import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMo
 
 class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification {
 
-	MissingExcessMoneyRecipientNotificationPipeline missingExcessMoneyRecipientNotificationPipeline
+    MissingExcessMoneyRecipientNotificationPipeline missingExcessMoneyRecipientNotificationPipeline
 
-	MissingExcessMoneyRecipientNotificationTaskHandler missingExcessMoneyRecipientNotificationTaskHandler
+    MissingExcessMoneyRecipientNotificationTaskHandler missingExcessMoneyRecipientNotificationTaskHandler
 
     MissingExcessMoneyRecipientNotificationTaskProcessor missingExcessMoneyRecipientNotificationTaskProcessor
 
@@ -38,11 +38,11 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
         missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService = Mock(ExcessMoneyTransferService)
         missingExcessMoneyRecipientNotificationPipeline.notificationService = Mock(NotificationService)
         missingExcessMoneyRecipientNotificationPipeline.notificationClient = Mock(INotificationServiceClient)
-        missingExcessMoneyRecipientNotificationPipeline.balanceLimitExceedDeactivationService = Mock(BalanceLimitExceedDeactivationService)
+        missingExcessMoneyRecipientNotificationPipeline.balanceLimitService = Mock(BalanceLimitService)
         missingExcessMoneyRecipientNotificationPipeline.notificationHandlerService = new NotificationHandlerService()
 
-		missingExcessMoneyRecipientNotificationTaskHandler = new MissingExcessMoneyRecipientNotificationTaskHandler(missingExcessMoneyRecipientNotificationTaskProcessor)
-	}
+        missingExcessMoneyRecipientNotificationTaskHandler = new MissingExcessMoneyRecipientNotificationTaskHandler(missingExcessMoneyRecipientNotificationTaskProcessor)
+    }
 
     def "missing excess money recipient notification pipeline skips notifications for events without excess money"() {
         given:
@@ -64,12 +64,12 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             Profile otherProfile = ProfileFactory.aProfileWithProperties([id: 500L])
         and:
             ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
-                    userProfileId: excessMoneyProfileId,
-                    recipientId: null)
+                userProfileId: excessMoneyProfileId,
+                recipientId: null)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), otherProfile),
-                    excessMoneyAccountModel,
-                    null)
+                new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), otherProfile),
+                excessMoneyAccountModel,
+                null)
 
         when:
             missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 1L)
@@ -85,12 +85,12 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             def depositCurrency = SiteCurrency.SGD
         and:
             ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
-                    userProfileId: excessMoneyProfileId,
-                    recipientId: 10L)
+                userProfileId: excessMoneyProfileId,
+                recipientId: 10L)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId])),
-                    excessMoneyAccountModel,
-                    10L)
+                new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId])),
+                excessMoneyAccountModel,
+                10L)
 
         when:
             missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 1L)
@@ -106,8 +106,8 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             def depositCurrency = SiteCurrency.SGD
             MoneyValue excessAmount = new MoneyValue(BigDecimal.valueOf(1000L), SiteCurrency.SGD)
             Profile profile = new PersonalProfile(
-                    id: excessMoneyProfileId,
-                    userId: 2L
+                id: excessMoneyProfileId,
+                userId: 2L
             )
         when:
             missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 3L)
@@ -129,39 +129,39 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             def depositCurrency = SiteCurrency.SGD
             MoneyValue excessAmount = new MoneyValue(BigDecimal.valueOf(1000L), currency)
             Profile profile = new PersonalProfile(
-                    id: excessMoneyProfileId,
-                    userId: 2L
+                id: excessMoneyProfileId,
+                userId: 2L
             )
             String slackMessage = String.format(
-                    "Customer total balance has gone over limit and %d email notifications have been sent. Auto-Deactivation: Succeeded.%nPlease action on user account %s and profile ID %s",
-                    MissingExcessMoneyRecipientNotificationPipeline.MAX_EMAIL_TRIES,
-                    NotificationService.getFriendlyUserString(profile.getUserId()),
-                    NotificationService.getFriendlyProfileString(excessMoneyProfileId))
+                "Customer total balance has gone over limit and %d email notifications have been sent. Auto-Deactivation: Succeeded.%nPlease action on user account %s and profile ID %s",
+                MissingExcessMoneyRecipientNotificationPipeline.MAX_EMAIL_TRIES,
+                NotificationService.getFriendlyUserString(profile.getUserId()),
+                NotificationService.getFriendlyProfileString(excessMoneyProfileId))
 
             Notification notification = Notification.builder()
-                    .username("auto-transfer")
-                    .channel(String.format("#%s-balance-limit-cs-handling", mapCurrencyToCountry.get(currency).name().toLowerCase()))
-                    .text(slackMessage)
-                    .build()
+                .username("auto-transfer")
+                .channel(String.format("#%s-balance-limit-cs-handling", mapCurrencyToCountry.get(currency).name().toLowerCase()))
+                .text(slackMessage)
+                .build()
         when:
             missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 4L)
         then:
             1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >>
-                    List.of(new ExcessMoneyTransfer(new ExcessMoney(getDefaultTestRuleGivenCurrency(currency), excessAmount, profile), null, null))
+                List.of(new ExcessMoneyTransfer(new ExcessMoney(getDefaultTestRuleGivenCurrency(currency), excessAmount, profile), null, null))
 
-			if (shouldDeactivate) {
-				1 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitExceedDeactivationService.performBalanceLimitDeactivationWithUser(profile.getId(), DeactivationReason.BALANCE_OVER_LIMIT_AUTOMATIC, _)
-				1 * missingExcessMoneyRecipientNotificationPipeline.notificationService.notify(notification)
-			} else {
-				0 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitExceedDeactivationService.performBalanceLimitDeactivationWithUser(_, _, _)
-				0 * missingExcessMoneyRecipientNotificationPipeline.notificationService.notify(_)
-			}
+            if (shouldDeactivate) {
+                1 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.performBalanceLimitDeactivationWithUser(profile.getId(), DeactivationReason.BALANCE_OVER_LIMIT_AUTOMATIC, _)
+                1 * missingExcessMoneyRecipientNotificationPipeline.notificationService.notify(notification)
+            } else {
+                0 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.performBalanceLimitDeactivationWithUser(_, _, _)
+                0 * missingExcessMoneyRecipientNotificationPipeline.notificationService.notify(_)
+            }
 
-			notThrown(MissingExcessMoneyRecipientException)
-		where:
-			currency		 | shouldDeactivate
-			SiteCurrency.SGD | true
-			SiteCurrency.JPY | false
-			SiteCurrency.MYR | true
-	}
+            notThrown(MissingExcessMoneyRecipientException)
+        where:
+            currency         | shouldDeactivate
+            SiteCurrency.SGD | true
+            SiteCurrency.JPY | false
+            SiteCurrency.MYR | true
+    }
 }

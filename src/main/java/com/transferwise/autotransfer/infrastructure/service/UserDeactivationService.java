@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.service;
 
+import com.google.common.base.Preconditions;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient;
 import com.transferwise.profile.interfaces.Profile;
@@ -19,11 +20,7 @@ public class UserDeactivationService {
 
     public void deactivate(Long profileId, DeactivationReason deactivationReason) {
         Profile profile = profileClient.getProfileById(profileId);
-
-        if (profile == null) {
-            throw new ProfileNotFoundException(profileId);
-        }
-
+        Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);
         userSecurityClient.addDeactivation(profile.getUserId(), deactivationReason);
     }
 }
