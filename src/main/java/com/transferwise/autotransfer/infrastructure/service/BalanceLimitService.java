@@ -21,7 +21,9 @@ import java.util.Optional;
 
 import static com.transferwise.autotransfer.persistence.model.MCADeactivationLog.activationStatus.ACTIVATE;
 import static com.transferwise.autotransfer.persistence.model.MCADeactivationLog.activationStatus.DEACTIVATE;
-import static com.transferwise.common.domain.Country.*;
+import static com.transferwise.common.domain.Country.JP;
+import static com.transferwise.common.domain.Country.MY;
+import static com.transferwise.common.domain.Country.SG;
 
 @Slf4j
 @Service
@@ -112,6 +114,10 @@ public class BalanceLimitService {
 
     public boolean shouldMcaActivate(Long profileId) {
         try {
+            if (profileId == null) {
+                log.info("[BalanceLimitService] profileId is null - no op");
+                return false;
+            }
             if (!mcaDeactivationLogService.latestLogIsDeactivate(profileId)) {
                 log.info("[BalanceLimitService] Profile {} Latest log isn't deactivated", profileId);
                 return false;
