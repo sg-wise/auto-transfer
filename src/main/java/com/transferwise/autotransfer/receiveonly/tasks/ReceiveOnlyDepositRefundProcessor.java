@@ -1,12 +1,12 @@
 package com.transferwise.autotransfer.receiveonly.tasks;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.ninjas.NinjasClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.persistence.model.AutoTransfer;
 import com.transferwise.autotransfer.persistence.model.BalanceDepositWithdrawal;
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository;
-import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.transfer.api.entity.TransferDto;
@@ -17,6 +17,7 @@ import com.wise.balance.interfaces.vo.MoneyValue;
 import com.wise.balance.interfaces.vo.TransactionStateValue;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,11 +39,14 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
 	@Qualifier("non-cached")
 	private final BalanceClient balanceClient;
 	private final TransferClient transferClient;
+    private final NinjasClient ninjasClient;
 
 	private final AutoTransferRepository autoTransferRepository;
 	private final BalanceDepositWithdrawalRepository balanceDepositWithdrawalRepository;
-
 	private final JsonConverter jsonConverter;
+
+    private static final String RECEIVE_INR_INVALID_DEPOSIT_AMOUNT = "receive-inr-invalid-deposit-amount";
+    private static final String RECEIVE_INR_TRANSFER_CANCEL = "receive-inr-transfer-cancel";
 
 	@Transactional
 	public void execute(DepositEvent depositEvent, UUID idempotenceId, ProcessingEventType processingEventType) {
@@ -50,7 +54,7 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
         if (processingEventType.equals(ProcessingEventType.CANCEL_DEPOSIT)) {
             depositTransferId = fetchTransferIdFromRepository(depositEvent);
         } else if (processingEventType.equals(ProcessingEventType.INVALID_DEPOSIT_AMOUNT)) {
-            depositTransferId = BorderlessDepositUtil.getTransferIdFromDepositEvent(depositEvent);
+            depositTransferId = getTransferIdFromDepositEvent(depositEvent);
         }
 
         var depositTransfer = depositTransferId.flatMap(transferClient::findById);
@@ -59,7 +63,7 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
                 depositEvent.getStepId(), depositEvent.getProfileId());
             return;
         }
-
+        getTagName(processingEventType).ifPresent(tagName -> addTransferTag(depositTransfer.get().getId(), tagName));
 		refundDepositTransfer(depositEvent, depositTransfer.get(), idempotenceId);
 	}
 
@@ -112,4 +116,30 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
 		return getTransferIdFromDepositEvent(depositEvent).orElseThrow(
 				() -> new IllegalArgumentException("Unable to get deposit transfer id"));
 	}
+
+    private void addTransferTag(Long transferId, String tagName) {
+        try {
+            var response = ninjasClient.addTransferTag(transferId, tagName);
+            if (response.isEmpty() || Boolean.FALSE.equals(response.get().getSuccess())) {
+                log.info("Unable to add tag: {} on transfer: {}", tagName, transferId);
+            }
+            log.info("Successfully added tag: {} on transfer: {}", tagName, transferId);
+        } catch (Exception e) {
+            log.info("Error in adding tag: {} on transfer: {}. Failed with error: {}", tagName, transferId, e.getMessage(), e);
+        }
+    }
+
+    private Optional<String> getTagName(ProcessingEventType processingEventType) {
+        String tagName = "";
+        if (processingEventType.equals(ProcessingEventType.CANCEL_DEPOSIT)) {
+            tagName = RECEIVE_INR_TRANSFER_CANCEL;
+        } else if (processingEventType.equals(ProcessingEventType.INVALID_DEPOSIT_AMOUNT)) {
+            tagName = RECEIVE_INR_INVALID_DEPOSIT_AMOUNT;
+        }
+        if (StringUtils.isBlank(tagName)) {
+            log.info("Invalid processing event type: {}. Skipping adding tag", processingEventType);
+            return Optional.empty();
+        }
+        return Optional.of(tagName);
+    }
 }

@@ -14,4 +14,9 @@ class FakeNinjasClient implements NinjasClient {
 	Optional<String> getSenderName(Long transferId) {
 		return Optional.empty();
 	}
+
+	@Override
+	Optional<String> addTransferTag(Long transferId, String tag) {
+		return Optional.empty();
+	}
 }

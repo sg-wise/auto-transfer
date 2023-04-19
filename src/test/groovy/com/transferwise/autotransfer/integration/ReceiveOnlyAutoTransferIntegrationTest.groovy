@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.integration
 
 import com.transferwise.account.interfaces.v2.AccountDetailsType
+import com.transferwise.autotransfer.client.ninjas.NinjasClient
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.factory.QuoteResponseFactory
 import com.transferwise.autotransfer.integration.common.AccountTestBuilder
@@ -12,6 +13,7 @@ import com.transferwise.autotransfer.persistence.model.AutoTransfer
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger
+import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositRefundProcessor
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.util.SystemOptions
@@ -137,13 +139,20 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		given:
 			def depositEvent = EventFactory.aDepositEvent()
 			def profileId = depositEvent.profileId
+			def withdrawalResponse = aWithdrawalResponse()
 
 		and: "profile is RECEIVE_ONLY"
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+
+		and: "auto transfer record exists"
+			persistAutoTransferRecord(depositEvent, 12345L)
+
 		and: "Deposit event is linked to a transfer in refunded state"
 			doReturn(Optional.of(aTransferDto(999L, RequestStateName.REFUNDED))).when(transferClient).findById(any())
 			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
+			doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(999L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_TRANSFER_CANCEL)
+			doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
 
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
@@ -154,6 +163,16 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "Transfer is not created"
 			verify(publicTransferClient, times(0)).createTransfer(any(), any(UUID.class))
 			verify(payinServiceClient, times(0)).makePayment(any())
+
+		and: "Transfer tag is added"
+			verify(ninjasClient, times(1)).addTransferTag(999L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_TRANSFER_CANCEL)
+
+		and: "Balance withdrawal record is persisted"
+			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+				var record = balanceDepositWithdrawalRepository.findFirstByWithdrawalTransactionIdOrderByIdDesc(withdrawalResponse.getId())
+				return record.isPresent() &&
+						record.get().getWithdrawalTransactionId() == withdrawalResponse.getId()
+			}
 
 		and: "RECEIVE_ONLY_COMPLIANCE_CHECK task completes successfully"
 			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_COMPLIANCE_CHECK.name(), ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), 10)
@@ -266,6 +285,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
 			doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
+			doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(1L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
 
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
@@ -280,6 +300,9 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "Transfer is not created"
 			verify(publicTransferClient, times(0)).createTransfer(any(), any(UUID.class))
 			verify(payinServiceClient, times(0)).makePayment(any())
+
+		and: "Transfer tag is added"
+			verify(ninjasClient, times(1)).addTransferTag(1L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
 
 		and: "Balance withdrawal record is persisted"
 			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
@@ -445,5 +468,15 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		.amount(new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD))
 		.debits(Collections.emptyList())
 		.build()
+	}
+
+	def persistAutoTransferRecord(depositEvent, transferId) {
+		autoTransferRepository.save(AutoTransfer.builder()
+				.sourceEventType(AutoTransfer.SourceEventType.BALANCE_DEPOSIT_EVENT.name())
+				.sourceEventId(depositEvent.getStepId().toString())
+				.sourceEventMetadata(jsonConverter.fromObject(depositEvent))
+				.flowType(AutoTransfer.FlowType.RECEIVE_ONLY_PAYOUT.name())
+				.transferId(transferId)
+				.build())
 	}
 }

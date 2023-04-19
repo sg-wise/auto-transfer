@@ -4,8 +4,11 @@ import com.github.tomakehurst.wiremock.WireMockServer
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import org.springframework.beans.factory.annotation.Autowired
 
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson
 import static com.github.tomakehurst.wiremock.client.WireMock.get
 import static com.github.tomakehurst.wiremock.client.WireMock.okForContentType
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import static com.github.tomakehurst.wiremock.client.WireMock.post
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE
 
@@ -48,5 +51,35 @@ class RestNinjasClientIntSpec extends BaseIntegrationSpec {
             def response = client.getSenderName(transferId)
         then:
             response.get() == "Rich guy"
+    }
+
+    def "addTransferTag calls correct endpoint and returns correct response"() {
+        given:
+            def transferId = 123L
+            def tagName = "transfer-tag"
+            def requestBody = NinjasClient.AddTransferTagRequest.builder().name(tagName).build()
+            wireMockServer
+                    .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/transfer/${transferId}/tags"))
+                            .withRequestBody(equalToJson(jsonConverter.fromObject(requestBody)))
+                            .willReturn(okForContentType(APPLICATION_JSON_VALUE, '{"success": true}')))
+        when:
+            def response = client.addTransferTag(transferId, tagName)
+        then:
+            response.get().success == true
+    }
+
+    def "addTransferTag returns empty if a http error response is returned"() {
+        given:
+            def transferId = 123L
+            def tagName = "transfer-tag"
+            def requestBody = NinjasClient.AddTransferTagRequest.builder().name(tagName).build()
+            wireMockServer
+                    .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/transfer/${transferId}/tags"))
+                            .withRequestBody(equalToJson(jsonConverter.fromObject(requestBody)))
+                            .willReturn(aResponse().withStatus(500)))
+        when:
+            def response = client.addTransferTag(transferId, tagName)
+        then:
+            response.isEmpty()
     }
 }

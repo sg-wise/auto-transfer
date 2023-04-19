@@ -13,6 +13,7 @@ import java.util.Optional;
 public interface NinjasClient {
 	List<TagDto> getUserTags(long userId);
 	Optional<String> getSenderName(Long transferId);
+    Optional<AddTransferTagResponse> addTransferTag(Long transferId, String tag);
 
 	@Data
 	@Builder
@@ -22,4 +23,22 @@ public interface NinjasClient {
 	class SenderNameResponse {
 		String senderName;
 	}
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    class AddTransferTagRequest {
+        String name;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    class AddTransferTagResponse {
+        Boolean success;
+    }
 }
