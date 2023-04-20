@@ -2,13 +2,14 @@ package com.transferwise.autotransfer.infrastructure.service;
 
 import com.google.common.base.Preconditions;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.balance.BalanceClientException;
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
+import com.transferwise.autotransfer.infrastructure.pipeline.DeactivationFailedException;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.common.domain.Country;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.profile.interfaces.ProfileType;
-import com.transferwise.security.v1.model.DeactivationReason;
 import com.wise.balance.interfaces.response.AccountResponse;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,8 +35,6 @@ public class BalanceLimitService {
     @Qualifier("non-cached")
     private final BalanceClient balanceClient;
     @Autowired
-    private UserDeactivationService userDeactivationService;
-    @Autowired
     private MCADeactivationService mcaDeactivationService;
     @Autowired
     private NotificationHandlerService notificationHandlerService;
@@ -45,16 +44,6 @@ public class BalanceLimitService {
     private MCADeactivationLogService mcaDeactivationLogService;
     @Autowired
     private ExcessMoneyConditionService excessMoneyConditionService;
-
-    public void performBalanceLimitDeactivationWithUser(Long profileId, DeactivationReason deactivationReason, Country country) {
-        Profile profile = profileClient.getProfileById(profileId);
-        Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);
-
-        userDeactivationService.deactivate(profileId, deactivationReason);
-
-        CreateMessageCommand command = notificationHandlerService.getBalanceLimitExceedDeactivationCommand(profile, country);
-        notificationClient.sendNotification(command);
-    }
 
     /**
      * MCA Deactivation is only done when certain criterias are hit
@@ -69,8 +58,13 @@ public class BalanceLimitService {
      */
 
     public void mcaDeactivate(Long profileId) {
-        Profile profile = profileClient.getProfileById(profileId);
-        Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);
+        Profile profile;
+        try {
+            profile = profileClient.getProfileById(profileId);
+            Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);
+        } catch (NullPointerException nullPointerException) {
+            throw new DeactivationFailedException(nullPointerException.getMessage());
+        }
 
         if (!profileFitsCriteria(profile)) {
             log.info("[BalanceLimitExceedDeactivationService] Profile {} does not fit criteria for activation", profileId);
@@ -85,12 +79,16 @@ public class BalanceLimitService {
         }
 
         log.info("[BalanceLimitService] mcaDeactivating {}", profileId);
-        mcaDeactivationService.deactivate(profileId);
-        mcaDeactivationLogService.log(profileId, DEACTIVATE);
+        try {
+            mcaDeactivationService.deactivate(profileId);
+            mcaDeactivationLogService.log(profileId, DEACTIVATE);
 
-        CreateMessageCommand command = notificationHandlerService.getBalanceLimitExceedAccountRestrictionCommand(profile);
-        log.info("[BalanceLimitService] Sending deactivation notification {} to {}", command.getNotificationId(), profileId);
-        notificationClient.sendNotification(command);
+            CreateMessageCommand command = notificationHandlerService.getBalanceLimitExceedAccountRestrictionCommand(profile);
+            log.info("[BalanceLimitService] Sending deactivation notification {} to {}", command.getNotificationId(), profileId);
+            notificationClient.sendNotification(command);
+        } catch (BalanceClientException balanceClientException) {
+            throw new DeactivationFailedException(balanceClientException.getMessage());
+        }
     }
 
     /**

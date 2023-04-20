@@ -3,12 +3,12 @@ package com.transferwise.autotransfer.infrastructure.service
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
+import com.transferwise.autotransfer.infrastructure.pipeline.DeactivationFailedException
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
 import com.transferwise.common.domain.Country
 import com.transferwise.profile.interfaces.Address
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.ProfileType
-import com.transferwise.security.v1.model.DeactivationReason
 import com.wise.balance.interfaces.response.AccountResponse
 import spock.lang.Specification
 import spock.lang.Unroll
@@ -25,34 +25,12 @@ class BalanceLimitServiceSpec extends Specification {
         balanceLimitService = new BalanceLimitService(
             Mock(ProfileClient),
             Mock(BalanceClient),
-            Mock(UserDeactivationService),
             Mock(MCADeactivationService),
             Mock(NotificationHandlerService),
             Mock(INotificationServiceClient),
             Mock(MCADeactivationLogService),
             Mock(ExcessMoneyConditionService)
         )
-    }
-
-    def "performBalanceLimitDeactivationWithUser works as expected"() {
-        given:
-            def profileId = 4
-            def profile = new PersonalProfile(
-                id: profileId,
-                userId: 2L
-            )
-            def country = Country.SG
-            def deactivationReason = DeactivationReason.SCAM
-
-            def notificationId = UUID.randomUUID().toString()
-            def command = CreateMessageCommand.builder().id("1231").notificationId(notificationId).build()
-        when:
-            balanceLimitService.performBalanceLimitDeactivationWithUser(profileId, deactivationReason, country)
-        then:
-            1 * balanceLimitService.profileClient.getProfileById(profileId) >> profile
-            1 * balanceLimitService.userDeactivationService.deactivate(profileId, deactivationReason)
-            1 * balanceLimitService.notificationHandlerService.getBalanceLimitExceedDeactivationCommand(profile, country) >> command
-            1 * balanceLimitService.notificationClient.sendNotification(command)
     }
 
     @Unroll
@@ -90,11 +68,11 @@ class BalanceLimitServiceSpec extends Specification {
     }
 
     @Unroll
-    def "mcaDeactivate does NOT deactivate when it's not supposed to #profileCountry-#profileType-Balance ACTIVE:#balanceActive-Logs ACTIVE/DEACTIVE"() {
+    def "mcaDeactivate does NOT deactivate when it's not supposed to - no exception thrown"() {
         given:
             def profileId = 5
             def profile = new PersonalProfile(
-                id: 5,
+                id: profileId,
                 userId: 3L,
                 address: new Address(
                     "", "", profileCountry.countryISO2code(), "", "", ""
@@ -117,11 +95,31 @@ class BalanceLimitServiceSpec extends Specification {
             0 * balanceLimitService.mcaDeactivationLogService.log(profileId, DEACTIVATE)
             0 * balanceLimitService.notificationHandlerService.getBalanceLimitExceedAccountRestrictionCommand(profile)
             0 * balanceLimitService.notificationClient.sendNotification(_)
+
+            noExceptionThrown()
         where:
             profileCountry | profileType          | balanceActive
             Country.SG     | ProfileType.PERSONAL | false
             Country.SG     | ProfileType.BUSINESS | true
             Country.MY     | ProfileType.BUSINESS | true
+    }
+
+    @Unroll
+    def "mcaDeactivate does NOT deactivate when it's not supposed to - exception thrown"() {
+        given:
+            def profileId = 5
+            def profile = null
+        and:
+            1 * balanceLimitService.profileClient.getProfileById(profileId) >> profile
+        when:
+            balanceLimitService.mcaDeactivate(profileId)
+        then:
+            0 * balanceLimitService.mcaDeactivationService.deactivate(profileId)
+            0 * balanceLimitService.mcaDeactivationLogService.log(profileId, DEACTIVATE)
+            0 * balanceLimitService.notificationHandlerService.getBalanceLimitExceedAccountRestrictionCommand(profile)
+            0 * balanceLimitService.notificationClient.sendNotification(_)
+
+            thrown(DeactivationFailedException)
     }
 
     @Unroll

@@ -23,8 +23,8 @@ class MissingExcessMoneyRecipientNotificationTaskHandlerSpec extends Specificati
     def "missing excess money recipient notifs task handler correct retry policy"() {
         given:
             TwContextClockHolder.setClock(Clock.fixed(
-                    LocalDateTime.of(LocalDate.of(1996, 1, startDay), LocalTime.of(14, 0)).toInstant(ZoneOffset.UTC)
-                    , ZoneOffset.UTC))
+                LocalDateTime.of(LocalDate.of(1996, 1, startDay), LocalTime.of(14, 0)).toInstant(ZoneOffset.UTC)
+                , ZoneOffset.UTC))
             def handler = new MissingExcessMoneyRecipientNotificationTaskHandler(missingExcessMoneyRecipientNotificationTaskProcessor);
             def task = new Task()
             task.processingTriesCount = triesCount
@@ -44,9 +44,7 @@ class MissingExcessMoneyRecipientNotificationTaskHandlerSpec extends Specificati
             TwContextClockHolder.setClock(Clock.systemDefaultZone())
         where:
             triesCount | startDay | expectedNextDay
-            1          | 1        | 1 + 3
-            2          | 1 + 3    | 4 + 3
-            3          | 4 + 3    | 7 + 1
-            4          | 7 + 1    | null
+            1          | 1        | 1 + 2
+            2          | 1 + 2    | null
     }
 }

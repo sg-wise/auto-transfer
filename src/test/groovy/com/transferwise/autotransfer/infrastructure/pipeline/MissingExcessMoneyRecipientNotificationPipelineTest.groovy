@@ -18,7 +18,6 @@ import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Address
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
-import com.transferwise.security.v1.model.DeactivationReason
 import com.wise.balance.interfaces.vo.MoneyValue
 import spock.lang.Specification
 import spock.lang.Unroll
@@ -100,7 +99,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             0 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification(_)
     }
 
-    def "missing excess money recipient notification pipeline sends notification to customer when excess money and no recipient"() {
+    def "missing excess money recipient notification pipeline on 1st attempt to send reminder email"() {
         given:
             def profileId = 10L
             def excessMoneyProfileId = 20L
@@ -115,7 +114,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             )
             def excessMoney = new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount, profile)
         when:
-            missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 3L)
+            missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 1L)
         then:
             1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >>
                 List.of(new ExcessMoneyTransfer(excessMoney, null, null))
@@ -128,7 +127,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
     }
 
     @Unroll
-    def "missing excess money recipient notification pipeline on 4th attempt correct behaviour"() {
+    def "missing excess money recipient notification pipeline on 2nd attempt to mca deactivate"() {
         given:
             Map<SiteCurrency, Country> mapCurrencyToCountry = Map.of(SiteCurrency.SGD, Country.SG, SiteCurrency.JPY, Country.JP, SiteCurrency.MYR, Country.MY)
             def profileId = 10L
@@ -151,16 +150,16 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
                 .text(slackMessage)
                 .build()
         when:
-            missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 4L)
+            missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 2L)
         then:
             1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >>
                 List.of(new ExcessMoneyTransfer(new ExcessMoney(getDefaultTestRuleGivenCurrency(currency), excessAmount, profile), null, null))
 
             if (shouldDeactivate) {
-                1 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.performBalanceLimitDeactivationWithUser(profile.getId(), DeactivationReason.BALANCE_OVER_LIMIT_AUTOMATIC, _)
+                1 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.mcaDeactivate(profile.getId())
                 1 * missingExcessMoneyRecipientNotificationPipeline.notificationService.notify(notification)
             } else {
-                0 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.performBalanceLimitDeactivationWithUser(_, _, _)
+                0 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.mcaDeactivate(_)
                 0 * missingExcessMoneyRecipientNotificationPipeline.notificationService.notify(_)
             }
 

@@ -14,7 +14,6 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
-import com.transferwise.security.v1.model.DeactivationReason;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -24,7 +23,7 @@ import java.util.List;
 @Slf4j
 @Component
 public class MissingExcessMoneyRecipientNotificationPipeline {
-    public static final Long MAX_EMAIL_TRIES = 3L;
+    public static final Long MAX_EMAIL_TRIES = 1L;
     @Autowired
     private ExcessMoneyTransferService excessMoneyTransferService;
     @Autowired
@@ -61,9 +60,9 @@ public class MissingExcessMoneyRecipientNotificationPipeline {
         if (shouldDeactivate(processingTriesCount, excessMoney.getTriggeredRule().getDeactivationConfig())) {
             boolean deactivationSucceeded = true;
             try {
-                balanceLimitService.performBalanceLimitDeactivationWithUser(profile.getId(), DeactivationReason.BALANCE_OVER_LIMIT_AUTOMATIC, excessMoney.getTriggeredRule().getProfileCountry());
-                // TODO: call mcaDeactivate instead - balanceLimitService.mcaDeactivate(profile.getId(), excessMoney);
+                balanceLimitService.mcaDeactivate(profile.getId());
             } catch (DeactivationFailedException deactivationFailedException) {
+                log.error("Deactivation for {} failed due to {}", profileId, deactivationFailedException.getMessage());
                 deactivationSucceeded = false;
             }
 
@@ -84,7 +83,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline {
     }
 
     private void notifyCustomerToCreateExternalAccount(Profile profile, ExcessMoney excessMoney, long processingTriesCount) {
-        CreateMessageCommand command = notificationHandlerService.getCreateExternalAccountNotificationCommand(profile, excessMoney);
+        CreateMessageCommand command = notificationHandlerService.getMissingExternalAccountNotificationCommand(profile, excessMoney);
 
         log.info("[MISSING EXCESS MONEY RECIPIENT] - starting - create external account email & push notification for customer " +
             "with profile id {} try {} payload {}", profile.getId(), processingTriesCount, command.getPayload());
