@@ -2,8 +2,8 @@ package com.transferwise.autotransfer.infrastructure.pipeline
 
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
-import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 import com.transferwise.autotransfer.factory.ProfileFactory
+import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService
@@ -15,6 +15,7 @@ import com.transferwise.autotransfer.tasks.handler.MissingExcessMoneyRecipientNo
 import com.transferwise.autotransfer.tasks.processor.MissingExcessMoneyRecipientNotificationTaskProcessor
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.profile.interfaces.Address
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.security.v1.model.DeactivationReason
@@ -107,15 +108,21 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             MoneyValue excessAmount = new MoneyValue(BigDecimal.valueOf(1000L), SiteCurrency.SGD)
             Profile profile = new PersonalProfile(
                 id: excessMoneyProfileId,
-                userId: 2L
+                userId: 2L,
+                address: new Address(
+                    "", "", Country.SG.countryISO2code(), "", "", ""
+                ),
             )
+            def excessMoney = new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount, profile)
         when:
             missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 3L)
         then:
             1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >>
-                List.of(new ExcessMoneyTransfer(new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount, profile), null, null))
-
-            1 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification(_)
+                List.of(new ExcessMoneyTransfer(excessMoney, null, null))
+            1 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification({
+                it.notificationId == "balance-limit-exceed-reminder"
+                it.profileId == excessMoneyProfileId
+            })
             0 * missingExcessMoneyRecipientNotificationPipeline.notificationService.notify(_)
             thrown(MissingExcessMoneyRecipientException)
     }

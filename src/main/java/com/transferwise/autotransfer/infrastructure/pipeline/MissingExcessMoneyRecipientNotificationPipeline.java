@@ -62,6 +62,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline {
             boolean deactivationSucceeded = true;
             try {
                 balanceLimitService.performBalanceLimitDeactivationWithUser(profile.getId(), DeactivationReason.BALANCE_OVER_LIMIT_AUTOMATIC, excessMoney.getTriggeredRule().getProfileCountry());
+                // TODO: call mcaDeactivate instead - balanceLimitService.mcaDeactivate(profile.getId(), excessMoney);
             } catch (DeactivationFailedException deactivationFailedException) {
                 deactivationSucceeded = false;
             }

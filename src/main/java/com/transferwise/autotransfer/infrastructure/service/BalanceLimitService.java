@@ -67,6 +67,7 @@ public class BalanceLimitService {
      *
      * @param profileId profileId of the profile we want to mca deactivate
      */
+
     public void mcaDeactivate(Long profileId) {
         Profile profile = profileClient.getProfileById(profileId);
         Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);
@@ -87,7 +88,7 @@ public class BalanceLimitService {
         mcaDeactivationService.deactivate(profileId);
         mcaDeactivationLogService.log(profileId, DEACTIVATE);
 
-        CreateMessageCommand command = notificationHandlerService.getBalanceLimitExceedDeactivationCommand(profile, Country.valueOf(profile.getAddress().getCountryIso2Code()));
+        CreateMessageCommand command = notificationHandlerService.getBalanceLimitExceedAccountRestrictionCommand(profile);
         log.info("[BalanceLimitService] Sending deactivation notification {} to {}", command.getNotificationId(), profileId);
         notificationClient.sendNotification(command);
     }

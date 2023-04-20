@@ -69,7 +69,7 @@ public class BalancesExcessMoneyConfiguration {
                 .limitAmount(BigDecimal.valueOf(5020))
                 .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(5000))
                 .refundTime(RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
-                .missingExcessRecipientNotificationId("sgd-psa-auto-notification")
+                .missingExcessRecipientNotificationId("balance-limit-exceed-reminder")
                 .deactivationConfig(DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION)
                 .checkDuplicatePartnerPersonalProfiles(true)
                 .build(),
@@ -83,7 +83,7 @@ public class BalancesExcessMoneyConfiguration {
                 .limitAmount(BigDecimal.valueOf(20_000))
                 .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(20_000))
                 .refundTime(RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Kuala_Lumpur")))
-                .missingExcessRecipientNotificationId("myr-balance-limit-exceed-add-recipient")
+                .missingExcessRecipientNotificationId("balance-limit-exceed-reminder")
                 .deactivationConfig(DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION)
                 .build(),
 

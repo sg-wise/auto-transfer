@@ -56,7 +56,7 @@ public class ExcessMoneyConditionService {
         return !getExcessMoneyList(profileId).isEmpty();
     }
 
-    private List<ExcessMoney> getExcessMoneyList(Long profileId) {
+    public List<ExcessMoney> getExcessMoneyList(Long profileId) {
         try {
             Profile profile = profileClient.getProfileById(profileId);
             Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);

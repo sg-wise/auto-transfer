@@ -18,6 +18,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class NotificationHandlerService {
     public static final String BALANCE_EXCEED_DEACTIVATION_NOTIFICATION_ID = "balance-limit-exceed-deactivation";
+    public static final String BALANCE_EXCEED_ACCOUNT_RESTRICTION_NOTIFICATION_ID = "balance-limit-account-restricted";
 
     public CreateMessageCommand getBalanceLimitExceedDeactivationCommand(Profile profile, Country country) {
 
@@ -34,6 +35,21 @@ public class NotificationHandlerService {
             .build();
     }
 
+    public CreateMessageCommand getBalanceLimitExceedAccountRestrictionCommand(Profile profile) {
+        Map<String, Object> payload = Map.of(
+            "locale", profile.getAddress().getCountryIso2Code()
+        );
+
+        return CreateMessageCommand.builder()
+            .notificationId(BALANCE_EXCEED_ACCOUNT_RESTRICTION_NOTIFICATION_ID)
+            .userId(profile.getUserId())
+            .id(UUID.randomUUID().toString())
+            .profileId(profile.getId())
+            .payload(payload)
+            .build();
+    }
+
+
     public CreateMessageCommand getCreateExternalAccountNotificationCommand(Profile profile, ExcessMoney excessMoney) {
         MoneyValue excessAmount = excessMoney.getExcessAmount();
         ExcessMoneyRefundRule triggeredRule = excessMoney.getTriggeredRule();
@@ -42,7 +58,8 @@ public class NotificationHandlerService {
             "excessAmount", Map.of(
                 "amount", excessAmount.getValue(),
                 "currency", excessAmount.getCurrency().getCode()
-            )
+            ),
+            "locale", profile.getAddress().getCountryIso2Code()
         );
 
         return CreateMessageCommand.builder()
