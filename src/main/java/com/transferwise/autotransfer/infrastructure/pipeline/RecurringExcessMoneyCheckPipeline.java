@@ -37,7 +37,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
@@ -159,9 +158,7 @@ public class RecurringExcessMoneyCheckPipeline {
         ExcessMoneyRefundRule triggeredRule = excessMoney.getTriggeredRule();
         MoneyValue excessAmount = excessMoney.getExcessAmount();
         MoneyValue excessAmountInLimitCurrency = new MoneyValue(excessAmount.getValue().multiply(getRate(excessAmount.getCurrency(), triggeredRule.getLimitCurrency())), triggeredRule.getLimitCurrency());
-        Duration lastNotificationOffset = triggeredRule.getExcessMoneyNotificationIntervals().get(triggeredRule.getExcessMoneyNotificationIntervals().size() - 1);
-        long daysToDeadlineFromLastNotification = triggeredRule.getRefundTime().getBufferPeriod().minus(lastNotificationOffset).toDays();
-        DateTimeFormatter formatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
+
         try {
             Profile profile = profileClient.getProfileById(profileId);
 
@@ -170,14 +167,7 @@ public class RecurringExcessMoneyCheckPipeline {
                     "amount", formatExcessAmountForEmail(excessAmountInLimitCurrency.getValue()),
                     "currency", excessAmountInLimitCurrency.getCurrency().getCode()
                 ))
-                .put("country", triggeredRule.getProfileCountry().countryISO2code())
-                .put("reminderDays", daysToDeadlineFromLastNotification)
-                .put("allowanceAmount", Map.of(
-                    "amount", triggeredRule.getLimitAmount(),
-                    "currency", triggeredRule.getLimitCurrency().getCode()
-                ))
-                .put("externalAccountSetup", hasExternalAccountSetup)
-                .put("expiryDate", formatter.format(deadline))
+                .put("locale", triggeredRule.getProfileCountry().countryISO2code())
                 .build();
 
             log.info("[RECURRING EXCESS MONEY CHECK] - Sending notification for profile {} " +
