@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.bss.BssClient
+import com.transferwise.autotransfer.client.deactivation.DeactivationClient
 import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.autotransfer.client.identity.IdentityClient
@@ -154,6 +155,9 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     SwitchOffService switchOffService
+
+	@Autowired
+	DeactivationClient deactivationClient
 
     JsonConverter jsonConverter = new DefaultJsonConverter()
 

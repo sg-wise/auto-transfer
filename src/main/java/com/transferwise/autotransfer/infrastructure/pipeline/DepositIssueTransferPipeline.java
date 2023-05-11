@@ -10,6 +10,9 @@ import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient;
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.bss.BssClient;
+import com.transferwise.autotransfer.client.deactivation.DeactivationClient;
+import com.transferwise.autotransfer.client.deactivation.model.DeactivationState;
+import com.transferwise.autotransfer.client.deactivation.model.DeactivationUserState;
 import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient;
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
@@ -179,6 +182,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Autowired
     GlobalSwitchOffService globalSwitchOffService;
 
+    @Autowired
+    DeactivationClient deactivationClient;
+
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
@@ -211,6 +217,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         Optional<Long> transferId = Optional.empty();
 
         try {
+            if (isUserDeactivated(deactivationClient.getUserState(profile.getUserId()))) {
+                meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive").increment();
+                throw new BalanceTopupNotPossibleException("User #" + profile.getUserId() + "is not active");
+            }
+
             long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency, event.getAmount())
                     .orElseThrow(() -> new BalanceTopupNotPossibleException("no active balance for this profile and currency"));
 
@@ -480,5 +491,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                         ).build()
         );
         return command;
+    }
+
+    private boolean isUserDeactivated(DeactivationUserState userState) {
+        return !userState.getState().equals(DeactivationState.ACTIVE);
     }
 }

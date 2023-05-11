@@ -30,6 +30,7 @@ class DepositIssuePipelineIntegrationTest extends BaseIntegrationSpec {
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse())).when(balanceClient).getActiveAccount(anyLong())
 			doReturn(TestFixtures.aQuote()).when(quoteClient).newQuoteWithRecipient(any(), any(), any(), any(), any(), any(), any())
 			doReturn(TestFixtures.aTransfer()).when(publicTransferClient).createTransfer(any(), any())
+			doReturn(TestFixtures.aDeactivationUserState()).when(deactivationClient).getUserState(anyLong())
 		when:
 			testKafkaEventSender.sendEvent(LinkingServiceMessagingQueue.DEPOSIT_ISSUE_FOUND, event)
 		and: "deposit issue task completes"

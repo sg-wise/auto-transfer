@@ -6,6 +6,9 @@ import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.bss.BssClient
+import com.transferwise.autotransfer.client.deactivation.DeactivationClient
+import com.transferwise.autotransfer.client.deactivation.model.DeactivationState
+import com.transferwise.autotransfer.client.deactivation.model.DeactivationUserState
 import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.autotransfer.client.helper.TestConstantsHelper
@@ -61,6 +64,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 	DoubleApprovalService doubleApprovalService
     FeatureServiceClient featureServiceClient
 	GlobalSwitchOffService globalSwitchOffService
+	DeactivationClient deactivationClient
 
 	def setup() {
 		depositIssueTransferPipeline = new DepositIssueTransferPipeline()
@@ -102,6 +106,10 @@ class DepositIssueTransferPipelineTest extends Specification {
         depositIssueTransferPipeline.featureServiceClient = featureServiceClient
 		globalSwitchOffService = Mock(GlobalSwitchOffService)
         depositIssueTransferPipeline.globalSwitchOffService = globalSwitchOffService
+		deactivationClient = Mock(DeactivationClient) {
+			getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.ACTIVE).build()
+		}
+		depositIssueTransferPipeline.deactivationClient = deactivationClient
 
 		depositIssueTransferPipeline.profileClient.getProfileById(_) >> getPersonalProfile(Country.IN)
 		globalSwitchOffService.isOff(_) >> false
@@ -597,5 +605,29 @@ class DepositIssueTransferPipelineTest extends Specification {
 			0 * excessMoneyConditionService.isApplicable(_ as Profile, _)
 			0 * depositIssueTransferPipeline.profileClient.getProfileById(_)
 			0 * kafkaNotificationClient.sendNotification(_)
+	}
+
+	def "should refund if user is deactivated"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L)
+		then:
+			deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
+			1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
+			0 * excessMoneyConditionService.isApplicable(_)
+			0 * doubleApprovalService.shouldRequireDoubleApproval(_)
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
+			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+			1 * kafkaNotificationClient.sendNotification({
+				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
+				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+				it.id
+				it.userId == 1L
+				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+			} as CreateMessageCommand)
 	}
 }
