@@ -99,7 +99,7 @@ public class BalancesExcessMoneyConfiguration {
                 .includeProfilesWithFeature(Optional.of("jpn_profiles_with_type1_balance_limit")) // for new CSTs & testing
                 .excludeProfilesWithFeature(Optional.of("jpn_profiles_excluded_from_type1_balance_limit"))
                 .missingExcessRecipientNotificationId(null)
-                .excessMoneyNotificationId("balance-limit-exceed-reminder")
+                .excessMoneyNotificationId("balance-limit-exceed-add-recipient")
                 .excessMoneyNotificationIntervals(Stream.of(1, 14, 28).map(Duration::ofDays).collect(Collectors.toList()))
                 .deactivationConfig(DeactivationConfig.END_OF_BUFFER_PERIOD)
                 .build()

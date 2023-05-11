@@ -35,7 +35,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends BaseIntegrationSpec {
 
 	def BALANCE_QUERY = new BalancesQuery(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS), false)
 
-	def "Verify full pipeline for a deposit event"() {
+	def "Verify full pipeline for a deposit event" () {
 		given:
 			def profileId = 10L
 			def depositCurrency = SiteCurrency.GBP
@@ -60,11 +60,14 @@ class RecurringExcessMoneyCheckIntegrationTest extends BaseIntegrationSpec {
 			ArgumentCaptor<CreateMessageCommand> argument = ArgumentCaptor.forClass(CreateMessageCommand.class);
 			verify(notificationServiceClient, times(1)).sendNotification(argument.capture())
 			CreateMessageCommand command = argument.getValue();
-			assert command.getNotificationId() == "balance-limit-exceed-reminder"
+			assert command.getNotificationId() == "balance-limit-exceed-add-recipient"
 			Map<String, Object> expectedEmailPayload = [
-				excessAmount: [amount: 10002, currency: "JPY"],
-				locale      : "JP"
-			]
+					excessAmount: [amount: 10002, currency: "JPY"],
+					country: "JP",
+					reminderDays: 2,
+					allowanceAmount: [amount: 1000000, currency: "JPY"],
+					externalAccountSetup: true,
+					expiryDate: "2021-03-21T19:01:00+09:00"]
 			assert command.getPayload() == expectedEmailPayload
 		and:
 			thrown(PipelineTaskScheduledRetryException)
@@ -97,28 +100,28 @@ class RecurringExcessMoneyCheckIntegrationTest extends BaseIntegrationSpec {
 
 	def aJapaneseProfile(profileId) {
 		PersonalProfile.builder()
-			.id(profileId)
-			.userId(1L)
-			.address(AddressFactory.aJapaneseAddress())
-			.email("jane.doe@example.com")
-			.firstName("Jane")
-			.lastName("Doe")
-			.build();
+				.id(profileId)
+				.userId(1L)
+				.address(AddressFactory.aJapaneseAddress())
+				.email("jane.doe@example.com")
+				.firstName("Jane")
+				.lastName("Doe")
+				.build();
 	}
 
 	def aExcessBalanceAccountResponse() {
 		AccountResponse.builder()
-			.balances([
-				new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(900_000), SiteCurrency.JPY)),
-				new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(50_000.6), SiteCurrency.AUD))
-			])
-			.build()
+				.balances([
+						new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(900_000), SiteCurrency.JPY)),
+						new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(50_000.6), SiteCurrency.AUD))
+				])
+				.build()
 	}
 
 	def balanceValuesListResponse() {
 		[
-			BalanceHelper.makeBalanceValue(BigDecimal.valueOf(900_000), SiteCurrency.JPY, true, true),
-			BalanceHelper.makeBalanceValue(BigDecimal.valueOf(50_000.6), SiteCurrency.AUD, true, true)
+				BalanceHelper.makeBalanceValue(BigDecimal.valueOf(900_000), SiteCurrency.JPY, true, true),
+				BalanceHelper.makeBalanceValue(BigDecimal.valueOf(50_000.6), SiteCurrency.AUD, true, true)
 		]
 	}
 

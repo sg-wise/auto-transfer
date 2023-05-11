@@ -10,9 +10,3 @@ charset = utf-8
 indent_style = space
 indent_size = 4
 ij_java_continuation_indent_size = 4
-
-[*.groovy]
-charset = utf-8
-indent_style = tab
-indent_size = 4
-ij_java_continuation_indent_size = 4
