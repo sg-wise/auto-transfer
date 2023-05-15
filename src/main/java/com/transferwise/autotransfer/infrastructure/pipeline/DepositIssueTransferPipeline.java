@@ -254,7 +254,8 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             transferId = Optional.of(createdTransfer.getId());
             triggerRefundByCancellingTransfer(createdTransfer.getId());
             kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_NO_PAYMENT_REFUND, createdTransfer, profile));
-            triggerConfirmedLinkCreateEvent(event, createdTransfer.getId(), false, reviewerId);
+            DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, reviewerId, createdTransfer.getId()));
+            triggerLinkCreateEvent(event, createdTransfer.getId(), false, reviewerId, doubleApprovalResponse);
         }
 
          transferId.filter(tId -> event.getCreateSenderAccount() != null && event.getCreateSenderAccount()).ifPresent(tId -> approvedSenderClient.saveApprovedSender(event.getBankTransactionId(), tId, reviewerId));

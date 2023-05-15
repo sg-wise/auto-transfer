@@ -26,6 +26,7 @@ public class DoubleApprovalService {
 
     public DoubleApprovalResponse shouldRequireDoubleApproval(DoubleApprovalRequest request) {
         if (request == null || !request.isManual() || !systemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_TOPUP,
+            false) || !systemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_REFUND,
             false)) {
             return DoubleApprovalResponse.builder().required(false).build();
         }

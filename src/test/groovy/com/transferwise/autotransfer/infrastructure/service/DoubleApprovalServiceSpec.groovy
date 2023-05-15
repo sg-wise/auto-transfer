@@ -27,6 +27,7 @@ class DoubleApprovalServiceSpec extends Specification {
 	def "DoubleApprovalService does not call manual linker when not required"() {
 		given:
 			mockSystemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_TOPUP, false) >> isEnabled
+			mockSystemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_REFUND, false) >> isEnabled
 
 		when:
 			def response = service.shouldRequireDoubleApproval(DoubleApprovalService.DoubleApprovalRequest.builder()
@@ -51,6 +52,7 @@ class DoubleApprovalServiceSpec extends Specification {
 	def "DoubleApprovalService requires double approval when check fails"() {
 		given:
 			mockSystemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_TOPUP, false) >> true
+			mockSystemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_REFUND, false) >> true
 
 		when:
 			def response = service.shouldRequireDoubleApproval(DoubleApprovalService.DoubleApprovalRequest.builder()
@@ -76,6 +78,7 @@ class DoubleApprovalServiceSpec extends Specification {
 	def "DoubleApprovalService returns DoubleApprovalResponse as expected"() {
 		given:
 			mockSystemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_TOPUP, false) >> true
+			mockSystemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_REFUND, false) >> true
 
 		when:
 			def response = service.shouldRequireDoubleApproval(DoubleApprovalService.DoubleApprovalRequest.builder()
