@@ -40,7 +40,7 @@ class AsyncLinkingClientSpec extends Specification {
 					assert it.linksTo[0].objectId == 11L
 					assert it.linksTo[0].linkedAmount == 200.0
 					assert it.linksTo[0].objectAmount == 200.0
-					assert it.requireOpsReview == !confirm
+					assert it.requireOpsReview == !confirm || !Objects.equals(reviewerId, AsyncLinkingClient.DEFAULT_REVIEWER_ID);
 				}
 			}
 		where:

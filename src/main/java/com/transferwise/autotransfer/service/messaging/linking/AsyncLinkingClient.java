@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
+import java.util.Objects;
 
 import static com.transferwise.linking.LinkingServiceMessagingQueue.CREATE_LINKS_COMMAND_V1;
 
@@ -26,6 +27,7 @@ public class AsyncLinkingClient {
 
 	public void publishCreateLinksCommand(Long transferId, Long transactionId, String currency, double amount, String remark, Long reviewerId, boolean confirm) {
         Long reviewerIdOrDefault = reviewerId == null ? DEFAULT_REVIEWER_ID : reviewerId;
+        boolean isRequiredOpsReview = !confirm || !Objects.equals(reviewerId, DEFAULT_REVIEWER_ID);
         CreateLinksCommand command = CreateLinksCommand.builder()
 				.eventSenderName(EVENT_SENDER_NAME)
 				.linkType(LinkType.RECEIVE)
@@ -40,7 +42,7 @@ public class AsyncLinkingClient {
 				.nameConfidence(ConfidenceDegree.GREEN)
 				.dateConfidence(ConfidenceDegree.GREEN)
 				.linksTo(Lists.newArrayList(CreateLinksCommand.LinkTo.builder().objectId(transferId).linkedAmount(amount).objectAmount(amount).build()))
-				.requireOpsReview(!confirm)
+				.requireOpsReview(isRequiredOpsReview)
 				.build();
 		sendMessage(CREATE_LINKS_COMMAND_V1, command);
 		log.info("Published CreateLinksCommand {}", command);
