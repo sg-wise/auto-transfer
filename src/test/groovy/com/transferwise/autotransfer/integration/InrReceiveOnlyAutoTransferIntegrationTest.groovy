@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.integration
 
 import com.transferwise.account.interfaces.v2.AccountDetailsType
+import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.factory.QuoteResponseFactory
@@ -12,7 +13,6 @@ import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
 import com.transferwise.autotransfer.receiveonly.tasks.Constants
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
-import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.inrorchestrator.interfaces.VerifiedAccountResponse
 import com.transferwise.payer.interfaces.PayerAddressValue
@@ -78,7 +78,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
 			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
 		and: "quote + transfer is created successfully"
-			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
+			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
 			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == payer.get().getName() }), any())
 		and: "linked payment request for the deposit exists"
 			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestsClient).fetchLinkedPaymentRequests(any(), eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()))
@@ -170,7 +170,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
 			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
 		and: "quote + transfer is created successfully"
-			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
+			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
 			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == payer.get().getName() }), any())
 		and: "linked payment request for the deposit exists"
 			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestsClient).fetchLinkedPaymentRequests(any(), eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()))
@@ -264,7 +264,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "empty recipient is created"
 			doReturn(emptyRecipient).when(accountDetailsClient).createAccount(any())
 		and: "Transfer is setup to empty recipient"
-			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
+			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, emptyRecipient.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
 			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
 		and: "linked payment request for the deposit exists"
 			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestsClient).fetchLinkedPaymentRequests(any(), eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()))
@@ -345,7 +345,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
 			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
 		and: "quote + transfer is created successfully"
-			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
+			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
 			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
 
 		and: "NO linked payment request exists for the deposit"
@@ -433,7 +433,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "empty recipient is created"
 			doReturn(emptyRecipient).when(accountDetailsClient).createAccount(any())
 		and: "Transfer is setup to empty recipient"
-			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
+			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, emptyRecipient.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
 			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
 		and: "linked payment request for the deposit exists"
 			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestsClient).fetchLinkedPaymentRequests(any(), eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()))
@@ -509,7 +509,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
 			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
 		and: "quote + transfer is created successfully"
-			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile)
+			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
 			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == AUTO_TRANSFER_PAYMENT_REF }), any())
 		and: "linked payment request for the deposit exists"
 			doThrow(HttpClientErrorException.class).when(paymentRequestsClient).fetchLinkedPaymentRequests(any(), eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()))

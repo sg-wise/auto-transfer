@@ -71,7 +71,7 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 		var payoutRecipient = profileHandler.getPayoutRecipient(profile);
 		var payoutCurrency = SiteCurrency.findByCode(payoutRecipient.getCurrency());
 
-		var quote = createQuote(getDepositAmount(depositEvent), payoutCurrency, profile);
+		var quote = createQuote(getDepositAmount(depositEvent), payoutCurrency, profile, payoutRecipient.getId());
 		var paymentReference = profileHandler.getPaymentReference(depositEvent);
 
 		var transfer = createTransferFromQuote(
@@ -144,8 +144,8 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 				.build();
 	}
 
-	private QuoteClient.QuoteResponse createQuote(MoneyValue depositAmount, SiteCurrency payoutCurrency, Profile profile) {
-		return quoteClient.newQuote(depositAmount.getCurrency(), payoutCurrency, depositAmount.getValue(), profile);
+	private QuoteClient.QuoteResponse createQuote(MoneyValue depositAmount, SiteCurrency payoutCurrency, Profile profile, Long payoutRecipientId) {
+		return quoteClient.newQuoteWithRecipient(depositAmount.getCurrency(), payoutCurrency, depositAmount.getValue(), profile, payoutRecipientId, null, QuoteClient.ConfigurationOverrides.noOverrides());
 	}
 
 	private PublicTransferDto createTransferFromQuote(

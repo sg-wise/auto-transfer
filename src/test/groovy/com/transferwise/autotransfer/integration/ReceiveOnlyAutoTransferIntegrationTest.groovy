@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.integration
 
 import com.transferwise.account.interfaces.v2.AccountDetailsType
 import com.transferwise.autotransfer.client.ninjas.NinjasClient
+import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.factory.QuoteResponseFactory
 import com.transferwise.autotransfer.integration.common.AccountTestBuilder
@@ -72,7 +73,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and:
 			doReturn(profile).when(profileClient).getProfileById(profileId)
 			doReturn(Optional.of(payoutAccount)).when(accountDetailsClient).getDefaultAccount(argThat({ it.userId == profile.userId && it.currency == SiteCurrency.USD}))
-			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.USD, depositEvent.target.amount.value, profile)
+			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.USD, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
 			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
@@ -197,7 +198,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(Optional.empty()).when(accountDetailsClient).getDefaultAccount(any())
 		and:
 			doReturn(profile).when(profileClient).getProfileById(profileId)
-			doReturn(quote).when(quoteClient).newQuote(depositEvent.target.amount.currency, SiteCurrency.USD, depositEvent.target.amount.value, profile)
+			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.USD, depositEvent.target.amount.value, profile, emptyRecipient.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
 			doReturn(emptyRecipient).when(accountDetailsClient).createAccount(any())
 			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
 			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
