@@ -10,9 +10,7 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
-import com.transferwise.payer.interfaces.PayerValue;
-import com.transferwise.paymentrequest.interfaces.PaginatedPaymentRequestList;
-import com.transferwise.paymentrequest.interfaces.PaymentRequestValue;
+import com.transferwise.inrorchestrator.interfaces.PayoutInfoResponse;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferAttribute;
@@ -21,19 +19,14 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-import java.text.Normalizer;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
-
-import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRANSFER_PAYMENT_REF;
 
 @Slf4j
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -41,7 +34,6 @@ import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRA
 public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHandler {
 
 	private final InrOrchestratorClient inrOrchestratorClient;
-	private final PaymentRequestsClient paymentRequestsClient;
 	private final AccountDetailsClient accountDetailsClient;
 	private final SelfServiceClient selfServiceClient;
 	private final NotificationService notificationService;
@@ -56,13 +48,11 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
 	IndiaReceiveOnlyProfileHandler(AccountDetailsClient accountDetailsClient,
 	                               InrOrchestratorClient inrOrchestratorClient,
-	                               @Qualifier("cached") PaymentRequestsClient paymentRequestsClient,
 	                               SelfServiceClient selfServiceClient, NotificationService notificationService,
 								   ReceiveOnlyNotificationHandler notificationHandler) {
 
 		super(accountDetailsClient);
 		this.inrOrchestratorClient = inrOrchestratorClient;
-		this.paymentRequestsClient = paymentRequestsClient;
 		this.accountDetailsClient = accountDetailsClient;
 		this.selfServiceClient = selfServiceClient;
 		this.notificationService = notificationService;
@@ -89,7 +79,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 	public void postProcessTransfer(DepositEvent depositEvent, PublicTransferDto createdTransfer) {
 		var createdTransferId = createdTransfer.getId();
 		try {
-			if (!doesLinkedPaymentRequestExistForDeposit(depositEvent)) {
+			if (shouldOpenSelfService(depositEvent, createdTransferId)) {
 				selfServiceClient.openSelfServiceCase(
 						createdTransferId,
 						SelfServiceClient.Type.MISSING_PAYMENT_REQUEST,
@@ -105,21 +95,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 		}
 	}
 
-	@Override
-	public String getPaymentReference(DepositEvent depositEvent) {
-		PayerValue payer = null;
-		try {
-			payer = fetchLinkedPaymentRequest(depositEvent)
-					.flatMap(pr -> paymentRequestsClient.fetchPayer(depositEvent.getProfileId(), UUID.fromString(pr.getPayer().getId())))
-					.orElse(null);
-		} catch (Exception ex) {
-			log.error("Error fetching payer from payment-request service for profile={}. Defaulting payment reference to {}", depositEvent.getProfileId(), AUTO_TRANSFER_PAYMENT_REF, ex);
-		}
-
-		return getPaymentReference(payer);
-	}
-
-	private Optional<Account> getVerifiedBankAccountForProfile(Long profileId) {
+    private Optional<Account> getVerifiedBankAccountForProfile(Long profileId) {
 		try {
 			var verifiedAccountRecord = inrOrchestratorClient.getVerifiedAccountForProfile(profileId).blockOptional();
 			if (verifiedAccountRecord.isEmpty() || !verifiedAccountRecord.get().isSuccessful()) {
@@ -141,16 +117,16 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 		}
 	}
 
-	private boolean doesLinkedPaymentRequestExistForDeposit(DepositEvent depositEvent) {
-		return fetchLinkedPaymentRequest(depositEvent).isPresent();
+	private boolean shouldOpenSelfService(DepositEvent depositEvent, Long payoutTransferId) {
+		var payoutInfo = fetchPayoutInfo(depositEvent, payoutTransferId);
+        return payoutInfo.isEmpty() || !payoutInfo.get().isSuccessful();
 	}
 
-	private Optional<PaymentRequestValue> fetchLinkedPaymentRequest(DepositEvent depositEvent) {
-		return paymentRequestsClient.fetchLinkedPaymentRequests(
-            depositEvent.getProfileId(), depositEvent.getChannel().getName(), depositEvent.getChannel().getReferenceId())
-            .map(PaginatedPaymentRequestList::getContent)
-            .filter(CollectionUtils::isNotEmpty)
-            .map(c -> c.get(0));
+	private Optional<PayoutInfoResponse> fetchPayoutInfo(DepositEvent depositEvent, Long payoutTransferId) {
+        var depositTransferId = ReceiveOnlyUtil.getTransferIdFromDepositEvent(depositEvent).orElseThrow(
+            () -> new IllegalArgumentException("missing deposit transfer id in payload for profile = " + depositEvent.getProfileId())
+        );
+		return inrOrchestratorClient.getOpgspPayoutReportingInfoForTransfer(depositEvent.getProfileId(), payoutTransferId, depositTransferId).blockOptional();
 	}
 
 	private Account logAndCreateEmptyAccount(Profile profile) {
@@ -168,13 +144,4 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 		@JsonProperty("depositId")
 		private final String channelReferenceId;
 	}
-
-	private static String getPaymentReference(PayerValue payer) {
-		return payer != null && StringUtils.isNotBlank(payer.getName()) ? sanitizePayerName(payer.getName()) : AUTO_TRANSFER_PAYMENT_REF;
-	}
-
-    private static String sanitizePayerName(String payerName) {
-        // Regex based on https://github.com/transferwise/webapp/blob/master/tw-web/grails-app/controllers/com/transferwise/fx/api/ApiPaymentController.groovy#L1914
-        return Normalizer.normalize(payerName, Normalizer.Form.NFD).replaceAll("[^a-zA-Z0-9- ]", "");
-    }
 }

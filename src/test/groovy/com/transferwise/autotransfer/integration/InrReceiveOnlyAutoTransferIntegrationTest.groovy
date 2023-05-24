@@ -14,14 +14,9 @@ import com.transferwise.autotransfer.receiveonly.tasks.Constants
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.inrorchestrator.interfaces.PayoutInfoResponse
 import com.transferwise.inrorchestrator.interfaces.VerifiedAccountResponse
-import com.transferwise.payer.interfaces.PayerAddressValue
-import com.transferwise.payer.interfaces.PayerValue
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
-import com.transferwise.paymentrequest.interfaces.Amount
-import com.transferwise.paymentrequest.interfaces.PaginatedPaymentRequestList
-import com.transferwise.paymentrequest.interfaces.PayerSummary
-import com.transferwise.paymentrequest.interfaces.PaymentRequestValue
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.transfer.api.RequestStateName
 import com.transferwise.transfer.api.entity.TransferAttributeDto
@@ -44,14 +39,10 @@ import static org.mockito.Mockito.doNothing
 import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.doThrow
 import static org.mockito.Mockito.inOrder
-import static org.mockito.Mockito.never
 import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
 
 class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
-	def paymentRequestId = "a915881f-7efc-43d4-b09b-d5031773b768"
-	def payerId = "a915881f-7efc-43d4-b09b-d5031773b768"
-	def payerValue = new PayerValue(UUID.fromString(payerId), "MONEY BAGS", new PayerAddressValue("line1", "country"))
 
 	def "Happy scenario - Automatically create transfer to pay out on deposit events to receive-only accounts"() {
 		given:
@@ -67,8 +58,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
 					value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
 			def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
-			def linkedPaymentRequestResponse = new PaginatedPaymentRequestList([aPaymentRequest(paymentRequestId, profileId, "ref-123", payerId)], null)
-			def payer = Optional.of(payerValue)
+			def payoutInfoResponse = aPayoutResponse(true)
 		and: "profile is receive_only"
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(profile).when(profileClient).getProfileById(profileId)
@@ -79,13 +69,11 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
 		and: "quote + transfer is created successfully"
 			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
-			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == payer.get().getName() }), any())
-		and: "linked payment request for the deposit exists"
-			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestsClient).fetchLinkedPaymentRequests(any(), eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()))
+			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == AUTO_TRANSFER_PAYMENT_REF }), any())
+		and: "payout info response is successful"
+			doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
 		and: "make payment for transfer"
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
-		and: "payer for the payment request is returned"
-			doReturn(payer).when(paymentRequestsClient).fetchPayer(any(), any())
 		and: "fetches notification metadata"
 			doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
 			doNothing().when(kafkaNotificationClient).sendNotification(any())
@@ -155,12 +143,11 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
 					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
 			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
-			def linkedPaymentRequestResponse = new PaginatedPaymentRequestList([aPaymentRequest(paymentRequestId, profileId, "ref-123", payerId)], null)
+			def payoutInfoResponse = aPayoutResponse(true)
 			def transferAttributes = Set.of(
 					new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
 							value: TransferAttributeValue.BALANCE_DEPOSIT.name()))
 			def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
-			def payer = Optional.of(payerValue)
 		and: "profile is receive_only"
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(profile).when(profileClient).getProfileById(profileId)
@@ -171,13 +158,11 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
 		and: "quote + transfer is created successfully"
 			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
-			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == payer.get().getName() }), any())
-		and: "linked payment request for the deposit exists"
-			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestsClient).fetchLinkedPaymentRequests(any(), eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()))
+			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == AUTO_TRANSFER_PAYMENT_REF }), any())
+		and: "payout info response is successful"
+			doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
 		and: "make payment for transfer"
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
-		and: "payer for the payment request is returned"
-			doReturn(payer).when(paymentRequestsClient).fetchPayer(any(), any())
 		and: "fetches notification metadata"
 			doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
 			doNothing().when(kafkaNotificationClient).sendNotification(any())
@@ -248,7 +233,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
 					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
 			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), emptyRecipient.id)
-			def linkedPaymentRequestResponse = new PaginatedPaymentRequestList([aPaymentRequest(paymentRequestId, profileId, "ref-123", payerId)], null)
+			def payoutInfoResponse = aPayoutResponse(true)
 			def transferAttributes = Set.of(
 					new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
 							value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
@@ -266,8 +251,8 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "Transfer is setup to empty recipient"
 			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, emptyRecipient.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
 			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
-		and: "linked payment request for the deposit exists"
-			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestsClient).fetchLinkedPaymentRequests(any(), eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()))
+		and: "payout info response is successful"
+			doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
 		and: "make payment for transfer"
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(transfer.id)
 		and: "fetches notification metadata"
@@ -333,6 +318,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			def transferAttributes = Set.of(
 					new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
 							value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
+			def payoutInfoResponse = aPayoutResponse(false)
 		and:
 			def inOrder = inOrder(publicTransferClient, selfServiceClient, payinServiceClient)
 
@@ -348,8 +334,8 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
 			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
 
-		and: "NO linked payment request exists for the deposit"
-			doReturn(Optional.of(new PaginatedPaymentRequestList([], null))).when(paymentRequestsClient).fetchLinkedPaymentRequests(any(), eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()))
+		and: "payout info response is unsuccessful"
+			doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
 
 		and: "make payment for transfer"
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
@@ -391,9 +377,6 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "3. Finally the transfer is funded"
 			inOrder.verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
 
-		and: "Payer is not fetched"
-			verify(paymentRequestsClient, never()).fetchPayer(any(), any())
-
 		and: "Deposit notification is sent"
 			verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
 				it.payload.sender.name == "Rich guy"
@@ -417,7 +400,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
 					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
 			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), emptyRecipient.id)
-			def linkedPaymentRequestResponse = new PaginatedPaymentRequestList([aPaymentRequest(paymentRequestId, profileId, "ref-123", payerId)], null)
+			def payoutInfoResponse = aPayoutResponse(true)
 			def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
 			def transferAttributes = Set.of(
 					new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
@@ -435,8 +418,8 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "Transfer is setup to empty recipient"
 			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, emptyRecipient.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
 			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
-		and: "linked payment request for the deposit exists"
-			doReturn(Optional.of(linkedPaymentRequestResponse)).when(paymentRequestsClient).fetchLinkedPaymentRequests(any(), eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()))
+		and: "payout info response is successful"
+			doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
 		and: "make payment for transfer"
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(transfer.id)
 		and: "fetches notification metadata"
@@ -498,8 +481,6 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
 					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
 			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
-			def linkedPaymentRequestResponse = new PaginatedPaymentRequestList([aPaymentRequest(paymentRequestId, profileId, "ref-123", payerId)], null)
-			def payer = Optional.of(payerValue)
 		and: "profile is receive_only"
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(profile).when(profileClient).getProfileById(profileId)
@@ -511,12 +492,10 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "quote + transfer is created successfully"
 			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
 			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == AUTO_TRANSFER_PAYMENT_REF }), any())
-		and: "linked payment request for the deposit exists"
-			doThrow(HttpClientErrorException.class).when(paymentRequestsClient).fetchLinkedPaymentRequests(any(), eq(depositEvent.getChannel().getName()), eq(depositEvent.getChannel().getReferenceId()))
+		and: "fetching payout info throws an exception"
+			doThrow(HttpClientErrorException.class).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
 		and: "make payment for transfer"
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
-		and: "payer for the payment request is returned"
-			doReturn(payer).when(paymentRequestsClient).fetchPayer(any(), any())
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
 
@@ -565,13 +544,12 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		)
 	}
 
-	def static aPaymentRequest(String paymentRequestId, Long profileId, String reference, String payerId) {
-		new PaymentRequestValue(
-				paymentRequestId, new Amount(BigDecimal.valueOf(1000L), SiteCurrency.USD),
-				profileId, 12L, null, null, null,
-				reference, null, new PayerSummary(payerId), null, null,
-				null,null,null,null,null,
-				null,null,null
-		)
+	def static aPayoutResponse(Boolean successful) {
+		PayoutInfoResponse.builder()
+			.successful(successful)
+			.purpose("P0801")
+			.senderCountry("usa")
+			.senderName("Sender someone")
+			.build()
 	}
 }

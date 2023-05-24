@@ -122,6 +122,7 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
             var response = ninjasClient.addTransferTag(transferId, tagName);
             if (response.isEmpty() || Boolean.FALSE.equals(response.get().getSuccess())) {
                 log.info("Unable to add tag: {} on transfer: {}", tagName, transferId);
+                return;
             }
             log.info("Successfully added tag: {} on transfer: {}", tagName, transferId);
         } catch (Exception e) {

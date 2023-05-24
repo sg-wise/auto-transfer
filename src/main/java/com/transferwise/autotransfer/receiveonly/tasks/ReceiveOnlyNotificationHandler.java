@@ -162,7 +162,7 @@ public class ReceiveOnlyNotificationHandler {
 	}
 
 	private Optional<String> getSenderNameFromDepositEvent(DepositEvent depositEvent, TransferDto depositTransfer) {
-		var transferId = getTransferIdFromDepositEvent(depositEvent);
+		var transferId = ReceiveOnlyUtil.getTransferIdFromDepositEvent(depositEvent);
         if (transferId.isEmpty()) {
             return Optional.empty();
         }
@@ -174,24 +174,11 @@ public class ReceiveOnlyNotificationHandler {
 	}
 
 	private Optional<TransferDto> getTransferFromDepositEvent(DepositEvent depositEvent) {
-		var transferId = getTransferIdFromDepositEvent(depositEvent);
+		var transferId = ReceiveOnlyUtil.getTransferIdFromDepositEvent(depositEvent);
 		if (transferId.isPresent()) {
 			return transferClient.findById(transferId.get());
 		}
 		return Optional.empty();
-	}
-
-	private Optional<Long> getTransferIdFromDepositEvent(DepositEvent depositEvent) {
-		if (!"TRANSFER".equals(depositEvent.getChannel().getName())) {
-			log.info("Deposit event channel: {} is not TRANSFER", depositEvent.getChannel().getName());
-			return Optional.empty();
-		}
-		try {
-			return Optional.of(Long.parseLong(depositEvent.getChannel().getReferenceId(), 10));
-		} catch (RuntimeException e) {
-			log.error("Deposit event channel reference: {} is not a number", depositEvent.getChannel().getReferenceId());
-			return Optional.empty();
-		}
 	}
 
 	private boolean isBankDepositTransfer(TransferDto transferDto) {
