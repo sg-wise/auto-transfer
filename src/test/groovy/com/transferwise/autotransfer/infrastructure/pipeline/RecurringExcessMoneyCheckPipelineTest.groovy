@@ -3,9 +3,9 @@ package com.transferwise.autotransfer.infrastructure.pipeline
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
-import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
+import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
@@ -19,7 +19,6 @@ import com.transferwise.japan.balances.interfaces.BalanceLimitExcess
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
-import com.transferwise.security.v1.model.DeactivationReason
 import com.transferwise.tasks.ITasksService
 import com.transferwise.tasks.TaskDataSerializer
 import com.wise.balance.interfaces.vo.MoneyValue
@@ -46,7 +45,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
         pipeline.notificationService = Mock(NotificationService)
         pipeline.rateClient = Mock(SimpleRateClient)
         pipeline.japanVerificationClient = Mock(JapanVerificationServiceClientV2)
-        pipeline.userSecurityClient = Mock(UserSecurityClient)
+        pipeline.balanceLimitService = Mock(BalanceLimitService)
         pipeline.taskDataSerializer = new TaskDataSerializer(objectMapper: TestObjectMapper.instance)
     }
 
@@ -79,8 +78,8 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             boolean retryExceptionThrown = false
         and:
             Profile profile = new PersonalProfile(
-                    id: profileId,
-                    userId: 2L
+                id: profileId,
+                userId: 2L
             )
         when:
             try {
@@ -90,15 +89,15 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             }
         then:
             1 * pipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> [new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: profileId])),
-                    null,
-                    null)]
+                new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: profileId])),
+                null,
+                null)]
             pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(profileId) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
             profileCalls * pipeline.profileClient.getProfileById(profileId) >> profile
             notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
             notificationCalls * pipeline.notificationServiceClient.sendNotification(_)
             stopStateCalls * pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(profileId) >> Mono.empty()
-            deactivationCalls * pipeline.userSecurityClient.addDeactivation(2, DeactivationReason.BALANCE_OVER_LIMIT_AUTOMATIC)
+            deactivationCalls * pipeline.balanceLimitService.mcaDeactivate(profileId)
         and:
             retryExceptionThrown == recurringCheckScheduled
         where:
@@ -106,7 +105,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             "notification 1 day post deposit"       | Instant.parse("2021-02-19T10:01:00Z") | 1                 | 1            | true                    | 0                 | 0
             "notification window falls later"       | Instant.parse("2021-01-30T11:01:00Z") | 0                 | 0            | true                    | 0                 | 0
             "notification window falls before task" | Instant.parse("2021-02-19T09:59:00Z") | 0                 | 0            | true                    | 0                 | 0
-            "30 days are up, deactivate account"    | Instant.parse("2021-01-20T09:59:59Z") | 0                 | 1            | false                   | 1                 | 1
+            "30 days are up, deactivate account"    | Instant.parse("2021-01-20T09:59:59Z") | 0                 | 0            | false                   | 1                 | 1
     }
 
     @Unroll
@@ -119,17 +118,17 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             boolean retryExceptionThrown = false
         and:
             Profile profile = new PersonalProfile(
-                    id: profileId,
-                    userId: 2L
+                id: profileId,
+                userId: 2L
             )
             Long recipientId = 10L
             ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
-                    userProfileId: profileId,
-                    recipientId: recipientId)
+                userProfileId: profileId,
+                recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: profileId])),
-                    excessMoneyAccountModel,
-                    recipientId)
+                new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: profileId])),
+                excessMoneyAccountModel,
+                recipientId)
         when:
             try {
                 pipeline.process(profileId, depositCurrency, creationTime, UUID.randomUUID(), 1L)
@@ -168,8 +167,8 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
         and:
             Profile profile = new PersonalProfile(
-                    id: 1L,
-                    userId: 2L
+                id: 1L,
+                userId: 2L
             )
             ExcessMoney excess = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: 1L]))
         when:
@@ -179,13 +178,13 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             1 * pipeline.profileClient.getProfileById(1L) >> profile
             1 * pipeline.notificationServiceClient.sendNotification({ command ->
                 command.getNotificationId().equals("balance-limit-exceed-add-recipient") &&
-                        command.getPayload().get("excessAmount").get("amount") == 12 &&
-                        command.getPayload().get("excessAmount").get("currency") == "JPY" &&
-                        command.getPayload().get("country") == "JP" &&
-                        command.getPayload().get("reminderDays") == 2 &&
-                        command.getPayload().get("expiryDate") == '2021-03-11T00:00:00+09:00' &&
-                        command.getPayload().get("allowanceAmount").get("amount") == 1000000 &&
-                        command.getPayload().get("allowanceAmount").get("currency") == "JPY"
+                    command.getPayload().get("excessAmount").get("amount") == 12 &&
+                    command.getPayload().get("excessAmount").get("currency") == "JPY" &&
+                    command.getPayload().get("country") == "JP" &&
+                    command.getPayload().get("reminderDays") == 2 &&
+                    command.getPayload().get("expiryDate") == '2021-03-11T00:00:00+09:00' &&
+                    command.getPayload().get("allowanceAmount").get("amount") == 1000000 &&
+                    command.getPayload().get("allowanceAmount").get("currency") == "JPY"
             })
     }
 
