@@ -48,14 +48,13 @@ import com.wise.balance.interfaces.vo.v2.BalanceValue;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Consumer;
 
 import static com.transferwise.fx.payment.SiteCurrency.AED;
@@ -119,6 +118,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private static final String SKIP_EXISTING_BALANCE_CHECK = "skip-existing-balance-check";
 
     public static final int MAX_JPY_NO_DEPO_TOP_UP_AMOUNT = 1000000;
+
+    public static final Set<Long> BRL_PAGAMENTOS_BANK_ACCOUNT_IDS = new HashSet<>() {{
+        add(1487L);
+        add(1335L);
+    }};
 
     @Autowired
     @Qualifier("non-cached")
@@ -242,7 +246,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             } else if (isBRefMismatch) {
                 throw new BalanceTopupNotPossibleException("forced refund for deposit with BREF");
             } else {
-                PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, balanceRecipientId, eventId, true, null);
+                PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, balanceRecipientId, eventId, true, null, event.getBankAccountId());
                 transferId = Optional.of(createdTransfer.getId());
                 kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer, profile));
                 DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, reviewerId, createdTransfer.getId()));
@@ -250,7 +254,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             }
         } catch (BalanceTopupNotPossibleException e) {
             log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}, because {}", event.getBankTransactionId(), event.getSenderProfileId(), e.getMessage());
-            PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency).getId(), eventId, false, null);
+            PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency, event.getBankAccountId()).getId(), eventId, false, null, event.getBankAccountId());
             transferId = Optional.of(createdTransfer.getId());
             triggerRefundByCancellingTransfer(createdTransfer.getId());
             kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_NO_PAYMENT_REFUND, createdTransfer, profile));
@@ -263,12 +267,15 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         log.info("[DEPO NO ORDER] message processed: {}", event);
     }
 
-    SiteCurrency getTargetCurrency(SiteCurrency sourceCurrency) {
-        return sourceCurrency == SiteCurrency.BRL ? SiteCurrency.USD : sourceCurrency;
+    SiteCurrency getTargetCurrency(SiteCurrency sourceCurrency, Long bankAccountId) {
+        if (sourceCurrency == SiteCurrency.BRL && !BRL_PAGAMENTOS_BANK_ACCOUNT_IDS.contains(bankAccountId)) {
+            return SiteCurrency.USD;
+        }
+        return sourceCurrency;
     }
 
-    public PublicTransferDto createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup, Consumer<TransferCreationCommand> customizer) {
-        SiteCurrency targetCurrency = getTargetCurrency(currency);
+    public PublicTransferDto createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup, Consumer<TransferCreationCommand> customizer, Long bankAccountId) {
+        SiteCurrency targetCurrency = getTargetCurrency(currency, bankAccountId);
         QuoteType quoteType = (balanceTopup || currency != targetCurrency) ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation
         QuoteClient.QuoteResponse quoteResponse;
         try {
@@ -411,7 +418,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                 && asiaGatewayClient.getExcessMoneyAccount(profile.getId()) == null;
     }
 
-    public Account getOrCreateEmptyRecipient(Profile profile, SiteCurrency currency) {
+    public Account getOrCreateEmptyRecipient(Profile profile, SiteCurrency currency, Long bankAccountId) {
         Account recipient = new Account();
         Name name = new Name();
         name.setFullName(RECIPIENT_NAME + " " + currency.getCode());
@@ -421,7 +428,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         recipient.setCreatorId(profile.getUserId());
         recipient.setLegalEntityType(LegalEntityType.INSTITUTION);
         recipient.setCountry("gb");
-        recipient.setCurrency(getTargetCurrency(currency).getCode());
+        recipient.setCurrency(getTargetCurrency(currency, bankAccountId).getCode());
         recipient.setActive(true);
         log.info("[DEPO NO ORDER] Creating recipient: {}", recipient.getName().getFullName());
         return accountDetailsClient.createAccount(recipient);

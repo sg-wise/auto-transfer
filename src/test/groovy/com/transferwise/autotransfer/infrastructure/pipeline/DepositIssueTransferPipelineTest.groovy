@@ -445,12 +445,19 @@ class DepositIssueTransferPipelineTest extends Specification {
 			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK + depositIssueTransferPipeline.VIA_ASA_REMARK, null, true)
 	}
 
-	def "only for BRL the targetCcy is USD, otherwise source"() {
+	def "only for BRL the targetCcy is USD when bankAccountId is not Pagamentos entity, otherwise source"() {
 		expect:
-			depositIssueTransferPipeline.getTargetCurrency(currency) == (currency == SiteCurrency.BRL ? SiteCurrency.USD : currency)
+			depositIssueTransferPipeline.getTargetCurrency(currency, 1212L) == (currency == SiteCurrency.BRL ? SiteCurrency.USD : currency)
 		where:
 			currency << SiteCurrency.values()
 	}
+
+    def "targetCcy for BRL is source when bankAccountId is Pagamentos entity"() {
+        expect:
+            depositIssueTransferPipeline.getTargetCurrency(currency, 1335L) == currency
+        where:
+            currency << SiteCurrency.values()
+    }
 
 	def "forced refund for Singaporean customers with balance but without excess account"() {
 		given:

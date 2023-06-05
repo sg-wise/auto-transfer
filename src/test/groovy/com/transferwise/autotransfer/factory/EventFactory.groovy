@@ -126,7 +126,7 @@ class EventFactory {
             return DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT)
         }
 
-        static aDepositIssueFoundEvent(DepositIssueType depositIssueType, SenderIdentificationMethod senderIdentificationMethod) {
+        static aDepositIssueFoundEvent(DepositIssueType depositIssueType, SenderIdentificationMethod senderIdentificationMethod, Long bankAccountId = 1335L) {
             def builder = new DepositIssueFoundEventBuilder()
             builder.event = new DepositIssueFoundEvent([
                 eventId          : UUID.randomUUID(),
@@ -136,7 +136,8 @@ class EventFactory {
                 amount           : 11111d,
                 senderProfileId  : 678d,
                 issueType        : depositIssueType,
-                identifiedBy     : senderIdentificationMethod
+                identifiedBy     : senderIdentificationMethod,
+                bankAccountId    : bankAccountId
             ])
             return builder
         }
