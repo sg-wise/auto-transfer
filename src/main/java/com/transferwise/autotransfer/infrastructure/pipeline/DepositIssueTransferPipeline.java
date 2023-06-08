@@ -236,7 +236,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                         meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip").increment();
                     } else {
                         transferId = Optional.of(createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, event.getBankTransactionId(), eventId));
-                        triggerConfirmedLinkCreateEvent(event, transferId.get(), true, reviewerId);
+                        triggerConfirmedLinkCreateEvent(event, transferId.get(), reviewerId, event.getIssueType());
                         meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback").increment();
                     }
                 } catch (Exception e) {
@@ -250,7 +250,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                 transferId = Optional.of(createdTransfer.getId());
                 kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer, profile));
                 DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, reviewerId, createdTransfer.getId()));
-                triggerLinkCreateEvent(event, createdTransfer.getId(), true, reviewerId, doubleApprovalResponse);
+                triggerLinkCreateEvent(event, createdTransfer.getId(), true, reviewerId, doubleApprovalResponse, event.getIssueType());
             }
         } catch (BalanceTopupNotPossibleException e) {
             log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}, because {}", event.getBankTransactionId(), event.getSenderProfileId(), e.getMessage());
@@ -259,7 +259,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             triggerRefundByCancellingTransfer(createdTransfer.getId());
             kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_NO_PAYMENT_REFUND, createdTransfer, profile));
             DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, reviewerId, createdTransfer.getId()));
-            triggerLinkCreateEvent(event, createdTransfer.getId(), false, reviewerId, doubleApprovalResponse);
+            triggerLinkCreateEvent(event, createdTransfer.getId(), false, reviewerId, doubleApprovalResponse, event.getIssueType());
         }
 
          transferId.filter(tId -> event.getCreateSenderAccount() != null && event.getCreateSenderAccount()).ifPresent(tId -> approvedSenderClient.saveApprovedSender(event.getBankTransactionId(), tId, reviewerId));
@@ -328,11 +328,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         asyncTransferClient.publishCancelInitiatedEvent(transferId, ACTOR);
     }
 
-    private void triggerConfirmedLinkCreateEvent(DepositIssueFoundEvent event, long transferId, boolean isBalanceTopup, Long reviewerId) {
-        triggerLinkCreateEvent(event, transferId, isBalanceTopup, reviewerId, null);
+    private void triggerConfirmedLinkCreateEvent(DepositIssueFoundEvent event, long transferId, Long reviewerId, DepositIssueType depositIssueType) {
+        triggerLinkCreateEvent(event, transferId, true, reviewerId, null, depositIssueType);
     }
 
-    private void triggerLinkCreateEvent(DepositIssueFoundEvent event, long transferId, boolean isBalanceTopup, Long reviewerId, DoubleApprovalResponse doubleApprovalResponse) {
+    private void triggerLinkCreateEvent(DepositIssueFoundEvent event, long transferId, boolean isBalanceTopup, Long reviewerId, DoubleApprovalResponse doubleApprovalResponse, DepositIssueType depositIssueType) {
         StringBuilder remarkBuilder = new StringBuilder();
         boolean confirmLink = true;
         if (doubleApprovalResponse != null && doubleApprovalResponse.isRequired()) {
@@ -342,6 +342,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
 
         remarkBuilder.append(isBalanceTopup ? BALANCE_TOPUP_REMARK : REFUND_TRANSFER_REMARK);
+        if (depositIssueType.equals(DepositIssueType.BALANCE_FALLBACK)) {
+            remarkBuilder.append(" - ");
+            remarkBuilder.append(depositIssueType.name());
+        }
+
         if (event.getIdentifiedBy() == SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT) {
             remarkBuilder.append(VIA_ASA_REMARK);
         }
