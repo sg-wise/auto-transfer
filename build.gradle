@@ -133,8 +133,8 @@ dependencies {
 	implementation 'com.transferwise.common:tw-country-state'
 	implementation 'com.transferwise.common:tw-system-option'
 	implementation 'com.transferwise:feature-service-interface:0.0.30'
-	implementation 'com.transferwise:inr-orchestrator-client:1.8.0'
-	testImplementation 'com.transferwise:inr-orchestrator-client:1.8.0:tests'
+	implementation 'com.transferwise:inr-orchestrator-client:1.9.1'
+	testImplementation 'com.transferwise:inr-orchestrator-client:1.9.1:tests'
 	implementation 'com.transferwise.service.payment-request:payment-request-client-starter:0.6.0'
 	testImplementation 'com.transferwise.service.payment-request:payment-request-client-starter:0.6.0:tests'
 
@@ -149,7 +149,7 @@ dependencies {
 	runtimeOnly 'com.transferwise.kafka:tw-kafka-client-starter'
 
 
-	implementation "com.transferwise:tw-rest-client"
+	implementation "com.transferwise:tw-rest-client:1.0.4"
 
 
 	// commenting out as no incident generators implemented as of now

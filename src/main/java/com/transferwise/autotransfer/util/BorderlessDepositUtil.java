@@ -32,7 +32,13 @@ public class BorderlessDepositUtil {
             ))
     );
 
-    private static final Map<String, Double> MICRO_DEPOSIT_LIMIT_OVERRIDE = Map.of(SiteCurrency.USD.name(), 1.0);
+    private static final Map<String, Double> MICRO_DEPOSIT_LIMIT_OVERRIDE = Map.ofEntries(
+            Map.entry(SiteCurrency.USD.name(), 1.0),
+            Map.entry(SiteCurrency.GBP.name(), 1.0),
+            Map.entry(SiteCurrency.EUR.name(), 1.0),
+            Map.entry(SiteCurrency.CAD.name(), 1.0),
+            Map.entry(SiteCurrency.AUD.name(), 1.0)
+    );
 
     public static Optional<Long> getTransferIdFromDepositEvent(DepositEvent depositEvent) {
         return Optional.of(depositEvent.getChannel())

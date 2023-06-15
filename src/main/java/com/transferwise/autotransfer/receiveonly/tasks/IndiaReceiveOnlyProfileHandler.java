@@ -3,14 +3,13 @@ package com.transferwise.autotransfer.receiveonly.tasks;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
-import com.transferwise.autotransfer.client.paymentrequest.PaymentRequestsClient;
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
-import com.transferwise.inrorchestrator.interfaces.PayoutInfoResponse;
+import com.transferwise.inrorchestrator.interfaces.response.PayoutInfoResponse;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferAttribute;
@@ -19,8 +18,6 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -39,6 +36,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 	private final NotificationService notificationService;
 	private final ReceiveOnlyNotificationHandler notificationHandler;
 	private static final String SLACK_MESSAGE = "Empty recipient created for profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d>";
+    private static final String SENDER_COUNTRY_HIGH_RISK_ERROR = "Sender country cannot be a high risk fatf country";
 
 	private final Set<TransferAttribute> TRANSFER_ATTRIBUTES =
 			Set.of(new TransferAttribute(TransferAttributeType.USER_CANCELLATION.name(),
@@ -119,8 +117,11 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
 	private boolean shouldOpenSelfService(DepositEvent depositEvent, Long payoutTransferId) {
 		var payoutInfo = fetchPayoutInfo(depositEvent, payoutTransferId);
-        return payoutInfo.isEmpty() || !payoutInfo.get().isSuccessful();
-	}
+        // Sender country being FATF high risk error isn't fixable by customer, so we shouldn't open a self-service
+        return payoutInfo.map(payoutInfoResponse ->
+                !payoutInfoResponse.isSuccessful() && !SENDER_COUNTRY_HIGH_RISK_ERROR.equals(payoutInfoResponse.getMessage())
+        ).orElse(true);
+    }
 
 	private Optional<PayoutInfoResponse> fetchPayoutInfo(DepositEvent depositEvent, Long payoutTransferId) {
         var depositTransferId = ReceiveOnlyUtil.getTransferIdFromDepositEvent(depositEvent).orElseThrow(
