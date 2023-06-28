@@ -26,8 +26,8 @@ class DoubleApprovalServiceSpec extends Specification {
 	@Unroll
 	def "DoubleApprovalService does not call manual linker when not required"() {
 		given:
-			mockSystemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_TOPUP, false) >> isEnabled
-			mockSystemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_REFUND, false) >> isEnabled
+			mockSystemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_TOPUP, false) >> doubleApprovalOnManualTopUp
+			mockSystemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_REFUND, false) >> doubleApprovalOnManualRefund
 
 		when:
 			def response = service.shouldRequireDoubleApproval(DoubleApprovalService.DoubleApprovalRequest.builder()
@@ -36,23 +36,25 @@ class DoubleApprovalServiceSpec extends Specification {
 					.linkType(LinkType.RECEIVE)
 					.reviewerId(111L)
 					.bankTransactionId(11L)
-					.build())
+					.build(), isBalanceTopUp)
 		then:
 			response.isRequired() == false
 			response.remark == null
 		and:
 			0 * mockManualLinkerClient.checkDoubleApproval(_)
 		where:
-			isEnabled | isManual
-			true      | false
-			false     | true
+			isManual | doubleApprovalOnManualTopUp   | doubleApprovalOnManualRefund | isBalanceTopUp
+			true     | false                         | false                        | false
+			true     | true                          | false                        | false
+			true     | false                         | true                         | true
+			false    | true                          | true                         | true
 	}
 
 	@Unroll
 	def "DoubleApprovalService requires double approval when check fails"() {
 		given:
-			mockSystemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_TOPUP, false) >> true
-			mockSystemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_REFUND, false) >> true
+			mockSystemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_TOPUP, false) >> doubleApprovalOnManualTopUp
+			mockSystemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_REFUND, false) >> doubleApprovalOnManualRefund
 
 		when:
 			def response = service.shouldRequireDoubleApproval(DoubleApprovalService.DoubleApprovalRequest.builder()
@@ -61,7 +63,7 @@ class DoubleApprovalServiceSpec extends Specification {
 					.linkType(LinkType.RECEIVE)
 					.reviewerId(111L)
 					.bankTransactionId(11L)
-					.build())
+					.build(), isBalanceTopUp)
 		then:
 			response.isRequired() == true
 			response.remark == "Forced double approval - system error"
@@ -71,7 +73,11 @@ class DoubleApprovalServiceSpec extends Specification {
 				return Mono.just(new ApiResponse(false, "message"))
 			}
 		where:
-			callException << [true, false]
+			doubleApprovalOnManualTopUp   | doubleApprovalOnManualRefund | isBalanceTopUp | callException
+			true                          | false                        | true           | false
+			true                          | true                         | true           | false
+			false                         | true                         | false          | false
+			false                         | true                         | false          | true
 	}
 
 	@Unroll
@@ -87,7 +93,7 @@ class DoubleApprovalServiceSpec extends Specification {
 					.linkableObjectId(11L)
 					.linkType(LinkType.RECEIVE)
 					.reviewerId(111L)
-					.build())
+					.build(), true)
 		then:
 			response.isRequired() == isRequired
 			response.remark == remark

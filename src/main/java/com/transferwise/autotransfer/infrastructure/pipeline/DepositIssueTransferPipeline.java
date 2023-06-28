@@ -249,7 +249,8 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                 PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, balanceRecipientId, eventId, true, null, event.getBankAccountId());
                 transferId = Optional.of(createdTransfer.getId());
                 kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer, profile));
-                DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, reviewerId, createdTransfer.getId()));
+
+                DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, reviewerId, createdTransfer.getId()), true);
                 triggerLinkCreateEvent(event, createdTransfer.getId(), true, reviewerId, doubleApprovalResponse, event.getIssueType());
             }
         } catch (BalanceTopupNotPossibleException e) {
@@ -258,7 +259,8 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             transferId = Optional.of(createdTransfer.getId());
             triggerRefundByCancellingTransfer(createdTransfer.getId());
             kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_NO_PAYMENT_REFUND, createdTransfer, profile));
-            DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, reviewerId, createdTransfer.getId()));
+
+            DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, reviewerId, createdTransfer.getId()), false);
             triggerLinkCreateEvent(event, createdTransfer.getId(), false, reviewerId, doubleApprovalResponse, event.getIssueType());
         }
 

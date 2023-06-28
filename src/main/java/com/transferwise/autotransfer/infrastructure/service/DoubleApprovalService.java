@@ -24,10 +24,12 @@ public class DoubleApprovalService {
     private final ISystemOptionService systemOptionService;
     private final ManualLinkerClient manualLinkerClient;
 
-    public DoubleApprovalResponse shouldRequireDoubleApproval(DoubleApprovalRequest request) {
-        if (request == null || !request.isManual() || !systemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_TOPUP,
-            false) || !systemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_REFUND,
-            false)) {
+    public DoubleApprovalResponse shouldRequireDoubleApproval(DoubleApprovalRequest request, boolean isBalanceTopUp) {
+        if (request == null || !request.isManual()
+            || (isBalanceTopUp && !systemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_TOPUP,
+            false))
+            || (!isBalanceTopUp && !systemOptionService.getBooleanValue(SystemOptions.ENABLE_DOUBLE_APPROVAL_ON_MANUAL_REFUND,
+            false))) {
             return DoubleApprovalResponse.builder().required(false).build();
         }
 
