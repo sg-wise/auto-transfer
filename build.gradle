@@ -114,7 +114,7 @@ dependencies {
 	implementation 'com.transferwise:balance-interfaces:0.16.+'
 
 	implementation "com.transferwise:balance-interfaces:0.12.0"
-	implementation 'com.transferwise:profile-interfaces:13.7.0'
+	implementation 'com.transferwise:profile-interfaces:13.21.0'
 	implementation "com.transferwise.japan-verification-service:client:1.210608.095858-7eb4298"
 	implementation "com.transferwise:account-details-interface:1.1.17"
 	implementation "com.transferwise:payin-interfaces:4.14.1"
