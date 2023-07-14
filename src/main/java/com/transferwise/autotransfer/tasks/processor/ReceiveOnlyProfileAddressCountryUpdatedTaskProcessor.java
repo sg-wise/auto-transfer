@@ -22,7 +22,7 @@ public class ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor implements ISy
 		ProfileUpdatedEvent event = jsonConverter.toObject(task.getData(), ProfileUpdatedEvent.class);
 
 		try {
-			handler.handle(event);
+			handler.handle(event, task.getProcessingTriesCount());
 		} catch (Exception ex) {
 			log.error("Error handling ProfileUpdatedEvent for profile={}, taskId={}", event.getAggregateId(), task.getVersionId().toString(), ex);
 			return new ProcessResult().setResultCode(ProcessResult.ResultCode.COMMIT_AND_RETRY);

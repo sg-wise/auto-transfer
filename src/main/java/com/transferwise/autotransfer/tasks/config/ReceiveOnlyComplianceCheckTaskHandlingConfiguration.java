@@ -35,7 +35,7 @@ public class ReceiveOnlyComplianceCheckTaskHandlingConfiguration {
 				task -> RECEIVE_ONLY_COMPLIANCE_CHECK.name().equals(task.getType()),
 				taskConfigurationHelper.buildSyncTaskProcessor(Long.class, (task, profileId) -> {
 					try {
-						var result = receiveOnlyComplianceCheckService.runComplianceCheck(profileId, task.getSubType());
+						var result = receiveOnlyComplianceCheckService.runComplianceCheck(profileId, task.getSubType(), task.getProcessingTriesCount());
 						if (result.isCheckSuccessful() || task.getProcessingTriesCount() >= MAX_TRIES) {
 							return ResultCode.DONE;
 						} else {

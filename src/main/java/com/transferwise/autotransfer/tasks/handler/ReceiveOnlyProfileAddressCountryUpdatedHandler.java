@@ -16,7 +16,7 @@ public class ReceiveOnlyProfileAddressCountryUpdatedHandler {
 	private final ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService;
 
 	@Transactional(rollbackFor = {Exception.class})
-	public void handle(ProfileUpdatedEvent event) {
-		receiveOnlyComplianceCheckService.runComplianceCheck(event.getAggregateId(), ReceiveOnlyComplianceCheckTrigger.ADDRESS_COUNTRY_UPDATE.name());
+	public void handle(ProfileUpdatedEvent event, Long processingRetryCount) {
+		receiveOnlyComplianceCheckService.runComplianceCheck(event.getAggregateId(), ReceiveOnlyComplianceCheckTrigger.ADDRESS_COUNTRY_UPDATE.name(), processingRetryCount);
 	}
 }

@@ -37,7 +37,7 @@ class ReceiveOnlyProfileAddressCountryUpdatedTaskProcessorTest extends Specifica
 		then:
 			result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.DONE
 			1 * jsonConverter.toObject(_, ProfileUpdatedEvent.class) >> event
-			1 * handler.handle(event)
+			1 * handler.handle(event, _)
 	}
 
 	def "process results in COMMIT AND RETRY when event is handled with error"() {
@@ -48,7 +48,7 @@ class ReceiveOnlyProfileAddressCountryUpdatedTaskProcessorTest extends Specifica
 		then:
 			result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.COMMIT_AND_RETRY
 			1 * jsonConverter.toObject(_, ProfileUpdatedEvent.class) >> event
-			1 * handler.handle(event) >> { throw new IllegalArgumentException() }
+			1 * handler.handle(event, _) >> { throw new IllegalArgumentException() }
 	}
 
 	static aProfileUpdatedEvent() {

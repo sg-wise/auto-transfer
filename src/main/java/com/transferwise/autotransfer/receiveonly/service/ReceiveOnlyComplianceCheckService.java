@@ -1,5 +1,8 @@
 package com.transferwise.autotransfer.receiveonly.service;
 
+import com.google.common.collect.ImmutableMap;
+import com.google.errorprone.annotations.Immutable;
+import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositProcessor;
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
@@ -9,6 +12,7 @@ import com.transferwise.autotransfer.util.SystemOptions;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.common.systemoption.domain.ISystemOptionService;
+import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.tasks.ITasksService;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import com.wise.balance.interfaces.response.AccountResponse;
@@ -17,11 +21,13 @@ import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.ZonedDateTime;
+import java.util.HashMap;
 import java.util.UUID;
 import lombok.Data;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.zookeeper.OpResult.CheckResult;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,24 +53,34 @@ public class ReceiveOnlyComplianceCheckService {
     private static final String SLACK_MESSAGE_AMOUNT_LIMIT = "Receive only profile with profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d> has an incoming deposit greater or smaller than the allowed limits. Proceeding to refund to sender";
 	private static final String SLACK_GROUP_INR_OPS = "<!subteam^SNZDWERRA>";
 
-	public CheckResult runComplianceCheck(@NonNull Long profileId, String trigger) {
-		if (hasEmptyBalances(profileId)) {
-			return new CheckResult(true);
-		}
+    private static final ImmutableMap<SiteCurrency, BigDecimal> MICRODEPOSIT_THRESHOLD = ImmutableMap.of(
+        SiteCurrency.AUD, new BigDecimal(1),
+        SiteCurrency.CAD, new BigDecimal(1),
+        SiteCurrency.EUR, new BigDecimal(1),
+        SiteCurrency.GBP, new BigDecimal(1),
+        SiteCurrency.USD, new BigDecimal(1)
+    );
+    // NOTE: This depends on the scheduled task. Currently, we run the compliance check on T+1 day + 12 hours delay and then every 24 hours afterward.
+    // Since we want the notifications to go out after day 4, we're setting the threshold to 3
+    private static final int NON_EMPTY_BALANCE_RETRY_COUNT_TO_SEND_NOTIF = 3;
 
-		var message = String.format(SLACK_MESSAGE, profileId, profileId, trigger, SLACK_GROUP_INR_OPS);
-		notificationService.notify(Notification.builder()
-				.username("Compliance Check")
-				.channel("#receive-only-monitoring")
-				.text(message)
-				.build());
+    public CheckResult runComplianceCheck(@NonNull Long profileId, String trigger, Long retryCount) {
+        AccountResponse accountResponse = getAccountResponse(profileId);
+        if (hasEmptyBalances(accountResponse)) {
+            return new CheckResult(true);
+        }
 
-		return new CheckResult(false);
-	}
+        if (hasNonMicrodepositBalance(accountResponse) || retryCount >= NON_EMPTY_BALANCE_RETRY_COUNT_TO_SEND_NOTIF) {
+            sendNonEmptyBalancesAlert(profileId, trigger);
+        }
+
+        return new CheckResult(false);
+    }
 
     @Transactional(rollbackFor = Exception.class)
     public CheckResult checkAndExecuteMicroDepositRefund(UUID taskUUID, DepositEvent depositEvent, String trigger) {
-        if (hasEmptyBalances(depositEvent.getProfileId())) {
+        AccountResponse accountResponse = getAccountResponse(depositEvent.getProfileId());
+        if (hasEmptyBalances(accountResponse)) {
             return new CheckResult(true);
         }
         refundBackToSender.execute(depositEvent, taskUUID, ReceiveOnlyDepositProcessor.ProcessingEventType.INVALID_DEPOSIT_AMOUNT);
@@ -111,15 +127,30 @@ public class ReceiveOnlyComplianceCheckService {
         log.info("Added task to run micro deposit compliance check for receive only profile with profileId={}, taskId={} and trigger={}", depositEvent.getProfileId(), addTaskResponse.getTaskId(), trigger);
     }
 
-	private boolean hasEmptyBalances(Long profileId) {
-		AccountResponse accountResponse = balanceClient.getActiveAccount(profileId)
-		                                               .orElseThrow(() -> new IllegalArgumentException("Unable to get balance account for profileId=" + profileId));
+    private AccountResponse getAccountResponse(Long profileId) {
+        return balanceClient.getActiveAccount(profileId)
+            .orElseThrow(() -> new IllegalArgumentException("Unable to get balance account for profileId=" + profileId));
+    }
 
-		return accountResponse.getBalances().stream()
-				.map(BalanceWithBankDetailsValue::getAmount)
-				.map(MoneyValue::getValue)
-				.allMatch(value -> BigDecimal.ZERO.compareTo(value) >= 0);
-	}
+    private boolean hasEmptyBalances(AccountResponse accountResponse) {
+        return accountResponse.getBalances().stream().map(BalanceWithBankDetailsValue::getAmount).map(MoneyValue::getValue)
+            .allMatch(value -> BigDecimal.ZERO.compareTo(value) >= 0);
+    }
+
+    private boolean hasNonMicrodepositBalance(AccountResponse accountResponse) {
+        return accountResponse.getBalances().stream()
+            .map(BalanceWithBankDetailsValue::getAmount)
+            .anyMatch(moneyValue -> moneyValue.getValue().compareTo(MICRODEPOSIT_THRESHOLD.get(moneyValue.getCurrency())) > 0);
+    }
+
+    private void sendNonEmptyBalancesAlert(Long profileId, String trigger) {
+        var message = String.format(SLACK_MESSAGE, profileId, profileId, trigger, SLACK_GROUP_INR_OPS);
+        notificationService.notify(Notification.builder()
+            .username("Compliance Check")
+            .channel("#receive-only-monitoring")
+            .text(message)
+            .build());
+    }
 
     public void notifyForInvalidAmount(DepositEvent depositEvent) {
         var message = String.format(SLACK_MESSAGE_AMOUNT_LIMIT, depositEvent.getProfileId(), depositEvent.getProfileId());

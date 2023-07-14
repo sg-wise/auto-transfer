@@ -36,7 +36,7 @@ class ReceiveOnlyComplianceCheckServiceTest extends Specification {
 	}
 
 	@Unroll
-	def "runComplianceCheck #outcome when balance amount is #balanceAmount"() {
+	def "runComplianceCheck #outcome in #currency when balance amount is #balanceAmount on attempt #retryCount"() {
 		given:
 			def profileId = 123L
 			def trigger = ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name()
@@ -50,9 +50,9 @@ class ReceiveOnlyComplianceCheckServiceTest extends Specification {
 					.eligible(true)
 					.balances(List.of(BalanceWithBankDetailsValue.builder()
 							.id(333L)
-							.currency(SiteCurrency.USD)
-							.amount(new MoneyValue(BigDecimal.valueOf(balanceAmount), SiteCurrency.USD))
-							.reservedAmount(new MoneyValue(BigDecimal.valueOf(0), SiteCurrency.USD))
+							.currency(currency)
+							.amount(new MoneyValue(BigDecimal.valueOf(balanceAmount), currency))
+							.reservedAmount(new MoneyValue(BigDecimal.valueOf(0), currency))
 							.visible(true)
 							.creationTime(ZonedDateTime.now())
 							.modificationTime(ZonedDateTime.now())
@@ -60,16 +60,68 @@ class ReceiveOnlyComplianceCheckServiceTest extends Specification {
 							.build()))
 					.build()
 		when:
-			var result = service.runComplianceCheck(profileId, trigger)
+			var result = service.runComplianceCheck(profileId, trigger, retryCount)
 		then:
 			1 * balanceClient.getActiveAccount(profileId) >> Optional.of(balanceAccount)
-			(balanceAmount != 0 ? 1 : 0) * notificationService.notify({ it.text == String.format(ReceiveOnlyComplianceCheckService.SLACK_MESSAGE, profileId, profileId, trigger, ReceiveOnlyComplianceCheckService.SLACK_GROUP_INR_OPS) })
+			(shouldSendNotification ? 1 : 0) * notificationService.notify({ it.text == String.format(ReceiveOnlyComplianceCheckService.SLACK_MESSAGE, profileId, profileId, trigger, ReceiveOnlyComplianceCheckService.SLACK_GROUP_INR_OPS) })
 			result.isCheckSuccessful == isSuccess
 		where:
-			outcome                       || balanceAmount | isSuccess
-			"posts slack message"         || 1000          | false
-			"does not post slack message" || 0             | true
+            outcome                                         | balanceAmount | currency         | retryCount || shouldSendNotification || isSuccess
+            "posts slack message for non microdeposits"     | 1000          | SiteCurrency.USD | 1L         || true                   || false
+            "does not post slack message for no balance"    | 0             | SiteCurrency.USD | 1L         || false                  || true
+            "does not post slack message for microdeposits" | 0.4           | SiteCurrency.USD | 2L         || false                  || false
+            "posts slack message for non microdeposits"     | 2             | SiteCurrency.USD | 3L         || true                   || false
+            "does not post slack message for microdeposits" | 0.4           | SiteCurrency.CAD | 2L         || false                  || false
+            "posts slack message for non microdeposits"     | 2             | SiteCurrency.CAD | 3L         || true                   || false
 	}
+
+    def "runComplianceCheck #outcome when there are multiple non zero balances and at least one is not microdeposit on retry #retryCount"() {
+        given:
+            def profileId = 123L
+            def trigger = ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name()
+            def usdBalance = BalanceWithBankDetailsValue.builder()
+                .id(333L)
+                .currency(SiteCurrency.USD)
+                .amount(new MoneyValue(BigDecimal.valueOf(0.5), SiteCurrency.USD))
+                .reservedAmount(new MoneyValue(BigDecimal.valueOf(0), SiteCurrency.USD))
+                .visible(true)
+                .creationTime(ZonedDateTime.now())
+                .modificationTime(ZonedDateTime.now())
+                .bankDetails(Collections.emptyList())
+                .build()
+
+            def audBalance = BalanceWithBankDetailsValue.builder()
+                .id(334L)
+                .currency(SiteCurrency.AUD)
+                .amount(new MoneyValue(BigDecimal.valueOf(2), SiteCurrency.AUD))
+                .reservedAmount(new MoneyValue(BigDecimal.valueOf(0), SiteCurrency.AUD))
+                .visible(true)
+                .creationTime(ZonedDateTime.now())
+                .modificationTime(ZonedDateTime.now())
+                .bankDetails(Collections.emptyList())
+                .build()
+
+            def balanceAccount = AccountResponse.builder()
+                .id(111L)
+                .profileId(profileId)
+                .recipientId(222L)
+                .creationTime(ZonedDateTime.now())
+                .modificationTime(ZonedDateTime.now())
+                .active(true)
+                .eligible(true)
+                .balances(List.of(usdBalance, audBalance))
+                .build()
+        when:
+            var result = service.runComplianceCheck(profileId, trigger, retryCount)
+        then:
+            1 * balanceClient.getActiveAccount(profileId) >> Optional.of(balanceAccount)
+            (shouldSendNotification ? 1 : 0) * notificationService.notify({ it.text == String.format(ReceiveOnlyComplianceCheckService.SLACK_MESSAGE, profileId, profileId, trigger, ReceiveOnlyComplianceCheckService.SLACK_GROUP_INR_OPS) })
+            result.isCheckSuccessful == isSuccess
+        where:
+            outcome               | retryCount || shouldSendNotification || isSuccess
+            "posts slack message" | 1L         || true                   || false
+            "posts slack message" | 5L         || true                   || false
+    }
 
 	@Unroll
 	def "addReceiveOnlyComplianceCheckTask #outcome when system option returns #enabled"() {
