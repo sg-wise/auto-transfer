@@ -60,9 +60,9 @@ public class ReceiveOnlyComplianceCheckService {
         SiteCurrency.GBP, new BigDecimal(1),
         SiteCurrency.USD, new BigDecimal(1)
     );
-    // NOTE: This depends on the scheduled task. Currently, we run the compliance check on T+1 day + 12 hours delay and then every 24 hours afterward.
-    // Since we want the notifications to go out after day 4, we're setting the threshold to 3
-    private static final int NON_EMPTY_BALANCE_RETRY_COUNT_TO_SEND_NOTIF = 3;
+    // NOTE: This depends on the scheduled task. Currently, we run the compliance check on T and the first retry (retry count = 1) on T+12 hours delay
+    // and then every 24 hours afterward. Since we want the notifications to go out after day 4, we're setting the threshold to 4
+    private static final int NON_EMPTY_BALANCE_RETRY_COUNT_TO_SEND_NOTIF = 4;
 
     public CheckResult runComplianceCheck(@NonNull Long profileId, String trigger, Long retryCount) {
         AccountResponse accountResponse = getAccountResponse(profileId);

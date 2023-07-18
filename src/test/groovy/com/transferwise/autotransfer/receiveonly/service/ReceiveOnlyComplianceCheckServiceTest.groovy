@@ -70,9 +70,9 @@ class ReceiveOnlyComplianceCheckServiceTest extends Specification {
             "posts slack message for non microdeposits"     | 1000          | SiteCurrency.USD | 1L         || true                   || false
             "does not post slack message for no balance"    | 0             | SiteCurrency.USD | 1L         || false                  || true
             "does not post slack message for microdeposits" | 0.4           | SiteCurrency.USD | 2L         || false                  || false
-            "posts slack message for non microdeposits"     | 2             | SiteCurrency.USD | 3L         || true                   || false
+            "posts slack message for non microdeposits"     | 2             | SiteCurrency.USD | 4L         || true                   || false
             "does not post slack message for microdeposits" | 0.4           | SiteCurrency.CAD | 2L         || false                  || false
-            "posts slack message for non microdeposits"     | 2             | SiteCurrency.CAD | 3L         || true                   || false
+            "posts slack message for non microdeposits"     | 2             | SiteCurrency.CAD | 4L         || true                   || false
 	}
 
     def "runComplianceCheck #outcome when there are multiple non zero balances and at least one is not microdeposit on retry #retryCount"() {
