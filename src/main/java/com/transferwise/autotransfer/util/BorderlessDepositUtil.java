@@ -22,7 +22,7 @@ public class BorderlessDepositUtil {
     private static final Map<String, Map<String, AmountLimit>> AMOUNT_LIMIT_CONFIGURATION = Map.ofEntries(
         entry(Country.IN.countryISO3code(), Map.ofEntries(
             entry(SiteCurrency.USD.name(), new AmountLimit(5.0, 10000.0)),
-            entry(SiteCurrency.GBP.name(), new AmountLimit(5.0, 8000.0)),
+            entry(SiteCurrency.GBP.name(), new AmountLimit(5.0, 7500.0)),
             entry(SiteCurrency.EUR.name(), new AmountLimit(5.0, 9000.0)),
             entry(SiteCurrency.AUD.name(), new AmountLimit(10.0, 10000.0)),
             entry(SiteCurrency.SGD.name(), new AmountLimit(10.0, 10000.0)),

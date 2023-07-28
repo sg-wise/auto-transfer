@@ -23,6 +23,9 @@ import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.transfer.api.RequestStateName
+import com.transferwise.transfer.api.entity.TransferAttributeDto
+import com.transferwise.transfer.api.entity.enums.TransferAttributeType
+import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
 import com.wise.balance.interfaces.event.v2.DepositEvent
 import com.wise.balance.interfaces.response.WithdrawalResponse
 import com.wise.balance.interfaces.vo.MoneyValue
@@ -40,6 +43,7 @@ import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.anyBoolean
 import static org.mockito.ArgumentMatchers.argThat
 import static org.mockito.ArgumentMatchers.eq
+import static org.mockito.Mockito.doNothing
 import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
@@ -276,17 +280,28 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					.withSourceAmount(new MoneyValue(BigDecimal.valueOf(amount), currency))
 					.build()
 			def profileId = depositEvent.profileId
+            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
 			def withdrawalResponse = aWithdrawalResponse()
+            def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
+            def transferAttributes = Set.of(
+                    new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+                            value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
+            def transfer = aTransferDto(1L, RequestStateName.TRANSFERRED, transferAttributes, profileId, amount, currency.name())
 
 		and: "profile is RECEIVE_ONLY"
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 
 		and:
-			doReturn(Optional.of(aTransferDto(1L, RequestStateName.TRANSFERRED, null, profileId, amount, currency.name()))).when(transferClient).findById(any())
+			doReturn(Optional.of(transfer)).when(transferClient).findById(any())
 			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
 			doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
 			doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(1L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
+
+        and: "fetches notification metadata"
+            doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+            doNothing().when(kafkaNotificationClient).sendNotification(any())
 
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
@@ -312,17 +327,27 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 						record.get().getWithdrawalTransactionId() == withdrawalResponse.getId()
 			}
 
-		then:
+        and: "Cancellation notification is sent"
+            verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
+                it.payload.senderName == "Rich guy"
+                it.notificationId == "transfer-invalid-inr-cancelled"
+                it.profileId == depositEvent.profileId
+                it.payload.transferId == transfer.id
+                it.payload.amountLimit == amountLimitType
+                it.payload.limitAmount.amount == amountLimit
+            }))
+
+        then:
 			noExceptionThrown()
 
 		where:
-			currency         | amount
-			SiteCurrency.USD | 10001
-			SiteCurrency.EUR | 10001
-			SiteCurrency.GBP | 8501
-			SiteCurrency.USD | 1
-			SiteCurrency.EUR | 1
-			SiteCurrency.GBP | 1
+            currency         | amount | amountLimitType | amountLimit
+            SiteCurrency.USD | 10001  | "maximum"       | BigDecimal.valueOf(10000)
+            SiteCurrency.EUR | 9001   | "maximum"       | BigDecimal.valueOf(9000)
+            SiteCurrency.GBP | 7501   | "maximum"       | BigDecimal.valueOf(7500)
+            SiteCurrency.USD | 1      | "minimum"       | BigDecimal.valueOf(5)
+            SiteCurrency.EUR | 1      | "minimum"       | BigDecimal.valueOf(5)
+            SiteCurrency.GBP | 1      | "minimum"       | BigDecimal.valueOf(5)
 	}
 
 	def "Do not create transfer if deposit-event contains an invalid deposit currency"() {

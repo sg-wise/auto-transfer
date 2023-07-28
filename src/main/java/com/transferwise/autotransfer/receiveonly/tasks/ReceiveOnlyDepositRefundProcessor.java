@@ -3,10 +3,13 @@ package com.transferwise.autotransfer.receiveonly.tasks;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.ninjas.NinjasClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
+import com.transferwise.autotransfer.model.notification.AmountInformationPayload;
 import com.transferwise.autotransfer.persistence.model.AutoTransfer;
 import com.transferwise.autotransfer.persistence.model.BalanceDepositWithdrawal;
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository;
+import com.transferwise.autotransfer.util.BorderlessDepositUtil;
+import com.transferwise.common.domain.Country;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.transfer.api.entity.TransferDto;
@@ -44,16 +47,19 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
 	private final AutoTransferRepository autoTransferRepository;
 	private final BalanceDepositWithdrawalRepository balanceDepositWithdrawalRepository;
 	private final JsonConverter jsonConverter;
+    private final ReceiveOnlyNotificationHandler receiveOnlyNotificationHandler;
 
     private static final String RECEIVE_INR_INVALID_DEPOSIT_AMOUNT = "receive-inr-invalid-deposit-amount";
     private static final String RECEIVE_INR_TRANSFER_CANCEL = "receive-inr-transfer-cancel";
+    private static final String MINIMUM_AMOUNT_LIMIT_TYPE = "minimum";
+    private static final String MAXIMUM_AMOUNT_LIMIT_TYPE = "maximum";
 
 	@Transactional
 	public void execute(DepositEvent depositEvent, UUID idempotenceId, ProcessingEventType processingEventType) {
         Optional<Long> depositTransferId = Optional.empty();
-        if (processingEventType.equals(ProcessingEventType.CANCEL_DEPOSIT)) {
+        if (ProcessingEventType.CANCEL_DEPOSIT.equals(processingEventType)) {
             depositTransferId = fetchTransferIdFromRepository(depositEvent);
-        } else if (processingEventType.equals(ProcessingEventType.INVALID_DEPOSIT_AMOUNT)) {
+        } else if (ProcessingEventType.INVALID_DEPOSIT_AMOUNT.equals(processingEventType)) {
             depositTransferId = getTransferIdFromDepositEvent(depositEvent);
         }
 
@@ -65,6 +71,9 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
         }
         getTagName(processingEventType).ifPresent(tagName -> addTransferTag(depositTransfer.get().getId(), tagName));
 		refundDepositTransfer(depositEvent, depositTransfer.get(), idempotenceId);
+        if (ProcessingEventType.INVALID_DEPOSIT_AMOUNT.equals(processingEventType)) {
+            sendInvalidAmountAutoCancellationNotification(depositEvent, depositTransfer.get());
+        }
 	}
 
 	private void refundDepositTransfer(DepositEvent depositEvent, TransferDto depositTransfer, UUID idempotenceId) {
@@ -142,5 +151,26 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
             return Optional.empty();
         }
         return Optional.of(tagName);
+    }
+
+    private void sendInvalidAmountAutoCancellationNotification(DepositEvent depositEvent, TransferDto depositTransfer) {
+        if (BorderlessDepositUtil.isAllowedForMicroDeposit(depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue())) {
+            // Don't send notifications for micro-deposits
+            return;
+        }
+        var amountLimitConfiguration = BorderlessDepositUtil.getAmountConfiguration(depositTransfer.getTargetCurrency(), Country.IN);
+        if (amountLimitConfiguration.isEmpty()) {
+            log.warn("No configuration exists for deposit transfer currency: {}. Marking task as done", depositTransfer.getTargetCurrency());
+            return;
+        }
+        var amountLimitType = MINIMUM_AMOUNT_LIMIT_TYPE;
+        var amountLimit = AmountInformationPayload.builder().amount(BigDecimal.valueOf(amountLimitConfiguration.get().getMinAmountLimit()))
+            .currency(depositTransfer.getTargetCurrency()).build();
+        if (depositTransfer.getTargetValue() > amountLimitConfiguration.get().getMaxAmountLimit()) {
+            amountLimitType = MAXIMUM_AMOUNT_LIMIT_TYPE;
+            amountLimit.setAmount(BigDecimal.valueOf(amountLimitConfiguration.get().getMaxAmountLimit()));
+        }
+
+        receiveOnlyNotificationHandler.sendInvalidAmountCancellationNotification(depositEvent, depositTransfer, amountLimitType, amountLimit);
     }
 }

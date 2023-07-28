@@ -8,9 +8,8 @@ import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.model.notification.AmountInformationPayload;
 import com.transferwise.autotransfer.model.notification.BorderlessDepositNotificationPayload;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
+import com.transferwise.autotransfer.model.notification.InvalidAmountCancellationNotificationPayload;
 import com.transferwise.autotransfer.model.notification.MissingPaymentRequestSelfServiceNotificationPayload;
-import com.transferwise.autotransfer.util.SystemOptions;
-import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.profile.interfaces.BusinessProfile;
 import com.transferwise.profile.interfaces.PersonalProfile;
 import com.transferwise.profile.interfaces.Profile;
@@ -47,6 +46,7 @@ public class ReceiveOnlyNotificationHandler {
 	);
 	private static final String SELF_SERVICE_NOTIFICATION_ID = "self-service-balance-payment-request";
 	private static final String BORDERLESS_DEPOSIT_NOTIFICATION_ID = "borderless-money-received-inr";
+    private static final String INVALID_AMOUNT_CANCELLATION_NOTIFICATION_ID = "transfer-invalid-inr-cancelled";
 	private final INotificationServiceClient kafkaNotificationClient;
 	private final NinjasClient ninjasClient;
     @Qualifier("cached")
@@ -72,14 +72,15 @@ public class ReceiveOnlyNotificationHandler {
 			return;
 		}
         var senderName = getSenderNameFromDepositEvent(depositEvent, depositTransfer.get());
-		if (isBankDepositTransfer(depositTransfer.get())) {
-			kafkaNotificationClient.sendNotification(createBorderlessBankDepositNotification(depositEvent, depositTransfer.get(),
-					senderName.orElse(null), transfer.getUser(), verifiedAccount));
-			return;
-		}
-		kafkaNotificationClient.sendNotification(createBorderlessOtherProfileDepositNotification(depositEvent, depositTransfer.get(),
+		kafkaNotificationClient.sendNotification(createBorderlessBankDepositNotification(depositEvent, depositTransfer.get(),
 				senderName.orElse(null), transfer.getUser(), verifiedAccount));
 	}
+
+    public void sendInvalidAmountCancellationNotification(DepositEvent depositEvent, TransferDto depositTransfer, String amountLimitType,
+                                                          AmountInformationPayload amountLimit) {
+        kafkaNotificationClient.sendNotification(createInvalidAmountCancellationNotification(depositEvent, depositTransfer, amountLimitType,
+            amountLimit));
+    }
 
 	private CreateMessageCommand createSelfServiceNotificationCommand(DepositEvent depositEvent, PublicTransferDto transfer, String senderName,
                                                                       Account verifiedAccount) {
@@ -132,34 +133,29 @@ public class ReceiveOnlyNotificationHandler {
 				.build();
 	}
 
-	private CreateMessageCommand createBorderlessOtherProfileDepositNotification(DepositEvent depositEvent, TransferDto depositTransfer,
-                                                                                 String senderName, Long userId, Account verifiedAccount) {
-		var payload = BorderlessDepositNotificationPayload.builder()
-				.transferId(depositTransfer.getId())
-				.senderName(senderName)
-                .money(AmountInformationPayload.builder()
-                    .currency(depositEvent.getSource().getAmount().getCurrency().getAlpha3Code())
-                    .amount(depositEvent.getSource().getAmount().getValue())
-                    .build())
-                .moneyReceived(AmountInformationPayload.builder()
-                    .currency(depositEvent.getTarget().getAmount().getCurrency().getAlpha3Code())
-                    .amount(depositEvent.getTarget().getAmount().getValue())
-                    .build())
-                .fee(AmountInformationPayload.builder()
-                    .currency(depositEvent.getFee().getTotal().getCurrency().getAlpha3Code())
-                    .amount(depositEvent.getFee().getTotal().getValue())
-                    .build())
-				.reference(depositTransfer.getPaymentReference())
-                .accountNoMasked(getAccountNumberMasked(verifiedAccount))
-				.build();
-		return CreateMessageCommand.builder()
+    private CreateMessageCommand createInvalidAmountCancellationNotification(DepositEvent depositEvent, TransferDto depositTransfer,
+                                                                             String amountLimitType, AmountInformationPayload amountLimit) {
+        var senderName = getSenderNameFromDepositEvent(depositEvent, depositTransfer);
+        var profile = profileClient.getProfileById(depositEvent.getProfileId());
+        var payload = InvalidAmountCancellationNotificationPayload.builder()
+            .transferId(depositTransfer.getId())
+            .senderName(senderName.orElse(null))
+            .moneyAmount(AmountInformationPayload.builder()
+                .currency(depositEvent.getTarget().getAmount().getCurrency().getAlpha3Code())
+                .amount(depositEvent.getTarget().getAmount().getValue())
+                .build())
+            .limitAmount(amountLimit)
+            .amountLimit(amountLimitType)
+            .sourceCurrency(depositEvent.getTarget().getAmount().getCurrency().getAlpha3Code())
+            .build();
+        return CreateMessageCommand.builder()
 				.id(UUID.randomUUID().toString())
-				.notificationId(BORDERLESS_DEPOSIT_NOTIFICATION_ID)
-				.profileId(depositEvent.getProfileId())
-				.userId(userId)
-				.payload(payload)
-				.build();
-	}
+                .notificationId(INVALID_AMOUNT_CANCELLATION_NOTIFICATION_ID)
+                .profileId(depositEvent.getProfileId())
+                .userId(profile.getUserId())
+                .payload(payload)
+                .build();
+    }
 
 	private Optional<String> getSenderNameFromDepositEvent(DepositEvent depositEvent, TransferDto depositTransfer) {
 		var transferId = ReceiveOnlyUtil.getTransferIdFromDepositEvent(depositEvent);

@@ -2,9 +2,11 @@ package com.transferwise.autotransfer.model.notification;
 
 import lombok.Builder;
 import lombok.Data;
+import lombok.ToString;
 
 @Data
 @Builder
+@ToString(onlyExplicitlyIncluded = true)
 public class BorderlessDepositNotificationPayload {
 	private Long transferId;
 	private String senderName;
