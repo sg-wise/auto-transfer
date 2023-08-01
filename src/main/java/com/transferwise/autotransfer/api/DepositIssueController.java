@@ -2,9 +2,11 @@ package com.transferwise.autotransfer.api;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline;
 import com.transferwise.autotransfer.model.Permissions;
+import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,7 +35,8 @@ public class DepositIssueController {
 	}
 
 	private void validateParameters(DepositIssueFoundEvent event) {
-		if (event.getIdentifiedBy() != SenderIdentificationMethod.MANUAL) {
+		if (event.getIdentifiedBy() != SenderIdentificationMethod.MANUAL
+            && event.getIssueType() != DepositIssueType.BALANCE_FALLBACK){
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
 					"Type: " + event.getIdentifiedBy() + " is not supported");
 		}

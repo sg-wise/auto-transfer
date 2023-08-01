@@ -5,3 +5,4 @@ src/main/java/com/transferwise/autotransfer/infrastructure/pipeline/DepositIssue
 src/main/java/com/transferwise/autotransfer/api/DepositIssueController.java @transferwise/gbp-team
 src/main/java/com/transferwise/autotransfer/tasks/DepositIssueFoundEventConsumer.java @transferwise/gbp-team
 src/test/groovy/com/transferwise/autotransfer/infrastructure/pipeline/DepositIssueTransferPipelineTest.groovy @transferwise/gbp-team
+src/test/groovy/com/transferwise/autotransfer/api/DepositIssueControllerTest.groovy @transferwise/gbp-team
