@@ -72,6 +72,7 @@ workflow {
 		cronSchedule = "false"
 		sonarqubeAnalysePr = true
 		env = [
+				DEPLOY_DOCKERFILE: "./deployment/Dockerfile",
 				CI: "true",
 				TERM: "vt100",
 				ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER: "kafka:9092",

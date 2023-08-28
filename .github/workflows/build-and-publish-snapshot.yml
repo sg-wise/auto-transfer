@@ -14,6 +14,7 @@ env:
   ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
   ARTIFACTORY_USER: ${{ secrets.ARTIFACTORY_USER }}
   CI: true
+  DEPLOY_DOCKERFILE: ./deployment/Dockerfile
   DEPLOY_IMAGE_NAME: auto-transfer
   DEPLOY_REGISTRY_URL: ${{ secrets.DEPLOY_REGISTRY_URL }}
   ENV_DATASOURCE_FLYWAY_PASSWORD: password
@@ -126,6 +127,7 @@ jobs:
 # config.dockerServices[2]: DockerImage(zk-kafka, docker-hub.tw.ee/confluentinc/cp-zookeeper:5.5.2, env=[ZOOKEEPER_CLIENT_PORT: 32181, ZOOKEEPER_TICK_TIME: 2000])
 # config.dockerServices[3]: DockerImage(zookeeper, docker-hub.tw.ee/zookeeper:3.5.5, env=[ZOO_MY_ID: 1])
 # config.env[CI]: true
+# config.env[DEPLOY_DOCKERFILE]: ./deployment/Dockerfile
 # config.env[ENV_DATASOURCE_FLYWAY_PASSWORD]: password
 # config.env[ENV_DATASOURCE_FLYWAY_USERNAME]: autotransfer
 # config.env[ENV_DATASOURCE_SERVICE_PASSWORD]: password
