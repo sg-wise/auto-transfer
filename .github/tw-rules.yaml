@@ -4,6 +4,6 @@ actions:
     branches:
       - name: master
         checks:
-          - name: Run Tests and Build Jar
+          - name: Build And Test
             appId: github-actions
             type: tests
