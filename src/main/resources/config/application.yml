@@ -101,7 +101,8 @@ tw-tasks:
 tw-tkms:
   group-id: auto-transfer
   database-dialect: POSTGRES
-  kafka.bootstrap.servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
+  kafka:
+    bootstrap.servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
   environment:
     previous-version: 0.9.1
   notification-levels:

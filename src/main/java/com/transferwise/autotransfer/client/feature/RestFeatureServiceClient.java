@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.client.feature;
 
 import com.transferwise.common.servicecomms.ServiceCallManager;
-import com.transferwise.feature.presentation.api.model.AssignmentDTO;
+import com.transferwise.feature.interfaces.dto.AssignmentDTO;
 
 import java.time.Duration;
 
@@ -52,7 +52,7 @@ public class RestFeatureServiceClient implements FeatureServiceClient {
                         "An error occurred while getting data from feature service for feature {} and profileId {}",
                         featureName, profileId, err))
                     .blockOptional()
-                    .map(AssignmentDTO::getEnabled)
+                    .map(AssignmentDTO::isEnabled)
                     .orElse(false)
             );
     }
@@ -79,7 +79,7 @@ public class RestFeatureServiceClient implements FeatureServiceClient {
                         "An error occurred while getting data from feature service for feature {} and profileId {}",
                         featureName, profileId, err))
                     .blockOptional()
-                    .map(AssignmentDTO::getEnabled)
+                    .map(AssignmentDTO::isEnabled)
                     .orElse(false)
             );
     }

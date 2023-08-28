@@ -4,7 +4,7 @@ import com.github.tomakehurst.wiremock.WireMockServer
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.common.mapper.DefaultJsonConverter
 import com.transferwise.common.mapper.JsonConverter
-import com.transferwise.feature.presentation.api.model.AssignmentDTO
+import com.transferwise.feature.interfaces.dto.AssignmentDTO
 import org.springframework.beans.factory.annotation.Autowired
 import spock.lang.Unroll
 
@@ -32,7 +32,7 @@ class RestFeatureServiceClientIntSpec extends BaseIntegrationSpec {
         given:
             def featureName = "test-feature-123"
             def profileId = 1L
-            def response = new AssignmentDTO(null, null, featureName, 0, isFeatureEnabled)
+            def response = AssignmentDTO.builder().featureName(featureName).enabled(isFeatureEnabled).build()
         and:
             wireMockServer
                     .stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/api/v1/features/${featureName}/assignment?profileId=${profileId}"))
@@ -50,7 +50,7 @@ class RestFeatureServiceClientIntSpec extends BaseIntegrationSpec {
         given:
             def featureName = "test-feature-123"
             def profileId = 1L
-            def response = new AssignmentDTO(null, null, featureName, 1L, isFeatureEnabled)
+            def response = AssignmentDTO.builder().featureName(featureName).enabled(isFeatureEnabled).build()
         and:
             wireMockServer
                     .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/api/v2/features/${featureName}/assignments?profileId=${profileId}"))

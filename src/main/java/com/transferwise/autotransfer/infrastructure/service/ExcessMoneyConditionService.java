@@ -222,7 +222,9 @@ public class ExcessMoneyConditionService {
     }
 
     private Optional<MoneyValue> getTotalCashBalanceValue(Long profileId, SiteCurrency cumulativeCurrency) {
-        BalancesQuery query = new BalancesQuery(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS), false);
+        BalancesQuery query = BalancesQuery.builder()
+            .types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+            .build();
         return getQueriedCashBalanceValue(profileId, cumulativeCurrency, query);
     }
 

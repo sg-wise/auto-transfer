@@ -33,7 +33,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends BaseIntegrationSpec {
 	@Autowired
 	RecurringExcessMoneyCheckPipeline pipeline
 
-	def BALANCE_QUERY = new BalancesQuery(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS), false)
+	def BALANCE_QUERY = BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()
 
 	def "Verify full pipeline for a deposit event" () {
 		given:

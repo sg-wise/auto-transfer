@@ -137,7 +137,9 @@ class RestBalanceClientIntSpec extends BaseIntegrationSpec {
             def profileId = 1L
             def types = List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)
             def includeHidden = false
-            def query = new BalancesQuery(types, includeHidden)
+            def query = BalancesQuery.builder()
+                    .types(types)
+                    .build()
 
             List<BalanceValue> expectedResponse = [
                     BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000), SiteCurrency.EUR),

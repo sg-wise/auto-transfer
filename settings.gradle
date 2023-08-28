@@ -1,1 +1,28 @@
+pluginManagement {
+	repositories {
+		maven {
+			setUrl("https://arti.tw.ee/artifactory/plugins-release")
+		}
+		maven {
+			setUrl("https://arti.tw.ee/artifactory/libs-release")
+		}
+		mavenLocal()
+	}
+}
+
+buildscript {
+	dependencyLocking {
+		lockAllConfigurations()
+		lockMode = LockMode.STRICT
+	}
+}
+
+plugins {
+	id "com.wise.spring-boot-service.settings" version "+"
+}
+
+wiseSpringBootService {
+	bootPlatformArtifact = 'wise-boot-2.7-dependencies'
+}
+
 rootProject.name = 'auto-transfer'

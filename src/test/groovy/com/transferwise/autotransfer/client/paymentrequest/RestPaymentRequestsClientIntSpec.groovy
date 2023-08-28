@@ -8,6 +8,7 @@ import com.transferwise.paymentrequest.interfaces.Amount
 import com.transferwise.paymentrequest.interfaces.PaginatedPaymentRequestList
 import com.transferwise.paymentrequest.interfaces.PayerSummary
 import com.transferwise.paymentrequest.interfaces.PaymentRequestValue
+import com.transferwise.paymentrequest.interfaces.ReasonValue
 import com.transferwise.paymentrequest.interfaces.query.PaymentRequestQuery
 import reactor.core.publisher.Mono
 
@@ -31,9 +32,9 @@ class RestPaymentRequestsClientIntSpec extends BaseIntegrationSpec {
 			def paymentRequest = new PaymentRequestValue(
 					paymentRequestId, new Amount(BigDecimal.valueOf(1000L), SiteCurrency.USD),
 					123L, 12L, null, null, null,
-					"INVOICE 123", null, new PayerSummary("another-uuid"), null, null,
-					null, null, null, null, null,
-					null, null, null
+					"INVOICE 123", null, new PayerSummary("another-uuid"), null, new ReasonValue("P0802", "Software-Implementierung oder Beratung (inkl. SOFTEX)"),
+					null, null, null, null, null, null,
+					null, null, null, null, null
 			)
 			def expectedResponse = new PaginatedPaymentRequestList([paymentRequest], Instant.EPOCH)
 			def expectedCommand = PaymentRequestQuery.builder().linkedPaymentId(transferId.toString())
