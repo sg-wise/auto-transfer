@@ -3,12 +3,13 @@ package com.transferwise.autotransfer.receiveonly.tasks;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
+import com.transferwise.autotransfer.client.inrorchestrator.InrOrchestratorClientInt;
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
-import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
+import com.transferwise.inrorchestrator.interfaces.response.BaseResponse;
 import com.transferwise.inrorchestrator.interfaces.response.PayoutInfoResponse;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.PublicTransferDto;
@@ -18,6 +19,8 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -25,12 +28,13 @@ import org.springframework.stereotype.Component;
 import java.util.Optional;
 import java.util.Set;
 
+import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRANSFER_PAYMENT_REF;
+
 @Slf4j
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @Component
 public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHandler {
-
-	private final InrOrchestratorClient inrOrchestratorClient;
+	private final InrOrchestratorClientInt inrOrchestratorClient;
 	private final AccountDetailsClient accountDetailsClient;
 	private final SelfServiceClient selfServiceClient;
 	private final NotificationService notificationService;
@@ -45,7 +49,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 			                             TransferAttributeValue.RECEIVE_INR_TRANSFER.name()));
 
 	IndiaReceiveOnlyProfileHandler(AccountDetailsClient accountDetailsClient,
-	                               InrOrchestratorClient inrOrchestratorClient,
+                                   @Qualifier("cached") InrOrchestratorClientInt inrOrchestratorClient,
 	                               SelfServiceClient selfServiceClient, NotificationService notificationService,
 								   ReceiveOnlyNotificationHandler notificationHandler) {
 
@@ -73,11 +77,20 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 		return TRANSFER_ATTRIBUTES;
 	}
 
+    @Override
+    public String getPaymentReference(DepositEvent depositEvent) {
+        return fetchPayoutInfo(depositEvent)
+            .filter(BaseResponse::isSuccessful)
+            .filter(payoutInfoResponse -> StringUtils.isNotBlank(payoutInfoResponse.getSenderName()))
+            .map(PayoutInfoResponse::getSenderName)
+            .orElse(AUTO_TRANSFER_PAYMENT_REF);
+    }
+
 	@Override
 	public void postProcessTransfer(DepositEvent depositEvent, PublicTransferDto createdTransfer) {
 		var createdTransferId = createdTransfer.getId();
 		try {
-			if (shouldOpenSelfService(depositEvent, createdTransferId)) {
+			if (shouldOpenSelfService(depositEvent)) {
 				selfServiceClient.openSelfServiceCase(
 						createdTransferId,
 						SelfServiceClient.Type.MISSING_PAYMENT_REQUEST,
@@ -95,7 +108,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
     private Optional<Account> getVerifiedBankAccountForProfile(Long profileId) {
 		try {
-			var verifiedAccountRecord = inrOrchestratorClient.getVerifiedAccountForProfile(profileId).blockOptional();
+			var verifiedAccountRecord = inrOrchestratorClient.getVerifiedAccountForProfile(profileId);
 			if (verifiedAccountRecord.isEmpty() || !verifiedAccountRecord.get().isSuccessful()) {
 				log.info("Got empty verified account from inr-orchestrator for profile {}", profileId);
 				return Optional.empty();
@@ -115,19 +128,20 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 		}
 	}
 
-	private boolean shouldOpenSelfService(DepositEvent depositEvent, Long payoutTransferId) {
-		var payoutInfo = fetchPayoutInfo(depositEvent, payoutTransferId);
+	private boolean shouldOpenSelfService(DepositEvent depositEvent) {
+		var payoutInfo = fetchPayoutInfo(depositEvent);
         // Sender country being FATF high risk error isn't fixable by customer, so we shouldn't open a self-service
         return payoutInfo.map(payoutInfoResponse ->
                 !payoutInfoResponse.isSuccessful() && !SENDER_COUNTRY_HIGH_RISK_ERROR.equals(payoutInfoResponse.getMessage())
         ).orElse(true);
     }
 
-	private Optional<PayoutInfoResponse> fetchPayoutInfo(DepositEvent depositEvent, Long payoutTransferId) {
+	private Optional<PayoutInfoResponse> fetchPayoutInfo(DepositEvent depositEvent) {
         var depositTransferId = ReceiveOnlyUtil.getTransferIdFromDepositEvent(depositEvent).orElseThrow(
             () -> new IllegalArgumentException("missing deposit transfer id in payload for profile = " + depositEvent.getProfileId())
         );
-		return inrOrchestratorClient.getOpgspPayoutReportingInfoForTransfer(depositEvent.getProfileId(), payoutTransferId, depositTransferId).blockOptional();
+        // Hardcoding payout transfer id as we don't use the data affected by it
+		return inrOrchestratorClient.getOpgspPayoutReportingInfoForTransfer(depositEvent.getProfileId(), 1L, depositTransferId);
 	}
 
 	private Account logAndCreateEmptyAccount(Profile profile) {

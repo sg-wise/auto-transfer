@@ -14,7 +14,6 @@ import java.util.concurrent.TimeUnit;
 
 @Configuration
 public class CacheConfiguration {
-
 	@Bean
 	public CacheManager cacheManager(Ticker ticker) {
 		SimpleCacheManager manager = new SimpleCacheManager();
@@ -24,7 +23,9 @@ public class CacheConfiguration {
 				buildCache("balance-client-is-profile-receive-only", ticker, 60, 1000),
 				buildCache("balance-client-get-active-account", ticker, 60, 1000),
 				buildCache("payment-request-client-fetch-linked-payment-request", ticker, 5, 1000),
-				buildCache("payment-request-client-fetch-payer", ticker, 5, 1000)
+				buildCache("payment-request-client-fetch-payer", ticker, 5, 1000),
+                buildCache("inr-orchestrator-verified-account", ticker, 60, 1000),
+                buildCache("inr-orchestrator-payout-info", ticker, 60, 1000)
 		));
 		return manager;
 	}

@@ -10,7 +10,6 @@ import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
 import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
 import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
-import com.transferwise.autotransfer.receiveonly.tasks.Constants
 import com.transferwise.autotransfer.receiveonly.tasks.IndiaReceiveOnlyProfileHandler
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
@@ -36,7 +35,6 @@ import static org.awaitility.Awaitility.await
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.argThat
 import static org.mockito.ArgumentMatchers.eq
-import static org.mockito.Mockito.calls
 import static org.mockito.Mockito.doNothing
 import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.doThrow
@@ -72,7 +70,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
 		and: "quote + transfer is created successfully"
 			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
-			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == AUTO_TRANSFER_PAYMENT_REF }), any())
+			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == "Sender someone" }), any())
 		and: "payout info response is successful"
 			doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
 		and: "make payment for transfer"
@@ -161,7 +159,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
 		and: "quote + transfer is created successfully"
 			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
-			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == AUTO_TRANSFER_PAYMENT_REF }), any())
+			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == "Sender someone" }), any())
 		and: "payout info response is successful"
 			doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
 		and: "make payment for transfer"
@@ -335,7 +333,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
 		and: "quote + transfer is created successfully"
 			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
-			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
+			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == AUTO_TRANSFER_PAYMENT_REF }), any())
 
 		and: "payout info response is unsuccessful"
 			doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
@@ -365,7 +363,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "1. First the transfer is created"
 			inOrder.verify(publicTransferClient, times(1)).createTransfer(argThat({
 				it.recipientId == payoutAccount.id
-				it.paymentReference == Constants.AUTO_TRANSFER_PAYMENT_REF
+				it.paymentReference == AUTO_TRANSFER_PAYMENT_REF
 			}), any(UUID.class))
 
 		and: "2. Then MISSING_PAYMENT_REQUEST self-service is created"
@@ -454,6 +452,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "Transfer is created & funded"
 			verify(publicTransferClient, times(1)).createTransfer(argThat({
 				it.recipientId == emptyRecipient.id
+                it.paymentReference == "Sender someone"
 			}), any(UUID.class))
 
 			verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
@@ -474,7 +473,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			noExceptionThrown()
 	}
 
-	def "Unhappy scenario - Fall back to default reference & skip SS creation if there is an error fetching linked payment request"() {
+	def "Unhappy scenario - Processing task errors out if there is an error fetching payout info"() {
 		given:
 			def depositEvent = EventFactory.aDepositEvent()
 			def profileId = depositEvent.profileId
@@ -492,9 +491,6 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		and: "verified account exists"
 			doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
 			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
-		and: "quote + transfer is created successfully"
-			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
-			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == AUTO_TRANSFER_PAYMENT_REF }), any())
 		and: "fetching payout info throws an exception"
 			doThrow(HttpClientErrorException.class).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
 		and: "make payment for transfer"
@@ -502,26 +498,12 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
 
-		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
-			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+		and: "AutoTransferCreated event is not sent"
+            tkmsRegisteredMessagesCollector.getRegisteredMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED).size() == 0
 
-		and: "AutoTransferCreated event is sent"
-			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
-				def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
-				return messages.size() >= 1 &&
-						messages.stream().anyMatch {
-							it.profileId == profile.id && it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT
-						}
-			}
-
-		and: "Transfer is created & funded"
-			verify(publicTransferClient, times(1)).createTransfer(argThat({
-				it.recipientId == payoutAccount.id &&
-						it.quoteUuid == quote.id &&
-						it.userId == profile.userId
-			}), any(UUID.class))
-
-			verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+		and: "Transfer is not created & funded"
+			verify(publicTransferClient, never()).createTransfer(any(), any(UUID.class))
+			verify(payinServiceClient, never()).makePayment(any())
 
 		then:
 			noExceptionThrown()
