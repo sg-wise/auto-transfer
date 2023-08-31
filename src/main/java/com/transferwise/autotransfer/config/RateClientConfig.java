@@ -29,7 +29,7 @@ public class RateClientConfig {
         return RateContextFactoryV2.createSimpleKafkaContext(clientProperties, directRateHistoricalApi, rateConfigApi);
     }
 
-    @Profile({"staging-kubernetes", "development"})
+    @Profile({"staging-kubernetes", "development", "customenvs"})
     @Bean(initMethod = "blockUntilInitialized", destroyMethod = "close")
     public SimpleRateClientContext simpleRestRateClientContext(
             ClientProperties clientProperties,
