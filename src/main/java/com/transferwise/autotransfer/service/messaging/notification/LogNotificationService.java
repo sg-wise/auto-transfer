@@ -5,7 +5,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile({"staging-kubernetes"})
+@Profile({"staging-kubernetes", "customenvs"})
 @Slf4j
 public class LogNotificationService implements NotificationService {
 
