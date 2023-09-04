@@ -119,9 +119,6 @@ ext['hibernate.version'] = hibernateVersion
 
 configurations.all {
 	resolutionStrategy.eachDependency { DependencyResolveDetails details ->
-		if (details.requested.group == 'com.transferwise.linking' && details.requested.name == 'interfaces') {
-			details.useVersion '2.10.0' //pending WJP to be updated to this version
-		}
 		if (details.requested.group == 'com.transferwise.kafka' && details.requested.name == 'tw-tkms-starter') {
 			details.useVersion '0.22.1' // unable to upgrade because notification for lag was not setting up properly
 		}
@@ -171,12 +168,12 @@ dependencies {
 
 	implementation "com.transferwise:balance-interfaces"
 	implementation 'com.transferwise:profile-interfaces'
-	implementation "com.transferwise.japan-verification-service:client:2.2.+"
+	implementation "com.transferwise.japan-verification-service:client"
 	implementation "com.transferwise:account-details-interface:1.1.17"
 	implementation "com.transferwise:payin-interfaces"
 	implementation "com.transferwise:ninjas-interfaces"
 	implementation "com.transferwise:transfer-service-interface"
-	implementation "com.transferwise:public-transfer-interface:1.0.174"
+	implementation "com.transferwise:public-transfer-interface"
 	implementation 'com.transferwise.linking:interfaces'
 	implementation ("com.transferwise:rate-api-v2") {
 		exclude group: "com.transferwise", module: "kafka-messaging"
