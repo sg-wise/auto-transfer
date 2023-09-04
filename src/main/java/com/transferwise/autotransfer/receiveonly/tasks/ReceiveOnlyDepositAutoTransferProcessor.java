@@ -103,6 +103,7 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 				            .sourceEventMetadata(jsonConverter.fromObject(depositEvent))
 				            .flowType(AutoTransfer.FlowType.RECEIVE_ONLY_PAYOUT.name())
 				            .transferId(transferId)
+				            .profileId(depositEvent.getProfileId())
 				            .build());
 	}
 

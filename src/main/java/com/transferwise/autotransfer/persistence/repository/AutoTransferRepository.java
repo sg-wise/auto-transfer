@@ -2,9 +2,11 @@ package com.transferwise.autotransfer.persistence.repository;
 
 import com.transferwise.autotransfer.persistence.model.AutoTransfer;
 import org.springframework.data.repository.CrudRepository;
+import org.springframework.data.repository.PagingAndSortingRepository;
 
 import java.util.Optional;
 
-public interface AutoTransferRepository extends CrudRepository<AutoTransfer, Long> {
+public interface AutoTransferRepository extends PagingAndSortingRepository<AutoTransfer, Long> {
 	Optional<AutoTransfer> findFirstByTransferIdOrderByIdDesc(Long transferId);
+	boolean existsAutoTransfersByProfileId(Long profileId);
 }

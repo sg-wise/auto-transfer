@@ -118,6 +118,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 						record.get().getSourceEventId() == depositEvent.stepId.toString() &&
 						record.get().getSourceEventType() == AutoTransfer.SourceEventType.BALANCE_DEPOSIT_EVENT.name() &&
 						record.get().sourceEventMetadata &&
+						record.get().getProfileId() == depositEvent.getProfileId() &&
 						jsonConverter.toObject(record.get().sourceEventMetadata, DepositEvent.class) == depositEvent
 			}
 

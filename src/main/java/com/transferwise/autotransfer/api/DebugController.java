@@ -50,4 +50,16 @@ public class DebugController {
                 new IndiaReceiveOnlyProfileHandler.MissingPaymentRequestPayloadDto(depositChannelReference));
         return ResponseEntity.ok("DONE");
     }
+
+	@Secured({Permissions.ROLE_SOUTH_ASIA_DEV})
+	@PostMapping(path = "/backfill-profile-id-for-transfers", consumes = "application/json")
+	public ResponseEntity backfillProfileId() {
+		var task = tasksService.addTask(
+						new ITasksService.AddTaskRequest()
+								.setTaskId(UUID.randomUUID())
+								.setType(TaskType.BACKFILL_PROFILE_ID.name())
+								.setData(TaskType.BACKFILL_PROFILE_ID.name().getBytes())
+				);
+		return ResponseEntity.ok(task.getTaskId());
+	}
 }

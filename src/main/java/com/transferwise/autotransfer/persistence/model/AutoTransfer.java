@@ -22,6 +22,7 @@ public class AutoTransfer {
 	private String sourceEventMetadata;
 	private String flowType;
 	private Long transferId;
+	private Long profileId;
 
 	@CreatedDate
 	private LocalDateTime createdAt;
