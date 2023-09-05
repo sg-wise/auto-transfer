@@ -27,6 +27,7 @@ transferwise.deposit-account.baseUri: "http://localhost:${wiremock.server.port}/
 transferwise.deactivation.baseUri: "http://localhost:${wiremock.server.port}/deactivation"
 manual-linker.url: "http://localhost:${wiremock.server.port}/manual-linker"
 transferwise.discount-client.baseUrl: "http://localhost:${wiremock.server.port}"
+transferwise.verification-service.baseUri: "http://localhost:${wiremock.server.port}/verification-service"
 
 ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
 ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101

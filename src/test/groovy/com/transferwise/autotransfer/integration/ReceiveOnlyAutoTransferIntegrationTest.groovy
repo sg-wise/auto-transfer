@@ -11,7 +11,6 @@ import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuild
 import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
 import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
 import com.transferwise.autotransfer.persistence.model.AutoTransfer
-import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositRefundProcessor
@@ -21,7 +20,6 @@ import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
-import com.transferwise.inrorchestrator.interfaces.response.VerifiedAccountResponse
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.transfer.api.RequestStateName
@@ -34,7 +32,6 @@ import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.TransactionStateValue
 import com.wise.balance.interfaces.vo.TransactionTypeValue
 import org.springframework.beans.factory.annotation.Autowired
-import reactor.core.publisher.Mono
 import spock.lang.Unroll
 
 import java.time.Duration

@@ -1,7 +1,7 @@
 # This is a Gradle generated file for dependency locking.
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
-com.wise.common:wise-boot-2.7-dependencies:39=wiseDependencyManagementParsing
+com.wise.common:wise-boot-2.7-dependencies:41=wiseDependencyManagementParsing
 com.wise.spring-boot-service.settings:com.wise.spring-boot-service.settings.gradle.plugin:2.0.8=classpath
 com.wise:dependency-management-gradle-plugin:2.0.8=classpath
 com.wise:spring-boot-service-settings-gradle-plugin:2.0.8=classpath

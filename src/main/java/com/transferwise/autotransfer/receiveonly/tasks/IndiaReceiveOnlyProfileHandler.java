@@ -5,10 +5,14 @@ import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.inrorchestrator.InrOrchestratorClientInt;
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
+import com.transferwise.autotransfer.client.verification.InternalVerificationClient;
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.fx.verification.interfaces.model.VerifiableTransferDTO;
+import com.transferwise.fx.verification.interfaces.model.transferpurpose.TransferPurposeDTO;
+import com.transferwise.fx.verification.interfaces.model.transferpurposev2.SaveTransferPurposeCommand;
 import com.transferwise.inrorchestrator.interfaces.response.BaseResponse;
 import com.transferwise.inrorchestrator.interfaces.response.PayoutInfoResponse;
 import com.transferwise.profile.interfaces.Profile;
@@ -25,6 +29,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -34,48 +39,51 @@ import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRA
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @Component
 public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHandler {
-	private final InrOrchestratorClientInt inrOrchestratorClient;
-	private final AccountDetailsClient accountDetailsClient;
-	private final SelfServiceClient selfServiceClient;
-	private final NotificationService notificationService;
-	private final ReceiveOnlyNotificationHandler notificationHandler;
-	private static final String SLACK_MESSAGE = "Empty recipient created for profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d>";
+    private final InrOrchestratorClientInt inrOrchestratorClient;
+    private final AccountDetailsClient accountDetailsClient;
+    private final SelfServiceClient selfServiceClient;
+    private final NotificationService notificationService;
+    private final ReceiveOnlyNotificationHandler notificationHandler;
+    private final InternalVerificationClient verificationClient;
+    private final Set<TransferAttribute> TRANSFER_ATTRIBUTES =
+        Set.of(new TransferAttribute(TransferAttributeType.USER_CANCELLATION.name(),
+                TransferAttributeValue.FORBIDDEN.name()),
+            new TransferAttribute(TransferAttributeType.INITIATION_FLOW.name(),
+                TransferAttributeValue.RECEIVE_INR_TRANSFER.name()));
+
+    private static final String SLACK_MESSAGE = "Empty recipient created for profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d>";
     private static final String SENDER_COUNTRY_HIGH_RISK_ERROR = "Sender country cannot be a high risk fatf country";
 
-	private final Set<TransferAttribute> TRANSFER_ATTRIBUTES =
-			Set.of(new TransferAttribute(TransferAttributeType.USER_CANCELLATION.name(),
-			                             TransferAttributeValue.FORBIDDEN.name()),
-			       new TransferAttribute(TransferAttributeType.INITIATION_FLOW.name(),
-			                             TransferAttributeValue.RECEIVE_INR_TRANSFER.name()));
-
-	IndiaReceiveOnlyProfileHandler(AccountDetailsClient accountDetailsClient,
+    IndiaReceiveOnlyProfileHandler(AccountDetailsClient accountDetailsClient,
                                    @Qualifier("cached") InrOrchestratorClientInt inrOrchestratorClient,
-	                               SelfServiceClient selfServiceClient, NotificationService notificationService,
-								   ReceiveOnlyNotificationHandler notificationHandler) {
+                                   SelfServiceClient selfServiceClient, NotificationService notificationService,
+                                   ReceiveOnlyNotificationHandler notificationHandler,
+                                   InternalVerificationClient verificationClient) {
 
-		super(accountDetailsClient);
-		this.inrOrchestratorClient = inrOrchestratorClient;
-		this.accountDetailsClient = accountDetailsClient;
-		this.selfServiceClient = selfServiceClient;
-		this.notificationService = notificationService;
-		this.notificationHandler = notificationHandler;
-	}
+        super(accountDetailsClient);
+        this.inrOrchestratorClient = inrOrchestratorClient;
+        this.accountDetailsClient = accountDetailsClient;
+        this.selfServiceClient = selfServiceClient;
+        this.notificationService = notificationService;
+        this.notificationHandler = notificationHandler;
+        this.verificationClient = verificationClient;
+    }
 
-	@Override
-	public boolean handlesProfile(Profile profile) {
-		return Country.IN == getProfileAddressCountry(profile);
-	}
+    @Override
+    public boolean handlesProfile(Profile profile) {
+        return Country.IN == getProfileAddressCountry(profile);
+    }
 
-	@Override
-	public Account getPayoutRecipient(Profile profile) {
-		return getVerifiedBankAccountForProfile(profile.getId())
-				.orElseGet(() -> logAndCreateEmptyAccount(profile));
-	}
+    @Override
+    public Account getPayoutRecipient(Profile profile) {
+        return getVerifiedBankAccountForProfile(profile.getId())
+            .orElseGet(() -> logAndCreateEmptyAccount(profile));
+    }
 
-	@Override
-	public Set<TransferAttribute> getAdditionalTransferAttributes(Profile profile) {
-		return TRANSFER_ATTRIBUTES;
-	}
+    @Override
+    public Set<TransferAttribute> getAdditionalTransferAttributes(Profile profile) {
+        return TRANSFER_ATTRIBUTES;
+    }
 
     @Override
     public String getPaymentReference(DepositEvent depositEvent) {
@@ -86,77 +94,106 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
             .orElse(AUTO_TRANSFER_PAYMENT_REF);
     }
 
-	@Override
-	public void postProcessTransfer(DepositEvent depositEvent, PublicTransferDto createdTransfer) {
-		var createdTransferId = createdTransfer.getId();
-		try {
-			if (shouldOpenSelfService(depositEvent)) {
-				selfServiceClient.openSelfServiceCase(
-						createdTransferId,
-						SelfServiceClient.Type.MISSING_PAYMENT_REQUEST,
-						new MissingPaymentRequestPayloadDto(depositEvent.getChannel().getReferenceId()));
-				notificationHandler.sendSelfServiceNotification(depositEvent, createdTransfer,
+    @Override
+    public void postProcessTransfer(DepositEvent depositEvent, PublicTransferDto createdTransfer) {
+        var createdTransferId = createdTransfer.getId();
+        var payoutInfo = fetchPayoutInfo(depositEvent);
+        try {
+            if (shouldOpenSelfService(payoutInfo.orElse(null))) {
+                selfServiceClient.openSelfServiceCase(
+                    createdTransferId,
+                    SelfServiceClient.Type.MISSING_PAYMENT_REQUEST,
+                    new MissingPaymentRequestPayloadDto(depositEvent.getChannel().getReferenceId()));
+                notificationHandler.sendSelfServiceNotification(depositEvent, createdTransfer,
                     getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null));
-			} else {
-				notificationHandler.sendBorderlessDepositNotification(depositEvent, createdTransfer,
+            } else {
+                payoutInfo.ifPresent(payoutInfoResponse -> updateTransferPurpose(createdTransfer, payoutInfoResponse,
+                    depositEvent.getProfileId()));
+                notificationHandler.sendBorderlessDepositNotification(depositEvent, createdTransfer,
                     getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null));
-			}
-		} catch (Exception ex) {
-			log.error("Error post-processing auto-transfer created transfer with id {}", createdTransferId, ex);
-		}
-	}
+            }
+        } catch (Exception ex) {
+            log.error("Error post-processing auto-transfer created transfer with id {}", createdTransferId, ex);
+        }
+    }
 
     private Optional<Account> getVerifiedBankAccountForProfile(Long profileId) {
-		try {
-			var verifiedAccountRecord = inrOrchestratorClient.getVerifiedAccountForProfile(profileId);
-			if (verifiedAccountRecord.isEmpty() || !verifiedAccountRecord.get().isSuccessful()) {
-				log.info("Got empty verified account from inr-orchestrator for profile {}", profileId);
-				return Optional.empty();
-			}
+        try {
+            var verifiedAccountRecord = inrOrchestratorClient.getVerifiedAccountForProfile(profileId);
+            if (verifiedAccountRecord.isEmpty() || !verifiedAccountRecord.get().isSuccessful()) {
+                log.info("Got empty verified account from inr-orchestrator for profile {}", profileId);
+                return Optional.empty();
+            }
 
-			var account = accountDetailsClient.getAccount(verifiedAccountRecord.get().getVerifiedAccountId());
-			if (account == null) {
-				log.info("Got empty response from ADS for verified account with id {}",
-				         verifiedAccountRecord.get().getVerifiedAccountId());
-				return Optional.empty();
-			}
+            var account = accountDetailsClient.getAccount(verifiedAccountRecord.get().getVerifiedAccountId());
+            if (account == null) {
+                log.info("Got empty response from ADS for verified account with id {}",
+                    verifiedAccountRecord.get().getVerifiedAccountId());
+                return Optional.empty();
+            }
 
-			return Optional.of(account);
-		} catch (Exception ex) {
-			log.error("Unable to fetch verified bank account for profile {}", profileId, ex);
-			return Optional.empty();
-		}
-	}
+            return Optional.of(account);
+        } catch (Exception ex) {
+            log.error("Unable to fetch verified bank account for profile {}", profileId, ex);
+            return Optional.empty();
+        }
+    }
 
-	private boolean shouldOpenSelfService(DepositEvent depositEvent) {
-		var payoutInfo = fetchPayoutInfo(depositEvent);
+    private boolean shouldOpenSelfService(PayoutInfoResponse payoutInfo) {
         // Sender country being FATF high risk error isn't fixable by customer, so we shouldn't open a self-service
-        return payoutInfo.map(payoutInfoResponse ->
-                !payoutInfoResponse.isSuccessful() && !SENDER_COUNTRY_HIGH_RISK_ERROR.equals(payoutInfoResponse.getMessage())
+        return Optional.ofNullable(payoutInfo).map(payoutInfoResponse ->
+            !payoutInfoResponse.isSuccessful() && !SENDER_COUNTRY_HIGH_RISK_ERROR.equals(payoutInfoResponse.getMessage())
         ).orElse(true);
     }
 
-	private Optional<PayoutInfoResponse> fetchPayoutInfo(DepositEvent depositEvent) {
+    private Optional<PayoutInfoResponse> fetchPayoutInfo(DepositEvent depositEvent) {
         var depositTransferId = ReceiveOnlyUtil.getTransferIdFromDepositEvent(depositEvent).orElseThrow(
             () -> new IllegalArgumentException("missing deposit transfer id in payload for profile = " + depositEvent.getProfileId())
         );
         // Hardcoding payout transfer id as we don't use the data affected by it
-		return inrOrchestratorClient.getOpgspPayoutReportingInfoForTransfer(depositEvent.getProfileId(), 1L, depositTransferId);
-	}
+        return inrOrchestratorClient.getOpgspPayoutReportingInfoForTransfer(depositEvent.getProfileId(), 1L, depositTransferId);
+    }
 
-	private Account logAndCreateEmptyAccount(Profile profile) {
-		String message = String.format(SLACK_MESSAGE, profile.getId(), profile.getId());
-		notificationService.notify(Notification.builder()
-						.username("auto-transfer")
-						.channel("#receive-only-monitoring")
-						.text(message)
-						.build());
-		return getOrCreateEmptyRecipient(profile, SiteCurrency.INR);
-	}
+    private Account logAndCreateEmptyAccount(Profile profile) {
+        String message = String.format(SLACK_MESSAGE, profile.getId(), profile.getId());
+        notificationService.notify(Notification.builder()
+            .username("auto-transfer")
+            .channel("#receive-only-monitoring")
+            .text(message)
+            .build());
+        return getOrCreateEmptyRecipient(profile, SiteCurrency.INR);
+    }
 
-	@Data
-	public static class MissingPaymentRequestPayloadDto {
-		@JsonProperty("depositId")
-		private final String channelReferenceId;
-	}
+    private void updateTransferPurpose(PublicTransferDto payoutTransfer, PayoutInfoResponse payoutInfo, Long profileId) {
+        var transfer = VerifiableTransferDTO.builder()
+            .transferId(payoutTransfer.getId())
+            .profileId(profileId)
+            .invoiceValue(payoutTransfer.getSourceValue().doubleValue())
+            .targetValue(payoutTransfer.getTargetValue().doubleValue())
+            .quoteId(payoutTransfer.getQuoteUuid())
+            .sourceCurrencyCode(payoutTransfer.getSourceCurrency())
+            .targetCurrencyCode(payoutTransfer.getTargetCurrency())
+            .build();
+        var transferPurpose = new TransferPurposeDTO();
+        transferPurpose.setCode(payoutInfo.getPurpose());
+        transferPurpose.setRationale("RECEIVE_INR_BUSINESS");
+        var saveTransferPurposeDto = SaveTransferPurposeCommand.builder()
+            .transfer(transfer)
+            .transferPurposes(List.of(transferPurpose))
+            .build();
+
+        try {
+            verificationClient.updateTransferPurpose(saveTransferPurposeDto).block();
+        } catch (Exception ex) {
+            // Suppress the exception as it's part of data reconciliation process and not blocking
+            log.info("Error occurred while persisting the transfer purpose: {} on transfer: {} for profile: {}. Exception={}",
+                payoutInfo.getPurpose(), payoutTransfer.getId(), profileId, ex.getMessage(), ex);
+        }
+    }
+
+    @Data
+    public static class MissingPaymentRequestPayloadDto {
+        @JsonProperty("depositId")
+        private final String channelReferenceId;
+    }
 }

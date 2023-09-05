@@ -23,6 +23,7 @@ import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
+import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.switchoff.condition.bankaccount.BankAccountMatchesConditionParameters
 import com.transferwise.autotransfer.switchoff.condition.currency.SourceCurrencyMatchesConditionParameters
 import com.transferwise.common.baseutils.clock.ClockHolder
@@ -38,7 +39,6 @@ import com.transferwise.switchoff.condition.ConditionData
 import com.transferwise.switchoff.domain.CreateSwitchOffRequest
 import com.transferwise.switchoff.service.SwitchOffService
 import com.transferwise.tasks.test.ITestTasksService
-import com.wise.discount.client.DiscountClient
 import groovy.transform.TypeChecked
 import groovy.util.logging.Slf4j
 import org.awaitility.Awaitility
@@ -158,11 +158,14 @@ class BaseIntegrationSpec extends Specification {
     @Autowired
     SwitchOffService switchOffService
 
-	@Autowired
-	DeactivationClient deactivationClient
+    @Autowired
+    DeactivationClient deactivationClient
 
 	@Autowired
 	AutoTransferRepository autoTransferRepository
+
+    @Autowired
+    InternalVerificationClient verificationClient
 
     JsonConverter jsonConverter = new DefaultJsonConverter()
 
@@ -223,6 +226,7 @@ class BaseIntegrationSpec extends Specification {
                 systemOptionServiceSpy,
                 kafkaNotificationClient,
                 paymentRequestsClient,
+                verificationClient
         )
         rateClient.cleanup()
         autoTransferRepository.deleteAll()
