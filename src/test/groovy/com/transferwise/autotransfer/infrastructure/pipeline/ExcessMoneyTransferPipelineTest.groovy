@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.payin.RestPayinServiceClient
 import com.transferwise.autotransfer.client.profile.FakeProfileClient
+import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.quote.FakeQuoteClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.transfer.RestPublicPublicTransferClient
@@ -43,8 +44,8 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 		excessMoneyTransferPipeline.accountDetailsClient = Mock(RestAccountDetailsClient)
 		excessMoneyTransferPipeline.balanceClient = Mock(BalanceClient)
 		excessMoneyTransferPipeline.rateClient = Mock(SimpleRateClient)
-		excessMoneyTransferPipeline.quoteClient = Mock(FakeQuoteClient)
-		excessMoneyTransferPipeline.profileClient = Mock(FakeProfileClient)
+		excessMoneyTransferPipeline.quoteClient = Mock(QuoteClient)
+		excessMoneyTransferPipeline.profileClient = Mock(ProfileClient)
 		excessMoneyTransferPipeline.publicTransferClient = Mock(RestPublicPublicTransferClient)
 		excessMoneyTransferPipeline.payinServiceClient = Mock(RestPayinServiceClient)
 	}

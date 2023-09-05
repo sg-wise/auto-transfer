@@ -2,10 +2,10 @@ package com.transferwise.autotransfer.infrastructure.pipeline
 
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
-import com.transferwise.autotransfer.client.profile.FakeProfileClient
+import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
-import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
+import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
@@ -41,7 +41,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
         pipeline.excessMoneyTransferService = Mock(ExcessMoneyTransferService)
         pipeline.tasksService = Mock(ITasksService)
         pipeline.notificationServiceClient = Mock(INotificationServiceClient)
-        pipeline.profileClient = Mock(FakeProfileClient)
+        pipeline.profileClient = Mock(ProfileClient)
         pipeline.notificationService = Mock(NotificationService)
         pipeline.rateClient = Mock(SimpleRateClient)
         pipeline.japanVerificationClient = Mock(JapanVerificationServiceClientV2)

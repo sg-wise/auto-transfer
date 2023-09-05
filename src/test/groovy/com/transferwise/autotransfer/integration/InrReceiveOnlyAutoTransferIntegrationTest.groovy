@@ -11,6 +11,7 @@ import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuild
 import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
 import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
 import com.transferwise.autotransfer.receiveonly.tasks.IndiaReceiveOnlyProfileHandler
+import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.fx.payment.SiteCurrency
@@ -25,10 +26,14 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
 import com.wise.balance.interfaces.vo.MoneyValue
 import org.springframework.web.client.HttpClientErrorException
 import reactor.core.publisher.Mono
+import spock.lang.Unroll
 
 import java.time.Duration
 import java.time.temporal.ChronoUnit
 
+import static com.github.tomakehurst.wiremock.client.WireMock.post
+import static com.github.tomakehurst.wiremock.client.WireMock.okForContentType
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import static com.transferwise.autotransfer.integration.TestFixtures.aTransferDto
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRANSFER_PAYMENT_REF
 import static org.awaitility.Awaitility.await
@@ -42,6 +47,7 @@ import static org.mockito.Mockito.inOrder
 import static org.mockito.Mockito.never
 import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
+import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE
 
 class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
@@ -599,6 +605,112 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
         then:
             noExceptionThrown()
+    }
+
+	@Unroll
+	def "Happy scenario - Creates transfer if deposit-event contains an allowed small amount and feature is enabled"() {
+		given:
+			def depositEvent = EventFactory.DepositEventBuilder.aDepositEvent()
+					.withSourceAmount(new MoneyValue(BigDecimal.valueOf(amount), currency))
+					.build()
+			def profileId = depositEvent.profileId
+			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+			def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateIndianRecipient().asDefault(true).build()
+			def quote = aQuote(profile.id,
+					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), depositEvent.target.getAmount().getCurrency(), payoutAccount.id)
+			def transferAttributes = Set.of(
+					new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+							value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
+			def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
+			def payoutInfoResponse = aPayoutResponse(true)
+		and: "profile is receive_only"
+			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+			doReturn(profile).when(profileClient).getProfileById(profileId)
+		and: "Topup transfer exists"
+			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes))).when(transferClient).findById(any())
+		and: "verified account exists"
+			doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
+			doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
+		and: "quote + transfer is created successfully"
+			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
+			doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == "Sender someone" }), any())
+		and: "payout info response is successful"
+			doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
+		and: "make payment for transfer"
+			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+		and: "fetches notification metadata"
+			doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
+			doNothing().when(kafkaNotificationClient).sendNotification(any())
+		and: "feature is enabled"
+			doReturn(featureEnabled).when(featureServiceClient).assignForProfile(eq(ReceiveOnlyDepositTaskProcessor.FEE_CREDITS_FOR_FIRST_TRANSFER), eq(profileId))
+			doReturn(featureEnabled).when(featureServiceClient).isEnabledForProfile(eq(ReceiveOnlyDepositTaskProcessor.FEE_CREDITS_FOR_FIRST_TRANSFER), eq(profileId))
+		and: "discount is assigned"
+            wireMockServer.stubFor(post(urlEqualTo("/v1/discounts"))
+                .willReturn(okForContentType(APPLICATION_JSON_VALUE, '{ "status": "ACTIVE", "discountId": 1, "userId": 1, "discountType": "FEE_CREDIT", "eligibilityPolicyCriteria": { "expirationTimestamp" : 200000, "__typename":"FeeCredit" }, "eligibilityPolicyVersion": "FEE_CREDIT", "estimationPolicyCriteria": { "amount": 2.50 }, "estimationPolicyVersion": "FEE_CREDIT", "reason": "PLACEHOLDER", "stateId": "100_20000" }')))
+        when: "On Deposit event"
+			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+		and: "AutoTransferCreated event is sent"
+			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+				def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
+				return messages.size() >= 1 &&
+						messages.stream().anyMatch {
+							it.profileId == profile.id &&
+									it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT &&
+									it.source.sourceMetadata &&
+									it.source.sourceMetadata["DEPOSIT_EVENT_STEP_ID"] == depositEvent.getStepId().toString() &&
+									it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL"] == depositEvent.getChannel().getName() &&
+									it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL_REFERENCE"] == depositEvent.getChannel().getReferenceId() &&
+									it.createdTransfer &&
+									it.createdTransfer.id == transfer.id &&
+									it.createdTransfer.quoteUuid == quote.id &&
+									it.createdTransfer.sourceCurrency == transfer.sourceCurrency &&
+									it.createdTransfer.targetCurrency == transfer.targetCurrency &&
+									it.createdTransfer.targetRecipientId == transfer.targetAccount
+						}
+			}
+
+		and: "Transfer is created & funded"
+			verify(publicTransferClient, times(1)).createTransfer(argThat({
+				it.recipientId == payoutAccount.id &&
+						it.quoteUuid == quote.id &&
+						it.userId == profile.userId &&
+						it.transferAttributes &&
+						it.transferAttributes*.type.contains("USER_CANCELLATION") &&
+						it.transferAttributes*.value.contains("FORBIDDEN") &&
+						it.transferAttributes*.type.contains("INITIATION_FLOW") &&
+						it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
+			}), any(UUID.class))
+
+			verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+
+		and: "Deposit notification is sent"
+			verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
+				it.payload.senderName == "Rich guy"
+				it.notificationId == "borderless-money-received-inr"
+				it.profileId == depositEvent.profileId
+				it.payload.transferId == transfer.id
+				it.payload.accountNoMasked == "3456"
+				it.payload.fee != null
+				it.payload.money != null
+				it.payload.moneyReceived != null
+			}))
+		then:
+			noExceptionThrown()
+		where:
+			currency         | amount | featureEnabled
+			SiteCurrency.USD | 1      | true
+			SiteCurrency.EUR | 1      | true
+			SiteCurrency.GBP | 1      | true
+			SiteCurrency.USD | 5      | true
+			SiteCurrency.EUR | 5      | true
+			SiteCurrency.GBP | 5      | true
+			// existing permissible amounts
+			SiteCurrency.USD | 5.01   | true
+			SiteCurrency.USD | 5.01   | false
     }
 
 	def aQuote(profileId, source, target, fee) {

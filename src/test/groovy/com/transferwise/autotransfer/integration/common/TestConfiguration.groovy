@@ -216,7 +216,7 @@ class TestConfiguration {
     @Bean
     @Primary
     ISystemOptionService systemOptionServiceSpy() {
-        return spy(ISystemOptionService.class);
+        return spy(ISystemOptionService.class)
     }
 
 	@Bean

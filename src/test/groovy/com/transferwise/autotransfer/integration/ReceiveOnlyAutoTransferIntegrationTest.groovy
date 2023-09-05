@@ -15,11 +15,13 @@ import com.transferwise.autotransfer.persistence.repository.AutoTransferReposito
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositRefundProcessor
+import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.inrorchestrator.interfaces.response.VerifiedAccountResponse
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.transfer.api.RequestStateName
@@ -32,6 +34,7 @@ import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.TransactionStateValue
 import com.wise.balance.interfaces.vo.TransactionTypeValue
 import org.springframework.beans.factory.annotation.Autowired
+import reactor.core.publisher.Mono
 import spock.lang.Unroll
 
 import java.time.Duration
@@ -49,9 +52,6 @@ import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
 
 class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
-
-	@Autowired
-	AutoTransferRepository autoTransferRepository
 
 	@Autowired
 	BalanceDepositWithdrawalRepository balanceDepositWithdrawalRepository
@@ -351,7 +351,85 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             SiteCurrency.GBP | 1      | "minimum"       | BigDecimal.valueOf(5)
 	}
 
-	def "Do not create transfer if deposit-event contains an invalid deposit currency"() {
+    @Unroll
+    def "Do not create transfer if deposit-event contains a valid amount but already has prior transfers"() {
+        given:
+            def depositEvent = EventFactory.DepositEventBuilder.aDepositEvent()
+                .withSourceAmount(new MoneyValue(BigDecimal.valueOf(amount), currency))
+                .build()
+            def profileId = depositEvent.profileId
+            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+            def withdrawalResponse = aWithdrawalResponse()
+            def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
+            def transferAttributes = Set.of(
+                new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+                    value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
+            def transfer = aTransferDto(1L, RequestStateName.TRANSFERRED, transferAttributes, profileId, amount, currency.name())
+        and: "profile is RECEIVE_ONLY"
+            doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+        and: "transfers exist and feature is assigned"
+            autoTransferRepository.save(AutoTransfer.builder().profileId(profileId).transferId(1234L)
+                .sourceEventType("anything").flowType("anything").sourceEventId("anything")
+                .sourceEventMetadata("anything").build())
+            doReturn(true).when(featureServiceClient).assignForProfile(eq(ReceiveOnlyDepositTaskProcessor.FEE_CREDITS_FOR_FIRST_TRANSFER), eq(profileId))
+            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq(ReceiveOnlyDepositTaskProcessor.FEE_CREDITS_FOR_FIRST_TRANSFER), eq(profileId))
+        and:
+            doReturn(Optional.of(transfer)).when(transferClient).findById(any())
+            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
+            doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
+            doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
+            doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(1L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
+
+        and: "fetches notification metadata"
+            doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+            doNothing().when(kafkaNotificationClient).sendNotification(any())
+
+        when: "On Deposit event"
+            testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+
+        and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
+            testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+
+        and: "fetches transfer details and performs balance withdrawal"
+            verify(transferClient, times(2)).findById(any())
+            verify(balanceClient, times(1)).createWithdrawal(any(), any(), any())
+
+        and: "Transfer is not created"
+            verify(publicTransferClient, times(0)).createTransfer(any(), any(UUID.class))
+            verify(payinServiceClient, times(0)).makePayment(any())
+
+        and: "Transfer tag is added"
+            verify(ninjasClient, times(1)).addTransferTag(1L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
+
+        and: "Balance withdrawal record is persisted"
+            await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+                var record = balanceDepositWithdrawalRepository.findFirstByWithdrawalTransactionIdOrderByIdDesc(withdrawalResponse.getId())
+                return record.isPresent() &&
+                    record.get().getWithdrawalTransactionId() == withdrawalResponse.getId()
+            }
+
+        and: "Cancellation notification is sent"
+            verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
+                it.payload.senderName == "Rich guy"
+                it.notificationId == "transfer-invalid-inr-cancelled"
+                it.profileId == depositEvent.profileId
+                it.payload.transferId == transfer.id
+                it.payload.amountLimit == amountLimitType
+                it.payload.limitAmount.amount == amountLimit
+            }))
+
+        then:
+            noExceptionThrown()
+
+        where:
+            currency         | amount | amountLimitType | amountLimit
+            SiteCurrency.USD | 1      | "minimum"       | BigDecimal.valueOf(5)
+            SiteCurrency.EUR | 1      | "minimum"       | BigDecimal.valueOf(5)
+            SiteCurrency.GBP | 1      | "minimum"       | BigDecimal.valueOf(5)
+    }
+
+    def "Do not create transfer if deposit-event contains an invalid deposit currency"() {
 		given:
 			def depositEvent = EventFactory.aDepositEvent()
 			def profileId = depositEvent.profileId

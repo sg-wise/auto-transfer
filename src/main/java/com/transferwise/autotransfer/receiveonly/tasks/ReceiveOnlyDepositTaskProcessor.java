@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.receiveonly.tasks;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
+import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger;
 import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyComplianceCheckService;
 import com.transferwise.autotransfer.util.BorderlessDepositUtil;
@@ -45,6 +46,7 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 
 	private final JsonConverter jsonConverter;
 	private final MeterRegistry meterRegistry;
+	private final AutoTransferRepository autoTransferRepository;
 
 	private final ProcessResult DONE =
 			new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
@@ -52,6 +54,7 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 	private final FeatureServiceClient featureServiceClient;
 
 	private static final String SKIP_AUTO_TRANSFER_FOR_PROFILE = "SKIP_AUTO_TRANSFER_FOR_PROFILE";
+	public static final String FEE_CREDITS_FOR_FIRST_TRANSFER = "fee-credits-for-first-rinr-transfer";
 
 	@Override
 	public ProcessResult process(ITask task) {
@@ -72,7 +75,7 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 		}
 	}
 
-    public ProcessResult processInternal(DepositEvent depositEvent, UUID idempotenceId) {
+	public ProcessResult processInternal(DepositEvent depositEvent, UUID idempotenceId) {
 
 		var profileId = depositEvent.getProfileId();
 		if (!balanceClient.isProfileReceiveOnlyEligible(profileId)) {
@@ -85,60 +88,68 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 			return DONE;
 		}
 
-        var depositTransfer = getTransferIdFromDepositEvent(depositEvent).flatMap(transferClient::findById).orElseThrow(
-            () -> new IllegalStateException("Unable to retrieve transfer")
-        );
+		var depositTransfer = getTransferIdFromDepositEvent(depositEvent).flatMap(transferClient::findById).orElseThrow(
+				() -> new IllegalStateException("Unable to retrieve transfer")
+		);
 
-        if (BorderlessDepositUtil.isAllowedForMicroDeposit(depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue())) {
-            log.info("Amount eligible as a micro-deposit. Skipping auto-transfer processing for profile: {}", depositEvent.getProfileId());
-            receiveOnlyComplianceCheckService.addReceiveOnlyMicroDepositComplianceCheckTask(depositEvent, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), idempotenceId);
-            return DONE;
-        }
+		if (BorderlessDepositUtil.isAllowedForMicroDeposit(depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue())) {
+			log.info("Amount eligible as a micro-deposit. Skipping auto-transfer processing for profile: {}", depositEvent.getProfileId());
+			receiveOnlyComplianceCheckService.addReceiveOnlyMicroDepositComplianceCheckTask(depositEvent, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), idempotenceId);
+			return DONE;
+		}
 
-        try {
-            processDepositEvent(depositEvent, depositTransfer, idempotenceId);
-        } finally {
-            receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), idempotenceId, ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER);
-        }
+		try {
+			processDepositEvent(depositEvent, depositTransfer, idempotenceId);
+		} finally {
+			receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), idempotenceId, ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER);
+		}
 
 		return DONE;
 	}
 
-    private void processDepositEvent(DepositEvent depositEvent, TransferDto depositTransfer, UUID idempotenceId) {
-        if (isDepositDueToAutoTransferCancellation(depositTransfer)) {
-            refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT);
-            return;
-        }
+	private void processDepositEvent(DepositEvent depositEvent, TransferDto depositTransfer, UUID idempotenceId) {
+		if (isDepositDueToAutoTransferCancellation(depositTransfer)) {
+			refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT);
+			return;
+		}
 
-        // Hardcoding india as profile country for now, until we have more countries
-        var amountLimitConfiguration = BorderlessDepositUtil.getAmountConfiguration(depositTransfer.getTargetCurrency(), Country.IN);
-        if (amountLimitConfiguration.isEmpty()) {
-            log.warn("No configuration exists for deposit transfer currency: {}. Marking task as done", depositTransfer.getTargetCurrency());
-            return;
-        }
+		// Hardcoding india as profile country for now, until we have more countries
+		var amountLimitConfiguration = BorderlessDepositUtil.getAmountConfiguration(depositTransfer.getTargetCurrency(), Country.IN);
+		if (amountLimitConfiguration.isEmpty()) {
+			log.warn("No configuration exists for deposit transfer currency: {}. Marking task as done", depositTransfer.getTargetCurrency());
+			return;
+		}
+		if (!isDepositAmountAllowed(depositTransfer, depositEvent.getProfileId(), amountLimitConfiguration.get())) {
+			log.info("Amount: {} {} is not within the allowed limit for profile: {}. Processing refund of pay-in",
+					depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue(), depositEvent.getProfileId());
+			refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.INVALID_DEPOSIT_AMOUNT);
+			receiveOnlyComplianceCheckService.notifyForInvalidAmount(depositEvent);
+			return;
+		}
 
-        if (!isDepositAmountAllowed(depositTransfer, amountLimitConfiguration.get())) {
-            log.info("Amount: {} {} is not within the allowed limit for profile: {}. Processing refund of pay-in",
-                depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue(), depositEvent.getProfileId());
-            refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.INVALID_DEPOSIT_AMOUNT);
-            receiveOnlyComplianceCheckService.notifyForInvalidAmount(depositEvent);
-            return;
-        }
-
-        payoutToLocalAccount.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.DEPOSIT);
-    }
+		payoutToLocalAccount.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.DEPOSIT);
+	}
 
 	@Override
 	public boolean isTransactional(ITask task) {
 		return false;
 	}
 
-    private boolean isDepositDueToAutoTransferCancellation(TransferDto depositTransfer) {
-        return TRANSFER_CANCELLED_STATES.contains(depositTransfer.getState());
-    }
+	private boolean isDepositDueToAutoTransferCancellation(TransferDto depositTransfer) {
+		return TRANSFER_CANCELLED_STATES.contains(depositTransfer.getState());
+	}
 
-    private boolean isDepositAmountAllowed(TransferDto depositTransfer, BorderlessDepositUtil.AmountLimit amountLimit) {
+	private boolean isDepositAmountAllowed(TransferDto depositTransfer, Long targetProfileId, BorderlessDepositUtil.AmountLimit amountLimit) {
+        if (eligibleForFirstTimeFeeCredit(depositTransfer, amountLimit, targetProfileId)) {
+            return true;
+        }
         return depositTransfer.getTargetValue() <= amountLimit.getMaxAmountLimit() &&
-            depositTransfer.getTargetValue() >= amountLimit.getMinAmountLimit();
+                depositTransfer.getTargetValue() >= amountLimit.getMinAmountLimit();
+	}
+
+    private boolean eligibleForFirstTimeFeeCredit(TransferDto depositTransfer, BorderlessDepositUtil.AmountLimit amountLimit, Long profileId) {
+        return !autoTransferRepository.existsAutoTransfersByProfileId(profileId)
+            && depositTransfer.getTargetValue() <= amountLimit.getMinAmountLimit()
+            && featureServiceClient.assignForProfile(FEE_CREDITS_FOR_FIRST_TRANSFER, profileId);
     }
 }

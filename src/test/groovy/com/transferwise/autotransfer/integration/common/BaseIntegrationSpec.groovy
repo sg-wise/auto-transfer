@@ -22,6 +22,7 @@ import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
+import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.switchoff.condition.bankaccount.BankAccountMatchesConditionParameters
 import com.transferwise.autotransfer.switchoff.condition.currency.SourceCurrencyMatchesConditionParameters
 import com.transferwise.common.baseutils.clock.ClockHolder
@@ -37,6 +38,7 @@ import com.transferwise.switchoff.condition.ConditionData
 import com.transferwise.switchoff.domain.CreateSwitchOffRequest
 import com.transferwise.switchoff.service.SwitchOffService
 import com.transferwise.tasks.test.ITestTasksService
+import com.wise.discount.client.DiscountClient
 import groovy.transform.TypeChecked
 import groovy.util.logging.Slf4j
 import org.awaitility.Awaitility
@@ -159,6 +161,9 @@ class BaseIntegrationSpec extends Specification {
 	@Autowired
 	DeactivationClient deactivationClient
 
+	@Autowired
+	AutoTransferRepository autoTransferRepository
+
     JsonConverter jsonConverter = new DefaultJsonConverter()
 
     static {
@@ -217,9 +222,10 @@ class BaseIntegrationSpec extends Specification {
                 inrOrchestratorClient,
                 systemOptionServiceSpy,
                 kafkaNotificationClient,
-                paymentRequestsClient
+                paymentRequestsClient,
         )
         rateClient.cleanup()
+        autoTransferRepository.deleteAll()
     }
 
     def setClock(int day, int month, int year, int hour, int minute, ZoneId zone) {

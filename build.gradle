@@ -187,6 +187,9 @@ dependencies {
 	implementation 'com.transferwise.common:tw-system-option'
 	implementation 'com.transferwise:feature-api-interface'
 	implementation 'com.transferwise:inr-orchestrator-client'
+    implementation 'com.wise.discount:discount-client'
+    testImplementation(group:"com.wise.discount", name: "discount-client" , classifier: "tests")
+
 //	testImplementation(group: "com.transferwise", name: "inr-orchestrator-client", classifier: "tests")
 	implementation 'com.transferwise.service.payment-request:payment-request-client-starter'
 	testImplementation(group: "com.transferwise.service.payment-request", name: "payment-request-client-starter", classifier: "tests")
