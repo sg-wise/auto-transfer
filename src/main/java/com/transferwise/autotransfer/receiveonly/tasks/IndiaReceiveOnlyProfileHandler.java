@@ -173,6 +173,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
             .quoteId(payoutTransfer.getQuoteUuid())
             .sourceCurrencyCode(payoutTransfer.getSourceCurrency())
             .targetCurrencyCode(payoutTransfer.getTargetCurrency())
+            .targetRecipientId(payoutTransfer.getTargetAccount())
             .build();
         var transferPurpose = new TransferPurposeDTO();
         transferPurpose.setCode(payoutInfo.getPurpose());
