@@ -197,7 +197,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             DepositEvent depositEvent = EventFactory.aDepositEvent()
         and:
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId(), creatorClientId: "fwd-insurance"])),
+                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId(), creatorClientId: "tigerbrokers-cards"])),
                     null,
                     null)
         and:

@@ -92,12 +92,12 @@ class ExcessMoneyConditionServiceTest extends Specification {
             List<ExcessMoney> result = excessMoneyConditionService.getExcessMoneyList(depositProfileId, SiteCurrency.EUR)
 
         then:
-            1 * profileClient.getProfileById(depositProfileId) >> ProfileFactory.aProfileWithProperties([id: depositProfileId, country: Country.SG, creatorClientId: "fwd-insurance"])
+            1 * profileClient.getProfileById(depositProfileId) >> ProfileFactory.aProfileWithProperties([id: depositProfileId, country: Country.SG, creatorClientId: "tigerbrokers-cards"])
             1 * featureServiceClient.assignForProfile(CHECK_DUPLICATE_PROFILES_FEATURE, depositProfileId) >> true
             1 * profileClient.getDuplicatesForProfile(depositProfileId) >> List.of(
-                    ProfileFactory.aProfileWithProperties([id: 20L, country: Country.SG, creatorClientId: "fwd-insurance"]),
+                    ProfileFactory.aProfileWithProperties([id: 20L, country: Country.SG, creatorClientId: "tigerbrokers-cards"]),
                     ProfileFactory.aProfileWithProperties([id: 30L, country: Country.SG]),
-                    ProfileFactory.aProfileWithProperties([id: 40L, country: Country.SG, creatorClientId: "fwd-insurance"]),
+                    ProfileFactory.aProfileWithProperties([id: 40L, country: Country.SG, creatorClientId: "tigerbrokers-cards"]),
                     ProfileFactory.aProfileWithProperties([firstName: "John", lastName: "Doe", id: 50L, country: Country.SG])
             )
 

@@ -44,7 +44,7 @@ public class ExcessMoneyConditionService {
     private final Collection<ExcessMoneyRefundRule> excessMoneyConfigs;
 
     private static final String CHECK_DUPLICATE_PROFILES_FEATURE = "sgd_include_duplicate_profiles_for_holding_limit";
-    public static final Set<String> CUMULATIVE_AGGREGATION_PARTNERS = Set.of("fwd-insurance");
+    public static final Set<String> CUMULATIVE_AGGREGATION_PARTNERS = Set.of("tigerbrokers-cards");
 
     public boolean isApplicable(Profile profile, Country country) {
         return excessMoneyConfigs.stream()

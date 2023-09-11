@@ -35,9 +35,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -48,6 +50,7 @@ public class ExcessMoneyTransferPipeline {
 	private static final String PAYMENT_REFERENCE = "Excess money";
 	private static final String USD_PAYMENT_REFERENCE = "TW";
 	private static final String BALANCE_PAY_METHOD = "BALANCE";
+    private static final Set<String> BYPASS_EXCESS_MONEY_ACCOUNT_OWNERSHIP_CHECK_PARTNERS = new HashSet<>(Set.of("tigerbrokers-cards"));
 
 	@Autowired
 	private ExcessMoneyTransferService excessMoneyTransferService;
@@ -159,7 +162,8 @@ public class ExcessMoneyTransferPipeline {
 
 		// Verify the ownership
 		Profile profile = profileClient.getProfileById(profileId);
-		if (!recipientAccount.getCreatorId().equals(profile.getUserId())) {
+		if (!BYPASS_EXCESS_MONEY_ACCOUNT_OWNERSHIP_CHECK_PARTNERS.contains(profile.getCreatorClientId()) &&
+            !recipientAccount.getCreatorId().equals(profile.getUserId())) {
 			log.warn("[EXCESS MONEY] Recipient {} belongs to user {} and not user {}",
 					excessMoneyAccount.getRecipientId(),
 					recipientAccount.getCreatorId(),

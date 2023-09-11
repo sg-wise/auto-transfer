@@ -476,6 +476,86 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 			0 * excessMoneyTransferPipeline.payinServiceClient.makePayment(_)
 	}
 
+    def "OwnershipException is thrown when recipient account is not created by profile owner"() {
+        given:
+            def profileId = 10L
+            def excessMoneyProfileId = 20L
+            def userId = 2L
+            def depositCurrency = SiteCurrency.USD
+            UUID uniqueTransferId = UUID.randomUUID()
+            Profile profile = new PersonalProfile(
+                id: excessMoneyProfileId,
+                userId: userId
+            )
+            Long recipientId = 10L
+            ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
+                userProfileId: profileId,
+                recipientId: recipientId)
+            ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
+                new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), profile),
+                excessMoneyAccountModel,
+                recipientId)
+
+            1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of(excessMoneyTransfer)
+            1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
+                id: 1L,
+                creatorId: 7L,
+                currency: SiteCurrency.USD
+            )
+            1 * excessMoneyTransferPipeline.profileClient.getProfileById(_) >> profile
+
+        when:
+            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
+        then:
+            thrown OwnershipException
+    }
+
+    def "OwnershipException is not thrown when profile has a creator client id for bypass partners"() {
+        given:
+            def profileId = 10L
+            def excessMoneyProfileId = 20L
+            def userId = 2L
+            def depositCurrency = SiteCurrency.USD
+            UUID uniqueTransferId = UUID.randomUUID()
+            Profile profile = new PersonalProfile(
+                id: excessMoneyProfileId,
+                userId: userId,
+                creatorClientId: "tigerbrokers-cards"
+            )
+            QuoteClient.QuoteResponse quote = aQuoteResponse(
+                "quote-1",
+                excessMoneyProfileId,
+                new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR),
+                new MoneyValue(BigDecimal.valueOf(11), SiteCurrency.USD),
+                BigDecimal.ONE
+            )
+            Long recipientId = 10L
+            ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
+                userProfileId: profileId,
+                recipientId: recipientId)
+            ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
+                new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), profile),
+                excessMoneyAccountModel,
+                recipientId)
+            List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(4000), SiteCurrency.EUR),
+                                            new MoneyValue(BigDecimal.valueOf(3000), SiteCurrency.USD)]
+
+            excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of(excessMoneyTransfer)
+            excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
+                id: 1L,
+                creatorId: 7L,
+                currency: SiteCurrency.USD
+            )
+            excessMoneyTransferPipeline.profileClient.getProfileById(_) >> profile
+            excessMoneyTransferPipeline.quoteClient.newQuote(*_) >> quote
+            excessMoneyTransferPipeline.balanceClient.getActiveAccount(excessMoneyProfileId) >> getAccount(excessMoneyProfileId, balanceList)
+
+        when:
+            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
+        then:
+            noExceptionThrown()
+    }
+
 	Optional<AccountResponse> getAccount(Long profileId, List<MoneyValue> balanceList) {
 		List<BalanceWithBankDetailsValue> balances = balanceList.collect { it -> new BalanceWithBankDetailsValue(amount: it) }
 		return Optional.of(new AccountResponse(
