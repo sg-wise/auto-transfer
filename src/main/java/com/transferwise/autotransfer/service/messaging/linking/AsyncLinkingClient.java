@@ -25,7 +25,14 @@ public class AsyncLinkingClient {
 	public static final Long DEFAULT_REVIEWER_ID = 61227L;
 
 	public void publishCreateLinksCommand(Long transferId, Long transactionId, String currency, double amount, String remark, Long reviewerId, boolean confirm) {
-        Long reviewerIdOrDefault = reviewerId == null ? DEFAULT_REVIEWER_ID : reviewerId;
+		Long reviewerIdOrDefault = DEFAULT_REVIEWER_ID;
+		ProposedBy proposedBy = ProposedBy.FAST_HASH_SEARCH;
+		ConfidenceDegree nameAndRefConfidence = ConfidenceDegree.GREEN;
+		if (reviewerId != null) {
+			proposedBy = ProposedBy.MANUAL;
+			reviewerIdOrDefault = reviewerId;
+			nameAndRefConfidence = ConfidenceDegree.RED; // set name and reference confidence to RED as we don't run confidence checks here.
+		}
         CreateLinksCommand command = CreateLinksCommand.builder()
 				.eventSenderName(EVENT_SENDER_NAME)
 				.linkType(LinkType.RECEIVE)
@@ -33,11 +40,11 @@ public class AsyncLinkingClient {
 				.currency(currency)
 				.remarks(remark)
 				.reviewedById(reviewerIdOrDefault)
-				.proposedBy(reviewerId == null ? ProposedBy.FAST_HASH_SEARCH : ProposedBy.MANUAL)
+				.proposedBy(proposedBy)
 				.proposedById(!confirm ? reviewerIdOrDefault : null) // if link is not confirmed, proposedById is used instead of reviewedById
 				.amountConfidence(ConfidenceDegree.GREEN)
-				.referenceConfidence(ConfidenceDegree.GREEN)
-				.nameConfidence(ConfidenceDegree.GREEN)
+				.referenceConfidence(nameAndRefConfidence)
+				.nameConfidence(nameAndRefConfidence)
 				.dateConfidence(ConfidenceDegree.GREEN)
 				.linksTo(Lists.newArrayList(CreateLinksCommand.LinkTo.builder().objectId(transferId).linkedAmount(amount).objectAmount(amount).build()))
 				.requireOpsReview(!confirm)

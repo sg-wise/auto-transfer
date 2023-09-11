@@ -33,8 +33,8 @@ class AsyncLinkingClientSpec extends Specification {
 					assert it.proposedBy == expectedProposedBy
 					assert it.proposedById == expectedProposedById
 					assert it.amountConfidence == ConfidenceDegree.GREEN
-					assert it.referenceConfidence == ConfidenceDegree.GREEN
-					assert it.nameConfidence == ConfidenceDegree.GREEN
+					assert it.referenceConfidence == expectedNameAndRefConfidence
+					assert it.nameConfidence == expectedNameAndRefConfidence
 					assert it.dateConfidence == ConfidenceDegree.GREEN
 					assert it.linksTo.size() == 1
 					assert it.linksTo[0].objectId == 11L
@@ -44,12 +44,12 @@ class AsyncLinkingClientSpec extends Specification {
 				}
 			}
 		where:
-			reviewerId | confirm | expectedReviewerId                     | expectedProposedBy          | expectedProposedById
-			null       | true    | AsyncLinkingClient.DEFAULT_REVIEWER_ID | ProposedBy.FAST_HASH_SEARCH | null
-			1234L      | true    | 1234L                                  | ProposedBy.MANUAL           | null
-			1234L      | true    | 1234L                                  | ProposedBy.MANUAL           | null
-			null       | false   | AsyncLinkingClient.DEFAULT_REVIEWER_ID | ProposedBy.FAST_HASH_SEARCH | AsyncLinkingClient.DEFAULT_REVIEWER_ID
-			1234L      | false   | 1234L                                  | ProposedBy.MANUAL           | 1234L
+			reviewerId | confirm | expectedReviewerId                     | expectedProposedBy          | expectedProposedById                   | expectedNameAndRefConfidence
+			null       | true    | AsyncLinkingClient.DEFAULT_REVIEWER_ID | ProposedBy.FAST_HASH_SEARCH | null                                   | ConfidenceDegree.GREEN
+			1234L      | true    | 1234L                                  | ProposedBy.MANUAL           | null                                   | ConfidenceDegree.RED
+			1234L      | true    | 1234L                                  | ProposedBy.MANUAL           | null                                   | ConfidenceDegree.RED
+			null       | false   | AsyncLinkingClient.DEFAULT_REVIEWER_ID | ProposedBy.FAST_HASH_SEARCH | AsyncLinkingClient.DEFAULT_REVIEWER_ID | ConfidenceDegree.GREEN
+			1234L      | false   | 1234L                                  | ProposedBy.MANUAL           | 1234L                                  | ConfidenceDegree.RED
 	}
 
 	def "PublishCreateLinksCommandForPoiBounce"() {
