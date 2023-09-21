@@ -70,6 +70,7 @@ public class BalancesExcessMoneyConfiguration {
                 .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(5000))
                 .refundTime(RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
                 .missingExcessRecipientNotificationId("balance-limit-exceed-reminder")
+                .mcaDeactivatedNotificationId("balance-limit-account-restricted")
                 .deactivationConfig(DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION)
                 .checkDuplicatePartnerPersonalProfiles(true)
                 .build(),
@@ -84,6 +85,7 @@ public class BalancesExcessMoneyConfiguration {
                 .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(20_000))
                 .refundTime(RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Kuala_Lumpur")))
                 .missingExcessRecipientNotificationId("balance-limit-exceed-reminder")
+                .mcaDeactivatedNotificationId("balance-limit-account-restricted")
                 .deactivationConfig(DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION)
                 .build(),
 
@@ -100,6 +102,7 @@ public class BalancesExcessMoneyConfiguration {
                 .excludeProfilesWithFeature(Optional.of("jpn_profiles_excluded_from_type1_balance_limit"))
                 .missingExcessRecipientNotificationId(null)
                 .excessMoneyNotificationId("balance-limit-exceed-add-recipient")
+                .mcaDeactivatedNotificationId("balance-limit-account-restricted")
                 .excessMoneyNotificationIntervals(Stream.of(1, 14, 28).map(Duration::ofDays).collect(Collectors.toList()))
                 .deactivationConfig(DeactivationConfig.END_OF_BUFFER_PERIOD)
                 .build()

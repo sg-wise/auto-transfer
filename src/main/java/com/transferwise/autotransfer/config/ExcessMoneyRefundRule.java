@@ -49,6 +49,10 @@ public class ExcessMoneyRefundRule {
     // For customer notification about their excess balance and upcoming auto refund. The schedule of this email is controlled by excessMoneyNotificationIntervals
     private String excessMoneyNotificationId;
 
+    // Notification to be sent to customer when their MCA get deactivated
+    @NonNull
+    private String mcaDeactivatedNotificationId;
+
     /*
     Intervals in which excessMoneyNotification(s) are sent. Durations are relative to the time of the deposit event that
     pushed the balance over the limit. The max duration allowed is the value of RefundTime.bufferPeriod, after which

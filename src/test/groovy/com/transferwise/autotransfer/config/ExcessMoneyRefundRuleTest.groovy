@@ -52,6 +52,7 @@ class ExcessMoneyRefundRuleTest extends Specification {
                     .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
                     .deactivationConfig(DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION)
                     .missingExcessRecipientNotificationId("sgd-notification-id")
+                    .mcaDeactivatedNotificationId("a-notification-id")
                     .build()
         then:
             notThrown(IllegalArgumentException)

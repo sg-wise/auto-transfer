@@ -21,19 +21,6 @@ public class DeactivationController {
     @Autowired
     private BalanceLimitService balanceLimitService;
 
-    @PostMapping(path = "/{profileId}/mca/deactivate", consumes = "application/json")
-    public ResponseEntity<String> deactivate(@PathVariable("profileId") Long profileId) {
-        try {
-            balanceLimitService.mcaDeactivate(profileId);
-            return new ResponseEntity<>(HttpStatus.OK);
-        } catch (DeactivationFailedException deactivationFailedException) {
-            return new ResponseEntity<>(deactivationFailedException.getMessage(), HttpStatus.NOT_FOUND);
-        } catch (Exception exception) {
-            log.error("mcaDeactivation failed for {}. Error message: {}", profileId, exception.getMessage());
-            return new ResponseEntity<>(exception.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
-        }
-    }
-
     @PostMapping(path = "/{profileId}/mca/activate", consumes = "application/json")
     public ResponseEntity<String> activate(@PathVariable("profileId") Long profileId) {
         try {

@@ -149,14 +149,15 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
                 .channel(String.format("#%s-balance-limit-cs-handling", mapCurrencyToCountry.get(currency).name().toLowerCase()))
                 .text(slackMessage)
                 .build()
+            def excessMoney = new ExcessMoney(getDefaultTestRuleGivenCurrency(currency), excessAmount, profile)
         when:
             missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 2L)
         then:
             1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >>
-                List.of(new ExcessMoneyTransfer(new ExcessMoney(getDefaultTestRuleGivenCurrency(currency), excessAmount, profile), null, null))
+                List.of(new ExcessMoneyTransfer(excessMoney, null, null))
 
             if (shouldDeactivate) {
-                1 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.mcaDeactivate(profile.getId())
+                1 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.mcaDeactivate(excessMoney)
                 1 * missingExcessMoneyRecipientNotificationPipeline.notificationService.notify(notification)
             } else {
                 0 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.mcaDeactivate(_)

@@ -60,7 +60,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline {
         if (shouldDeactivate(processingTriesCount, excessMoney.getTriggeredRule().getDeactivationConfig())) {
             boolean deactivationSucceeded = true;
             try {
-                balanceLimitService.mcaDeactivate(profile.getId());
+                balanceLimitService.mcaDeactivate(excessMoney);
             } catch (DeactivationFailedException deactivationFailedException) {
                 log.error("Deactivation for {} failed due to {}", profileId, deactivationFailedException.getMessage());
                 deactivationSucceeded = false;

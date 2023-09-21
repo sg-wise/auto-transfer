@@ -76,6 +76,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             Instant now = Instant.parse("2021-02-20T10:00:00Z")
             ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
             boolean retryExceptionThrown = false
+            def excessMoney = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: profileId]))
         and:
             Profile profile = new PersonalProfile(
                 id: profileId,
@@ -88,16 +89,13 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
                 retryExceptionThrown = true
             }
         then:
-            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> [new ExcessMoneyTransfer(
-                new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: profileId])),
-                null,
-                null)]
+            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> [new ExcessMoneyTransfer(excessMoney, null, null)]
             pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(profileId) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
             profileCalls * pipeline.profileClient.getProfileById(profileId) >> profile
             notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
             notificationCalls * pipeline.notificationServiceClient.sendNotification(_)
             stopStateCalls * pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(profileId) >> Mono.empty()
-            deactivationCalls * pipeline.balanceLimitService.mcaDeactivate(profileId)
+            deactivationCalls * pipeline.balanceLimitService.mcaDeactivate(excessMoney)
         and:
             retryExceptionThrown == recurringCheckScheduled
         where:

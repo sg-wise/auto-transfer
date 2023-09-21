@@ -4,7 +4,9 @@ import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.infrastructure.pipeline.DeactivationFailedException
+import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
+import com.transferwise.autotransfer.utils.ExcessMoneyStub
 import com.transferwise.common.domain.Country
 import com.transferwise.profile.interfaces.Address
 import com.transferwise.profile.interfaces.PersonalProfile
@@ -38,26 +40,25 @@ class BalanceLimitServiceSpec extends Specification {
         given:
             def profileId = 5
             def profile = new PersonalProfile(
-                id: 5,
+                id: profileId,
                 userId: 3L,
                 address: new Address(
                     "", "", profileCountry.countryISO2code(), "", "", ""
                 ),
                 type: profileType
             )
+            def excessMoney = ExcessMoneyStub.build(profile)
 
             def command = CreateMessageCommand.builder().id("1231").notificationId("balance-limit-account-restricted").build()
-        and:
-            1 * balanceLimitService.profileClient.getProfileById(profileId) >> profile
         and:
             AccountResponse accountResponse = AccountResponse.builder().profileId(profileId).active(true).build()
             1 * balanceLimitService.balanceClient.getActiveAccount(profileId) >> Optional.of(accountResponse)
         when:
-            balanceLimitService.mcaDeactivate(profileId)
+            balanceLimitService.mcaDeactivate(excessMoney)
         then:
             1 * balanceLimitService.mcaDeactivationService.deactivate(profileId)
             1 * balanceLimitService.mcaDeactivationLogService.log(profileId, DEACTIVATE)
-            1 * balanceLimitService.notificationHandlerService.getBalanceLimitExceedAccountRestrictionCommand(profile) >> command
+            1 * balanceLimitService.notificationHandlerService.getBalanceLimitExceedAccountRestrictionCommand(excessMoney) >> command
             1 * balanceLimitService.notificationClient.sendNotification(command)
         where:
             profileCountry | profileType
@@ -79,6 +80,7 @@ class BalanceLimitServiceSpec extends Specification {
                 ),
                 type: profileType
             )
+            def excessMoney = ExcessMoneyStub.build(profile)
         and:
             if (!balanceActive) {
                 AccountResponse accountResponse = AccountResponse.builder().profileId(profileId).active(balanceActive).build()
@@ -86,14 +88,12 @@ class BalanceLimitServiceSpec extends Specification {
             } else {
                 0 * balanceLimitService.balanceClient.getActiveAccount(_)
             }
-        and:
-            1 * balanceLimitService.profileClient.getProfileById(profileId) >> profile
         when:
-            balanceLimitService.mcaDeactivate(profileId)
+            balanceLimitService.mcaDeactivate(excessMoney)
         then:
             0 * balanceLimitService.mcaDeactivationService.deactivate(profileId)
             0 * balanceLimitService.mcaDeactivationLogService.log(profileId, DEACTIVATE)
-            0 * balanceLimitService.notificationHandlerService.getBalanceLimitExceedAccountRestrictionCommand(profile)
+            0 * balanceLimitService.notificationHandlerService.getBalanceLimitExceedAccountRestrictionCommand(excessMoney)
             0 * balanceLimitService.notificationClient.sendNotification(_)
 
             noExceptionThrown()
@@ -102,24 +102,6 @@ class BalanceLimitServiceSpec extends Specification {
             Country.SG     | ProfileType.PERSONAL | false
             Country.SG     | ProfileType.BUSINESS | true
             Country.MY     | ProfileType.BUSINESS | true
-    }
-
-    @Unroll
-    def "mcaDeactivate does NOT deactivate when it's not supposed to - exception thrown"() {
-        given:
-            def profileId = 5
-            def profile = null
-        and:
-            1 * balanceLimitService.profileClient.getProfileById(profileId) >> profile
-        when:
-            balanceLimitService.mcaDeactivate(profileId)
-        then:
-            0 * balanceLimitService.mcaDeactivationService.deactivate(profileId)
-            0 * balanceLimitService.mcaDeactivationLogService.log(profileId, DEACTIVATE)
-            0 * balanceLimitService.notificationHandlerService.getBalanceLimitExceedAccountRestrictionCommand(profile)
-            0 * balanceLimitService.notificationClient.sendNotification(_)
-
-            thrown(DeactivationFailedException)
     }
 
     @Unroll

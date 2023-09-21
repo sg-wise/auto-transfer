@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.client.balance.BalanceClientException;
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.infrastructure.pipeline.DeactivationFailedException;
+import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.common.domain.Country;
 import com.transferwise.profile.interfaces.Profile;
@@ -54,37 +55,31 @@ public class BalanceLimitService {
      * When mca deactivation is done, we need to add an entry into the table to know that we did it
      * and that we can reactivate these customers subsequently
      *
-     * @param profileId profileId of the profile we want to mca deactivate
+     * @param excessMoney profile to be MCA deactivated, combined with the amount in excess and the triggered rule
      */
 
-    public void mcaDeactivate(Long profileId) {
-        Profile profile;
-        try {
-            profile = profileClient.getProfileById(profileId);
-            Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);
-        } catch (NullPointerException nullPointerException) {
-            throw new DeactivationFailedException(nullPointerException.getMessage());
-        }
+    public void mcaDeactivate(ExcessMoney excessMoney) {
+        Profile profile = excessMoney.getProfile();
 
         if (!profileFitsCriteria(profile)) {
-            log.info("[BalanceLimitExceedDeactivationService] Profile {} does not fit criteria for activation", profileId);
+            log.info("[BalanceLimitExceedDeactivationService] Profile {} does not fit criteria for activation", profile.getId());
             return;
         }
 
-        Optional<AccountResponse> accountResponseOptional = balanceClient.getActiveAccount(profileId);
+        Optional<AccountResponse> accountResponseOptional = balanceClient.getActiveAccount(profile.getId());
 
         if (accountResponseOptional.isEmpty() || !accountResponseOptional.get().isActive()) {
-            log.info("[BalanceLimitService] Profile {}'s account response exists: {} or already deactivated", profileId, accountResponseOptional.isPresent());
+            log.info("[BalanceLimitService] Profile {}'s account response exists: {} or already deactivated", profile.getId(), accountResponseOptional.isPresent());
             return;
         }
 
-        log.info("[BalanceLimitService] mcaDeactivating {}", profileId);
+        log.info("[BalanceLimitService] mcaDeactivating {}", profile.getId());
         try {
-            mcaDeactivationService.deactivate(profileId);
-            mcaDeactivationLogService.log(profileId, DEACTIVATE);
+            mcaDeactivationService.deactivate(profile.getId());
+            mcaDeactivationLogService.log(profile.getId(), DEACTIVATE);
 
-            CreateMessageCommand command = notificationHandlerService.getBalanceLimitExceedAccountRestrictionCommand(profile);
-            log.info("[BalanceLimitService] Sending deactivation notification {} to {}", command.getNotificationId(), profileId);
+            CreateMessageCommand command = notificationHandlerService.getBalanceLimitExceedAccountRestrictionCommand(excessMoney);
+            log.info("[BalanceLimitService] Sending deactivation notification {} to {}", command.getNotificationId(), profile.getId());
             notificationClient.sendNotification(command);
         } catch (BalanceClientException balanceClientException) {
             throw new DeactivationFailedException(balanceClientException.getMessage());

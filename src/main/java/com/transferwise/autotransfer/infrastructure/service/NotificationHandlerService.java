@@ -16,15 +16,14 @@ import java.util.UUID;
 @Component
 @RequiredArgsConstructor
 public class NotificationHandlerService {
-    public static final String BALANCE_EXCEED_ACCOUNT_RESTRICTION_NOTIFICATION_ID = "balance-limit-account-restricted";
-
-    public CreateMessageCommand getBalanceLimitExceedAccountRestrictionCommand(Profile profile) {
+    public CreateMessageCommand getBalanceLimitExceedAccountRestrictionCommand(ExcessMoney excessMoney) {
+        Profile profile = excessMoney.getProfile();
         Map<String, Object> payload = Map.of(
             "locale", profile.getAddress().getCountryIso2Code()
         );
 
         return CreateMessageCommand.builder()
-            .notificationId(BALANCE_EXCEED_ACCOUNT_RESTRICTION_NOTIFICATION_ID)
+            .notificationId(excessMoney.getTriggeredRule().getMcaDeactivatedNotificationId())
             .userId(profile.getUserId())
             .id(UUID.randomUUID().toString())
             .profileId(profile.getId())
