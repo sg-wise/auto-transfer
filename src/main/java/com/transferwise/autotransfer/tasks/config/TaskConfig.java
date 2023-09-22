@@ -1,12 +1,14 @@
 package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.tasks.handler.BalanceLimitActivationTaskHandler;
+import com.transferwise.autotransfer.tasks.handler.BankDetailsPaymentRejectedTaskHandler;
 import com.transferwise.autotransfer.tasks.handler.DepositIssueTaskHandler;
 import com.transferwise.autotransfer.tasks.handler.ExcessMoneyCheckTaskHandler;
 import com.transferwise.autotransfer.tasks.handler.ExcessMoneyTransferTaskHandler;
 import com.transferwise.autotransfer.tasks.handler.MissingExcessMoneyRecipientNotificationTaskHandler;
 import com.transferwise.autotransfer.tasks.handler.RecurringExcessMoneyCheckTaskHandler;
 import com.transferwise.autotransfer.tasks.processor.BalanceLimitActivationTaskProcessor;
+import com.transferwise.autotransfer.tasks.processor.BankDetailsPaymentRejectedTaskProcessor;
 import com.transferwise.autotransfer.tasks.processor.DepositIssueTaskProcessor;
 import com.transferwise.autotransfer.tasks.processor.ExcessMoneyCheckTaskProcessor;
 import com.transferwise.autotransfer.tasks.processor.ExcessMoneyTransferTaskProcessor;
@@ -47,5 +49,10 @@ public class TaskConfig {
     @Bean
     ITaskHandler mcaActivationTaskHandler(BalanceLimitActivationTaskProcessor processor) {
         return new BalanceLimitActivationTaskHandler(processor);
+    }
+
+    @Bean
+    ITaskHandler bankDetailsPaymentRejectedTaskHandler(BankDetailsPaymentRejectedTaskProcessor processor) {
+        return new BankDetailsPaymentRejectedTaskHandler(processor);
     }
 }

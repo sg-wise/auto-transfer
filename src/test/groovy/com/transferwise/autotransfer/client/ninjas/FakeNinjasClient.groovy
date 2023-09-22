@@ -19,4 +19,9 @@ class FakeNinjasClient implements NinjasClient {
 	Optional<String> addTransferTag(Long transferId, String tag) {
 		return Optional.empty();
 	}
+
+	@Override
+	Optional<AddBankTransactionTagResponse> addBankTransactionTag(Long transferId, String tag) {
+		return Optional.empty();
+	}
 }

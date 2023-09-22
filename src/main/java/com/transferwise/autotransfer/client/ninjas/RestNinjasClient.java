@@ -24,6 +24,7 @@ public class RestNinjasClient implements NinjasClient {
 
     private static final String GET_USER_TAGS_URL = "/v1/account/{userId}/tags";
     private static final String ADD_TRANSFER_TAG_URL = "/v1/transfer/{transferId}/tags";
+    private static final String ADD_BANK_TRANSACTION_TAG_URL = "/v1/bank_transaction/{bankTransactionId}/tags";
     private static final String GET_SENDER_NAME_URL = "/v1/transfers/{transferId}/sender-name";
     private static final Duration TIMEOUT = Duration.ofSeconds(6);
     private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
@@ -89,6 +90,27 @@ public class RestNinjasClient implements NinjasClient {
                     .retrieve()
                     .onStatus(HttpStatus::isError, clientResponse -> Mono.empty())
                     .bodyToMono(AddTransferTagResponse.class)
+                    .onErrorMap(NinjasClientException::new)
+                    .blockOptional()
+            );
+    }
+
+    @Override
+    public Optional<AddBankTransactionTagResponse> addBankTransactionTag(Long bankTransactionId, String tag) {
+        var requestBody = AddBankTransactionTagRequest.builder().name(tag).build();
+        return serviceCallManager.createServiceCall()
+            .timeout(TIMEOUT)
+            .perTryTimeout(PER_TRY_TIMEOUT)
+            .asIdempotent(true)
+            .endpointName("Ninjas.addBankTransactionTag")
+            .toContext()
+            .execute(
+                () -> webClient.post().uri(ADD_BANK_TRANSACTION_TAG_URL, bankTransactionId)
+                    .bodyValue(requestBody)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .onStatus(HttpStatus::isError, clientResponse -> Mono.empty())
+                    .bodyToMono(AddBankTransactionTagResponse.class)
                     .onErrorMap(NinjasClientException::new)
                     .blockOptional()
             );

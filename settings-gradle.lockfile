@@ -1,9 +1,14 @@
 # This is a Gradle generated file for dependency locking.
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
-com.wise.common:wise-boot-2.7-dependencies:41=wiseDependencyManagementParsing
-com.wise.spring-boot-service.settings:com.wise.spring-boot-service.settings.gradle.plugin:2.0.8=classpath
-com.wise:dependency-management-gradle-plugin:2.0.8=classpath
-com.wise:spring-boot-service-settings-gradle-plugin:2.0.8=classpath
+com.fasterxml.jackson.core:jackson-annotations:2.14.3=classpath
+com.fasterxml.jackson.core:jackson-core:2.14.3=classpath
+com.fasterxml.jackson.core:jackson-databind:2.14.3=classpath
+com.fasterxml.jackson:jackson-bom:2.14.3=classpath
+com.wise.common:dependencies-resolution-rules:0.1.0=classpath
+com.wise.common:wise-boot-2.7-dependencies:47=wiseDependencyManagementParsing
+com.wise.spring-boot-service.settings:com.wise.spring-boot-service.settings.gradle.plugin:2.0.9=classpath
+com.wise:dependency-management-gradle-plugin:2.0.9=classpath
+com.wise:spring-boot-service-settings-gradle-plugin:2.0.9=classpath
 org.yaml:snakeyaml:1.33=classpath
 empty=

@@ -2,21 +2,22 @@
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
 com.avast.gradle:gradle-docker-compose-plugin:0.14.13=classpath
-com.fasterxml.jackson.core:jackson-annotations:2.13.5=classpath
-com.fasterxml.jackson.core:jackson-core:2.13.5=classpath
-com.fasterxml.jackson.core:jackson-databind:2.13.5=classpath
-com.fasterxml.jackson.module:jackson-module-parameter-names:2.13.5=classpath
-com.fasterxml.jackson:jackson-bom:2.13.5=classpath
+com.fasterxml.jackson.core:jackson-annotations:2.14.3=classpath
+com.fasterxml.jackson.core:jackson-core:2.14.3=classpath
+com.fasterxml.jackson.core:jackson-databind:2.14.3=classpath
+com.fasterxml.jackson.module:jackson-module-parameter-names:2.14.3=classpath
+com.fasterxml.jackson:jackson-bom:2.14.3=classpath
 com.google.code.findbugs:jsr305:3.0.2=classpath
+com.wise.common:dependencies-resolution-rules:0.1.0=classpath
 com.wise.gradlewise.cerberus:com.wise.gradlewise.cerberus.gradle.plugin:0.1.10=classpath
-com.wise.gradlewise.gha:com.wise.gradlewise.gha.gradle.plugin:1.6.3=classpath
+com.wise.gradlewise.gha:com.wise.gradlewise.gha.gradle.plugin:1.7.0=classpath
 com.wise.gradlewise:cerberus:0.1.10=classpath
 com.wise.gradlewise:common:0.1.5=classpath
-com.wise.gradlewise:github-actions-generator:1.6.3=classpath
-com.wise.spring-boot-service.project:com.wise.spring-boot-service.project.gradle.plugin:2.0.8=classpath
-com.wise:dependency-management-gradle-plugin:2.0.8=classpath
-com.wise:spring-boot-service-project-gradle-plugin:2.0.8=classpath
-com.wise:spring-boot-service-settings-gradle-plugin:2.0.8=classpath
+com.wise.gradlewise:github-actions-generator:1.7.0=classpath
+com.wise.spring-boot-service.project:com.wise.spring-boot-service.project.gradle.plugin:2.0.9=classpath
+com.wise:dependency-management-gradle-plugin:2.0.9=classpath
+com.wise:spring-boot-service-project-gradle-plugin:2.0.9=classpath
+com.wise:spring-boot-service-settings-gradle-plugin:2.0.9=classpath
 commons-codec:commons-codec:1.11=classpath
 commons-io:commons-io:2.11.0=classpath
 io.github.java-diff-utils:java-diff-utils:4.12=classpath

@@ -82,4 +82,34 @@ class RestNinjasClientIntSpec extends BaseIntegrationSpec {
         then:
             response.isEmpty()
     }
+
+    def "addBankTransactionTag calls correct endpoint and returns correct response"() {
+        given:
+            def bankTransactionId = 123L
+            def tagName = "bank-transaction-tag"
+            def requestBody = NinjasClient.AddBankTransactionTagRequest.builder().name(tagName).build()
+            wireMockServer
+                    .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/bank_transaction/${bankTransactionId}/tags"))
+                            .withRequestBody(equalToJson(jsonConverter.fromObject(requestBody)))
+                            .willReturn(okForContentType(APPLICATION_JSON_VALUE, '{"success": true}')))
+        when:
+            def response = client.addBankTransactionTag(bankTransactionId, tagName)
+        then:
+            response.get().success == true
+    }
+
+    def "addBankTransactionTag returns empty if a http error response is returned"() {
+        given:
+            def bankTransactionId = 123L
+            def tagName = "bank-transaction-tag"
+            def requestBody = NinjasClient.AddBankTransactionTagRequest.builder().name(tagName).build()
+            wireMockServer
+                    .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/bank_transaction/${bankTransactionId}/tags"))
+                            .withRequestBody(equalToJson(jsonConverter.fromObject(requestBody)))
+                            .willReturn(aResponse().withStatus(500)))
+        when:
+            def response = client.addBankTransactionTag(bankTransactionId, tagName)
+        then:
+            response.isEmpty()
+    }
 }

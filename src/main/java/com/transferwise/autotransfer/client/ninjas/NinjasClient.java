@@ -14,6 +14,7 @@ public interface NinjasClient {
 	List<TagDto> getUserTags(long userId);
 	Optional<String> getSenderName(Long transferId);
     Optional<AddTransferTagResponse> addTransferTag(Long transferId, String tag);
+	Optional<AddBankTransactionTagResponse> addBankTransactionTag(Long bankTransactionId, String tag);
 
 	@Data
 	@Builder
@@ -41,4 +42,22 @@ public interface NinjasClient {
     class AddTransferTagResponse {
         Boolean success;
     }
+
+	@Data
+	@Builder
+	@NoArgsConstructor
+	@AllArgsConstructor
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	class AddBankTransactionTagRequest {
+		String name;
+	}
+
+	@Data
+	@Builder
+	@NoArgsConstructor
+	@AllArgsConstructor
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	class AddBankTransactionTagResponse {
+		Boolean success;
+	}
 }

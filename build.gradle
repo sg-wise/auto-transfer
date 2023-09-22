@@ -180,6 +180,7 @@ dependencies {
 	}
 	implementation 'com.transferwise.bank-statements:bss-interfaces'
 	implementation 'com.transferwise.bank-statements:bss-grpc-client-starter'
+	implementation "com.transferwise:bank-details-payment-api"
 	testImplementation(group: "com.transferwise.bank-statements", name: "bss-grpc-client-starter", classifier: "tests")
 
 	implementation 'com.transferwise.security:user-security-interface'
