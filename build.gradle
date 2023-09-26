@@ -204,6 +204,7 @@ dependencies {
 	implementation "com.transferwise.common:tw-graceful-shutdown-interfaces"
 	implementation "com.transferwise.common:tw-healthcheck"
 	runtimeOnly 'com.transferwise.kafka:tw-kafka-client-starter'
+    runtimeOnly "com.transferwise.common:tw-entrypoints-starter"
 
 
 	implementation "com.transferwise:tw-rest-client"
@@ -262,6 +263,7 @@ dependencies {
 	testImplementation "com.jayway.jsonpath:json-path-assert"
 	testImplementation "com.squareup.okhttp3:mockwebserver"
 	testImplementation "com.github.tomakehurst:wiremock-standalone:2.27.2"
+    testImplementation "com.transferwise.common:tw-entrypoints"
 
 	// Required for instantiating beans related to spring security
 	implementation 'javax.xml.bind:jaxb-api'
