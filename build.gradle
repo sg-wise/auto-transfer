@@ -199,6 +199,14 @@ dependencies {
 	implementation "com.transferwise:global-switch-off-core"
 	implementation "com.transferwise:global-switch-off-core-spring-boot-starter"
 
+    implementation("com.wise.service.capability-hub:capability-hub-client-starter") {
+        exclude group: "org.slf4j", module: "slf4j-simple"
+        exclude group: "com.wise.kafka", module: "wise-kafka-processor-starter"
+        exclude group: "com.wise.kafka", module: "wise-kafka-processor-api"
+    }
+    implementation 'com.wise.service.capability-hub:capability-hub-interfaces'
+    //testImplementation 'com.wise.service.capability-hub:capability-hub-client-starter:tests'
+
 	// TW Deps
 	implementation "com.transferwise.common:tw-graceful-shutdown"
 	implementation "com.transferwise.common:tw-graceful-shutdown-interfaces"

@@ -10,6 +10,7 @@ import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient;
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.bss.BssClient;
+import com.transferwise.autotransfer.client.capability.CapabilityClient;
 import com.transferwise.autotransfer.client.deactivation.DeactivationClient;
 import com.transferwise.autotransfer.client.deactivation.model.DeactivationState;
 import com.transferwise.autotransfer.client.deactivation.model.DeactivationUserState;
@@ -189,6 +190,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     @Autowired
     DeactivationClient deactivationClient;
 
+    @Autowired
+    CapabilityClient capabilityClient;
+
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
@@ -224,6 +228,10 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             if (isUserDeactivated(deactivationClient.getUserState(profile.getUserId()))) {
                 meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive").increment();
                 throw new BalanceTopupNotPossibleException("User #" + profile.getUserId() + "is not active");
+            }
+
+            if (!capabilityClient.isCapabilityPermittedDepositToBalance(profile)) {
+                throw new BalanceTopupNotPossibleException("Deposit to balance capability is disabled for user #" + profile.getUserId() + " and profile #" + profile.getId());
             }
 
             long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency, event.getAmount())
