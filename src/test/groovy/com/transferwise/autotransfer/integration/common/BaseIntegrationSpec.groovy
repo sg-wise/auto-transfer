@@ -22,6 +22,10 @@ import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
+import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
+import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
+import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.switchoff.condition.bankaccount.BankAccountMatchesConditionParameters
@@ -167,6 +171,18 @@ class BaseIntegrationSpec extends Specification {
     @Autowired
     InternalVerificationClient verificationClient
 
+    @Autowired
+    BalanceLimitService balanceLimitService
+
+    @Autowired
+    DepositIssueTransferPipeline depositIssueTransferPipeline
+
+    @Autowired
+    ExcessMoneyCheckPipeline excessMoneyCheckPipeline
+
+    @Autowired
+    ExcessMoneyTransferService excessMoneyTransferService
+
     JsonConverter jsonConverter = new DefaultJsonConverter()
 
     static {
@@ -226,7 +242,9 @@ class BaseIntegrationSpec extends Specification {
                 systemOptionServiceSpy,
                 kafkaNotificationClient,
                 paymentRequestsClient,
-                verificationClient
+                verificationClient,
+                balanceLimitService,
+                depositIssueTransferPipeline
         )
         rateClient.cleanup()
         autoTransferRepository.deleteAll()

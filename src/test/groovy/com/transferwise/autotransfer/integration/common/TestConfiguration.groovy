@@ -23,6 +23,10 @@ import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
+import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
+import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
+import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.service.messaging.notification.SlackNotificationService
 import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient
@@ -35,6 +39,7 @@ import com.transferwise.tasks.test.dao.ITestTaskDao
 import com.transferwise.tasks.test.dao.PostgresTestTaskDao
 import ee.tw.rate.core.SimpleRateClient
 import groovy.util.logging.Slf4j
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -230,5 +235,29 @@ class TestConfiguration {
     @Primary
     InternalVerificationClient verificationClient() {
         return mock(InternalVerificationClient.class)
+    }
+
+    @Bean
+    @Primary
+    BalanceLimitService mockBalanceLimitService() {
+        return spy(BalanceLimitService.class)
+    }
+
+    @Bean
+    @Primary
+    DepositIssueTransferPipeline mockDepositIssueTransferPipeline() {
+        return spy(DepositIssueTransferPipeline.class)
+    }
+
+    @Bean
+    @Primary
+    ExcessMoneyCheckPipeline mockExcessMoneyCheckPipeline() {
+        return spy(ExcessMoneyCheckPipeline.class)
+    }
+
+    @Bean
+    @Primary
+    ExcessMoneyTransferService mockExcessMoneyTransferService() {
+        return spy(ExcessMoneyTransferService.class)
     }
 }

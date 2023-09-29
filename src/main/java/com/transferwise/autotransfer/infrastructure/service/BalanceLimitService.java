@@ -13,6 +13,7 @@ import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.profile.interfaces.ProfileType;
 import com.wise.balance.interfaces.response.AccountResponse;
 import lombok.AllArgsConstructor;
+import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -30,6 +31,7 @@ import static com.transferwise.common.domain.Country.SG;
 @Slf4j
 @Service
 @AllArgsConstructor
+@NoArgsConstructor(force = true)
 public class BalanceLimitService {
     @Qualifier("cached")
     private ProfileClient profileClient;

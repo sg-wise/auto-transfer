@@ -5,9 +5,9 @@ import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
 import org.springframework.http.HttpStatus
-import org.springframework.web.server.ResponseStatusException;
-import spock.lang.Specification;
-import spock.lang.Subject;
+import org.springframework.web.server.ResponseStatusException
+import spock.lang.Specification
+import spock.lang.Subject
 
 class DepositIssueControllerTest extends Specification {
 
