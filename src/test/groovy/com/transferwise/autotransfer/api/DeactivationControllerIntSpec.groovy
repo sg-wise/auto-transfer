@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.api
 
+import com.transferwise.autotransfer.config.security.Roles
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
-import com.transferwise.autotransfer.model.Permissions
 import org.springframework.http.MediaType
 import spock.lang.Shared
 
@@ -20,7 +20,7 @@ class DeactivationControllerIntSpec extends BaseControllerSpec {
         when:
             webTestClient.post()
                 .uri("/deactivation/${profileId}/mca/activate").contentType(MediaType.APPLICATION_JSON)
-                .headers(getBackofficeHeaders(Permissions.ROLE_SOUTHEAST_ASIA_DEV))
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
         then:
@@ -33,7 +33,7 @@ class DeactivationControllerIntSpec extends BaseControllerSpec {
         then:
             webTestClient.post()
                 .uri("/deactivation/${profileId}/mca/activate").contentType(MediaType.APPLICATION_JSON)
-                .headers(getBackofficeHeaders(Permissions.ROLE_SOUTHEAST_ASIA_DEV))
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isNotFound()
     }
@@ -44,7 +44,7 @@ class DeactivationControllerIntSpec extends BaseControllerSpec {
         then:
             webTestClient.post()
                 .uri("/deactivation/${profileId}/mca/activate").contentType(MediaType.APPLICATION_JSON)
-                .headers(getBackofficeHeaders(Permissions.ROLE_SOUTHEAST_ASIA_DEV))
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().is5xxServerError()
     }
@@ -53,7 +53,7 @@ class DeactivationControllerIntSpec extends BaseControllerSpec {
         when:
             webTestClient.post()
                 .uri("/deactivation/${profileId}/mca/activate").contentType(MediaType.APPLICATION_JSON)
-                .headers(getBackofficeHeaders(Permissions.ROLE_SOUTH_ASIA_DEV))
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTH_ASIA_DEV))
                 .exchange()
                 .expectStatus().isForbidden()
         then:

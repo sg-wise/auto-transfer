@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.integration.common
 
 import com.wise.common.security.testutils.BackofficeAuthMocking
-import com.wise.common.security.testutils.LegacyCompatibilityMocking
+import com.wise.common.security.testutils.SpiffeAuthMocking
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpHeaders
 import org.springframework.test.web.reactive.server.WebTestClient
@@ -11,10 +11,10 @@ import java.util.function.Consumer
 class BaseControllerSpec extends BaseIntegrationSpec {
 
     @Autowired
-    LegacyCompatibilityMocking legacyCompatibilityMocking
+    BackofficeAuthMocking backofficeAuthMocking
 
     @Autowired
-    BackofficeAuthMocking backofficeAuthMocking
+    SpiffeAuthMocking spiffeAuthMocking
 
     @Autowired
     WebTestClient webTestClient

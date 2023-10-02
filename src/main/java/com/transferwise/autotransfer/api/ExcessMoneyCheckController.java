@@ -2,14 +2,17 @@ package com.transferwise.autotransfer.api;
 
 
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
+import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
+import com.transferwise.autotransfer.config.security.policy.backoffice.TransferExcessMoneyViewPolicy;
+import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayPolicy;
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
-import com.transferwise.autotransfer.model.Permissions;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
+import com.wise.common.security.annotations.AllOf;
+import com.wise.common.security.annotations.SecurityPolicy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,7 +30,7 @@ public class ExcessMoneyCheckController {
     @Autowired
     private ExcessMoneyTransferService excessMoneyTransferService;
 
-    @Secured(Permissions.ROLE_TRANSFER_EXCESS_MONEY_VIEW)
+    @SecurityPolicy(TransferExcessMoneyViewPolicy.class)
     @PostMapping(path = "manual/check/excessmoney", consumes = "application/json")
     public String deposit(@RequestBody DepositEvent event) {
         try {
@@ -41,7 +44,10 @@ public class ExcessMoneyCheckController {
         }
     }
 
-    @Secured({Permissions.ROLE_TRUSTED_CLIENT, Permissions.ROLE_SOUTHEAST_ASIA_DEV})
+    @SecurityPolicy(anyOf = {
+        @AllOf(AsiaGatewayPolicy.class),
+        @AllOf(SouthEastAsiaDevPolicy.class)
+    })
     @PostMapping(path = "/transfer", consumes = "application/json")
     public HttpStatus transfer(@RequestBody ExcessMoneyAccountModel model) {
         try {

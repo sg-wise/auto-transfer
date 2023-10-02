@@ -1,13 +1,12 @@
 package com.transferwise.autotransfer.api;
 
-import com.transferwise.autotransfer.infrastructure.pipeline.DeactivationFailedException;
+import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
-import com.transferwise.autotransfer.model.Permissions;
+import com.wise.common.security.annotations.SecurityPolicy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping(path = {"deactivation"})
 @Slf4j
-@Secured(Permissions.ROLE_SOUTHEAST_ASIA_DEV)
+@SecurityPolicy(SouthEastAsiaDevPolicy.class)
 public class DeactivationController {
     @Autowired
     private BalanceLimitService balanceLimitService;

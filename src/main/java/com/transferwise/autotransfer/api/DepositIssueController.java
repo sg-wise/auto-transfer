@@ -1,14 +1,15 @@
 package com.transferwise.autotransfer.api;
 
+import com.transferwise.autotransfer.config.security.policy.backoffice.TransferDepositIssueEditPolicy;
+import com.transferwise.autotransfer.config.security.policy.service.SelfServicePolicy;
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline;
-import com.transferwise.autotransfer.model.Permissions;
 import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
+import com.wise.common.security.annotations.AllOf;
+import com.wise.common.security.annotations.SecurityPolicy;
 import lombok.AllArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,7 +19,10 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping(path = {"/deposit-issues"})
 @AllArgsConstructor
-@Secured({Permissions.ROLE_TRANSFER_DEPOSIT_ISSUE_EDIT, Permissions.ROLE_SPIFFE_SELF_SERVICE})
+@SecurityPolicy(anyOf = {
+    @AllOf(TransferDepositIssueEditPolicy.class),
+    @AllOf(SelfServicePolicy.class)
+})
 public class DepositIssueController {
 
 	private final DepositIssueTransferPipeline pipelineProcessor;

@@ -1,5 +1,6 @@
 server:
   port: 12345
+  forward-headers-strategy: none
 
 management:
   metrics:
@@ -177,3 +178,9 @@ wise:
         enabled: true
       async:
         enabled: false
+  security:
+    loggingMode: all_requests_with_details
+    backoffice:
+      enabled: true
+    spiffe:
+      enabled: true

@@ -1,8 +1,8 @@
 package com.transferwise.autotransfer.api
 
+import com.transferwise.autotransfer.config.security.Roles
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
-import com.transferwise.autotransfer.model.Permissions
 import com.transferwise.autotransfer.tasks.TaskType
 import org.springframework.http.MediaType
 
@@ -20,7 +20,7 @@ class DebugControllerIntSpec extends BaseControllerSpec {
         expect:
             webTestClient.post()
                 .uri("/v1/debug/auto-transfer-receive-only-deposit-event").bodyValue(depositEvent)
-                .headers(getBackofficeHeaders(Permissions.ROLE_SOUTH_ASIA_DEV))
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTH_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
             testTasksService.getInterceptedNewTasks().size() == 1
@@ -33,7 +33,7 @@ class DebugControllerIntSpec extends BaseControllerSpec {
         expect:
             webTestClient.post()
                 .uri("/v1/debug/auto-transfer-receive-only-deposit-event").bodyValue(depositEvent)
-                .headers(getBackofficeHeaders(Permissions.ROLE_SOUTHEAST_ASIA_DEV))
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isForbidden()
             testTasksService.getInterceptedNewTasks().size() == 0
@@ -44,7 +44,7 @@ class DebugControllerIntSpec extends BaseControllerSpec {
             webTestClient.post()
                 .uri("/v1/debug/open-missing-payment-request?payoutTransferId=1&depositChannelReference=2")
                 .contentType(MediaType.APPLICATION_JSON)
-                .headers(getBackofficeHeaders(Permissions.ROLE_SOUTH_ASIA_DEV))
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTH_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
         then:
@@ -56,7 +56,7 @@ class DebugControllerIntSpec extends BaseControllerSpec {
             webTestClient.post()
                 .uri("/v1/debug/open-missing-payment-request?payoutTransferId=1&depositChannelReference=2")
                 .contentType(MediaType.APPLICATION_JSON)
-                .headers(getBackofficeHeaders(Permissions.ROLE_SOUTHEAST_ASIA_DEV))
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isForbidden()
         then:

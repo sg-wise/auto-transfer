@@ -1,4 +1,4 @@
-package com.transferwise;
+package com.transferwise.autotransfer;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.SpringApplication;

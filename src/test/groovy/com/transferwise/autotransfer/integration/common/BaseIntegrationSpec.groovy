@@ -244,7 +244,8 @@ class BaseIntegrationSpec extends Specification {
                 paymentRequestsClient,
                 verificationClient,
                 balanceLimitService,
-                depositIssueTransferPipeline
+                depositIssueTransferPipeline,
+                excessMoneyTransferService
         )
         rateClient.cleanup()
         autoTransferRepository.deleteAll()
