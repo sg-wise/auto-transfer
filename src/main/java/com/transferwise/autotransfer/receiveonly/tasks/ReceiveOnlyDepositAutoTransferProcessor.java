@@ -33,6 +33,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -95,13 +96,17 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 		var quote = createQuote(getDepositAmount(depositEvent), payoutCurrency, profile, payoutRecipient.getId());
 		var paymentReference = profileHandler.getPaymentReference(depositEvent);
 
-		var transfer = createTransferFromQuote(
-				quote,
-				profile.getUserId(),
-				payoutRecipient.getId(),
-				profileHandler.getAdditionalTransferAttributes(profile),
-				idempotenceId,
-				paymentReference);
+		PublicTransferDto transfer;
+		try {
+			transfer = createTransferFromQuote(quote, profile.getUserId(), payoutRecipient.getId(), profileHandler.getAdditionalTransferAttributes(profile), idempotenceId, paymentReference);
+		} catch (Exception e) {
+			log.info("Error while creating transfer for profileId={}, recipientId={}, error={}", profileId, payoutRecipient.getId(), e.getMessage());
+			if (e instanceof WebClientResponseException) {
+				// checking if the 422 response is due to fraudulent recipient
+				log.info("Error WebClientResponse body: {}", ((WebClientResponseException) e).getResponseBodyAsString());
+			}
+			throw e;
+		}
 
 		profileHandler.postProcessTransfer(depositEvent, transfer);
 
