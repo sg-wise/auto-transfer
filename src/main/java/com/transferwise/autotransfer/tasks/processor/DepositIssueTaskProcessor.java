@@ -18,7 +18,7 @@ public class DepositIssueTaskProcessor implements ISyncTaskProcessor {
     @Override
     public ProcessResult process(ITask task) {
         DepositIssueFoundEvent event = jsonConverter.toObject(task.getData(), DepositIssueFoundEvent.class);
-        depositIssueTransferPipeline.process(event, event.getEventId(), task.getProcessingTriesCount());
+        depositIssueTransferPipeline.process(event, event.getEventId(), task.getProcessingTriesCount(), null);
         return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
     }
 }

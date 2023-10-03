@@ -49,7 +49,6 @@ import com.wise.balance.interfaces.vo.v2.BalanceValue;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
@@ -152,9 +151,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     AsyncLinkingClient asyncLinkingClient;
 
     @Autowired
-    AuthenticationService authenticationService;
-
-    @Autowired
     UserTagsService userTagsService;
 
     @Autowired
@@ -194,7 +190,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     CapabilityClient capabilityClient;
 
     @Override
-    public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount) {
+    public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount, Long actorId) {
         log.info("[DEPO NO ORDER] processing message: {}", event.toString());
 
         SiteCurrency currency = SiteCurrency.valueOf(event.getCurrency());
@@ -211,8 +207,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         Profile profile = profileClient.getProfileById(event.getSenderProfileId());
         BigDecimal amount = BigDecimal.valueOf(event.getAmount());
         boolean manual = event.getIdentifiedBy() == SenderIdentificationMethod.MANUAL;
-        Long reviewerId = manual ? authenticationService.currentUserId() : null;
-        if (manual && reviewerId == null) {
+        if (manual && actorId == null) {
             log.error("[DEPO NO ORDER] This user cannot create transfer");
             throw new RuntimeException("This user cannot create transfer");
         }
@@ -244,7 +239,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                         meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip").increment();
                     } else {
                         transferId = Optional.of(createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, event.getBankTransactionId(), eventId));
-                        triggerConfirmedLinkCreateEvent(event, transferId.get(), reviewerId, event.getIssueType());
+                        triggerConfirmedLinkCreateEvent(event, transferId.get(), actorId, event.getIssueType());
                         meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback").increment();
                     }
                 } catch (Exception e) {
@@ -258,8 +253,8 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                 transferId = Optional.of(createdTransfer.getId());
                 kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer, profile));
 
-                DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, reviewerId, createdTransfer.getId()), true);
-                triggerLinkCreateEvent(event, createdTransfer.getId(), true, reviewerId, doubleApprovalResponse, event.getIssueType());
+                DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, actorId, createdTransfer.getId()), true);
+                triggerLinkCreateEvent(event, createdTransfer.getId(), true, actorId, doubleApprovalResponse, event.getIssueType());
             }
         } catch (BalanceTopupNotPossibleException e) {
             log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}, because {}", event.getBankTransactionId(), event.getSenderProfileId(), e.getMessage());
@@ -268,11 +263,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             triggerRefundByCancellingTransfer(createdTransfer.getId());
             kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_NO_PAYMENT_REFUND, createdTransfer, profile));
 
-            DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, reviewerId, createdTransfer.getId()), false);
-            triggerLinkCreateEvent(event, createdTransfer.getId(), false, reviewerId, doubleApprovalResponse, event.getIssueType());
+            DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, actorId, createdTransfer.getId()), false);
+            triggerLinkCreateEvent(event, createdTransfer.getId(), false, actorId, doubleApprovalResponse, event.getIssueType());
         }
 
-         transferId.filter(tId -> event.getCreateSenderAccount() != null && event.getCreateSenderAccount()).ifPresent(tId -> approvedSenderClient.saveApprovedSender(event.getBankTransactionId(), tId, reviewerId));
+         transferId.filter(tId -> event.getCreateSenderAccount() != null && event.getCreateSenderAccount()).ifPresent(tId -> approvedSenderClient.saveApprovedSender(event.getBankTransactionId(), tId, actorId));
 
         log.info("[DEPO NO ORDER] message processed: {}", event);
     }

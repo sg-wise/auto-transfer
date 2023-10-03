@@ -3,11 +3,14 @@ package com.transferwise.autotransfer.api;
 import com.transferwise.autotransfer.config.security.policy.backoffice.TransferDepositIssueEditPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.SelfServicePolicy;
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline;
+import com.transferwise.autotransfer.util.SecurityUtil;
 import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
+import com.wise.common.security.RequestContext;
 import com.wise.common.security.annotations.AllOf;
 import com.wise.common.security.annotations.SecurityPolicy;
+import com.wise.common.security.oauth.backoffice.AuthenticatedBackofficeToken;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,10 +31,10 @@ public class DepositIssueController {
 	private final DepositIssueTransferPipeline pipelineProcessor;
 
 	@PostMapping(path="/", consumes = "application/json")
-	public String submitDepositIssue(@RequestBody DepositIssueFoundEvent event) {
-		validateParameters(event);
+	public String submitDepositIssue(RequestContext context, @RequestBody DepositIssueFoundEvent event) {
+        validateParameters(event);
 		try {
-			pipelineProcessor.process(event, event.getEventId(), 0L);
+			pipelineProcessor.process(event, event.getEventId(), 0L, SecurityUtil.getActorId(context));
 			return "Transfer created successfully";
 		} catch (Exception e) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getLocalizedMessage());

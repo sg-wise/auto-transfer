@@ -20,35 +20,35 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
 
     def "submitDepositIssue endpoint processes issue for actors with correct roles"() {
         given:
-            doNothing().when(depositIssueTransferPipeline).process(any(), any(), anyLong())
+            doNothing().when(depositIssueTransferPipeline).process(any(), any(), anyLong(), anyLong())
         expect:
             webTestClient.post()
                 .uri("/deposit-issues/").bodyValue(depositIssueEvent)
                 .headers(getBackofficeHeaders(Roles.ROLE_TRANSFER_DEPOSIT_ISSUE_EDIT))
                 .exchange()
                 .expectStatus().isOk()
-            verify(depositIssueTransferPipeline, times(1)).process(any(), any(), anyLong())
+            verify(depositIssueTransferPipeline, times(1)).process(any(), any(), anyLong(), anyLong())
     }
 
     def "submitDepositIssue endpoint processes issue for service actors with correct roles"() {
         given:
-            doNothing().when(depositIssueTransferPipeline).process(any(), any(), anyLong())
+            doNothing().when(depositIssueTransferPipeline).process(any(), any(), anyLong(), any())
         expect:
             webTestClient.post()
                 .uri("/deposit-issues/").bodyValue(depositIssueEvent)
                 .headers(spiffeAuthMocking.headersFor(Services.SELF_SERVICE).rest())
                 .exchange()
                 .expectStatus().isOk()
-            verify(depositIssueTransferPipeline, times(1)).process(any(), any(), anyLong())
+            verify(depositIssueTransferPipeline, times(1)).process(any(), any(), anyLong(), any())
     }
 
-    def "submitDepositIssue endpoint does not process issue for user with correct role"() {
+    def "submitDepositIssue endpoint does not process issue for user with incorrect role"() {
         expect:
             webTestClient.post()
                 .uri("/deposit-issues/").bodyValue(depositIssueEvent)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTH_ASIA_DEV))
                 .exchange()
                 .expectStatus().isForbidden()
-            verify(depositIssueTransferPipeline, never()).process(any(), any(), anyLong())
+            verify(depositIssueTransferPipeline, never()).process(any(), any(), anyLong(), any())
     }
 }

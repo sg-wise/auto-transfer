@@ -22,6 +22,7 @@ class BaseControllerSpec extends BaseIntegrationSpec {
     protected Consumer<HttpHeaders> getBackofficeHeaders(String permission) {
         backofficeAuthMocking.headersFor(token -> {
             token.oktaId("foo")
+            token.fxId(1234)
             token.primaryEmail("foo@example.com")
             token.roles([permission])
         }).rest()

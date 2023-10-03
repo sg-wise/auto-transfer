@@ -65,7 +65,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
     private static final String MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE = "missing_external_account_email_notification_feature";
 
     @Override
-    public void process(StepEvent event, UUID taskId, long processingTriesCount) {
+    public void process(StepEvent event, UUID taskId, long processingTriesCount, Long actorId) {
         if (event instanceof DepositEvent) {
             processDepositEvent((DepositEvent) event, taskId);
         } else {

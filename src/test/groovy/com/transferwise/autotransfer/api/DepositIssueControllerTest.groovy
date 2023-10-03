@@ -4,6 +4,8 @@ import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransfe
 import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
+import com.wise.common.security.RequestContext
+import com.wise.common.security.spiffe.SpiffeConstants
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import spock.lang.Specification
@@ -21,7 +23,7 @@ class DepositIssueControllerTest extends Specification {
             def depositIssueFoundEvent = new DepositIssueFoundEvent()
             depositIssueFoundEvent.setIdentifiedBy(SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
         when:
-            controller.submitDepositIssue(depositIssueFoundEvent)
+            controller.submitDepositIssue(mockRequestContext(), depositIssueFoundEvent)
         then:
             def ex = thrown(ResponseStatusException)
             ex.status == HttpStatus.BAD_REQUEST
@@ -35,7 +37,7 @@ class DepositIssueControllerTest extends Specification {
             depositIssueFoundEvent.setIdentifiedBy(SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
             depositIssueFoundEvent.setIssueType(DepositIssueType.BALANCE_FALLBACK)
         when:
-            controller.submitDepositIssue(depositIssueFoundEvent)
+            controller.submitDepositIssue(mockRequestContext(), depositIssueFoundEvent)
         then:
             notThrown(ResponseStatusException)
     }
@@ -45,7 +47,7 @@ class DepositIssueControllerTest extends Specification {
             def depositIssueFoundEvent = new DepositIssueFoundEvent()
             depositIssueFoundEvent.setIdentifiedBy(SenderIdentificationMethod.MANUAL)
         when:
-            controller.submitDepositIssue(depositIssueFoundEvent)
+            controller.submitDepositIssue(mockRequestContext(), depositIssueFoundEvent)
         then:
             notThrown(ResponseStatusException)
     }
@@ -56,8 +58,17 @@ class DepositIssueControllerTest extends Specification {
             depositIssueFoundEvent.setIdentifiedBy(SenderIdentificationMethod.MANUAL)
             depositIssueFoundEvent.setIssueType(DepositIssueType.BALANCE_FALLBACK)
         when:
-            controller.submitDepositIssue(depositIssueFoundEvent)
+            controller.submitDepositIssue(mockRequestContext(), depositIssueFoundEvent)
         then:
             notThrown(ResponseStatusException)
+    }
+
+    def mockRequestContext() {
+        def requestContext = Mock(RequestContext)
+        def request = Mock(RequestContext.Request)
+        request.getHeader(SpiffeConstants.DEFAULT_SPIFFE_ID_HEADER) >>
+                "spiffe://main.production.transferwise.spire/tw-backoffice-edge-service"
+        requestContext.getRequest() >> request
+        return requestContext
     }
 }

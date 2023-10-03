@@ -4,6 +4,6 @@ import java.util.UUID;
 
 public interface AutoTransferPipeline<T> {
 
-	void process(T event, UUID transferId, long processingTriesCount);
+	void process(T event, UUID transferId, long processingTriesCount, Long actorId);
 
 }
