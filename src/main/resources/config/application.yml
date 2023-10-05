@@ -172,12 +172,6 @@ switch-off:
 #    slack-channel: "switch-off-notifications"
 
 wise:
-  capability-hub-client:
-    autoconfigure:
-      sync:
-        enabled: true
-      async:
-        enabled: false
   security:
     loggingMode: all_requests_with_details
     backoffice:
