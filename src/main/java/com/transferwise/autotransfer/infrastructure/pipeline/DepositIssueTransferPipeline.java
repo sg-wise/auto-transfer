@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.infrastructure.pipeline;
 import com.google.common.collect.ImmutableList;
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.account.interfaces.v2.AccountDetailsType;
+import com.transferwise.account.interfaces.v2.Address;
 import com.transferwise.account.interfaces.v2.LegalEntityType;
 import com.transferwise.account.interfaces.v2.Name;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
@@ -21,7 +22,6 @@ import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient.QuoteType;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
-import com.transferwise.autotransfer.infrastructure.service.AuthenticationService;
 import com.transferwise.autotransfer.infrastructure.service.DoubleApprovalService;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService;
@@ -54,7 +54,12 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.util.*;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 import static com.transferwise.fx.payment.SiteCurrency.AED;
@@ -434,14 +439,24 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         name.setFullName(RECIPIENT_NAME + " " + currency.getCode());
         recipient.setType(AccountDetailsType.Empty.name());
         recipient.setName(name);
+        recipient.setAddress(convertToRecipientAddress(profile.getAddress()));
         recipient.setProfileId(profile.getId());
         recipient.setCreatorId(profile.getUserId());
         recipient.setLegalEntityType(LegalEntityType.INSTITUTION);
-        recipient.setCountry("gb");
+        recipient.setCountry(profile.getAddress().getCountryIso2Code());
         recipient.setCurrency(getTargetCurrency(currency, bankAccountId).getCode());
         recipient.setActive(true);
         log.info("[DEPO NO ORDER] Creating recipient: {}", recipient.getName().getFullName());
         return accountDetailsClient.createAccount(recipient);
+    }
+
+    private Address convertToRecipientAddress(com.transferwise.profile.interfaces.Address profileAddress) {
+        var address = new Address();
+        address.setCountry(profileAddress.getCountryIso2Code());
+        address.setFirstLine(profileAddress.getAddressFirstLine());
+        address.setPostCode(profileAddress.getPostCode());
+        address.setCity(profileAddress.getCity());
+        return address;
     }
 
     private TransferCreationCommand createTransferCommand(String quoteId, Long recipientId, Long userId, boolean balanceTopup) {

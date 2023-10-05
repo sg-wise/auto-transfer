@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
+import com.transferwise.autotransfer.client.transfer.TransferClientException;
 import com.transferwise.autotransfer.model.AutoTransferCreatedEvent;
 import com.transferwise.autotransfer.persistence.model.AutoTransfer;
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
@@ -101,9 +102,9 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 			transfer = createTransferFromQuote(quote, profile.getUserId(), payoutRecipient.getId(), profileHandler.getAdditionalTransferAttributes(profile), idempotenceId, paymentReference);
 		} catch (Exception e) {
 			log.info("Error while creating transfer for profileId={}, recipientId={}, error={}", profileId, payoutRecipient.getId(), e.getMessage());
-			if (e instanceof WebClientResponseException) {
+			if (e instanceof TransferClientException && WebClientResponseException.class.isAssignableFrom(e.getCause().getClass())) {
 				// checking if the 422 response is due to fraudulent recipient
-				log.info("Error WebClientResponse body: {}", ((WebClientResponseException) e).getResponseBodyAsString());
+				log.info("Error WebClientResponse body: {}", ((WebClientResponseException) e.getCause()).getResponseBodyAsString());
 			}
 			throw e;
 		}
