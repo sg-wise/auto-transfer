@@ -12,8 +12,8 @@ import com.transferwise.common.domain.Country;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.profile.interfaces.ProfileType;
 import com.wise.balance.interfaces.response.AccountResponse;
-import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -30,23 +30,17 @@ import static com.transferwise.common.domain.Country.SG;
 
 @Slf4j
 @Service
-@AllArgsConstructor
-@NoArgsConstructor(force = true)
+@RequiredArgsConstructor
 public class BalanceLimitService {
     @Qualifier("cached")
-    private ProfileClient profileClient;
+    private final ProfileClient profileClient;
     @Qualifier("non-cached")
     private final BalanceClient balanceClient;
-    @Autowired
-    private MCADeactivationService mcaDeactivationService;
-    @Autowired
-    private NotificationHandlerService notificationHandlerService;
-    @Autowired
-    private INotificationServiceClient notificationClient;
-    @Autowired
-    private MCADeactivationLogService mcaDeactivationLogService;
-    @Autowired
-    private ExcessMoneyConditionService excessMoneyConditionService;
+    private final MCADeactivationService mcaDeactivationService;
+    private final NotificationHandlerService notificationHandlerService;
+    private final INotificationServiceClient notificationClient;
+    private final MCADeactivationLogService mcaDeactivationLogService;
+    private final ExcessMoneyConditionService excessMoneyConditionService;
 
     /**
      * MCA Deactivation is only done when certain criterias are hit

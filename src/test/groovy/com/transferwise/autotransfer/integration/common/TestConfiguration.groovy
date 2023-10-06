@@ -25,7 +25,11 @@ import com.transferwise.autotransfer.client.verification.InternalVerificationCli
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
+import com.transferwise.autotransfer.infrastructure.service.MCADeactivationLogService
+import com.transferwise.autotransfer.infrastructure.service.MCADeactivationService
+import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService
 import com.transferwise.autotransfer.service.messaging.notification.SlackNotificationService
 import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient
@@ -231,8 +235,18 @@ class TestConfiguration {
 
     @Bean
     @Primary
-    BalanceLimitService mockBalanceLimitService() {
-        return spy(BalanceLimitService.class)
+    BalanceLimitService mockBalanceLimitService(MCADeactivationService mcaDeactivationService,
+                                                NotificationHandlerService notificationHandlerService,
+                                                MCADeactivationLogService mcaDeactivationLogService,
+                                                ExcessMoneyConditionService excessMoneyConditionService) {
+        return spy(new BalanceLimitService(profileClient(),
+                balanceClient(),
+                mcaDeactivationService,
+                notificationHandlerService,
+                notificationServiceClient(),
+                mcaDeactivationLogService,
+                excessMoneyConditionService)
+        )
     }
 
     @Bean
