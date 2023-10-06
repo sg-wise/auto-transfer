@@ -1,5 +1,4 @@
 buildscript {
-
 	dependencies {
 		classpath "com.avast.gradle:gradle-docker-compose-plugin:0.14.13"
 	}
@@ -192,8 +191,6 @@ dependencies {
     implementation 'com.wise.discount:discount-client'
     testImplementation(group:"com.wise.discount", name: "discount-client" , classifier: "tests")
 
-	implementation 'com.transferwise.service.payment-request:payment-request-client-starter'
-	testImplementation(group: "com.transferwise.service.payment-request", name: "payment-request-client-starter", classifier: "tests")
     implementation 'com.transferwise:verification-client'
 
 	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
