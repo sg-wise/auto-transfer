@@ -456,6 +456,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         address.setFirstLine(profileAddress.getAddressFirstLine());
         address.setPostCode(profileAddress.getPostCode());
         address.setCity(profileAddress.getCity());
+        address.setState(profileAddress.getStateCode());
         return address;
     }
 
