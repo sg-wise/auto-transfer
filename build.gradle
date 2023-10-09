@@ -116,17 +116,6 @@ gitBranch {
 
 ext['hibernate.version'] = hibernateVersion
 
-configurations.all {
-	resolutionStrategy.eachDependency { DependencyResolveDetails details ->
-		if (details.requested.group == 'com.transferwise.kafka' && details.requested.name == 'tw-tkms-starter') {
-			details.useVersion '0.22.1' // unable to upgrade because notification for lag was not setting up properly
-		}
-		if (details.requested.group == 'com.transferwise' && details.requested.name == 'tw-rest-client') {
-			details.useVersion '1.0.4' // unable to upgrade because japan-verification-service depends on 1.0.4
-		}
-	}
-}
-
 dependencies {
 	compileOnly lombok
 	annotationProcessor lombok

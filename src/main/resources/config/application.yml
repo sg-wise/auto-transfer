@@ -105,7 +105,7 @@ tw-tkms:
   kafka:
     bootstrap.servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
   environment:
-    previous-version: 0.9.1
+    previous-version-at-least: 1.29.0
   notification-levels:
     NO_ACTIVE_TRANSACTION: WARN
   earliest-visible-messages:
