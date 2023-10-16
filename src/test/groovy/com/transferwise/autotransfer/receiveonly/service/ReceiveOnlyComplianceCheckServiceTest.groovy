@@ -66,13 +66,21 @@ class ReceiveOnlyComplianceCheckServiceTest extends Specification {
 			(shouldSendNotification ? 1 : 0) * notificationService.notify({ it.text == String.format(ReceiveOnlyComplianceCheckService.SLACK_MESSAGE, profileId, profileId, trigger, ReceiveOnlyComplianceCheckService.SLACK_GROUP_INR_OPS) })
 			result.isCheckSuccessful == isSuccess
 		where:
-            outcome                                         | balanceAmount | currency         | retryCount || shouldSendNotification || isSuccess
-            "posts slack message for non microdeposits"     | 1000          | SiteCurrency.USD | 1L         || true                   || false
-            "does not post slack message for no balance"    | 0             | SiteCurrency.USD | 1L         || false                  || true
-            "does not post slack message for microdeposits" | 0.4           | SiteCurrency.USD | 2L         || false                  || false
-            "posts slack message for non microdeposits"     | 2             | SiteCurrency.USD | 4L         || true                   || false
-            "does not post slack message for microdeposits" | 0.4           | SiteCurrency.CAD | 2L         || false                  || false
-            "posts slack message for non microdeposits"     | 2             | SiteCurrency.CAD | 4L         || true                   || false
+            outcome                                                           | balanceAmount | currency         | retryCount || shouldSendNotification || isSuccess
+            "posts slack message for non microdeposits"                       | 1000          | SiteCurrency.USD | 1L         || true                   || false
+            "does not post slack message for no balance"                      | 0             | SiteCurrency.USD | 1L         || false                  || true
+            "does not post slack message for microdeposits"                   | 0.4           | SiteCurrency.USD | 2L         || false                  || false
+            "does not post slack message for microdeposits"                   | 0.4           | SiteCurrency.SGD | 2L         || false                  || false
+            "does not post slack message for microdeposits"                   | 0.4           | SiteCurrency.NZD | 2L         || false                  || false
+            "does not post slack message for microdeposits"                   | 0.4           | SiteCurrency.CAD | 2L         || false                  || false
+            "does not post slack message for microdeposits"                   | 0.4           | SiteCurrency.AUD | 2L         || false                  || false
+            "does not post slack message for microdeposits"                   | 0.4           | SiteCurrency.EUR | 2L         || false                  || false
+            "does not post slack message for microdeposits"                   | 0.4           | SiteCurrency.GBP | 2L         || false                  || false
+            "does not post slack message for microdeposits"                   | 230           | SiteCurrency.HUF | 2L         || false                  || false
+            "posts slack message for possible microdeposit in non-mapped ccy" | 2.5           | SiteCurrency.MYR | 1L         || true                   || false
+            "posts slack message for non microdeposits"                       | 2             | SiteCurrency.USD | 4L         || true                   || false
+            "does not post slack message for microdeposits"                   | 0.4           | SiteCurrency.CAD | 2L         || false                  || false
+            "posts slack message for non microdeposits"                       | 2             | SiteCurrency.CAD | 4L         || true                   || false
 	}
 
     def "runComplianceCheck #outcome when there are multiple non zero balances and at least one is not microdeposit on retry #retryCount"() {

@@ -1,8 +1,6 @@
 package com.transferwise.autotransfer.receiveonly.service;
 
 import com.google.common.collect.ImmutableMap;
-import com.google.errorprone.annotations.Immutable;
-import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositProcessor;
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
@@ -21,13 +19,11 @@ import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.ZonedDateTime;
-import java.util.HashMap;
 import java.util.UUID;
 import lombok.Data;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.zookeeper.OpResult.CheckResult;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,7 +54,10 @@ public class ReceiveOnlyComplianceCheckService {
         SiteCurrency.CAD, new BigDecimal(1),
         SiteCurrency.EUR, new BigDecimal(1),
         SiteCurrency.GBP, new BigDecimal(1),
-        SiteCurrency.USD, new BigDecimal(1)
+        SiteCurrency.USD, new BigDecimal(1),
+        SiteCurrency.NZD, new BigDecimal(1),
+        SiteCurrency.HUF, new BigDecimal(270),
+        SiteCurrency.SGD, new BigDecimal(1)
     );
     // NOTE: This depends on the scheduled task. Currently, we run the compliance check on T and the first retry (retry count = 1) on T+12 hours delay
     // and then every 24 hours afterward. Since we want the notifications to go out after day 4, we're setting the threshold to 4
@@ -140,7 +139,16 @@ public class ReceiveOnlyComplianceCheckService {
     private boolean hasNonMicrodepositBalance(AccountResponse accountResponse) {
         return accountResponse.getBalances().stream()
             .map(BalanceWithBankDetailsValue::getAmount)
-            .anyMatch(moneyValue -> moneyValue.getValue().compareTo(MICRODEPOSIT_THRESHOLD.get(moneyValue.getCurrency())) > 0);
+            .anyMatch(moneyValue -> {
+                if (MICRODEPOSIT_THRESHOLD.containsKey(moneyValue.getCurrency())) {
+                    return moneyValue.getValue().compareTo(MICRODEPOSIT_THRESHOLD.get(moneyValue.getCurrency())) > 0;
+                }
+                log.error("Unsupported currency for checking microdeposits={}, profileId={}",
+                    moneyValue.getCurrency(),
+                    accountResponse.getProfileId()
+                );
+                return true;
+            });
     }
 
     private void sendNonEmptyBalancesAlert(Long profileId, String trigger) {
