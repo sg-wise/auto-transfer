@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.service
 
-import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
-import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
+
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
@@ -28,21 +27,18 @@ class ExcessMoneyConditionServiceTest extends Specification {
     BalanceClient balanceClient
     SimpleRateClient rateClient
     FeatureServiceClient featureServiceClient
-    AsiaGatewayClient asiaGatewayClient
 
     def setup() {
         profileClient = Mock(ProfileClient)
         balanceClient = Mock(BalanceClient)
         rateClient = Mock(SimpleRateClient)
         featureServiceClient = Mock(FeatureServiceClient)
-        asiaGatewayClient = Mock(AsiaGatewayClient)
 
         excessMoneyConditionService = new ExcessMoneyConditionService(
                 profileClient,
                 balanceClient,
                 rateClient,
                 featureServiceClient,
-                asiaGatewayClient,
                 [
                         getDefaultTestRuleForSingapore(),
                         getDefaultTestRuleForMalaysia(),
@@ -50,72 +46,96 @@ class ExcessMoneyConditionServiceTest extends Specification {
                 ]
         )
     }
-    def "excess money condition service returns a list of excess money for Singapore profiles"() {
+    def "excess money condition service returns excess money checking duplicate profile with smallest non-partner balance for a SG partner deposit"() {
         given:
-            Long depositProfileId = 10L
+            Long depositorPartnerProfileId = 10L
 
         and:
             def balanceValues = [
-                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1500), SiteCurrency.EUR, true, true), // 4500 SGD
-                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000), SiteCurrency.USD, true, true) // 2000 SGD
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000), SiteCurrency.EUR, true, true), // 4000 SGD
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(500), SiteCurrency.USD, true, true) // 1000 SGD
             ]
             def balanceValues2 = [
-                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(500), SiteCurrency.EUR, true, true), // 1500 SGD
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(500), SiteCurrency.EUR, true, true), // 2000 SGD
                     BalanceHelper.makeBalanceValue(BigDecimal.valueOf(0), SiteCurrency.USD, true, true) // 0 SGD
             ]
             def balanceValues3 = [
-                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1500), SiteCurrency.EUR, true, true), // 4500 SGD
-                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(0), SiteCurrency.USD, true, true) // 0 SGD
-            ]
-            def balanceValues4 = [
-                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1500), SiteCurrency.EUR, true, true), // 4500 SGD
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000), SiteCurrency.EUR, true, true), // 4000 SGD
                     BalanceHelper.makeBalanceValue(BigDecimal.valueOf(0), SiteCurrency.USD, true, true) // 0 SGD
             ]
 
             balanceClient.getProfileBalances(10L, BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()) >> balanceValues
-            balanceClient.getProfileBalances(20L, BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()) >> balanceValues2
-            balanceClient.getProfileBalances(30L, BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()) >> balanceValues3
-            balanceClient.getProfileBalances(40L, BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()) >> balanceValues4
+            balanceClient.getProfileBalances(30L, BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()) >> balanceValues2
+            balanceClient.getProfileBalances(50L, BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()) >> balanceValues3
 
         and:
-            rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(3)
+            rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(4)
             rateClient.getRate(SiteCurrency.USD, SiteCurrency.SGD) >> new SimpleRateImpl(2)
-            rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
-
-        and:
-            asiaGatewayClient.getExcessMoneyAccount(10L) >> new ExcessMoneyAccountModel()
-            asiaGatewayClient.getExcessMoneyAccount(20L) >> new ExcessMoneyAccountModel()
-            asiaGatewayClient.getExcessMoneyAccount(30L) >> new ExcessMoneyAccountModel()
-            asiaGatewayClient.getExcessMoneyAccount(40L) >> null
+            rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.25)
 
         when:
-            List<ExcessMoney> result = excessMoneyConditionService.getExcessMoneyList(depositProfileId, SiteCurrency.EUR)
+            List<ExcessMoney> result = excessMoneyConditionService.getExcessMoneyList(depositorPartnerProfileId, SiteCurrency.EUR)
 
         then:
-            1 * profileClient.getProfileById(depositProfileId) >> ProfileFactory.aProfileWithProperties([id: depositProfileId, country: Country.SG, creatorClientId: "tigerbrokers-cards"])
-            1 * featureServiceClient.assignForProfile(CHECK_DUPLICATE_PROFILES_FEATURE, depositProfileId) >> true
-            1 * profileClient.getDuplicatesForProfile(depositProfileId) >> List.of(
-                    ProfileFactory.aProfileWithProperties([id: 20L, country: Country.SG, creatorClientId: "tigerbrokers-cards"]),
+            1 * profileClient.getProfileById(depositorPartnerProfileId) >> ProfileFactory.aProfileWithProperties([id: depositorPartnerProfileId, country: Country.SG, creatorClientId: "tigerbrokers-cards"])
+            1 * featureServiceClient.assignForProfile(CHECK_DUPLICATE_PROFILES_FEATURE, depositorPartnerProfileId) >> true
+            1 * profileClient.getDuplicatesForProfile(depositorPartnerProfileId) >> List.of(
                     ProfileFactory.aProfileWithProperties([id: 30L, country: Country.SG]),
-                    ProfileFactory.aProfileWithProperties([id: 40L, country: Country.SG, creatorClientId: "tigerbrokers-cards"]),
-                    ProfileFactory.aProfileWithProperties([firstName: "John", lastName: "Doe", id: 50L, country: Country.SG])
+                    ProfileFactory.aProfileWithProperties([id: 40L, country: Country.MY]),
+                    ProfileFactory.aProfileWithProperties([id: 50L, country: Country.SG]),
+                    ProfileFactory.aProfileWithProperties([id: 60L, country: Country.SG, creatorClientId: 'tigerbrokers-cards'])
             )
 
-            result.size() == 3
-            result.get(0).getProfile().getId() == 30L
-            result.get(0).getExcessAmount().getValue() == 4500
-            result.get(0).getExcessAmount().getCurrency() == SiteCurrency.SGD
+            result.size() == 1
+            result.get(0).getProfile().getId() == 10L
+            result.get(0).getExcessAmount().getCurrency() == SiteCurrency.EUR
+            result.get(0).getExcessAmount().getValue() == 500
             result.get(0).getTriggeredRule() != null
+    }
 
-            result.get(1).getProfile().getId() == 10L
-            result.get(1).getExcessAmount().getValue() == 6500
-            result.get(1).getExcessAmount().getCurrency() == SiteCurrency.SGD
-            result.get(1).getTriggeredRule() != null
+    def "excess money condition service returns excess money checking duplicate partner profile for a SG profile deposit"() {
+        given:
+            Long depositorProfileId = 10L
 
-            result.get(2).getProfile().getId() == 20L
-            result.get(2).getExcessAmount().getValue() == 980
-            result.get(2).getExcessAmount().getCurrency() == SiteCurrency.SGD
-            result.get(2).getTriggeredRule() != null
+        and:
+            def balanceValues = [
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000), SiteCurrency.EUR, true, true), // 4000 SGD
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(500), SiteCurrency.USD, true, true) // 1000 SGD
+            ]
+            def balanceValues2 = [
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(500), SiteCurrency.EUR, true, true), // 2000 SGD
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(0), SiteCurrency.USD, true, true) // 0 SGD
+            ]
+            def balanceValues3 = [
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000), SiteCurrency.EUR, true, true), // 4000 SGD
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(0), SiteCurrency.USD, true, true) // 0 SGD
+            ]
+
+            balanceClient.getProfileBalances(10L, BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()) >> balanceValues
+            balanceClient.getProfileBalances(30L, BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()) >> balanceValues2
+            balanceClient.getProfileBalances(50L, BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()) >> balanceValues3
+
+        and:
+            rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(4)
+            rateClient.getRate(SiteCurrency.USD, SiteCurrency.SGD) >> new SimpleRateImpl(2)
+            rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.25)
+
+        when:
+            List<ExcessMoney> result = excessMoneyConditionService.getExcessMoneyList(depositorProfileId, SiteCurrency.EUR)
+
+        then:
+            1 * profileClient.getProfileById(depositorProfileId) >> ProfileFactory.aProfileWithProperties([id: depositorProfileId, country: Country.SG])
+            1 * featureServiceClient.assignForProfile(CHECK_DUPLICATE_PROFILES_FEATURE, depositorProfileId) >> true
+            1 * profileClient.getDuplicatesForProfile(depositorProfileId) >> List.of(
+                ProfileFactory.aProfileWithProperties([id: 50L, country: Country.SG, creatorClientId: "tigerbrokers-cards"]),
+                ProfileFactory.aProfileWithProperties([id: 30L, country: Country.SG])
+            )
+
+            result.size() == 1
+            result.get(0).getProfile().getId() == 10L
+            result.get(0).getExcessAmount().getCurrency() == SiteCurrency.EUR
+            result.get(0).getExcessAmount().getValue() == 1000
+            result.get(0).getTriggeredRule() != null
     }
 
     def "excess money condition service return the excess money for Singapore profiles with an excess of money"() {

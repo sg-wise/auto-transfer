@@ -67,7 +67,7 @@ public class RestProfileClient implements ProfileClient {
                 .bodyToMono(new ParameterizedTypeReference<List<Profile>>() {})
                 .onErrorMap(ProfileClientException::new)
                 .blockOptional()
-                .orElse(null)
+                .orElse(List.of())
         );
     }
 }

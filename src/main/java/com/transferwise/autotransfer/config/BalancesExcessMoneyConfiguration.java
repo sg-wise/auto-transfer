@@ -42,9 +42,6 @@ public class BalancesExcessMoneyConfiguration {
     @Autowired
     private FeatureServiceClient featureServiceClient;
 
-    @Autowired
-    private AsiaGatewayClient asiaGatewayClient;
-
     @Bean
     public ExcessMoneyConditionService excessMoneyConditionService() {
         return new ExcessMoneyConditionService(
@@ -52,7 +49,6 @@ public class BalancesExcessMoneyConfiguration {
             balanceClient,
             rateClient,
             featureServiceClient,
-            asiaGatewayClient,
             getExcessMoneyLimitRules()
         );
     }
