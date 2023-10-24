@@ -9,6 +9,7 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Component;
@@ -44,6 +45,10 @@ public class RestPayinServiceClient implements PayinServiceClient {
                 .bodyValue(req)
                 .accept(MediaType.APPLICATION_JSON)
                 .retrieve()
+                .onStatus(HttpStatus.UNPROCESSABLE_ENTITY::equals,
+                    clientResponse -> clientResponse.bodyToMono(PaymentAttemptResponse.class)
+                        .map(t -> new PayinClientException(Optional.ofNullable(t.getStatus()).map(Enum::name)
+                            .orElse(null), t.getErrorMessage())))
                 .bodyToMono(PaymentAttemptResponse.class)
                 .onErrorMap(PayinClientException::new)
                 .blockOptional()

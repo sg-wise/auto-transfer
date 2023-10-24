@@ -2,10 +2,13 @@ package com.transferwise.autotransfer.receiveonly.tasks;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
+import com.transferwise.autotransfer.client.payin.PayinClientException;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger;
 import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyComplianceCheckService;
+import com.transferwise.autotransfer.service.messaging.notification.Notification;
+import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.autotransfer.util.LogUtil;
 import com.transferwise.common.domain.Country;
@@ -52,9 +55,11 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 			new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
 
 	private final FeatureServiceClient featureServiceClient;
+    private final NotificationService notificationService;
 
 	private static final String SKIP_AUTO_TRANSFER_FOR_PROFILE = "SKIP_AUTO_TRANSFER_FOR_PROFILE";
 	public static final String FEE_CREDITS_FOR_FIRST_TRANSFER = "fee-credits-for-first-rinr-transfer";
+    private static final String PAYOUT_PROCESS_FAILURE_SLACK_MESSAGE = "Failed to process r.INR payout for profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d>, error=%s";
 
 	@Override
 	public ProcessResult process(ITask task) {
@@ -66,7 +71,7 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 					"profileId", depositEvent.getProfileId().toString(),
 					"depositChannelName", depositEvent.getChannel().getName(),
 					"depositChannelReference", depositEvent.getChannel().getReferenceId(),
-					() -> processInternal(depositEvent, task.getId()));
+					() -> processInternal(depositEvent, task));
 
 			success = true;
 			return result;
@@ -75,7 +80,7 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 		}
 	}
 
-	public ProcessResult processInternal(DepositEvent depositEvent, UUID idempotenceId) {
+	public ProcessResult processInternal(DepositEvent depositEvent, ITask task) {
 
 		var profileId = depositEvent.getProfileId();
 		if (!balanceClient.isProfileReceiveOnlyEligible(profileId)) {
@@ -94,18 +99,33 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 
 		if (BorderlessDepositUtil.isAllowedForMicroDeposit(depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue())) {
 			log.info("Amount eligible as a micro-deposit. Skipping auto-transfer processing for profile: {}", depositEvent.getProfileId());
-			receiveOnlyComplianceCheckService.addReceiveOnlyMicroDepositComplianceCheckTask(depositEvent, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), idempotenceId);
+			receiveOnlyComplianceCheckService.addReceiveOnlyMicroDepositComplianceCheckTask(depositEvent, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), task.getId());
 			return DONE;
 		}
 
 		try {
-			processDepositEvent(depositEvent, depositTransfer, idempotenceId);
-		} finally {
-			receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), idempotenceId, ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER);
+			processDepositEvent(depositEvent, depositTransfer, task.getId());
+		} catch (PayinClientException e) {
+            // send this notification once, as task will automatically retry until max attempts are reached
+            if (task.getProcessingTriesCount() == 1) {
+                sendPayinFailedNotification(e, profileId);
+            }
+            throw e;
+        } finally {
+			receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), task.getId(), ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER);
 		}
 
 		return DONE;
 	}
+
+    private void sendPayinFailedNotification(PayinClientException e, Long profileId) {
+        var message = String.format(PAYOUT_PROCESS_FAILURE_SLACK_MESSAGE, profileId, profileId, e.getMessage());
+        notificationService.notify(Notification.builder()
+            .username("auto-transfer")
+            .channel("#receive-only-monitoring")
+            .text(message)
+            .build());
+    }
 
 	private void processDepositEvent(DepositEvent depositEvent, TransferDto depositTransfer, UUID idempotenceId) {
 		if (isDepositDueToAutoTransferCancellation(depositTransfer)) {
