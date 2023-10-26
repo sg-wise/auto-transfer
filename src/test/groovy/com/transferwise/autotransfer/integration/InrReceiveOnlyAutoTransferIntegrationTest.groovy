@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.integration
 
 import com.transferwise.account.interfaces.v2.AccountDetailsType
+import com.transferwise.autotransfer.client.ninjas.NinjasClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
 import com.transferwise.autotransfer.factory.EventFactory
@@ -11,11 +12,14 @@ import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuild
 import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
 import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
 import com.transferwise.autotransfer.receiveonly.tasks.IndiaReceiveOnlyProfileHandler
+import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositRefundProcessor
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.fx.verification.interfaces.model.transferpurposev2.SaveTransferPurposeResult
+import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse
 import com.transferwise.inrorchestrator.interfaces.response.PayoutInfoResponse
 import com.transferwise.inrorchestrator.interfaces.response.VerifiedAccountResponse
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
@@ -24,7 +28,10 @@ import com.transferwise.transfer.api.RequestStateName
 import com.transferwise.transfer.api.entity.TransferAttributeDto
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
+import com.wise.balance.interfaces.response.WithdrawalResponse
 import com.wise.balance.interfaces.vo.MoneyValue
+import com.wise.balance.interfaces.vo.TransactionStateValue
+import com.wise.balance.interfaces.vo.TransactionTypeValue
 import org.springframework.web.client.HttpClientErrorException
 import reactor.core.publisher.Mono
 import spock.lang.Unroll
@@ -39,6 +46,7 @@ import static com.transferwise.autotransfer.integration.TestFixtures.aTransferDt
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRANSFER_PAYMENT_REF
 import static org.awaitility.Awaitility.await
 import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.anyBoolean
 import static org.mockito.ArgumentMatchers.argThat
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doNothing
@@ -68,11 +76,14 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
             def payoutInfoResponse = aPayoutResponse(true)
             def saveTransferPurposeResponse = SaveTransferPurposeResult.builder().successful(true).build()
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and: "profile is receive_only"
             doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
             doReturn(profile).when(profileClient).getProfileById(profileId)
         and: "Topup transfer exists"
             doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes))).when(transferClient).findById(any())
+        and: "within amount limits"
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
         and: "verified account exists"
             doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
             doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
@@ -165,11 +176,14 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                     new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
                             value: TransferAttributeValue.BALANCE_DEPOSIT.name()))
             def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and: "profile is receive_only"
             doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
             doReturn(profile).when(profileClient).getProfileById(profileId)
         and: "Topup transfer exists"
             doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes, profileId))).when(transferClient).findById(any())
+        and: "within amount limits"
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
         and: "verified account exists"
             doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
             doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
@@ -255,12 +269,14 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                     new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
                             value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
             def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
-
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and: "profile is receive_only"
             doReturn(profile).when(profileClient).getProfileById(profileId)
             doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
         and: "Topup transfer exists"
             doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes, profileId))).when(transferClient).findById(any())
+        and: "within amount limits"
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
         and: "no verified account exists for user"
             doReturn(Mono.just(VerifiedAccountResponse.failure("SOME_ERROR"))).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
         and: "empty recipient is created"
@@ -336,6 +352,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                     new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
                             value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
             def payoutInfoResponse = aPayoutResponse(false)
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and:
             def inOrder = inOrder(publicTransferClient, selfServiceClient, payinServiceClient)
 
@@ -344,6 +361,8 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(profile).when(profileClient).getProfileById(profileId)
         and: "Topup transfer exists"
             doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes))).when(transferClient).findById(any())
+        and: "within amount limits"
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
         and: "verified account exists"
             doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
             doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
@@ -422,12 +441,14 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             def transferAttributes = Set.of(
                     new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
                             value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
-
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and: "profile is receive_only"
             doReturn(profile).when(profileClient).getProfileById(profileId)
             doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
         and: "Topup transfer exists"
             doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes, profileId))).when(transferClient).findById(any())
+        and: "within amount limits"
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
         and: "no verified account exists for user"
             doThrow(HttpClientErrorException.class).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
         and: "empty recipient is created"
@@ -499,11 +520,14 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                     new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
                     new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
             def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and: "profile is receive_only"
             doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
             doReturn(profile).when(profileClient).getProfileById(profileId)
         and: "Topup transfer exists"
             doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
+        and: "within amount limits"
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
         and: "verified account exists"
             doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
             doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
@@ -540,11 +564,14 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                     new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
                             value: TransferAttributeValue.BALANCE_DEPOSIT.name()))
             def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and: "profile is receive_only"
             doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
             doReturn(profile).when(profileClient).getProfileById(profileId)
         and: "Topup transfer exists"
             doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes, profileId))).when(transferClient).findById(any())
+        and: "within amount limits"
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
         and: "verified account exists"
             doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
             doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
@@ -635,11 +662,14 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                             value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
             def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
             def payoutInfoResponse = aPayoutResponse(true)
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(amount).maxAmountLimit(7500.0).successful(true).build()
         and: "profile is receive_only"
             doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
             doReturn(profile).when(profileClient).getProfileById(profileId)
         and: "Topup transfer exists"
             doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes))).when(transferClient).findById(any())
+        and: "within amount limits"
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
         and: "verified account exists"
             doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
             doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))

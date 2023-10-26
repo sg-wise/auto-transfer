@@ -12,6 +12,8 @@ import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.common.domain.Country;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
+import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse;
 import com.transferwise.transfer.api.entity.TransferDto;
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
@@ -43,8 +45,9 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
 	private final BalanceClient balanceClient;
 	private final TransferClient transferClient;
     private final NinjasClient ninjasClient;
+    private final InrOrchestratorClient inrOrchestratorClient;
 
-	private final AutoTransferRepository autoTransferRepository;
+    private final AutoTransferRepository autoTransferRepository;
 	private final BalanceDepositWithdrawalRepository balanceDepositWithdrawalRepository;
 	private final JsonConverter jsonConverter;
     private final ReceiveOnlyNotificationHandler receiveOnlyNotificationHandler;
@@ -158,11 +161,18 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
             // Don't send notifications for micro-deposits
             return;
         }
-        var amountLimitConfiguration = BorderlessDepositUtil.getAmountConfiguration(depositTransfer.getTargetCurrency(), Country.IN);
+        AmountLimitResponse amountLimitResponseOptional = null;
+        try {
+            amountLimitResponseOptional = inrOrchestratorClient.getAmountLimits(depositTransfer.getSourceCurrency()).block();
+        } catch (Exception ex) {
+            log.warn("Exception fetching live amount limits from inr-orchestrator for transfer={}", depositTransfer.getId());
+        }
+        var amountLimitConfiguration = BorderlessDepositUtil.getAmountConfiguration(amountLimitResponseOptional, depositTransfer.getTargetCurrency());
         if (amountLimitConfiguration.isEmpty()) {
             log.warn("No configuration exists for deposit transfer currency: {}. Marking task as done", depositTransfer.getTargetCurrency());
             return;
         }
+
         var amountLimitType = MINIMUM_AMOUNT_LIMIT_TYPE;
         var amountLimit = AmountInformationPayload.builder().amount(BigDecimal.valueOf(amountLimitConfiguration.get().getMinAmountLimit()))
             .currency(depositTransfer.getTargetCurrency()).build();

@@ -20,6 +20,8 @@ import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.inrorchestrator.interfaces.ErrorCode
+import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.transfer.api.RequestStateName
@@ -32,6 +34,7 @@ import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.TransactionStateValue
 import com.wise.balance.interfaces.vo.TransactionTypeValue
 import org.springframework.beans.factory.annotation.Autowired
+import reactor.core.publisher.Mono
 import spock.lang.Unroll
 
 import java.time.Duration
@@ -70,7 +73,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 												new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
 												new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.USD), 123.45)
 			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.USD.name(), payoutAccount.id)
-
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
 		and:
 			doReturn(profile).when(profileClient).getProfileById(profileId)
 			doReturn(Optional.of(payoutAccount)).when(accountDetailsClient).getDefaultAccount(argThat({ it.userId == profile.userId && it.currency == SiteCurrency.USD}))
@@ -79,7 +82,8 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
 			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
-			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
+            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
@@ -143,6 +147,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			def depositEvent = EventFactory.aDepositEvent()
 			def profileId = depositEvent.profileId
 			def withdrawalResponse = aWithdrawalResponse()
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
 
 		and: "profile is RECEIVE_ONLY"
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
@@ -152,7 +157,8 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
 		and: "Deposit event is linked to a transfer in refunded state"
 			doReturn(Optional.of(aTransferDto(999L, RequestStateName.REFUNDED))).when(transferClient).findById(any())
-			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
+            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
 			doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(999L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_TRANSFER_CANCEL)
 			doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
@@ -195,6 +201,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
 					new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.USD), 123.45)
 			def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.USD.name(), emptyRecipient.id)
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
 
 		and: "no default recipient exists for user"
 			doReturn(Optional.empty()).when(accountDetailsClient).getDefaultAccount(any())
@@ -203,7 +210,8 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.USD, depositEvent.target.amount.value, profile, emptyRecipient.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
 			doReturn(emptyRecipient).when(accountDetailsClient).createAccount(any())
 			doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
-			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
+            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
 		and: "Transfer is setup to empty recipient"
 			doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
@@ -264,6 +272,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
 		and: "Transfer is not created"
 			verify(transferClient, times(0)).findById(any())
+            verify(inrOrchestratorClient, times(0)).getAmountLimits(any())
 			verify(publicTransferClient, times(0)).createTransfer(any(), any(UUID.class))
 			verify(payinServiceClient, times(0)).makePayment(any())
 
@@ -285,13 +294,15 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                     new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
                             value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
             def transfer = aTransferDto(1L, RequestStateName.TRANSFERRED, transferAttributes, profileId, amount, currency.name())
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(amountLimit).successful(true).build()
 
 		and: "profile is RECEIVE_ONLY"
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 
 		and:
 			doReturn(Optional.of(transfer)).when(transferClient).findById(any())
-			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
+            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
 			doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
 			doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(1L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
@@ -362,6 +373,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                 new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
                     value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
             def transfer = aTransferDto(1L, RequestStateName.TRANSFERRED, transferAttributes, profileId, amount, currency.name())
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and: "profile is RECEIVE_ONLY"
             doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
         and: "transfers exist and feature is assigned"
@@ -372,6 +384,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(true).when(featureServiceClient).isEnabledForProfile(eq(ReceiveOnlyDepositTaskProcessor.FEE_CREDITS_FOR_FIRST_TRANSFER), eq(profileId))
         and:
             doReturn(Optional.of(transfer)).when(transferClient).findById(any())
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
             doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
             doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
             doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
@@ -430,12 +443,14 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		given:
 			def depositEvent = EventFactory.aDepositEvent()
 			def profileId = depositEvent.profileId
+            def amountLimitResponse = AmountLimitResponse.builder().successful(false).message("Unsupported currency").code(ErrorCode.UNSUPPORTED_CURRENCY.name()).build()
 
 		and: "profile is RECEIVE_ONLY"
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 
 		and:
 			doReturn(Optional.of(aTransferDto(1L, RequestStateName.TRANSFERRED, null, profileId, 100.0, SiteCurrency.PKR.name()))).when(transferClient).findById(any())
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
 
 		when: "On Deposit event"
 			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
@@ -461,12 +476,14 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
 					new MoneyValue(BigDecimal.valueOf(0.5), SiteCurrency.USD), 0.05)
 			def depositTransfer = aTransferDto(1L, RequestStateName.TRANSFERRED, null, profileId, 0.5, SiteCurrency.USD.name(), quote.id)
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
 
 		and:
 			doReturn(profile).when(profileClient).getProfileById(profileId)
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(Optional.of(depositTransfer)).when(transferClient).findById(any())
-			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
+            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_MICRO_DEPOSIT_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
 
@@ -497,12 +514,14 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					new MoneyValue(BigDecimal.valueOf(0.5), SiteCurrency.USD), 0.05)
 			def depositTransfer = aTransferDto(1L, RequestStateName.TRANSFERRED, null, profileId, 0.5, SiteCurrency.USD.name(), quote.id)
 			def withdrawalResponse = aWithdrawalResponse()
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
 
 		and:
 			doReturn(profile).when(profileClient).getProfileById(profileId)
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(Optional.of(depositTransfer)).when(transferClient).findById(any())
-			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
+            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_MICRO_DEPOSIT_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
 

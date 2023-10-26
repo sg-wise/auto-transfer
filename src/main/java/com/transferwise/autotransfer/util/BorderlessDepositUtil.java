@@ -2,7 +2,7 @@ package com.transferwise.autotransfer.util;
 
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
-import com.transferwise.transfer.api.entity.TransferDto;
+import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import com.wise.balance.interfaces.vo.ChannelValue;
 import lombok.Data;
@@ -55,6 +55,16 @@ public class BorderlessDepositUtil {
             return Optional.empty();
         }
         return Optional.of(AMOUNT_LIMIT_CONFIGURATION.get(profileCountry.countryISO3code()).get(currency));
+    }
+
+    public static Optional<AmountLimit> getAmountConfiguration(AmountLimitResponse amountLimitResponse, String targetCurrency) {
+        Optional<AmountLimit> amountLimitConfiguration;
+        if (amountLimitResponse == null || !amountLimitResponse.isSuccessful()) {
+            amountLimitConfiguration = getAmountConfiguration(targetCurrency, Country.IN);
+        } else {
+            amountLimitConfiguration = Optional.of(new BorderlessDepositUtil.AmountLimit(amountLimitResponse.getMinAmountLimit(), amountLimitResponse.getMaxAmountLimit()));
+        }
+        return amountLimitConfiguration;
     }
 
     public static boolean isAllowedForMicroDeposit(String currency, Double amount) {

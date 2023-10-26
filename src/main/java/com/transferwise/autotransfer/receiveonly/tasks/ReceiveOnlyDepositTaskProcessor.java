@@ -13,6 +13,8 @@ import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.autotransfer.util.LogUtil;
 import com.transferwise.common.domain.Country;
 import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
+import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
 import com.transferwise.transfer.api.entity.TransferDto;
@@ -23,6 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.TRANSFER_CANCELLED_STATES;
@@ -56,6 +59,8 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 
 	private final FeatureServiceClient featureServiceClient;
     private final NotificationService notificationService;
+
+    private final InrOrchestratorClient inrOrchestratorClient;
 
 	private static final String SKIP_AUTO_TRANSFER_FOR_PROFILE = "SKIP_AUTO_TRANSFER_FOR_PROFILE";
 	public static final String FEE_CREDITS_FOR_FIRST_TRANSFER = "fee-credits-for-first-rinr-transfer";
@@ -134,11 +139,12 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 		}
 
 		// Hardcoding india as profile country for now, until we have more countries
-		var amountLimitConfiguration = BorderlessDepositUtil.getAmountConfiguration(depositTransfer.getTargetCurrency(), Country.IN);
-		if (amountLimitConfiguration.isEmpty()) {
-			log.warn("No configuration exists for deposit transfer currency: {}. Marking task as done", depositTransfer.getTargetCurrency());
-			return;
-		}
+        var amountLimitConfiguration = getAmountLimits(depositTransfer);
+        if (amountLimitConfiguration.isEmpty()) {
+            log.warn("No configuration exists for deposit transfer currency: {}. Marking task as done", depositTransfer.getTargetCurrency());
+            return;
+        }
+
 		if (!isDepositAmountAllowed(depositTransfer, depositEvent.getProfileId(), amountLimitConfiguration.get())) {
 			log.info("Amount: {} {} is not within the allowed limit for profile: {}. Processing refund of pay-in",
 					depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue(), depositEvent.getProfileId());
@@ -171,5 +177,15 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
         return !autoTransferRepository.existsAutoTransfersByProfileId(profileId)
             && depositTransfer.getTargetValue() <= amountLimit.getMinAmountLimit()
             && featureServiceClient.assignForProfile(FEE_CREDITS_FOR_FIRST_TRANSFER, profileId);
+    }
+
+    private Optional<BorderlessDepositUtil.AmountLimit> getAmountLimits(TransferDto depositTransfer) {
+        AmountLimitResponse amountLimitResponse = null;
+        try {
+            amountLimitResponse = inrOrchestratorClient.getAmountLimits(depositTransfer.getSourceCurrency()).block();
+        } catch (Exception ex) {
+            log.warn("Exception fetching live amount limits from inr-orchestrator for transfer={}", depositTransfer.getId());
+        }
+        return BorderlessDepositUtil.getAmountConfiguration(amountLimitResponse, depositTransfer.getTargetCurrency());
     }
 }
