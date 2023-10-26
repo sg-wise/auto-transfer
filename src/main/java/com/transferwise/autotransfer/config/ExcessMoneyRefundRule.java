@@ -1,6 +1,8 @@
 package com.transferwise.autotransfer.config;
 
 import com.google.common.base.Preconditions;
+import com.transferwise.autotransfer.config.notification.warning.HoldLimitBreachedNotificationTemplate;
+import com.transferwise.autotransfer.config.notification.restricted.McaRestrictedNotificationTemplate;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.ProfileType;
@@ -43,15 +45,15 @@ public class ExcessMoneyRefundRule {
     @NonNull
     private boolean checkDuplicatePartnerPersonalProfiles;
 
-    // For customer notification if they do not have an external account setup
-    private String missingExcessRecipientNotificationId;
+    // Notification to be sent to customers holding in excess and without an external account
+    private HoldLimitBreachedNotificationTemplate holdLimitBreachedNotificationTemplate;
+
+    // Notification to be sent to customer when their MCA get restricted
+    @NonNull
+    private McaRestrictedNotificationTemplate mcaRestrictedNotificationTemplate;
 
     // For customer notification about their excess balance and upcoming auto refund. The schedule of this email is controlled by excessMoneyNotificationIntervals
     private String excessMoneyNotificationId;
-
-    // Notification to be sent to customer when their MCA get deactivated
-    @NonNull
-    private String mcaDeactivatedNotificationId;
 
     /*
     Intervals in which excessMoneyNotification(s) are sent. Durations are relative to the time of the deposit event that

@@ -69,7 +69,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline {
             log.info("[MISSING EXCESS MONEY RECIPIENT] Deactivation of profile {} succeeded:{}", profileId, deactivationSucceeded);
             sendSlackNotificationLimitReached(profile.getUserId(), profile.getId(), excessMoney.getTriggeredRule().getProfileCountry(), deactivationSucceeded);
         } else if (shouldRetry(processingTriesCount)) {
-            notifyCustomerToCreateExternalAccount(profile, excessMoney, processingTriesCount);
+            notifyCustomerToCreateExternalAccount(profile, excessMoney);
             throw new MissingExcessMoneyRecipientException(profileId, excessMoney);
         }
     }
@@ -82,16 +82,10 @@ public class MissingExcessMoneyRecipientNotificationPipeline {
         return processingTriesCount <= MAX_EMAIL_TRIES;
     }
 
-    private void notifyCustomerToCreateExternalAccount(Profile profile, ExcessMoney excessMoney, long processingTriesCount) {
-        CreateMessageCommand command = notificationHandlerService.getMissingExternalAccountNotificationCommand(profile, excessMoney);
-
-        log.info("[MISSING EXCESS MONEY RECIPIENT] - starting - create external account email & push notification for customer " +
-            "with profile id {} try {} payload {}", profile.getId(), processingTriesCount, command.getPayload());
-
+    private void notifyCustomerToCreateExternalAccount(Profile profile, ExcessMoney excessMoney) {
+        CreateMessageCommand command = notificationHandlerService.buildNotificationCommandForHoldLimitBreached(excessMoney);
+        log.info("[MISSING EXCESS MONEY RECIPIENT] Sending hold limit breach notification {} to {}", command.getNotificationId(), profile.getId());
         notificationClient.sendNotification(command);
-
-        log.info("[MISSING EXCESS MONEY RECIPIENT] - done - created external account email & push notification for customer " +
-            "with profile id {} try {} payload {}", profile.getId(), processingTriesCount, command.getPayload());
     }
 
     private void sendSlackNotificationLimitReached(Long userId, Long profileId, Country country, boolean deactivationSuccess) {

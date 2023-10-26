@@ -119,7 +119,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >>
                 List.of(new ExcessMoneyTransfer(excessMoney, null, null))
             1 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification({
-                it.notificationId == "balance-limit-exceed-reminder"
+                it.notificationId == "sg-hold-excess-money-restriction-alert"
                 it.profileId == excessMoneyProfileId
             })
             0 * missingExcessMoneyRecipientNotificationPipeline.notificationService.notify(_)

@@ -58,7 +58,7 @@ class BalanceLimitServiceSpec extends Specification {
         then:
             1 * balanceLimitService.mcaDeactivationService.deactivate(profileId)
             1 * balanceLimitService.mcaDeactivationLogService.log(profileId, DEACTIVATE)
-            1 * balanceLimitService.notificationHandlerService.getBalanceLimitExceedAccountRestrictionCommand(excessMoney) >> command
+            1 * balanceLimitService.notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney) >> command
             1 * balanceLimitService.notificationClient.sendNotification(command)
         where:
             profileCountry | profileType
@@ -93,7 +93,7 @@ class BalanceLimitServiceSpec extends Specification {
         then:
             0 * balanceLimitService.mcaDeactivationService.deactivate(profileId)
             0 * balanceLimitService.mcaDeactivationLogService.log(profileId, DEACTIVATE)
-            0 * balanceLimitService.notificationHandlerService.getBalanceLimitExceedAccountRestrictionCommand(excessMoney)
+            0 * balanceLimitService.notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney)
             0 * balanceLimitService.notificationClient.sendNotification(_)
 
             noExceptionThrown()

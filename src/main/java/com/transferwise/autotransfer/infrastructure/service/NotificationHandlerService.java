@@ -1,55 +1,49 @@
 package com.transferwise.autotransfer.infrastructure.service;
 
-import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
+import com.transferwise.autotransfer.config.notification.warning.HoldLimitBreachedNotificationTemplate;
+import com.transferwise.autotransfer.config.notification.restricted.McaRestrictedNotificationTemplate;
+import com.transferwise.autotransfer.config.notification.Notification;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.profile.interfaces.Profile;
-import com.wise.balance.interfaces.vo.MoneyValue;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class NotificationHandlerService {
-    public CreateMessageCommand getBalanceLimitExceedAccountRestrictionCommand(ExcessMoney excessMoney) {
+    public CreateMessageCommand buildNotificationCommandForMcaRestricted(ExcessMoney excessMoney) {
+        McaRestrictedNotificationTemplate notificationTemplate = excessMoney.getTriggeredRule().getMcaRestrictedNotificationTemplate();
+        Notification notification = notificationTemplate.fillWith(excessMoney);
+
         Profile profile = excessMoney.getProfile();
-        Map<String, Object> payload = Map.of(
-            "locale", profile.getAddress().getCountryIso2Code()
-        );
 
         return CreateMessageCommand.builder()
-            .notificationId(excessMoney.getTriggeredRule().getMcaDeactivatedNotificationId())
+            .notificationId(notification.notificationId())
             .userId(profile.getUserId())
             .id(UUID.randomUUID().toString())
             .profileId(profile.getId())
-            .payload(payload)
+            .payload(notification.payload())
             .build();
     }
 
 
-    public CreateMessageCommand getMissingExternalAccountNotificationCommand(Profile profile, ExcessMoney excessMoney) {
-        MoneyValue excessAmount = excessMoney.getExcessAmount();
-        ExcessMoneyRefundRule triggeredRule = excessMoney.getTriggeredRule();
+    public CreateMessageCommand buildNotificationCommandForHoldLimitBreached(ExcessMoney excessMoney) {
+        HoldLimitBreachedNotificationTemplate notificationTemplate = excessMoney.getTriggeredRule().getHoldLimitBreachedNotificationTemplate();
+        Notification notification = notificationTemplate.fillWith(excessMoney);
 
-        Map<String, Object> payload = Map.of(
-            "excessAmount", Map.of(
-                "amount", excessAmount.getValue(),
-                "currency", excessAmount.getCurrency().getCode()
-            ),
-            "locale", profile.getAddress().getCountryIso2Code()
-        );
+        Profile profile = excessMoney.getProfile();
 
         return CreateMessageCommand.builder()
-            .notificationId(triggeredRule.getMissingExcessRecipientNotificationId())
+            .notificationId(notification.notificationId())
             .userId(profile.getUserId())
             .id(UUID.randomUUID().toString())
             .profileId(profile.getId())
-            .payload(payload)
+            .payload(notification.payload())
             .build();
     }
 }

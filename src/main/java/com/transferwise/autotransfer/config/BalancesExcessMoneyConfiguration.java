@@ -1,9 +1,12 @@
 package com.transferwise.autotransfer.config;
 
-import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
+import com.transferwise.autotransfer.config.notification.restricted.SetExternalAccountOrUseAssetsToRestoreMca;
+import com.transferwise.autotransfer.config.notification.warning.SetExternalAccountOrUseAssetsToAvoidMcaRestriction;
+import com.transferwise.autotransfer.config.notification.warning.SetExternalAccountToAvoidMcaRestriction;
+import com.transferwise.autotransfer.config.notification.restricted.SetExternalAccountToRestoreMca;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
@@ -65,8 +68,8 @@ public class BalancesExcessMoneyConfiguration {
                 .limitAmount(BigDecimal.valueOf(5020))
                 .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(5000))
                 .refundTime(RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
-                .missingExcessRecipientNotificationId("balance-limit-exceed-reminder")
-                .mcaDeactivatedNotificationId("balance-limit-account-restricted")
+                .holdLimitBreachedNotificationTemplate(new SetExternalAccountOrUseAssetsToAvoidMcaRestriction())
+                .mcaRestrictedNotificationTemplate(new SetExternalAccountOrUseAssetsToRestoreMca())
                 .deactivationConfig(DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION)
                 .checkDuplicatePartnerPersonalProfiles(true)
                 .build(),
@@ -80,8 +83,8 @@ public class BalancesExcessMoneyConfiguration {
                 .limitAmount(BigDecimal.valueOf(20_000))
                 .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(20_000))
                 .refundTime(RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Kuala_Lumpur")))
-                .missingExcessRecipientNotificationId("balance-limit-exceed-reminder")
-                .mcaDeactivatedNotificationId("balance-limit-account-restricted")
+                .holdLimitBreachedNotificationTemplate(new SetExternalAccountToAvoidMcaRestriction())
+                .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
                 .deactivationConfig(DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION)
                 .build(),
 
@@ -96,9 +99,8 @@ public class BalancesExcessMoneyConfiguration {
                 .refundTime(RefundTime.refundAfterBufferPeriod(Duration.ofDays(30), ZoneId.of("Asia/Tokyo")))
                 .includeProfilesWithFeature(Optional.of("jpn_profiles_with_type1_balance_limit")) // for new CSTs & testing
                 .excludeProfilesWithFeature(Optional.of("jpn_profiles_excluded_from_type1_balance_limit"))
-                .missingExcessRecipientNotificationId(null)
                 .excessMoneyNotificationId("balance-limit-exceed-add-recipient")
-                .mcaDeactivatedNotificationId("balance-limit-account-restricted")
+                .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
                 .excessMoneyNotificationIntervals(Stream.of(1, 14, 28).map(Duration::ofDays).collect(Collectors.toList()))
                 .deactivationConfig(DeactivationConfig.END_OF_BUFFER_PERIOD)
                 .build()

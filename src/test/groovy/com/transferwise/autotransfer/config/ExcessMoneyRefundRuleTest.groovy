@@ -1,6 +1,8 @@
 package com.transferwise.autotransfer.config
 
 import com.google.common.collect.ImmutableSet
+import com.transferwise.autotransfer.config.notification.restricted.SetExternalAccountOrUseAssetsToRestoreMca
+import com.transferwise.autotransfer.config.notification.warning.SetExternalAccountOrUseAssetsToAvoidMcaRestriction
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.ProfileType
@@ -19,7 +21,7 @@ class ExcessMoneyRefundRuleTest extends Specification {
                     .limitAmount(BigDecimal.valueOf(4000))
                     .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(5000))
                     .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
-                    .missingExcessRecipientNotificationId("sgd-notification-id")
+                    .mcaRestrictedNotificationTemplate(new SetExternalAccountOrUseAssetsToRestoreMca())
                     .build()
         then:
             thrown(IllegalArgumentException)
@@ -35,7 +37,7 @@ class ExcessMoneyRefundRuleTest extends Specification {
                     .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(5000))
                     .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
                     .deactivationConfig(DeactivationConfig.END_OF_BUFFER_PERIOD)
-                    .missingExcessRecipientNotificationId("sgd-notification-id")
+                    .mcaRestrictedNotificationTemplate(new SetExternalAccountOrUseAssetsToRestoreMca())
                     .build()
         then:
             thrown(IllegalArgumentException)
@@ -51,8 +53,8 @@ class ExcessMoneyRefundRuleTest extends Specification {
                     .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(5000))
                     .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
                     .deactivationConfig(DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION)
-                    .missingExcessRecipientNotificationId("sgd-notification-id")
-                    .mcaDeactivatedNotificationId("a-notification-id")
+                    .holdLimitBreachedNotificationTemplate(new SetExternalAccountOrUseAssetsToAvoidMcaRestriction())
+                    .mcaRestrictedNotificationTemplate(new SetExternalAccountOrUseAssetsToRestoreMca())
                     .build()
         then:
             notThrown(IllegalArgumentException)

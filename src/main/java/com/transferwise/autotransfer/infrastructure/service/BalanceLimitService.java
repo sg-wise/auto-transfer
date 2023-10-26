@@ -12,10 +12,8 @@ import com.transferwise.common.domain.Country;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.profile.interfaces.ProfileType;
 import com.wise.balance.interfaces.response.AccountResponse;
-import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
@@ -74,7 +72,7 @@ public class BalanceLimitService {
             mcaDeactivationService.deactivate(profile.getId());
             mcaDeactivationLogService.log(profile.getId(), DEACTIVATE);
 
-            CreateMessageCommand command = notificationHandlerService.getBalanceLimitExceedAccountRestrictionCommand(excessMoney);
+            CreateMessageCommand command = notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney);
             log.info("[BalanceLimitService] Sending deactivation notification {} to {}", command.getNotificationId(), profile.getId());
             notificationClient.sendNotification(command);
         } catch (BalanceClientException balanceClientException) {

@@ -117,7 +117,7 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
     }
 
     private boolean isMissingExternalAccountTaskRequired(ExcessMoney excessMoney) {
-        return excessMoney.getTriggeredRule().getMissingExcessRecipientNotificationId() != null;
+        return excessMoney.getTriggeredRule().getHoldLimitBreachedNotificationTemplate() != null;
     }
 
     private void createTaskForMissingExternalAccount(DepositEvent event, Long excessMoneyProfileId) {
