@@ -75,6 +75,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                             value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
             def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
             def payoutInfoResponse = aPayoutResponse(true)
+            payoutInfoResponse.senderName = senderName
             def saveTransferPurposeResponse = SaveTransferPurposeResult.builder().successful(true).build()
             def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and: "profile is receive_only"
@@ -89,7 +90,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
         and: "quote + transfer is created successfully"
             doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
-            doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == "Sender someone" }), any())
+            doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == paymentReference }), any())
         and: "payout info response is successful"
             doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
         and: "make payment for transfer"
@@ -159,6 +160,11 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
         then:
             noExceptionThrown()
+        where:
+            senderName           || paymentReference
+            "Sender someone"     || "Sender someone"
+            "Sender someone" * 5 || "Sender someoneSender someoneSender "
+
     }
 
     def "Happy scenario - Automatically create transfer to pay out on deposit events to receive-only accounts for balance transfer payin"() {
