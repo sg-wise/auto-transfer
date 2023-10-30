@@ -53,7 +53,6 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
     private static final String SLACK_MESSAGE = "Empty recipient created for profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d>";
     private static final String SENDER_COUNTRY_HIGH_RISK_ERROR = "Sender country cannot be a high risk fatf country";
-    public static final int MAX_PAYMENT_REFERENCE_LENGTH = 35;
 
     IndiaReceiveOnlyProfileHandler(AccountDetailsClient accountDetailsClient,
                                    @Qualifier("cached") InrOrchestratorClientInt inrOrchestratorClient,
@@ -92,7 +91,6 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
             .filter(BaseResponse::isSuccessful)
             .filter(payoutInfoResponse -> StringUtils.isNotBlank(payoutInfoResponse.getSenderName()))
             .map(PayoutInfoResponse::getSenderName)
-            .map(t -> t.substring(0, Math.min(t.length(), MAX_PAYMENT_REFERENCE_LENGTH)))
             .orElse(AUTO_TRANSFER_PAYMENT_REF);
     }
 
