@@ -50,7 +50,6 @@ public class RestPayinServiceClient implements PayinServiceClient {
                         .map(t -> new PayinClientException(Optional.ofNullable(t.getStatus()).map(Enum::name)
                             .orElse(null), t.getErrorMessage())))
                 .bodyToMono(PaymentAttemptResponse.class)
-                .onErrorMap(PayinClientException::new)
                 .blockOptional()
         );
   }
