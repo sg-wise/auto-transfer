@@ -96,7 +96,7 @@ public class ReceiveOnlyNotificationHandler {
                 .accountNoMasked(getAccountNumberMasked(verifiedAccount))
 				.build();
 		return CreateMessageCommand.builder()
-				.id(UUID.randomUUID().toString())
+				.id(UUID.nameUUIDFromBytes(depositEvent.getTransactionId().toString().getBytes()).toString())
 				.notificationId(SELF_SERVICE_NOTIFICATION_ID)
 				.profileId(depositEvent.getProfileId())
 				.userId(transfer.getUser())
@@ -125,7 +125,7 @@ public class ReceiveOnlyNotificationHandler {
                 .accountNoMasked(getAccountNumberMasked(verifiedAccount))
 				.build();
 		return CreateMessageCommand.builder()
-				.id(UUID.randomUUID().toString())
+				.id(UUID.nameUUIDFromBytes(depositEvent.getTransactionId().toString().getBytes()).toString())
 				.notificationId(BORDERLESS_DEPOSIT_NOTIFICATION_ID)
 				.profileId(depositEvent.getProfileId())
 				.userId(userId)
@@ -149,7 +149,7 @@ public class ReceiveOnlyNotificationHandler {
             .sourceCurrency(depositEvent.getTarget().getAmount().getCurrency().getAlpha3Code())
             .build();
         return CreateMessageCommand.builder()
-				.id(UUID.randomUUID().toString())
+				.id(UUID.nameUUIDFromBytes(depositEvent.getTransactionId().toString().getBytes()).toString())
                 .notificationId(INVALID_AMOUNT_CANCELLATION_NOTIFICATION_ID)
                 .profileId(depositEvent.getProfileId())
                 .userId(profile.getUserId())
