@@ -13,6 +13,7 @@ import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.autotransfer.util.LogUtil;
 import com.transferwise.common.domain.Country;
 import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
 import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse;
 import com.transferwise.tasks.domain.ITask;
@@ -26,6 +27,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.TRANSFER_CANCELLED_STATES;
@@ -65,6 +67,7 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 	private static final String SKIP_AUTO_TRANSFER_FOR_PROFILE = "SKIP_AUTO_TRANSFER_FOR_PROFILE";
 	public static final String FEE_CREDITS_FOR_FIRST_TRANSFER = "fee-credits-for-first-rinr-transfer";
     private static final String PAYOUT_PROCESS_FAILURE_SLACK_MESSAGE = "Failed to process r.INR payout for profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d>, error=%s";
+    private static final Set<String> BLACKLISTED_SOURCE_CCY_LIST = Set.of(SiteCurrency.PKR.name(), SiteCurrency.INR.name());
 
 	@Override
 	public ProcessResult process(ITask task) {
@@ -142,6 +145,14 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
         var amountLimitConfiguration = getAmountLimits(depositTransfer);
         if (amountLimitConfiguration.isEmpty()) {
             log.warn("No configuration exists for deposit transfer currency: {}. Marking task as done", depositTransfer.getTargetCurrency());
+            return;
+        }
+
+        if (BLACKLISTED_SOURCE_CCY_LIST.contains(depositTransfer.getSourceCurrency())
+            || BLACKLISTED_SOURCE_CCY_LIST.contains(depositTransfer.getTargetCurrency())) {
+            log.info("Blacklisted deposit currency: {} to {} used for receive INR transfer",
+                depositTransfer.getSourceCurrency(), depositTransfer.getTargetCurrency());
+            refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT);
             return;
         }
 

@@ -53,7 +53,7 @@ class TestFixtures {
                             targetValue = 123.45, targetCurrency = SiteCurrency.USD.name(), quoteId = "quote-1") {
         new TransferDto(
                 id: id,
-                sourceCurrency: SiteCurrency.INR.name(),
+                sourceCurrency: SiteCurrency.USD.name(),
                 targetCurrency: targetCurrency,
                 invoiceValue: 123.45,
                 targetValue: targetValue,

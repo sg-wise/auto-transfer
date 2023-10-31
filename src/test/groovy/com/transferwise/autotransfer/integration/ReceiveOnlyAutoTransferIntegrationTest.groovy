@@ -561,6 +561,65 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			noExceptionThrown()
 	}
 
+    @Unroll
+    def "Cancel and refund transfer if deposit-event contains an invalid source currency"() {
+        given:
+            def depositEvent = EventFactory.DepositEventBuilder.aDepositEvent()
+                .withSourceAmount(new MoneyValue(BigDecimal.valueOf(100L), currency))
+                .build()
+            def profileId = depositEvent.profileId
+            def withdrawalResponse = aWithdrawalResponse()
+            def transferAttributes = Set.of(
+                new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+                    value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
+            def transfer = aTransferDto(1L, RequestStateName.TRANSFERRED, transferAttributes, profileId, 100L, currency.name())
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
+
+        and: "profile is RECEIVE_ONLY"
+            doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+
+        and: "auto transfer record exists"
+            persistAutoTransferRecord(depositEvent, 12345L)
+
+        and:
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
+            doReturn(Optional.of(transfer)).when(transferClient).findById(any())
+            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
+            doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
+            doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
+            doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(1L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_TRANSFER_CANCEL)
+
+        when: "On Deposit event"
+            testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+
+        and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
+            testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+
+        and: "fetches transfer details and performs balance withdrawal"
+            verify(transferClient, times(2)).findById(any())
+            verify(balanceClient, times(1)).createWithdrawal(any(), any(), any())
+
+        and: "Transfer is not created"
+            verify(publicTransferClient, times(0)).createTransfer(any(), any(UUID.class))
+            verify(payinServiceClient, times(0)).makePayment(any())
+
+        and: "Transfer tag is added"
+            verify(ninjasClient, times(1)).addTransferTag(1L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_TRANSFER_CANCEL)
+
+        and: "Balance withdrawal record is persisted"
+            await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+                var record = balanceDepositWithdrawalRepository.findFirstByWithdrawalTransactionIdOrderByIdDesc(withdrawalResponse.getId())
+                return record.isPresent() &&
+                    record.get().getWithdrawalTransactionId() == withdrawalResponse.getId()
+            }
+
+        then:
+            noExceptionThrown()
+
+        where:
+            currency << [SiteCurrency.PKR, SiteCurrency.INR]
+    }
+
 	def aQuote(profileId, source, target, fee) {
 		QuoteResponseFactory.aQuoteResponse(
 				"quote-1",
