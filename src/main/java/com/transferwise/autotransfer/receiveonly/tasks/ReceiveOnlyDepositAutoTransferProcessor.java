@@ -71,7 +71,6 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 	private static final String FEE_CREDIT_NAMESPACE_UUID  = "c642149a-ed5c-4392-b619-93be6d85a690";
 	private static final String FEE_CREDIT_REASON = "Fee credit for first time small amount r.INR transfer";
     private static final String ACTIVE_DISCOUNT_STATUS = "ACTIVE";
-	private static final String TRANSFER_STATUS_CHECK_ENABLED = "TRANSFER_STATUS_CHECK_ENABLED";
 
     @Transactional
 	public void execute(DepositEvent depositEvent, UUID idempotenceId, ProcessingEventType processingEventType) {
@@ -115,8 +114,7 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 
 		log.info("Transfer with id:{} created to handle deposit to RECEIVE_ONLY profile:{} and user:{}", transfer.getId(), depositEvent.getProfileId(), transfer.getUser());
 
-		if (!featureServiceClient.isEnabledForProfile(TRANSFER_STATUS_CHECK_ENABLED, profileId)
-				|| TransferStatus.INCOMING_PAYMENT_WAITING.equals(transfer.getStatus())) {
+		if (TransferStatus.INCOMING_PAYMENT_WAITING.equals(transfer.getStatus())) {
 			payForTransferUsingBalance(transfer.getId());
 		}
 

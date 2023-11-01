@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.integration
 
 import com.transferwise.account.interfaces.v2.AccountDetailsType
-import com.transferwise.autotransfer.client.ninjas.NinjasClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
 import com.transferwise.autotransfer.factory.EventFactory
@@ -12,11 +11,9 @@ import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuild
 import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
 import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
 import com.transferwise.autotransfer.receiveonly.tasks.IndiaReceiveOnlyProfileHandler
-import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositRefundProcessor
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
-import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.fx.verification.interfaces.model.transferpurposev2.SaveTransferPurposeResult
 import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse
@@ -24,14 +21,12 @@ import com.transferwise.inrorchestrator.interfaces.response.PayoutInfoResponse
 import com.transferwise.inrorchestrator.interfaces.response.VerifiedAccountResponse
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.publictransfer.api.PublicTransferDto
+import com.transferwise.publictransfer.api.TransferStatus
 import com.transferwise.transfer.api.RequestStateName
 import com.transferwise.transfer.api.entity.TransferAttributeDto
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
-import com.wise.balance.interfaces.response.WithdrawalResponse
 import com.wise.balance.interfaces.vo.MoneyValue
-import com.wise.balance.interfaces.vo.TransactionStateValue
-import com.wise.balance.interfaces.vo.TransactionTypeValue
 import org.springframework.web.client.HttpClientErrorException
 import reactor.core.publisher.Mono
 import spock.lang.Unroll
@@ -46,7 +41,6 @@ import static com.transferwise.autotransfer.integration.TestFixtures.aTransferDt
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRANSFER_PAYMENT_REF
 import static org.awaitility.Awaitility.await
 import static org.mockito.ArgumentMatchers.any
-import static org.mockito.ArgumentMatchers.anyBoolean
 import static org.mockito.ArgumentMatchers.argThat
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doNothing
@@ -771,7 +765,8 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                 targetCurrency: targetCcy,
                 targetAccount: targetAccount,
                 sourceValue: BigDecimal.valueOf(100),
-                targetValue: BigDecimal.valueOf(1000)
+                targetValue: BigDecimal.valueOf(1000),
+                status: TransferStatus.INCOMING_PAYMENT_WAITING
         )
     }
 

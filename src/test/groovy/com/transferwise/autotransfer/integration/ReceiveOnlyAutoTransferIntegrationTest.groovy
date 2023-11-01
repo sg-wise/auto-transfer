@@ -24,6 +24,7 @@ import com.transferwise.inrorchestrator.interfaces.ErrorCode
 import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.publictransfer.api.PublicTransferDto
+import com.transferwise.publictransfer.api.TransferStatus
 import com.transferwise.transfer.api.RequestStateName
 import com.transferwise.transfer.api.entity.TransferAttributeDto
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType
@@ -637,6 +638,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 				sourceCurrency: sourceCcy,
 				targetCurrency: targetCcy,
 				targetAccount: targetAccount,
+				status: TransferStatus.INCOMING_PAYMENT_WAITING
 		)
 	}
 
