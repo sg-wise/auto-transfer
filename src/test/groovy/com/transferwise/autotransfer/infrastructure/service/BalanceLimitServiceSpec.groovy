@@ -166,11 +166,14 @@ class BalanceLimitServiceSpec extends Specification {
 //			// where there is a variation in at least one criteria from the success cases
             false         | 5L            | Country.SG     | ProfileType.PERSONAL | true             | true                  | false                 | false          | false
             false         | null          | Country.SG     | ProfileType.PERSONAL | true             | true                  | false                 | false          | false
-            true          | 5L            | Country.SG     | ProfileType.BUSINESS | true             | true                  | false                 | false          | false
-            true          | 5L            | Country.MY     | ProfileType.BUSINESS | true             | true                  | false                 | false          | false
             true          | 5L            | Country.SG     | ProfileType.PERSONAL | false            | true                  | false                 | false          | false
             true          | 5L            | Country.SG     | ProfileType.PERSONAL | true             | false                 | false                 | false          | false
             true          | 5L            | Country.SG     | ProfileType.PERSONAL | true             | true                  | true                  | false          | false
             true          | 5L            | Country.SG     | ProfileType.PERSONAL | true             | true                  | false                 | true           | false
+//			// Below are cases where a deactivation occurred but the deactivation is not applicable anymore
+            true          | 5L            | Country.SG     | ProfileType.BUSINESS | true             | true                  | false                 | false          | true
+            true          | 5L            | Country.MY     | ProfileType.BUSINESS | true             | true                  | false                 | true           | true
+            true          | 5L            | Country.GB     | ProfileType.PERSONAL | true             | true                  | false                 | true           | true
+            true          | 5L            | Country.GB     | ProfileType.PERSONAL | true             | true                  | false                 | false           | true
     }
 }

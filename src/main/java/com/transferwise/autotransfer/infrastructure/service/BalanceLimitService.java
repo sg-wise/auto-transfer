@@ -55,7 +55,7 @@ public class BalanceLimitService {
     public void mcaDeactivate(ExcessMoney excessMoney) {
         Profile profile = excessMoney.getProfile();
 
-        if (!profileFitsCriteria(profile)) {
+        if (!profileEligibleForDeactivation(profile)) {
             log.info("[BalanceLimitExceedDeactivationService] Profile {} does not fit criteria for activation", profile.getId());
             return;
         }
@@ -114,11 +114,6 @@ public class BalanceLimitService {
             Profile profile = profileClient.getProfileById(profileId);
             Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);
 
-            if (!profileFitsCriteria(profile)) {
-                log.info("[BalanceLimitService] Profile {} does not fit criteria for activation", profileId);
-                return false;
-            }
-
             Optional<AccountResponse> accountResponseOptional = balanceClient.getActiveAccount(profileId);
 
             if (accountResponseOptional.isEmpty() || accountResponseOptional.get().isActive()) {
@@ -126,7 +121,7 @@ public class BalanceLimitService {
                 return false;
             }
 
-            if (excessMoneyConditionService.hasExcessMoney(profileId)) {
+            if (profileEligibleForDeactivation(profile) && excessMoneyConditionService.hasExcessMoney(profileId)) {
                 log.info("[BalanceLimitService] Profile {} has excess money", profileId);
                 return false;
             }
@@ -139,12 +134,11 @@ public class BalanceLimitService {
         return true;
     }
 
-    private boolean profileFitsCriteria(Profile profile) {
+    private boolean profileEligibleForDeactivation(Profile profile) {
         Country profileCountry = Country.valueOf(profile.getAddress().getCountryIso2Code());
 
         return (List.of(SG, MY).contains(profileCountry) && ProfileType.PERSONAL == profile.getType()) ||
             JP == profileCountry;
     }
-
 }
 
