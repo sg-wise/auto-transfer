@@ -1,5 +1,8 @@
 package com.transferwise.autotransfer.receiveonly.tasks;
 
+import static com.transferwise.autotransfer.receiveonly.tasks.Constants.TRANSFER_CANCELLED_STATES;
+import static com.transferwise.autotransfer.util.BorderlessDepositUtil.getTransferIdFromDepositEvent;
+
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.payin.PayinClientException;
@@ -11,7 +14,6 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.autotransfer.util.LogUtil;
-import com.transferwise.common.domain.Country;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
@@ -21,17 +23,13 @@ import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
 import com.transferwise.transfer.api.entity.TransferDto;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
-
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-
-import static com.transferwise.autotransfer.receiveonly.tasks.Constants.TRANSFER_CANCELLED_STATES;
-import static com.transferwise.autotransfer.util.BorderlessDepositUtil.getTransferIdFromDepositEvent;
 
 
 @Slf4j
@@ -39,92 +37,83 @@ import static com.transferwise.autotransfer.util.BorderlessDepositUtil.getTransf
 @RequiredArgsConstructor
 public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 
-	@Qualifier("cached")
-	private final BalanceClient balanceClient;
-
-	@Qualifier("receiveOnlyDepositAutoTransferProcessor")
-	private final ReceiveOnlyDepositProcessor payoutToLocalAccount;
-
-	@Qualifier("receiveOnlyDepositRefundProcessor")
-	private final ReceiveOnlyDepositProcessor refundBackToSender;
-
-	private final ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService;
-
-	private final TransferClient transferClient;
-
-	private final JsonConverter jsonConverter;
-	private final MeterRegistry meterRegistry;
-	private final AutoTransferRepository autoTransferRepository;
-
-	private final ProcessResult DONE =
-			new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
-
-	private final FeatureServiceClient featureServiceClient;
-    private final NotificationService notificationService;
-
-    private final InrOrchestratorClient inrOrchestratorClient;
-
-	private static final String SKIP_AUTO_TRANSFER_FOR_PROFILE = "SKIP_AUTO_TRANSFER_FOR_PROFILE";
-	public static final String FEE_CREDITS_FOR_FIRST_TRANSFER = "fee-credits-for-first-rinr-transfer";
+    public static final String FEE_CREDITS_FOR_FIRST_TRANSFER = "fee-credits-for-first-rinr-transfer";
+    private static final String SKIP_AUTO_TRANSFER_FOR_PROFILE = "SKIP_AUTO_TRANSFER_FOR_PROFILE";
     private static final String PAYOUT_PROCESS_FAILURE_SLACK_MESSAGE = "Failed to process r.INR payout for profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d>, error=%s";
     private static final Set<String> BLACKLISTED_SOURCE_CCY_LIST = Set.of(SiteCurrency.PKR.name(), SiteCurrency.INR.name());
+    @Qualifier("cached")
+    private final BalanceClient balanceClient;
+    @Qualifier("receiveOnlyDepositAutoTransferProcessor")
+    private final ReceiveOnlyDepositProcessor payoutToLocalAccount;
+    @Qualifier("receiveOnlyDepositRefundProcessor")
+    private final ReceiveOnlyDepositProcessor refundBackToSender;
+    private final ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService;
+    private final TransferClient transferClient;
+    private final JsonConverter jsonConverter;
+    private final MeterRegistry meterRegistry;
+    private final AutoTransferRepository autoTransferRepository;
+    private final ProcessResult DONE = new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
+    private final FeatureServiceClient featureServiceClient;
+    private final NotificationService notificationService;
+    private final InrOrchestratorClient inrOrchestratorClient;
 
-	@Override
-	public ProcessResult process(ITask task) {
-		var success = false;
-		try {
-			var depositEvent = jsonConverter.toObject(task.getData(), DepositEvent.class);
-			var result = LogUtil.wrap(
-					"depositStepId", depositEvent.getStepId().toString(),
-					"profileId", depositEvent.getProfileId().toString(),
-					"depositChannelName", depositEvent.getChannel().getName(),
-					"depositChannelReference", depositEvent.getChannel().getReferenceId(),
-					() -> processInternal(depositEvent, task));
+    @Override
+    public ProcessResult process(ITask task) {
+        var success = false;
+        try {
+            var depositEvent = jsonConverter.toObject(task.getData(), DepositEvent.class);
+            var result = LogUtil.wrap(
+                "depositStepId", depositEvent.getStepId().toString(),
+                "profileId", depositEvent.getProfileId().toString(),
+                "depositChannelName", depositEvent.getChannel().getName(),
+                "depositChannelReference", depositEvent.getChannel().getReferenceId(),
+                () -> processInternal(depositEvent, task));
 
-			success = true;
-			return result;
-		} finally {
-			meterRegistry.counter("process_receive_only_deposit", "success", String.valueOf(success)).increment();
-		}
-	}
+            success = true;
+            return result;
+        } finally {
+            meterRegistry.counter("process_receive_only_deposit", "success", String.valueOf(success)).increment();
+        }
+    }
 
-	public ProcessResult processInternal(DepositEvent depositEvent, ITask task) {
+    public ProcessResult processInternal(DepositEvent depositEvent, ITask task) {
 
-		var profileId = depositEvent.getProfileId();
-		if (!balanceClient.isProfileReceiveOnlyEligible(profileId)) {
-			log.info("Skip processing of deposit event as profile is not RECEIVE_ONLY for profile {}", profileId);
-			return DONE;
-		}
+        var profileId = depositEvent.getProfileId();
+        if (!balanceClient.isProfileReceiveOnlyEligible(profileId)) {
+            log.info("Skip processing of deposit event as profile is not RECEIVE_ONLY for profile {}", profileId);
+            return DONE;
+        }
 
-		if(featureServiceClient.isEnabledForProfile(SKIP_AUTO_TRANSFER_FOR_PROFILE, profileId)) {
-			log.info("Skip processing of deposit event as profile {} is assigned to feature {}", profileId, SKIP_AUTO_TRANSFER_FOR_PROFILE);
-			return DONE;
-		}
+        if (featureServiceClient.isEnabledForProfile(SKIP_AUTO_TRANSFER_FOR_PROFILE, profileId)) {
+            log.info("Skip processing of deposit event as profile {} is assigned to feature {}", profileId, SKIP_AUTO_TRANSFER_FOR_PROFILE);
+            return DONE;
+        }
 
-		var depositTransfer = getTransferIdFromDepositEvent(depositEvent).flatMap(transferClient::findById).orElseThrow(
-				() -> new IllegalStateException("Unable to retrieve transfer")
-		);
+        var depositTransfer = getTransferIdFromDepositEvent(depositEvent).flatMap(transferClient::findById)
+            .orElseThrow(() -> new IllegalStateException("Unable to retrieve transfer"));
 
-		if (BorderlessDepositUtil.isAllowedForMicroDeposit(depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue())) {
-			log.info("Amount eligible as a micro-deposit. Skipping auto-transfer processing for profile: {}", depositEvent.getProfileId());
-			receiveOnlyComplianceCheckService.addReceiveOnlyMicroDepositComplianceCheckTask(depositEvent, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), task.getId());
-			return DONE;
-		}
+        if (BorderlessDepositUtil.isAllowedForMicroDeposit(depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue())) {
+            log.info("Amount eligible as a micro-deposit. Skipping auto-transfer processing for profile: {}", depositEvent.getProfileId());
+            receiveOnlyComplianceCheckService.addReceiveOnlyMicroDepositComplianceCheckTask(depositEvent,
+                ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), task.getId());
+            return DONE;
+        }
 
-		try {
-			processDepositEvent(depositEvent, depositTransfer, task.getId());
-		} catch (PayinClientException e) {
+        try {
+            processDepositEvent(depositEvent, depositTransfer, task.getId());
+        } catch (PayinClientException e) {
             // send this notification once, as task will automatically retry until max attempts are reached
             if (task.getProcessingTriesCount() == 1) {
                 sendPayinFailedNotification(e, profileId);
             }
             throw e;
         } finally {
-			receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), task.getId(), ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER);
-		}
+            receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(),
+                task.getId(), ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER);
+        }
 
-		return DONE;
-	}
+        return DONE;
+    }
 
     private void sendPayinFailedNotification(PayinClientException e, Long profileId) {
         var message = String.format(PAYOUT_PROCESS_FAILURE_SLACK_MESSAGE, profileId, profileId, e.getMessage());
@@ -135,13 +124,12 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
             .build());
     }
 
-	private void processDepositEvent(DepositEvent depositEvent, TransferDto depositTransfer, UUID idempotenceId) {
-		if (isDepositDueToAutoTransferCancellation(depositTransfer)) {
-			refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT);
-			return;
-		}
+    private void processDepositEvent(DepositEvent depositEvent, TransferDto depositTransfer, UUID idempotenceId) {
+        if (isDepositDueToAutoTransferCancellation(depositTransfer)) {
+            refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT);
+            return;
+        }
 
-		// Hardcoding india as profile country for now, until we have more countries
         var amountLimitConfiguration = getAmountLimits(depositTransfer);
         if (amountLimitConfiguration.isEmpty()) {
             log.warn("No configuration exists for deposit transfer currency: {}. Marking task as done", depositTransfer.getTargetCurrency());
@@ -156,33 +144,33 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
             return;
         }
 
-		if (!isDepositAmountAllowed(depositTransfer, depositEvent.getProfileId(), amountLimitConfiguration.get())) {
-			log.info("Amount: {} {} is not within the allowed limit for profile: {}. Processing refund of pay-in",
-					depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue(), depositEvent.getProfileId());
-			refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.INVALID_DEPOSIT_AMOUNT);
-			receiveOnlyComplianceCheckService.notifyForInvalidAmount(depositEvent);
-			return;
-		}
+        if (!isDepositAmountAllowed(depositTransfer, depositEvent.getProfileId(), amountLimitConfiguration.get())) {
+            log.info("Amount: {} {} is not within the allowed limit for profile: {}. Processing refund of pay-in",
+                depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue(), depositEvent.getProfileId());
+            refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.INVALID_DEPOSIT_AMOUNT);
+            receiveOnlyComplianceCheckService.notifyForInvalidAmount(depositEvent);
+            return;
+        }
 
-		payoutToLocalAccount.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.DEPOSIT);
-	}
+        payoutToLocalAccount.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.DEPOSIT);
+    }
 
-	@Override
-	public boolean isTransactional(ITask task) {
-		return false;
-	}
+    @Override
+    public boolean isTransactional(ITask task) {
+        return false;
+    }
 
-	private boolean isDepositDueToAutoTransferCancellation(TransferDto depositTransfer) {
-		return TRANSFER_CANCELLED_STATES.contains(depositTransfer.getState());
-	}
+    private boolean isDepositDueToAutoTransferCancellation(TransferDto depositTransfer) {
+        return TRANSFER_CANCELLED_STATES.contains(depositTransfer.getState());
+    }
 
-	private boolean isDepositAmountAllowed(TransferDto depositTransfer, Long targetProfileId, BorderlessDepositUtil.AmountLimit amountLimit) {
+    private boolean isDepositAmountAllowed(TransferDto depositTransfer, Long targetProfileId, BorderlessDepositUtil.AmountLimit amountLimit) {
         if (eligibleForFirstTimeFeeCredit(depositTransfer, amountLimit, targetProfileId)) {
             return true;
         }
         return depositTransfer.getTargetValue() <= amountLimit.getMaxAmountLimit() &&
-                depositTransfer.getTargetValue() >= amountLimit.getMinAmountLimit();
-	}
+            depositTransfer.getTargetValue() >= amountLimit.getMinAmountLimit();
+    }
 
     private boolean eligibleForFirstTimeFeeCredit(TransferDto depositTransfer, BorderlessDepositUtil.AmountLimit amountLimit, Long profileId) {
         return !autoTransferRepository.existsAutoTransfersByProfileId(profileId)
@@ -190,13 +178,16 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
             && featureServiceClient.assignForProfile(FEE_CREDITS_FOR_FIRST_TRANSFER, profileId);
     }
 
+    // NOTE: Fetching target currency limits since the DepositAmount checks are run against the targetValue.
     private Optional<BorderlessDepositUtil.AmountLimit> getAmountLimits(TransferDto depositTransfer) {
         AmountLimitResponse amountLimitResponse = null;
+        String targetCurrency = depositTransfer.getTargetCurrency();
         try {
-            amountLimitResponse = inrOrchestratorClient.getAmountLimits(depositTransfer.getSourceCurrency()).block();
+            amountLimitResponse = inrOrchestratorClient.getAmountLimits(targetCurrency).block();
         } catch (Exception ex) {
-            log.warn("Exception fetching live amount limits from inr-orchestrator for transfer={}", depositTransfer.getId());
+            log.warn("Exception fetching live amount limits from inr-orchestrator for transfer={}, for currency = {}", depositTransfer.getId(),
+                targetCurrency);
         }
-        return BorderlessDepositUtil.getAmountConfiguration(amountLimitResponse, depositTransfer.getTargetCurrency());
+        return BorderlessDepositUtil.getAmountConfiguration(amountLimitResponse, targetCurrency);
     }
 }
