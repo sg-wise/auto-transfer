@@ -9,6 +9,7 @@ import spock.lang.Shared
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.anyLong
 import static org.mockito.Mockito.doNothing
+import static org.mockito.Mockito.doThrow
 import static org.mockito.Mockito.never
 import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
@@ -27,6 +28,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
                 .headers(getBackofficeHeaders(Roles.ROLE_TRANSFER_DEPOSIT_ISSUE_EDIT))
                 .exchange()
                 .expectStatus().isOk()
+                .expectBody(String.class).isEqualTo("Transfer created successfully")
             verify(depositIssueTransferPipeline, times(1)).process(any(), any(), anyLong(), anyLong())
     }
 
@@ -39,6 +41,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
                 .headers(spiffeAuthMocking.headersFor(Services.SELF_SERVICE).rest())
                 .exchange()
                 .expectStatus().isOk()
+                .expectBody(String.class).isEqualTo("Transfer created successfully")
             verify(depositIssueTransferPipeline, times(1)).process(any(), any(), anyLong(), any())
     }
 
@@ -50,5 +53,18 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
                 .exchange()
                 .expectStatus().isForbidden()
             verify(depositIssueTransferPipeline, never()).process(any(), any(), anyLong(), any())
+    }
+
+    def "submitDepositIssue endpoint includes error message"() {
+        given:
+            doThrow(new RuntimeException("Oh noes")).when(depositIssueTransferPipeline).process(any(), any(), anyLong(), anyLong())
+
+        expect:
+            webTestClient.post()
+                .uri("/deposit-issues/").bodyValue(depositIssueEvent)
+                .headers(getBackofficeHeaders(Roles.ROLE_TRANSFER_DEPOSIT_ISSUE_EDIT))
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody().jsonPath('message').isEqualTo("Oh noes")
     }
 }

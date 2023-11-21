@@ -10,14 +10,16 @@ import com.transferwise.linking.event.DepositIssueFoundEvent;
 import com.wise.common.security.RequestContext;
 import com.wise.common.security.annotations.AllOf;
 import com.wise.common.security.annotations.SecurityPolicy;
-import com.wise.common.security.oauth.backoffice.AuthenticatedBackofficeToken;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping(path = {"/deposit-issues"})
@@ -31,13 +33,13 @@ public class DepositIssueController {
 	private final DepositIssueTransferPipeline pipelineProcessor;
 
 	@PostMapping(path="/", consumes = "application/json")
-	public String submitDepositIssue(RequestContext context, @RequestBody DepositIssueFoundEvent event) {
+	public ResponseEntity<?> submitDepositIssue(RequestContext context, @RequestBody DepositIssueFoundEvent event) {
         validateParameters(event);
 		try {
 			pipelineProcessor.process(event, event.getEventId(), 0L, SecurityUtil.getActorId(context));
-			return "Transfer created successfully";
+			return ResponseEntity.ok("Transfer created successfully");
 		} catch (Exception e) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getLocalizedMessage());
+			return ResponseEntity.badRequest().body(Map.of("message", e.getLocalizedMessage()));
 		}
 	}
 
