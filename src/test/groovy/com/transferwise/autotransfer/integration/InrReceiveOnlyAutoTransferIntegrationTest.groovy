@@ -747,36 +747,36 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             SiteCurrency.USD | 5.01   | false
     }
 
-    def aQuote(profileId, source, target, fee) {
+    def aQuote(Long profileId, MoneyValue source, MoneyValue target, BigDecimal fee) {
         QuoteResponseFactory.aQuoteResponse(
-                "quote-1",
-                profileId,
-                source,
-                target,
-                fee
+            "quote-1",
+            profileId,
+            source,
+            target,
+            fee
         )
     }
 
     def static aTransfer(quoteId, sourceCcy, targetCcy, targetAccount) {
         new PublicTransferDto(
-                id: TestIdSequenceProvider.nextId,
-                quoteUuid: quoteId,
-                sourceCurrency: sourceCcy,
-                targetCurrency: targetCcy,
-                targetAccount: targetAccount,
-                sourceValue: BigDecimal.valueOf(100),
-                targetValue: BigDecimal.valueOf(1000),
-                status: TransferStatus.INCOMING_PAYMENT_WAITING
+            id: TestIdSequenceProvider.nextId,
+            quoteUuid: quoteId,
+            sourceCurrency: sourceCcy,
+            targetCurrency: targetCcy,
+            targetAccount: targetAccount,
+            sourceValue: BigDecimal.valueOf(100),
+            targetValue: BigDecimal.valueOf(1000),
+            status: TransferStatus.INCOMING_PAYMENT_WAITING
         )
     }
 
     def static aPayoutResponse(Boolean successful, String message = null) {
         PayoutInfoResponse.builder()
-                .successful(successful)
-                .message(message)
-                .purpose("P0801")
-                .senderCountry("usa")
-                .senderName("Sender someone")
-                .build()
+            .successful(successful)
+            .message(message)
+            .purpose("P0801")
+            .senderCountry("usa")
+            .senderName("Sender someone")
+            .build()
     }
 }

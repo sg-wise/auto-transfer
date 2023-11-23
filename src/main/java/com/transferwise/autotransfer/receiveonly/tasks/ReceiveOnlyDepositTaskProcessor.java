@@ -130,17 +130,17 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
             return;
         }
 
-        var amountLimitConfiguration = getAmountLimits(depositTransfer);
-        if (amountLimitConfiguration.isEmpty()) {
-            log.warn("No configuration exists for deposit transfer currency: {}. Marking task as done", depositTransfer.getTargetCurrency());
-            return;
-        }
-
         if (BLACKLISTED_SOURCE_CCY_LIST.contains(depositTransfer.getSourceCurrency())
             || BLACKLISTED_SOURCE_CCY_LIST.contains(depositTransfer.getTargetCurrency())) {
             log.info("Blacklisted deposit currency: {} to {} used for receive INR transfer",
                 depositTransfer.getSourceCurrency(), depositTransfer.getTargetCurrency());
             refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT);
+            return;
+        }
+
+        var amountLimitConfiguration = getAmountLimits(depositTransfer);
+        if (amountLimitConfiguration.isEmpty()) {
+            log.warn("No configuration exists for deposit transfer currency: {}. Marking task as done", depositTransfer.getTargetCurrency());
             return;
         }
 
