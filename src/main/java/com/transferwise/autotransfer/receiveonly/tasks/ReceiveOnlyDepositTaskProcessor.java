@@ -20,7 +20,10 @@ import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
 import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
+import com.transferwise.transfer.api.entity.TransferAttributeDto;
 import com.transferwise.transfer.api.entity.TransferDto;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.Optional;
@@ -41,6 +44,12 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
     private static final String SKIP_AUTO_TRANSFER_FOR_PROFILE = "SKIP_AUTO_TRANSFER_FOR_PROFILE";
     private static final String PAYOUT_PROCESS_FAILURE_SLACK_MESSAGE = "Failed to process r.INR payout for profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d>, error=%s";
     private static final Set<String> BLACKLISTED_SOURCE_CCY_LIST = Set.of(SiteCurrency.PKR.name(), SiteCurrency.INR.name());
+
+    private static final TransferAttributeDto INITIATION_FLOW_FEATURE_CHARGE = TransferAttributeDto.builder()
+        .type(TransferAttributeType.INITIATION_FLOW.name())
+        .value(TransferAttributeValue.FEATURE_CHARGE.name())
+        .build();
+
     @Qualifier("cached")
     private final BalanceClient balanceClient;
     @Qualifier("receiveOnlyDepositAutoTransferProcessor")
@@ -77,7 +86,6 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
     }
 
     public ProcessResult processInternal(DepositEvent depositEvent, ITask task) {
-
         var profileId = depositEvent.getProfileId();
         if (!balanceClient.isProfileReceiveOnlyEligible(profileId)) {
             log.info("Skip processing of deposit event as profile is not RECEIVE_ONLY for profile {}", profileId);
@@ -99,6 +107,12 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
             return DONE;
         }
 
+        if (isInrFeatureChargeTransfer(depositTransfer)) {
+            log.info("Skip processing of deposit event as it seems to be meant for paying for feature charge. profile: {}, amount: {}, currency: {}",
+                profileId, depositTransfer.getSourceValue(), depositTransfer.getSourceCurrency());
+            return DONE;
+        }
+
         try {
             processDepositEvent(depositEvent, depositTransfer, task.getId());
         } catch (PayinClientException e) {
@@ -113,6 +127,12 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
         }
 
         return DONE;
+    }
+
+    private boolean isInrFeatureChargeTransfer(TransferDto depositTransfer) {
+        return SiteCurrency.INR.name().equals(depositTransfer.getSourceCurrency()) &&
+            SiteCurrency.INR.name().equals(depositTransfer.getTargetCurrency()) &&
+            BorderlessDepositUtil.transferContainsAttribute(depositTransfer, INITIATION_FLOW_FEATURE_CHARGE);
     }
 
     private void sendPayinFailedNotification(PayinClientException e, Long profileId) {

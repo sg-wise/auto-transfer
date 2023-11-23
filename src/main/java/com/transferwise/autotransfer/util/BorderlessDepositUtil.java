@@ -3,8 +3,12 @@ package com.transferwise.autotransfer.util;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse;
+import com.transferwise.transfer.api.entity.TransferAttributeDto;
+import com.transferwise.transfer.api.entity.TransferDto;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import com.wise.balance.interfaces.vo.ChannelValue;
+import java.util.Collections;
+import java.util.stream.Collectors;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.UtilityClass;
@@ -46,6 +50,21 @@ public class BorderlessDepositUtil {
             .map(ChannelValue::getReferenceId)
             .map(StringUtils::trimToNull)
             .map(Long::parseLong);
+    }
+
+    public static boolean transferContainsAttribute(TransferDto transferDto, TransferAttributeDto transferAttribute) {
+        var transferAttributes = getTransferAttributesFromTransferDto(transferDto);
+        return transferAttributes.containsKey(transferAttribute.getType()) &&
+            transferAttributes.get(transferAttribute.getType()).equals(transferAttribute.getValue());
+    }
+
+    private static Map<String, String> getTransferAttributesFromTransferDto(TransferDto transferDto) {
+        if (transferDto.getAttributes() == null) {
+            return Collections.emptyMap();
+        }
+
+        return transferDto.getAttributes().stream()
+            .collect(Collectors.toMap(TransferAttributeDto::getType, TransferAttributeDto::getValue, (c1, c2) -> c1));
     }
 
     public static Optional<AmountLimit> getAmountConfiguration(String currency, Country profileCountry) {

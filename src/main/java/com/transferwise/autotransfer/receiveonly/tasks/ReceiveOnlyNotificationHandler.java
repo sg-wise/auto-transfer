@@ -10,12 +10,12 @@ import com.transferwise.autotransfer.model.notification.BorderlessDepositNotific
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.autotransfer.model.notification.InvalidAmountCancellationNotificationPayload;
 import com.transferwise.autotransfer.model.notification.MissingPaymentRequestSelfServiceNotificationPayload;
+import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.profile.interfaces.BusinessProfile;
 import com.transferwise.profile.interfaces.PersonalProfile;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.profile.interfaces.ProfileType;
 import com.transferwise.publictransfer.api.PublicTransferDto;
-import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.transfer.api.entity.TransferAttributeDto;
 import com.transferwise.transfer.api.entity.TransferDto;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
@@ -27,23 +27,23 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class ReceiveOnlyNotificationHandler {
-	public static final TransferAttribute BANK_DETAILS_PAYMENT_ATTRIBUTE = new TransferAttribute(
-			TransferAttributeType.INITIATION_FLOW.name(),
-			TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()
-	);
-	public static final TransferAttribute INCOMING_DEPOSIT_ATTRIBUTE = new TransferAttribute(
-			TransferAttributeType.TRANSFER_TYPE.name(),
-			TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()
-	);
+
+    private static final TransferAttributeDto BANK_DETAILS_PAYMENT_ATTRIBUTE = TransferAttributeDto.builder()
+        .type(TransferAttributeType.INITIATION_FLOW.name())
+        .value(TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name())
+        .build();
+    private static final TransferAttributeDto INCOMING_DEPOSIT_ATTRIBUTE = TransferAttributeDto.builder()
+        .type(TransferAttributeType.TRANSFER_TYPE.name())
+        .value(TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name())
+        .build();
+
 	private static final String SELF_SERVICE_NOTIFICATION_ID = "self-service-balance-payment-request";
 	private static final String BORDERLESS_DEPOSIT_NOTIFICATION_ID = "borderless-money-received-inr";
     private static final String INVALID_AMOUNT_CANCELLATION_NOTIFICATION_ID = "transfer-invalid-inr-cancelled";
@@ -178,17 +178,10 @@ public class ReceiveOnlyNotificationHandler {
 	}
 
 	private boolean isBankDepositTransfer(TransferDto transferDto) {
-		var transferAttributes = getTransferAttributesFromTransferDto(transferDto);
-		var matchesIncomingDepositAttribute = transferAttributes.containsKey(INCOMING_DEPOSIT_ATTRIBUTE.getType()) &&
-				transferAttributes.get(INCOMING_DEPOSIT_ATTRIBUTE.getType()).equals(INCOMING_DEPOSIT_ATTRIBUTE.getValue());
-		var matchesBankDepositAttribute = transferAttributes.containsKey(BANK_DETAILS_PAYMENT_ATTRIBUTE.getType()) &&
-				transferAttributes.get(BANK_DETAILS_PAYMENT_ATTRIBUTE.getType()).equals(BANK_DETAILS_PAYMENT_ATTRIBUTE.getValue());
-		return matchesIncomingDepositAttribute || matchesBankDepositAttribute;
-	}
+		var matchesIncomingDepositAttribute = BorderlessDepositUtil.transferContainsAttribute(transferDto, INCOMING_DEPOSIT_ATTRIBUTE);
+		var matchesBankDepositAttribute = BorderlessDepositUtil.transferContainsAttribute(transferDto, BANK_DETAILS_PAYMENT_ATTRIBUTE);
 
-	private Map<String, String> getTransferAttributesFromTransferDto(TransferDto transferDto) {
-		return transferDto.getAttributes().stream()
-				.collect(Collectors.toMap(TransferAttributeDto::getType, TransferAttributeDto::getValue, (c1, c2) -> c1));
+		return matchesIncomingDepositAttribute || matchesBankDepositAttribute;
 	}
 
 	private Optional<String> getSenderNameFromProfile(Profile profile) {

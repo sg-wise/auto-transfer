@@ -1,10 +1,12 @@
 package com.transferwise.autotransfer.util
 
-
+import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.event.v2.DepositEvent
 import com.wise.balance.interfaces.vo.ChannelValue
 import spock.lang.Specification
 import spock.lang.Unroll
+
+import static com.transferwise.autotransfer.factory.TransferFactory.*
 
 class BorderlessDepositUtilSpec extends Specification {
 
@@ -39,5 +41,21 @@ class BorderlessDepositUtilSpec extends Specification {
             "CAD"    | 0.4    || true
             "AUD"    | 1.0    || false
             "AUD"    | 0.4    || true
+    }
+
+    @Unroll
+    def "transferContainsAttribute returns the correct value"() {
+        when:
+            def transfer = aTransfer("quote-1", SiteCurrency.GBP.name(), SiteCurrency.USD.name(), 1L, transferAttributes)
+            def result = BorderlessDepositUtil.transferContainsAttribute(transfer, transferAttributesToLookFor)
+        then:
+            result == expectedResult
+        where:
+            transferAttributes                                                                  | transferAttributesToLookFor      || expectedResult
+            Set.of(featureChargeTransferAttribute())                                            | featureChargeTransferAttribute() || true
+            Set.of(balanceDepositTransferAttribute())                                           | featureChargeTransferAttribute() || false
+            Set.of(aTransferAttribute("something", "random"), featureChargeTransferAttribute()) | featureChargeTransferAttribute() || true
+            Collections.emptySet()                                                              | featureChargeTransferAttribute() || false
+            null                                                                                | featureChargeTransferAttribute() || false
     }
 }

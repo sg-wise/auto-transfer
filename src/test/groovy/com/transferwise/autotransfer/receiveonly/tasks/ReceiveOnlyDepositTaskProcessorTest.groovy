@@ -14,11 +14,12 @@ import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient
 import com.transferwise.tasks.domain.Task
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor
-import com.transferwise.transfer.api.RequestStateName
-import com.transferwise.transfer.api.entity.TransferDto
 import io.micrometer.core.instrument.MeterRegistry
 import spock.lang.Specification
 import spock.lang.Unroll
+
+import static com.transferwise.autotransfer.factory.TransferFactory.aTransfer
+import static com.transferwise.autotransfer.factory.TransferFactory.featureChargeTransferAttribute
 
 class ReceiveOnlyDepositTaskProcessorTest extends Specification {
 
@@ -38,7 +39,7 @@ class ReceiveOnlyDepositTaskProcessorTest extends Specification {
 
     def setup() {
         processor = new ReceiveOnlyDepositTaskProcessor(balanceClient, payoutToLocalAccount, refundBackToSender, receiveOnlyComplianceCheckService,
-        transferClient, jsonConverter, meterRegistry, autoTransferRepository, featureServiceClient, notificationService, inrOrchestratorClient)
+            transferClient, jsonConverter, meterRegistry, autoTransferRepository, featureServiceClient, notificationService, inrOrchestratorClient)
     }
 
     def "isTransactional is false"() {
@@ -58,7 +59,10 @@ class ReceiveOnlyDepositTaskProcessorTest extends Specification {
         when:
             def result = processor.processInternal(depositEvent, task)
         then:
-            0 * inrOrchestratorClient.getAmountLimits(targetCurrency)
+            0 * inrOrchestratorClient.getAmountLimits(_)
+            0 * receiveOnlyComplianceCheckService.notifyForInvalidAmount(_)
+            0 * payoutToLocalAccount.execute(_, _, _)
+            0 * autoTransferRepository.existsAutoTransfersByProfileId(profileId)
             1 * refundBackToSender.execute(depositEvent, _, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT)
             1 * receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), task.getId(), ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER)
             noExceptionThrown()
@@ -72,21 +76,34 @@ class ReceiveOnlyDepositTaskProcessorTest extends Specification {
             SiteCurrency.MYR | SiteCurrency.INR
     }
 
-    static aTask() {
-        new Task(type: TaskType.RECEIVE_ONLY_DEPOSIT.name(), id: UUID.randomUUID())
+    @Unroll
+    def "r.INR Feature Charge deposit - #description the balance from #sourceCurrency to #targetCurrency"() {
+        given:
+            def depositEvent = EventFactory.aDepositEvent()
+            def profileId = depositEvent.getProfileId()
+            def task = aTask()
+            balanceClient.isProfileReceiveOnlyEligible(profileId) >> true
+            featureServiceClient.isEnabledForProfile(processor.SKIP_AUTO_TRANSFER_FOR_PROFILE, profileId) >> false
+            transferClient.findById(_) >> Optional.of(aTransfer(null, sourceCurrency, targetCurrency, profileId, transferAttributes))
+        when:
+            def result = processor.processInternal(depositEvent, task)
+        then:
+            0 * inrOrchestratorClient.getAmountLimits(_)
+            0 * receiveOnlyComplianceCheckService.notifyForInvalidAmount(_)
+            0 * payoutToLocalAccount.execute(_, _, _)
+            0 * autoTransferRepository.existsAutoTransfersByProfileId(profileId)
+            refundBackToSenderCallCount * refundBackToSender.execute(depositEvent, _, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT)
+            refundBackToSenderCallCount * receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), task.getId(), ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER)
+            noExceptionThrown()
+            result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.DONE
+        where:
+            description                          | sourceCurrency   | targetCurrency   | transferAttributes                       | refundBackToSenderCallCount
+            "does not auto transfer nor cancels" | SiteCurrency.INR | SiteCurrency.INR | Set.of(featureChargeTransferAttribute()) | 0
+            "cancels"                            | SiteCurrency.INR | SiteCurrency.INR | null                                     | 1
+            "cancels"                            | SiteCurrency.MYR | SiteCurrency.INR | null                                     | 1
     }
 
-    static aTransfer(String quoteId = "quote-1", sourceCcy = SiteCurrency.GBP.name(), targetCcy = SiteCurrency.USD.name(), targetAccount = 1L) {
-        new TransferDto(
-            id: 1,
-            sourceCurrency: sourceCcy,
-            targetCurrency: targetCcy,
-            invoiceValue: 123.45,
-            targetValue: 123.45,
-            state: RequestStateName.TRANSFERRED,
-            profileId: targetAccount,
-            attributes: null,
-            quoteUuid: quoteId
-        )
+    static aTask() {
+        new Task(type: TaskType.RECEIVE_ONLY_DEPOSIT.name(), id: UUID.randomUUID())
     }
 }
