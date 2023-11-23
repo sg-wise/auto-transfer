@@ -16,7 +16,7 @@ import java.util.Set;
 public class ExcessMoneyStub {
     public static ExcessMoney build(Profile profile) {
         ExcessMoneyRefundRule rule = ExcessMoneyRefundRule.builder()
-            .limitAmount(BigDecimal.valueOf(5020))
+            .limitAmount(BigDecimal.valueOf(5000))
             .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(5000))
             .profileCountry(Country.SG)
             .profileTypes(Set.of(ProfileType.PERSONAL))

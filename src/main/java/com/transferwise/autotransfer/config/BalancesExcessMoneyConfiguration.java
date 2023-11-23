@@ -65,7 +65,7 @@ public class BalancesExcessMoneyConfiguration {
                 .profileCountry(Country.SG)
                 .profileTypes(Set.of(ProfileType.PERSONAL))
                 .limitCurrency(SiteCurrency.SGD)
-                .limitAmount(BigDecimal.valueOf(5020))
+                .limitAmount(BigDecimal.valueOf(5000))
                 .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(5000))
                 .refundTime(RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
                 .holdLimitBreachedNotificationTemplate(new SetExternalAccountOrUseAssetsToAvoidMcaRestriction())
