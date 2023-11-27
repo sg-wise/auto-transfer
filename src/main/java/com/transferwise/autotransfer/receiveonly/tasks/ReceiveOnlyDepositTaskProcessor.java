@@ -154,7 +154,7 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
             || BLACKLISTED_SOURCE_CCY_LIST.contains(depositTransfer.getTargetCurrency())) {
             log.info("Blacklisted deposit currency: {} to {} used for receive INR transfer",
                 depositTransfer.getSourceCurrency(), depositTransfer.getTargetCurrency());
-            refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT);
+            refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.BLACKLISTED_CURRENCY);
             return;
         }
 

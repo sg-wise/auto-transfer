@@ -63,7 +63,7 @@ class ReceiveOnlyDepositTaskProcessorTest extends Specification {
             0 * receiveOnlyComplianceCheckService.notifyForInvalidAmount(_)
             0 * payoutToLocalAccount.execute(_, _, _)
             0 * autoTransferRepository.existsAutoTransfersByProfileId(profileId)
-            1 * refundBackToSender.execute(depositEvent, _, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT)
+            1 * refundBackToSender.execute(depositEvent, _, ReceiveOnlyDepositProcessor.ProcessingEventType.BLACKLISTED_CURRENCY)
             1 * receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), task.getId(), ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER)
             noExceptionThrown()
             result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.DONE
@@ -92,7 +92,7 @@ class ReceiveOnlyDepositTaskProcessorTest extends Specification {
             0 * receiveOnlyComplianceCheckService.notifyForInvalidAmount(_)
             0 * payoutToLocalAccount.execute(_, _, _)
             0 * autoTransferRepository.existsAutoTransfersByProfileId(profileId)
-            refundBackToSenderCallCount * refundBackToSender.execute(depositEvent, _, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT)
+            refundBackToSenderCallCount * refundBackToSender.execute(depositEvent, _, ReceiveOnlyDepositProcessor.ProcessingEventType.BLACKLISTED_CURRENCY)
             refundBackToSenderCallCount * receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), task.getId(), ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER)
             noExceptionThrown()
             result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.DONE

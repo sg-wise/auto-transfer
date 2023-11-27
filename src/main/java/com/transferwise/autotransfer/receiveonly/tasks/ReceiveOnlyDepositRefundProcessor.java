@@ -53,6 +53,7 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
     private final ReceiveOnlyNotificationHandler receiveOnlyNotificationHandler;
 
     private static final String RECEIVE_INR_INVALID_DEPOSIT_AMOUNT = "receive-inr-invalid-deposit-amount";
+    private static final String RECEIVE_INR_BLACKLISTED_CURRENCY = "receive-inr-blacklisted-currency";
     private static final String RECEIVE_INR_TRANSFER_CANCEL = "receive-inr-transfer-cancel";
     private static final String MINIMUM_AMOUNT_LIMIT_TYPE = "minimum";
     private static final String MAXIMUM_AMOUNT_LIMIT_TYPE = "maximum";
@@ -62,7 +63,7 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
         Optional<Long> depositTransferId = Optional.empty();
         if (ProcessingEventType.CANCEL_DEPOSIT.equals(processingEventType)) {
             depositTransferId = fetchTransferIdFromRepository(depositEvent);
-        } else if (ProcessingEventType.INVALID_DEPOSIT_AMOUNT.equals(processingEventType)) {
+        } else if (List.of(ProcessingEventType.INVALID_DEPOSIT_AMOUNT, ProcessingEventType.BLACKLISTED_CURRENCY).contains(processingEventType)) {
             depositTransferId = getTransferIdFromDepositEvent(depositEvent);
         }
 
@@ -148,6 +149,8 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
             tagName = RECEIVE_INR_TRANSFER_CANCEL;
         } else if (processingEventType.equals(ProcessingEventType.INVALID_DEPOSIT_AMOUNT)) {
             tagName = RECEIVE_INR_INVALID_DEPOSIT_AMOUNT;
+        }else if (processingEventType.equals(ProcessingEventType.BLACKLISTED_CURRENCY)) {
+            tagName = RECEIVE_INR_BLACKLISTED_CURRENCY;
         }
         if (StringUtils.isBlank(tagName)) {
             log.info("Invalid processing event type: {}. Skipping adding tag", processingEventType);

@@ -8,7 +8,8 @@ public interface ReceiveOnlyDepositProcessor {
     enum ProcessingEventType {
         DEPOSIT,
         CANCEL_DEPOSIT,
-        INVALID_DEPOSIT_AMOUNT
+        INVALID_DEPOSIT_AMOUNT,
+        BLACKLISTED_CURRENCY
     }
 	 void execute(DepositEvent depositEvent, UUID idempotenceId, ProcessingEventType processingEventType);
 }
