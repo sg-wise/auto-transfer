@@ -24,6 +24,7 @@ import com.wise.balance.interfaces.event.v2.DepositEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.logging.log4j.util.Strings;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
@@ -73,7 +74,7 @@ public class ReceiveOnlyNotificationHandler {
 		}
         var senderName = getSenderNameFromDepositEvent(depositEvent, depositTransfer.get());
 		kafkaNotificationClient.sendNotification(createBorderlessBankDepositNotification(depositEvent, depositTransfer.get(),
-				senderName.orElse(null), transfer.getUser(), verifiedAccount));
+				senderName.orElse(Strings.EMPTY), transfer.getUser(), verifiedAccount));
 	}
 
     public void sendInvalidAmountCancellationNotification(DepositEvent depositEvent, TransferDto depositTransfer, String amountLimitType,
