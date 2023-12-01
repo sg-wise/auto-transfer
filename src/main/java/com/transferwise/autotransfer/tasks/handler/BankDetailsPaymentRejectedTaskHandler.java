@@ -30,7 +30,7 @@ public class BankDetailsPaymentRejectedTaskHandler implements ITaskHandler {
     @Override
     public ITaskRetryPolicy getRetryPolicy(IBaseTask task) {
         return new ExponentialTaskRetryPolicy()
-            .setDelay(Duration.ofSeconds(0))
+            .setDelay(Duration.ofSeconds(60))
             .setMultiplier(2)
             .setMaxCount(5)
             .setMaxDelay(Duration.ofMinutes(10));
