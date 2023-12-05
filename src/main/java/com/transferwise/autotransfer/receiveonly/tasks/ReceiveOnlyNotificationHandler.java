@@ -61,20 +61,24 @@ public class ReceiveOnlyNotificationHandler {
             return;
         }
 		var senderName = getSenderNameFromDepositEvent(depositEvent, depositTransfer.get());
-		var payload = createSelfServiceNotificationCommand(depositEvent, transfer, senderName.orElse(null), verifiedAccount);
+		var payload = createSelfServiceNotificationCommand(depositEvent, transfer, senderName.orElse(Strings.EMPTY), verifiedAccount);
 		kafkaNotificationClient.sendNotification(payload);
 	}
 
 	// Logic based on https://github.com/transferwise/balance/blob/master/balance-service/src/main/java/com/transferwise/balance/application/task/handler/NotifyCustomerAboutMoneyReceivedTaskHandler.java
-	public void sendBorderlessDepositNotification(DepositEvent depositEvent, PublicTransferDto transfer, Account verifiedAccount) {
+	public void sendBorderlessDepositNotification(DepositEvent depositEvent, PublicTransferDto transfer, Account verifiedAccount, String senderName) {
 		var depositTransfer = getTransferFromDepositEvent(depositEvent);
 		if (depositTransfer.isEmpty()) {
 			log.info("Failed to derive transfer: {} from deposit event. Skipping notification", depositEvent.getChannel().getReferenceId());
 			return;
 		}
-        var senderName = getSenderNameFromDepositEvent(depositEvent, depositTransfer.get());
+        if (StringUtils.isEmpty(senderName)) {
+            // ideally shouldn't happen since the sender name is determined by inr-orchestrator
+            // which is already validated to be non-null, but adding this log just in case
+           log.warn("Sender name is empty for deposit transfer id = {}", depositTransfer.get().getId());
+        }
 		kafkaNotificationClient.sendNotification(createBorderlessBankDepositNotification(depositEvent, depositTransfer.get(),
-				senderName.orElse(Strings.EMPTY), transfer.getUser(), verifiedAccount));
+				senderName, transfer.getUser(), verifiedAccount));
 	}
 
     public void sendInvalidAmountCancellationNotification(DepositEvent depositEvent, TransferDto depositTransfer, String amountLimitType,
@@ -140,7 +144,7 @@ public class ReceiveOnlyNotificationHandler {
         var profile = profileClient.getProfileById(depositEvent.getProfileId());
         var payload = InvalidAmountCancellationNotificationPayload.builder()
             .transferId(depositTransfer.getId())
-            .senderName(senderName.orElse(null))
+            .senderName(senderName.orElse(Strings.EMPTY))
             .moneyAmount(AmountInformationPayload.builder()
                 .currency(depositEvent.getTarget().getAmount().getCurrency().getAlpha3Code())
                 .amount(depositEvent.getTarget().getAmount().getValue())
@@ -164,7 +168,11 @@ public class ReceiveOnlyNotificationHandler {
             return Optional.empty();
         }
         if (isBankDepositTransfer(depositTransfer)) {
-            return ninjasClient.getSenderName(transferId.get());
+            var senderName = ninjasClient.getSenderName(transferId.get());
+            if (senderName.isEmpty()) {
+                log.warn("Sender name is empty for deposit transfer id = {}", depositTransfer.getId());
+            }
+            return senderName;
         }
         var sender = profileClient.getProfileById(depositTransfer.getProfileId());
         return getSenderNameFromProfile(sender);

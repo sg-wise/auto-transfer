@@ -24,6 +24,7 @@ import com.wise.balance.interfaces.event.v2.DepositEvent;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.logging.log4j.util.Strings;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -109,8 +110,9 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
             } else {
                 payoutInfo.ifPresent(payoutInfoResponse -> updateTransferPurpose(createdTransfer, payoutInfoResponse,
                     depositEvent.getProfileId()));
+                var senderName = payoutInfo.map(PayoutInfoResponse::getSenderName).orElse(Strings.EMPTY);
                 notificationHandler.sendBorderlessDepositNotification(depositEvent, createdTransfer,
-                    getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null));
+                    getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null), senderName);
             }
         } catch (Exception ex) {
             log.error("Error post-processing auto-transfer created transfer with id {}", createdTransferId, ex);
