@@ -30,7 +30,7 @@ class NotificationHandlerServiceTest extends Specification {
                 address: new Address("", "", profileCountry.countryISO2code(), "", "", ""),
                 type: ProfileType.PERSONAL
             )
-            def moneyValue = new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)
+            def moneyValue = new MoneyValue(BigDecimal.valueOf(9.99), SiteCurrency.SGD)
             def rule = ExcessMoneyRefundRule.builder()
                 .profileCountry(profileCountry)
                 .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
@@ -49,7 +49,7 @@ class NotificationHandlerServiceTest extends Specification {
             command.payload == expectedPayload
         where:
             profileCountry | mcaRestrictedNotification                       || expectedNotificationId                   | expectedPayload
-            Country.SG     | new SetExternalAccountOrUseAssetsToRestoreMca() || "sg-hold-excess-money-restriction-alert" | [withdrawAmount: 10, holdState: "POST"]
+            Country.SG     | new SetExternalAccountOrUseAssetsToRestoreMca() || "sg-hold-excess-money-restriction-alert" | [withdrawAmount: "10", holdState: "POST"]
             Country.SG     | new SetExternalAccountToRestoreMca()            || "balance-limit-account-restricted"       | [locale: "SG"]
             Country.MY     | new SetExternalAccountToRestoreMca()            || "balance-limit-account-restricted"       | [locale: "MY"]
             Country.JP     | new SetExternalAccountToRestoreMca()            || "balance-limit-account-restricted"       | [locale: "JP"]
@@ -64,7 +64,7 @@ class NotificationHandlerServiceTest extends Specification {
                 address: new Address("", "", profileCountry.countryISO2code(), "", "", ""),
                 type: ProfileType.PERSONAL
             )
-            def moneyValue = new MoneyValue(BigDecimal.TEN, limitCurrency)
+            def moneyValue = new MoneyValue(BigDecimal.valueOf(9.99), limitCurrency)
             def rule = ExcessMoneyRefundRule.builder()
                 .profileCountry(profileCountry)
                 .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
@@ -84,9 +84,9 @@ class NotificationHandlerServiceTest extends Specification {
             command.payload == expectedPayload
         where:
             profileCountry | limitCurrency    | holdLimitBreachedNotification                            || expectedNotificationId                   | expectedPayload
-            Country.SG     | SiteCurrency.SGD | new SetExternalAccountOrUseAssetsToAvoidMcaRestriction() || "sg-hold-excess-money-restriction-alert" | [withdrawAmount: 10, holdState: "PRE"]
-            Country.SG     | SiteCurrency.SGD | new SetExternalAccountToAvoidMcaRestriction()            || "balance-limit-exceed-reminder"          | [locale: "SG", excessAmount: [currency: "SGD", amount: 10]]
-            Country.MY     | SiteCurrency.MYR | new SetExternalAccountToAvoidMcaRestriction()            || "balance-limit-exceed-reminder"          | [locale: "MY", excessAmount: [currency: "MYR", amount: 10]]
-            Country.JP     | SiteCurrency.JPY | new SetExternalAccountToAvoidMcaRestriction()            || "balance-limit-exceed-reminder"          | [locale: "JP", excessAmount: [currency: "JPY", amount: 10]]
+            Country.SG     | SiteCurrency.SGD | new SetExternalAccountOrUseAssetsToAvoidMcaRestriction() || "sg-hold-excess-money-restriction-alert" | [withdrawAmount: "10", holdState: "PRE"]
+            Country.SG     | SiteCurrency.SGD | new SetExternalAccountToAvoidMcaRestriction()            || "balance-limit-exceed-reminder"          | [locale: "SG", excessAmount: [currency: "SGD", amount: "10"]]
+            Country.MY     | SiteCurrency.MYR | new SetExternalAccountToAvoidMcaRestriction()            || "balance-limit-exceed-reminder"          | [locale: "MY", excessAmount: [currency: "MYR", amount: "10"]]
+            Country.JP     | SiteCurrency.JPY | new SetExternalAccountToAvoidMcaRestriction()            || "balance-limit-exceed-reminder"          | [locale: "JP", excessAmount: [currency: "JPY", amount: "10"]]
     }
 }

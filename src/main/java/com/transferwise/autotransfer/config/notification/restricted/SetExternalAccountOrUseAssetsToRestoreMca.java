@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.config.notification.restricted;
 
 import com.transferwise.autotransfer.config.notification.Notification;
 import com.transferwise.autotransfer.model.ExcessMoney;
+import com.transferwise.autotransfer.util.RoundNumberFormatter;
 
 import java.util.Map;
 
@@ -10,12 +11,16 @@ public class SetExternalAccountOrUseAssetsToRestoreMca implements McaRestrictedN
 
     @Override
     public Notification fillWith(ExcessMoney excessMoney) {
+        RoundNumberFormatter formatter = new RoundNumberFormatter();
+
         return new Notification(
             notificationId,
             Map.of(
                 "holdState", "POST",
-                "withdrawAmount", excessMoney.getExcessAmount().getValue()
+                "withdrawAmount", formatter.format(excessMoney.getExcessAmount().getValue())
             )
         );
     }
+
+
 }
