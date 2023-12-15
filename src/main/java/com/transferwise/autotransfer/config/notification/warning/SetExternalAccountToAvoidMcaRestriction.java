@@ -2,7 +2,6 @@ package com.transferwise.autotransfer.config.notification.warning;
 
 import com.transferwise.autotransfer.config.notification.Notification;
 import com.transferwise.autotransfer.model.ExcessMoney;
-import com.transferwise.autotransfer.util.RoundNumberFormatter;
 import com.transferwise.profile.interfaces.Profile;
 import com.wise.balance.interfaces.vo.MoneyValue;
 
@@ -13,7 +12,6 @@ public class SetExternalAccountToAvoidMcaRestriction implements HoldLimitBreache
 
     @Override
     public Notification fillWith(ExcessMoney excessMoney) {
-        RoundNumberFormatter formatter = new RoundNumberFormatter();
         MoneyValue excessAmount = excessMoney.getExcessAmount();
         Profile profile = excessMoney.getProfile();
 
@@ -21,7 +19,7 @@ public class SetExternalAccountToAvoidMcaRestriction implements HoldLimitBreache
             notificationId,
             Map.of(
                 "excessAmount", Map.of(
-                    "amount", formatter.format(excessAmount.getValue()),
+                    "amount", excessAmount.getValue(),
                     "currency", excessAmount.getCurrency().getCode()
                 ),
                 "locale", profile.getAddress().getCountryIso2Code()
