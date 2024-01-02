@@ -1,8 +1,8 @@
-FROM docker.tw.ee/tw-base-java:17.0 as builder
+FROM tw-base-java.arti.tw.ee/tw-base-java:17.0 as builder
 COPY build/libs/auto-transfer*.jar ./service.jar
 RUN java -Djarmode=layertools -jar service.jar extract
 
-FROM docker.tw.ee/tw-base-java:17.0
+FROM tw-base-java.arti.tw.ee/tw-base-java:17.0
 COPY --from=builder /app/artifacts/dependencies/ ./
 COPY --from=builder /app/artifacts/spring-boot-loader/ ./
 COPY --from=builder /app/artifacts/tw-dependencies/ ./
