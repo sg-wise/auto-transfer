@@ -719,7 +719,28 @@ class DepositIssueTransferPipelineTest extends Specification {
 			0 * kafkaNotificationClient.sendNotification(_)
 	}
 
-	def "silent fail for the 5th retry"() {
+    def "balance fallback should not refund if user is deactivated"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == false
+                return DoubleApprovalResponse
+                    .builder()
+                    .required(false)
+                    .build()
+            }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+        then:
+            deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
+            1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
+            0 * excessMoneyConditionService.isApplicable(_)
+            0 * asyncLinkingClient.publishCreateLinksCommand(_)
+            0 * asyncTransferClient.publishCancelInitiatedEvent(_)
+            0 * kafkaNotificationClient.sendNotification(_)
+    }
+
+    def "silent fail for the 5th retry"() {
 		given:
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
 		when:

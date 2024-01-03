@@ -262,14 +262,22 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                 triggerLinkCreateEvent(event, createdTransfer.getId(), true, actorId, doubleApprovalResponse, event.getIssueType());
             }
         } catch (BalanceTopupNotPossibleException e) {
-            log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}, because {}", event.getBankTransactionId(), event.getSenderProfileId(), e.getMessage());
-            PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, getOrCreateEmptyRecipient(profile, currency, event.getBankAccountId()).getId(), eventId, false, null, event.getBankAccountId());
-            transferId = Optional.of(createdTransfer.getId());
-            triggerRefundByCancellingTransfer(createdTransfer.getId());
-            kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_NO_PAYMENT_REFUND, createdTransfer, profile));
+            if (!isBalanceFallback) {
+                log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}, because {}", event.getBankTransactionId(),
+                    event.getSenderProfileId(), e.getMessage());
+                PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount,
+                    getOrCreateEmptyRecipient(profile, currency, event.getBankAccountId()).getId(), eventId, false, null, event.getBankAccountId());
+                transferId = Optional.of(createdTransfer.getId());
+                triggerRefundByCancellingTransfer(createdTransfer.getId());
+                kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_NO_PAYMENT_REFUND, createdTransfer, profile));
 
-            DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, actorId, createdTransfer.getId()), false);
-            triggerLinkCreateEvent(event, createdTransfer.getId(), false, actorId, doubleApprovalResponse, event.getIssueType());
+                DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(
+                    DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, actorId, createdTransfer.getId()), false);
+                triggerLinkCreateEvent(event, createdTransfer.getId(), false, actorId, doubleApprovalResponse, event.getIssueType());
+            } else {
+                log.info("[DEPO NO ORDER] [Balance Fallback] Refund will not be created for deposit {} and profile {}, because {}", event.getBankTransactionId(),
+                    event.getSenderProfileId(), e.getMessage());
+            }
         }
 
          transferId.filter(tId -> event.getCreateSenderAccount() != null && event.getCreateSenderAccount()).ifPresent(tId -> approvedSenderClient.saveApprovedSender(event.getBankTransactionId(), tId, actorId));
