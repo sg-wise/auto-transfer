@@ -506,13 +506,15 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
 	def "Refunds to sender for microdeposits after compliance check returns non empty balances"() {
 		given:
+            // Deposit event source currency is GBP and we only refund based on the event if the event currency and balance currency are
+            // the same.
 			def depositEvent = EventFactory.aDepositEvent()
 			def profileId = depositEvent.profileId
 			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofUsCustomer().build()
 			def quote = aQuote(profile.id,
 					new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
-					new MoneyValue(BigDecimal.valueOf(0.5), SiteCurrency.USD), 0.05)
-			def depositTransfer = aTransferDto(1L, RequestStateName.TRANSFERRED, null, profileId, 0.5, SiteCurrency.USD.name(), quote.id)
+					new MoneyValue(BigDecimal.valueOf(0.5), SiteCurrency.GBP), 0.05)
+			def depositTransfer = aTransferDto(1L, RequestStateName.TRANSFERRED, null, profileId, 0.5, SiteCurrency.GBP.name(), quote.id)
 			def withdrawalResponse = aWithdrawalResponse()
             def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
 
@@ -526,8 +528,8 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
 
 		and: "Returns non zero balance and then returns zero balance after withdrawal is successful"
-			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD, BigDecimal.valueOf(0.5))))
-					.doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD)))
+			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.GBP, BigDecimal.valueOf(0.5))))
+					.doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.GBP)))
 					.when(balanceClient).getActiveAccount(eq(profileId))
 
 		when: "On Deposit event"

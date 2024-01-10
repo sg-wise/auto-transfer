@@ -65,7 +65,7 @@ public class ReceiveOnlyComplianceCheckService {
 
     public CheckResult runComplianceCheck(@NonNull Long profileId, String trigger, Long retryCount) {
         AccountResponse accountResponse = getAccountResponse(profileId);
-        if (hasEmptyBalances(accountResponse)) {
+        if (allBalancesAreNonPositive(accountResponse)) {
             return new CheckResult(true);
         }
 
@@ -79,9 +79,11 @@ public class ReceiveOnlyComplianceCheckService {
     @Transactional(rollbackFor = Exception.class)
     public CheckResult checkAndExecuteMicroDepositRefund(UUID taskUUID, DepositEvent depositEvent, String trigger) {
         AccountResponse accountResponse = getAccountResponse(depositEvent.getProfileId());
-        if (hasEmptyBalances(accountResponse)) {
+
+        if (balanceForCurrencyIsNonPositive(accountResponse, depositEvent.getSource().getAmount().getCurrency())) {
             return new CheckResult(true);
         }
+
         refundBackToSender.execute(depositEvent, taskUUID, ReceiveOnlyDepositProcessor.ProcessingEventType.INVALID_DEPOSIT_AMOUNT);
         // To ensure that the refund task was actually successful
         addReceiveOnlyComplianceCheckTask(depositEvent.getProfileId(), trigger, taskUUID, Duration.ofDays(1));
@@ -131,8 +133,16 @@ public class ReceiveOnlyComplianceCheckService {
             .orElseThrow(() -> new IllegalArgumentException("Unable to get balance account for profileId=" + profileId));
     }
 
-    private boolean hasEmptyBalances(AccountResponse accountResponse) {
+    private boolean allBalancesAreNonPositive(AccountResponse accountResponse) {
         return accountResponse.getBalances().stream().map(BalanceWithBankDetailsValue::getAmount).map(MoneyValue::getValue)
+            .allMatch(value -> BigDecimal.ZERO.compareTo(value) >= 0);
+    }
+
+    private boolean balanceForCurrencyIsNonPositive(AccountResponse accountResponse, SiteCurrency currency) {
+        return accountResponse.getBalances().stream()
+            .filter(balance -> balance.getCurrency() == currency)
+            .map(BalanceWithBankDetailsValue::getAmount)
+            .map(MoneyValue::getValue)
             .allMatch(value -> BigDecimal.ZERO.compareTo(value) >= 0);
     }
 
