@@ -38,7 +38,6 @@ public class ExcessMoneyConditionService {
     private final FeatureServiceClient featureServiceClient;
     private final Collection<ExcessMoneyRefundRule> excessMoneyConfigs;
 
-    private static final String CHECK_DUPLICATE_PROFILES_FEATURE = "sgd_include_duplicate_profiles_for_holding_limit";
     public static final Set<String> CUMULATIVE_AGGREGATION_PARTNERS = Set.of("tigerbrokers-cards");
 
     public boolean isApplicable(Profile profile, Country country) {
@@ -111,13 +110,6 @@ public class ExcessMoneyConditionService {
             .collect(Collectors.toList());
     }
 
-    private boolean assignCheckDuplicateProfileFeature(Profile profile) {
-        if (profile.getAddress().getCountryIso3Code().equals(Country.SG.countryISO3code())) {
-            return featureServiceClient.assignForProfile(CHECK_DUPLICATE_PROFILES_FEATURE, profile.getId());
-        }
-        return false;
-    }
-
     private Optional<BigDecimal> getSmallestNonPartnerBalanceAmount(List<PersonalProfile> duplicateProfiles, ExcessMoneyRefundRule config) {
         return duplicateProfiles.stream()
             .filter(p -> p.getCreatorClientId() == null ||
@@ -139,8 +131,7 @@ public class ExcessMoneyConditionService {
 
     private List<ExcessMoney> getExcessMoneyList(ExcessMoneyRefundRule config, Profile profile, SiteCurrency depositCurrency) {
         if (config.isCheckDuplicatePartnerPersonalProfiles()
-            && profile instanceof PersonalProfile
-            && assignCheckDuplicateProfileFeature(profile)) {
+            && profile instanceof PersonalProfile) {
             List<PersonalProfile> duplicateProfiles = getDuplicateProfiles((PersonalProfile) profile, config);
             if (!duplicateProfiles.isEmpty()) {
                 log.info("[EXCESS MONEY] For profile {} found duplicate profiles {}", profile.getId(),
@@ -165,9 +156,9 @@ public class ExcessMoneyConditionService {
 
                     BigDecimal excessMoneyInDepositCurrency = excessMoney.multiply(getRate(config.getLimitCurrency(), depositCurrency));
 
-                    log.info("[EXCESS MONEY] Excess money for profile {} created with aggregated balance", profile.getId());
+                    log.info("[EXCESS MONEY] Excess money of {} {} for profile {} created with aggregated balance", excessMoneyInDepositCurrency, depositCurrency, profile.getId());
 
-                    return List.of(new ExcessMoney(config, new MoneyValue(excessMoneyInDepositCurrency, depositCurrency), profile));
+                    //TODO: Turn on excess money aggregation refunds after testing
                 }
             }
         }
