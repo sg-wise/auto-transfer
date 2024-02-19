@@ -125,6 +125,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	implementation 'org.springframework.boot:spring-boot-starter-web'
 	implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.retry:spring-retry'
 	implementation 'org.springframework.kafka:spring-kafka'
 
@@ -138,8 +139,9 @@ dependencies {
 	implementation "com.transferwise.bouncer:tw-bouncer-client-webclient"
 	runtimeOnly "com.transferwise.bouncer:tw-bouncer-client-webclient-starter"
 	testImplementation 'org.springframework.security:spring-security-test'
+    implementation 'org.springdoc:springdoc-openapi-ui'
 
-	// DB
+    // DB
 	implementation("org.springframework.boot:spring-boot-starter-jdbc") {
 		exclude module: "tomcat-jdbc" // exclude it to use HikariCP
 	}
@@ -171,14 +173,16 @@ dependencies {
 	implementation 'com.transferwise.bank-statements:bss-grpc-client-starter'
 	implementation "com.transferwise:bank-details-payment-api"
 	testImplementation(group: "com.transferwise.bank-statements", name: "bss-grpc-client-starter", classifier: "tests")
+    testImplementation 'io.grpc:grpc-inprocess'  // Import InProcessChannelBuilder and InProcessServerBuilder until bss-grpc-client-starter updated
 
 	implementation 'com.transferwise.security:user-security-interface'
 	implementation 'com.transferwise.common:tw-country-state'
 	implementation 'com.transferwise.common:tw-system-option'
 	implementation 'com.transferwise:feature-api-interface'
 	implementation 'com.transferwise:inr-orchestrator-client'
-    implementation 'com.wise.discount:discount-client'
-    testImplementation(group:"com.wise.discount", name: "discount-client" , classifier: "tests")
+    implementation ('com.wise.discount:discount-client') {
+        exclude group: 'io.swagger', module: 'swagger-annotations'
+    }
 
     implementation 'com.transferwise:verification-client'
 
@@ -237,7 +241,7 @@ dependencies {
 	// webclient
 	implementation "com.transferwise.common:tw-service-comms-core"
 	implementation "com.transferwise.common:tw-service-comms-webclient"
-	runtimeOnly 'com.transferwise.common:tw-service-comms-spring-webmvc'
+    implementation 'com.transferwise.common:tw-service-comms-spring-webmvc'
 
 	// Tests
 	testImplementation('org.springframework.boot:spring-boot-starter-test') {
