@@ -121,19 +121,22 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
     }
 
     private void createTaskForMissingExternalAccount(DepositEvent event, Long excessMoneyProfileId) {
-        if (featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
-            event.getProfileId())) {
-            ZonedDateTime scheduledTime = getMissingExternalAccountNotificationScheduledTime();
-            UUID taskId = UUID.randomUUID();
-            log.info("[EXCESS MONEY]  Missing external account notification task {}", taskId);
-            MissingExcessMoneyRecipientNotificationEvent data = new MissingExcessMoneyRecipientNotificationEvent(event.getProfileId(), excessMoneyProfileId, event.getTarget().getAmount().getCurrency());
-            tasksService.addTask(new ITasksService
-                .AddTaskRequest()
-                .setTaskId(taskId)
-                .setData(taskDataSerializer.serializeToJson(data))
-                .setRunAfterTime(scheduledTime)
-                .setType(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name()));
-        }
+        UUID taskId = UUID.randomUUID();
+
+        log.info("[EXCESS MONEY]  Missing external account notification task {}", taskId);
+
+        MissingExcessMoneyRecipientNotificationEvent data = new MissingExcessMoneyRecipientNotificationEvent(
+            event.getProfileId(),
+            excessMoneyProfileId,
+            event.getTarget().getAmount().getCurrency());
+
+        ITasksService.AddTaskRequest addTaskRequest = new ITasksService
+            .AddTaskRequest()
+            .setTaskId(taskId)
+            .setData(taskDataSerializer.serializeToJson(data))
+            .setType(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name());
+
+        tasksService.addTask(addTaskRequest);
     }
 
     private void scheduleRecurringExcessMoneyCheck(DepositEvent event) {
@@ -188,20 +191,6 @@ public class ExcessMoneyCheckPipeline implements AutoTransferPipeline<StepEvent>
             .withMinute(EOD_REFUND_WINDOW_START.getMinute())
             .withSecond(EOD_REFUND_WINDOW_START.getSecond())
             .withNano(0);
-    }
-
-    private ZonedDateTime getMissingExternalAccountNotificationScheduledTime() {
-        ZonedDateTime now = ZonedDateTime.ofInstant(Instant.now(), ZoneOffset.UTC);
-        // 2 PM Singapore Time
-        ZonedDateTime taskTime = now
-            .withHour(6)
-            .withMinute(0)
-            .withSecond(0)
-            .withNano(0);
-        if (taskTime.compareTo(now) < 0) {
-            taskTime = taskTime.plusDays(1);
-        }
-        return taskTime;
     }
 
     private boolean shouldStartNewRecurringExcessCheckChain(DepositEvent depositEvent) {

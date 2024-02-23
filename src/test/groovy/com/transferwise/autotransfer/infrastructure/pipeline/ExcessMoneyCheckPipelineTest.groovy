@@ -189,7 +189,9 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             1 * excessMoneyCheckPipeline.excessMoneyTransferService.getExcessMoneyTransferList(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> List.of(excessMoneyTransfer)
             0 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
             0 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) })
-            1 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name()) })
+            1 * excessMoneyCheckPipeline.tasksService.addTask({ task ->
+                task.getType().equals(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name()) && task.getRunAfterTime() == null
+            })
     }
 
     def "excess money check pipeline does not schedule notification for partner profiles using dummy email"() {
