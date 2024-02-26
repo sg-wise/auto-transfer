@@ -27,6 +27,7 @@ import com.transferwise.autotransfer.infrastructure.service.UserTagsService
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
+import com.transferwise.autotransfer.switchoff.AutoTransferSwitchOffContext
 import com.transferwise.autotransfer.switchoff.GlobalSwitchOffService
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
@@ -819,4 +820,74 @@ class DepositIssueTransferPipelineTest extends Specification {
                 it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
             } as CreateMessageCommand)
     }
+
+	def "should throw error when no balance account found"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
+		when:
+			depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+		then:
+			thrown BalanceTopupNotPossibleException
+	}
+
+	def "should throw error when profile is deactivated"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+		when:
+			depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+		then:
+			deactivationClient.getUserState(_ as Long) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
+			1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
+			def e = thrown(BalanceTopupNotPossibleException)
+			e.message == "User #1is not active"
+	}
+
+	def "should throw error when global switch off is turned on"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+		when:
+			depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+		then:
+			globalSwitchOffService.isOff(_ as AutoTransferSwitchOffContext) >> true
+			def e = thrown(BalanceTopupNotPossibleException)
+			e.message == "Global switch off"
+	}
+
+	def "should throw error when Deposit to balance is not permitted"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+		when:
+			depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+		then:
+			capabilityClient.isCapabilityPermittedDepositToBalance(_ as Profile) >> false
+			def e = thrown(BalanceTopupNotPossibleException)
+			e.message == "Deposit to balance capability is disabled for user #1 and profile #1000"
+	}
+
+	def "should throw error when excess money condition is applicable"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+		when:
+			depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+		then:
+			1 * excessMoneyConditionService.isApplicable(_ as Profile, _) >> true
+			asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> null
+			def e = thrown(BalanceTopupNotPossibleException)
+			e.message == "no active balance for this profile and currency"
+	}
+
+	def "should not throw error when all condition satisfied"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+		when:
+			depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+		then:
+			noExceptionThrown()
+	}
 }

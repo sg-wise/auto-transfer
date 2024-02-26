@@ -4,6 +4,7 @@ import com.transferwise.autotransfer.config.security.policy.backoffice.TransferD
 import com.transferwise.autotransfer.config.security.policy.service.SelfServicePolicy;
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline;
 import com.transferwise.autotransfer.util.SecurityUtil;
+import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
@@ -38,6 +39,16 @@ public class DepositIssueController {
 		try {
 			pipelineProcessor.process(event, event.getEventId(), 0L, SecurityUtil.getActorId(context));
 			return ResponseEntity.ok("Transfer created successfully");
+		} catch (Exception e) {
+			return ResponseEntity.badRequest().body(Map.of("message", e.getLocalizedMessage()));
+		}
+	}
+
+	@PostMapping(path="/eligible", consumes = "application/json")
+	public ResponseEntity<?> eligibleToSubmit(@RequestBody DepositIssueFoundEvent event) {
+		try {
+			pipelineProcessor.eligibleBalanceRecipientForAutoTransfer(event);
+			return ResponseEntity.ok("Profile is eligible for auto transfer with balance");
 		} catch (Exception e) {
 			return ResponseEntity.badRequest().body(Map.of("message", e.getLocalizedMessage()));
 		}

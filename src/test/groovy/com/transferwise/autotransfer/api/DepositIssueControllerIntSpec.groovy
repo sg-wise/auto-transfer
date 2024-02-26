@@ -9,6 +9,7 @@ import spock.lang.Shared
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.anyLong
 import static org.mockito.Mockito.doNothing
+import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.doThrow
 import static org.mockito.Mockito.never
 import static org.mockito.Mockito.times
@@ -66,5 +67,30 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
                 .exchange()
                 .expectStatus().isBadRequest()
                 .expectBody().jsonPath('message').isEqualTo("Oh noes")
+    }
+
+    def "eligibility check on DepositIssue endpoint processes issue for actors with correct roles"() {
+        given:
+            doNothing().when(depositIssueTransferPipeline).eligibleBalanceRecipientForAutoTransfer(any())
+        expect:
+            webTestClient.post()
+                    .uri("/deposit-issues/eligible").bodyValue(depositIssueEvent)
+                    .headers(getBackofficeHeaders(Roles.ROLE_TRANSFER_DEPOSIT_ISSUE_EDIT))
+                    .exchange()
+                    .expectStatus().isOk()
+                    .expectBody(String.class).isEqualTo("Profile is eligible for auto transfer with balance")
+    }
+
+    def "eligibility check  endpoint includes error message"() {
+        given:
+            doThrow(new RuntimeException("no active balance for this profile and currency")).when(depositIssueTransferPipeline).eligibleBalanceRecipientForAutoTransfer(any())
+
+        expect:
+            webTestClient.post()
+                    .uri("/deposit-issues/eligible").bodyValue(depositIssueEvent)
+                    .headers(getBackofficeHeaders(Roles.ROLE_TRANSFER_DEPOSIT_ISSUE_EDIT))
+                    .exchange()
+                    .expectStatus().isBadRequest()
+                    .expectBody().jsonPath('message').isEqualTo("no active balance for this profile and currency")
     }
 }

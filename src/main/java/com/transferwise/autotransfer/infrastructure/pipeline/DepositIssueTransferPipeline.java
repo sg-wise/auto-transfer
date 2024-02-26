@@ -225,18 +225,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         Optional<Long> transferId = Optional.empty();
 
         try {
-            if (isUserDeactivated(deactivationClient.getUserState(profile.getUserId()))) {
-                meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive").increment();
-                throw new BalanceTopupNotPossibleException("User #" + profile.getUserId() + "is not active");
-            }
-
-            if (!capabilityClient.isCapabilityPermittedDepositToBalance(profile)) {
-                throw new BalanceTopupNotPossibleException("Deposit to balance capability is disabled for user #" + profile.getUserId() + " and profile #" + profile.getId());
-            }
-
-            long balanceRecipientId = getBalanceRecipientIfAvailable(profile, currency, event.getAmount())
-                    .orElseThrow(() -> new BalanceTopupNotPossibleException("no active balance for this profile and currency"));
-
+            long balanceRecipientId = eligibleBalanceRecipientForAutoTransfer(profile, currency, amount.doubleValue());
             if (isBalanceFallback) {
                 try {
                     if (!depositAccountClient.hasActiveBalanceDetails(profile.getId(), currency)) {
@@ -283,6 +272,35 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
          transferId.filter(tId -> event.getCreateSenderAccount() != null && event.getCreateSenderAccount()).ifPresent(tId -> approvedSenderClient.saveApprovedSender(event.getBankTransactionId(), tId, actorId));
 
         log.info("[DEPO NO ORDER] message processed: {}", event);
+    }
+
+
+    public void eligibleBalanceRecipientForAutoTransfer(DepositIssueFoundEvent event) {
+        SiteCurrency currency = SiteCurrency.valueOf(event.getCurrency());
+        if (globalSwitchOffService.isOff(new AutoTransferSwitchOffContext(currency, event.getBankAccountId()))) {
+            log.info("[global-switch-off] BankAccountId {} and Currency {} is turned off, skipping processing for transferId: {}; bankTransactionId: {}.", event.getBankAccountId(), event.getCurrency(), event.getTransferId(), event.getBankTransactionId());
+            throw new BalanceTopupNotPossibleException("Global switch off");
+        }
+        Profile profile = profileClient.getProfileById(event.getSenderProfileId());
+        BigDecimal amount = BigDecimal.valueOf(event.getAmount());
+        eligibleBalanceRecipientForAutoTransfer(profile, currency, amount.doubleValue());
+    }
+
+
+    private long eligibleBalanceRecipientForAutoTransfer(Profile profile, SiteCurrency currency, Double amount) {
+
+        if (isUserDeactivated(deactivationClient.getUserState(profile.getUserId()))) {
+            meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive").increment();
+            throw new BalanceTopupNotPossibleException("User #" + profile.getUserId() + "is not active");
+        }
+
+        if (!capabilityClient.isCapabilityPermittedDepositToBalance(profile)) {
+            throw new BalanceTopupNotPossibleException("Deposit to balance capability is disabled for user #" + profile.getUserId() + " and profile #" + profile.getId());
+        }
+
+
+        return getBalanceRecipientIfAvailable(profile, currency, amount)
+                .orElseThrow(() -> new BalanceTopupNotPossibleException("no active balance for this profile and currency"));
     }
 
     SiteCurrency getTargetCurrency(SiteCurrency sourceCurrency, Long bankAccountId) {
