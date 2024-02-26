@@ -12,6 +12,8 @@ import com.transferwise.transfer.api.RequestStateName
 import com.transferwise.transfer.api.TransferStateChangeEvent
 import com.transferwise.transfer.api.entity.TransferAttributeDto
 import com.transferwise.transfer.api.entity.TransferDto
+import com.transferwise.transfer.api.entity.enums.TransferAttributeType
+import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
 import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
@@ -71,6 +73,10 @@ class TestFixtures {
                 .transferSnapshot(dto)
                 .newState(dto.getState())
                 .build()
+    }
+
+    def static aTransferAttributeDto(TransferAttributeType transferAttributeType, TransferAttributeValue transferAttributeValue) {
+        new TransferAttributeDto(type: transferAttributeType.name(), value: transferAttributeValue.name())
     }
 
     def static anAccount() {

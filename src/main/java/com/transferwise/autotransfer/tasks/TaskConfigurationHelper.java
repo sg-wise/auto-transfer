@@ -23,10 +23,13 @@ import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 
 import javax.annotation.Nullable;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -94,6 +97,55 @@ public class TaskConfigurationHelper {
 				new IKafkaMessageHandler.Topic().setAddress(kafkaTopicName));
 	}
 
+    public <M> IKafkaMessageHandler<String> buildKafkaToMultipleTwTaskHandler(
+        String kafkaTopicName,
+        Class<M> eventClazz,
+        Function<M, Set<String>> taskTypeProvider,
+        @Nullable BiFunction<M, String, UUID> taskIdProvider) {
+        return buildKafkaToMultipleTwTaskHandler(kafkaTopicName, eventClazz, taskTypeProvider, null, taskIdProvider);
+    }
+
+    public <M> IKafkaMessageHandler<String> buildKafkaToMultipleTwTaskHandler(
+        String kafkaTopicName,
+        Class<M> eventClazz,
+        Function<M, Set<String>> taskTypeProvider,
+        @Nullable CorruptedMessageRecoveryStrategy corruptedMessageRecoveryStrategy,
+        @Nullable BiFunction<M, String, UUID> taskIdProvider) {
+
+        return kafkaMessageHandlerFactory.createResilientHandler(
+
+            Optional.ofNullable(corruptedMessageRecoveryStrategy)
+                .orElse(
+                    (messageType, record, exception) -> {
+                        log.error("Error occurred - ignoring message of type {} from topic {}",
+                            messageType.getSimpleName(), record, exception);
+                        logMetric("kafka.incoming.error", record, null);
+                    }),
+
+            eventClazz,
+
+            (event, record, addTaskRequest) -> {
+                logMetric("kafka.incoming.total", record, null);
+
+                Set<String> taskTypes = Optional.ofNullable(taskTypeProvider).map(fn -> fn.apply(event)).orElse(Set.of());
+
+                if (!CollectionUtils.isEmpty(taskTypes)) {
+                    taskTypes.forEach(taskType -> {
+                        addTaskRequest
+                            .setTaskId(Optional.ofNullable(taskIdProvider).map(fn -> fn.apply(event, taskType)).orElse(null))
+                            .setData(jsonConverter.fromObjectToBytes(event))
+                            .setType(taskType);
+                        logMetric("kafka.incoming.processing", record, taskType);
+                    });
+                    return true;
+                }
+
+                logMetric("kafka.incoming.skipped", record, null);
+                return false;
+            },
+            new IKafkaMessageHandler.Topic().setAddress(kafkaTopicName));
+    }
+
 	public <M> IKafkaMessageHandler<String> buildKafkaToTwTaskHandler(
 			String kafkaTopicName,
 			Class<M> eventClazz,
@@ -136,7 +188,7 @@ public class TaskConfigurationHelper {
 
 	private void logMetric(String counterName, ConsumerRecord<String, String> record, String taskType) {
 		if (record != null) {
-			meterRegistry.counter(counterName, "topic", record.topic(), "task_type", taskType).increment();
+            meterRegistry.counter(counterName, "topic", record.topic(), "task_type", taskType != null ? taskType : "NA").increment();
 		}
 	}
 }
