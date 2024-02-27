@@ -50,7 +50,12 @@ public class ExcessMoneyTransferPipeline {
 	private static final String PAYMENT_REFERENCE = "Excess money";
 	private static final String USD_PAYMENT_REFERENCE = "TW";
 	private static final String BALANCE_PAY_METHOD = "BALANCE";
-    private static final Set<String> BYPASS_EXCESS_MONEY_ACCOUNT_OWNERSHIP_CHECK_PARTNERS = new HashSet<>(Set.of("tigerbrokers-cards"));
+
+	private static final String TIGER_BROKERS_CARDS = "tigerbrokers-cards";
+	private static final Set<String> BYPASS_EXCESS_MONEY_ACCOUNT_OWNERSHIP_CHECK_PARTNERS = new HashSet<>(Set.of(TIGER_BROKERS_CARDS));
+	private final Map<String, SiteCurrency> PARTNER_EXCESS_MONEY_TARGET_CURRENCY = Map.ofEntries(
+		Map.entry(TIGER_BROKERS_CARDS, SiteCurrency.SGD)
+	);
 
 	@Autowired
 	private ExcessMoneyTransferService excessMoneyTransferService;
@@ -81,33 +86,33 @@ public class ExcessMoneyTransferPipeline {
 	@Autowired
 	private PayinServiceClient payinServiceClient;
 
-    public void process(Long depositProfileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, UUID uniqueTransferId) {
-        List<ExcessMoneyTransfer> excessMoneyTransfers = excessMoneyTransferService.getExcessMoneyTransferList(depositProfileId, depositCurrency);
-        if (excessMoneyTransfers.isEmpty()  || excessMoneyTransfers.stream().noneMatch(emt -> emt.getExcessMoney().getProfile().getId().equals(excessMoneyProfileId))) {
-            log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", excessMoneyProfileId);
-            return;
-        }
-        ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransfers.stream().filter(emt -> emt.getExcessMoney().getProfile().getId().equals(excessMoneyProfileId)).findFirst().get();
+	public void process(Long depositProfileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, UUID uniqueTransferId) {
+		List<ExcessMoneyTransfer> excessMoneyTransfers = excessMoneyTransferService.getExcessMoneyTransferList(depositProfileId, depositCurrency);
+		if (excessMoneyTransfers.isEmpty() || excessMoneyTransfers.stream().noneMatch(emt -> emt.getExcessMoney().getProfile().getId().equals(excessMoneyProfileId))) {
+			log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", excessMoneyProfileId);
+			return;
+		}
+		ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransfers.stream().filter(emt -> emt.getExcessMoney().getProfile().getId().equals(excessMoneyProfileId)).findFirst().get();
 
-        MoneyValue excessAmount = excessMoneyTransfer.getExcessMoney().getExcessAmount();
-        ExcessMoneyAccountModel excessMoneyAccount = excessMoneyTransfer.getExcessMoneyAccount();
-        Long recipientId = excessMoneyTransfer.getRecipientId();
+		MoneyValue excessAmount = excessMoneyTransfer.getExcessMoney().getExcessAmount();
+		ExcessMoneyAccountModel excessMoneyAccount = excessMoneyTransfer.getExcessMoneyAccount();
+		Long recipientId = excessMoneyTransfer.getRecipientId();
 
-        if (recipientId == null) {
-            notifyMissingRecipientSlack(excessMoneyTransfer.getExcessMoney(), excessMoneyProfileId);
-            return;
-        }
-        try {
-            Long transferId = transferExcessMoney(excessMoneyProfileId, excessAmount, excessMoneyAccount, uniqueTransferId);
-            if (transferId != null) {
-                notifySuccessSlack(excessAmount, excessMoneyProfileId, recipientId, transferId);
-            } else {
-                notifySkipSlack(excessAmount, excessMoneyProfileId, recipientId);
-            }
-        } catch (Exception ex) {
-            notifyFailureSlack(excessAmount, excessMoneyProfileId, recipientId);
-            throw ex;
-        }
+		if (recipientId == null) {
+			notifyMissingRecipientSlack(excessMoneyTransfer.getExcessMoney(), excessMoneyProfileId);
+			return;
+		}
+		try {
+			Long transferId = transferExcessMoney(excessMoneyProfileId, excessAmount, excessMoneyAccount, uniqueTransferId);
+			if (transferId != null) {
+				notifySuccessSlack(excessAmount, excessMoneyProfileId, recipientId, transferId);
+			} else {
+				notifySkipSlack(excessAmount, excessMoneyProfileId, recipientId);
+			}
+		} catch (Exception ex) {
+			notifyFailureSlack(excessAmount, excessMoneyProfileId, recipientId);
+			throw ex;
+		}
 	}
 
 	private void notifySuccessSlack(MoneyValue excessMoney, Long profileId, Long recipientId, Long transferId) {
@@ -163,7 +168,7 @@ public class ExcessMoneyTransferPipeline {
 		// Verify the ownership
 		Profile profile = profileClient.getProfileById(profileId);
 		if (!BYPASS_EXCESS_MONEY_ACCOUNT_OWNERSHIP_CHECK_PARTNERS.contains(profile.getCreatorClientId()) &&
-            !recipientAccount.getCreatorId().equals(profile.getUserId())) {
+			!recipientAccount.getCreatorId().equals(profile.getUserId())) {
 			log.warn("[EXCESS MONEY] Recipient {} belongs to user {} and not user {}",
 					excessMoneyAccount.getRecipientId(),
 					recipientAccount.getCreatorId(),
@@ -174,6 +179,12 @@ public class ExcessMoneyTransferPipeline {
 		// Find the best available balance. It can be different from the deposit balance when the users converted
 		// their money and the balance of the deposit currency is too low.
 		SiteCurrency recipientCurrency = SiteCurrency.findByCode(recipientAccount.getCurrency());
+
+		// For partners, the configuration is hardcoded from a map. This is a temporary solution.
+		if (profile.getCreatorClientId() != null && PARTNER_EXCESS_MONEY_TARGET_CURRENCY.get(profile.getCreatorClientId()) != null) {
+			recipientCurrency = PARTNER_EXCESS_MONEY_TARGET_CURRENCY.get(profile.getCreatorClientId());
+		}
+
 		QuoteClient.QuoteResponse bestQuote = findBestQuote(excessMoney, profile, recipientCurrency);
 		if (bestQuote == null) {
 			return null;
@@ -204,7 +215,7 @@ public class ExcessMoneyTransferPipeline {
 				source.getValue(),
 				source.getCurrency(),
 				excessMoneyAccount.getRecipientId(),
-                profileId);
+				profileId);
 		return transferId;
 	}
 
