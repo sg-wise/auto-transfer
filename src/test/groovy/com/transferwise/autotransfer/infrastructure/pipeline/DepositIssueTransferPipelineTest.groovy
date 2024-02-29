@@ -479,6 +479,39 @@ class DepositIssueTransferPipelineTest extends Specification {
 			true                 | 1
 	}
 
+	def "auto refund to for random deposits"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder
+					.aDepositIssueFoundEvent(DepositIssueType.RANDOM_DEPOSIT, SenderIdentificationMethod.NOT_APPLICABLE)
+					.withCreateApprovedSender(true)
+					.build()
+
+			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
+			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+				assert args[1] == false
+				return DoubleApprovalResponse
+						.builder()
+						.required(false)
+						.build()
+			}
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, null)
+		then:
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, null, true)
+			1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+			1 * kafkaNotificationClient.sendNotification({
+				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
+				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+				it.id
+				it.userId == 1L
+				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+			} as CreateMessageCommand)
+	}
+
+
 	def "autolink ASA based request with remark"() {
 		given:
 			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT).build()

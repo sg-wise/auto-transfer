@@ -6,6 +6,8 @@ import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.linking.LinkingServiceMessagingQueue
+import com.transferwise.linking.constant.DepositIssueType
+import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.CreateLinksCommand
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.context.SecurityContextHolder
@@ -18,6 +20,38 @@ import static org.mockito.ArgumentMatchers.*
 import static org.mockito.Mockito.*
 
 class DepositIssuePipelineIntegrationTest extends BaseIntegrationSpec {
+
+	def "Verify random deposit refunded with new transfer" () {
+		given: "DepositIssueFound event with RANDOM_DEPOSIT and NOT_APPLICABLE identificationMethod"
+			def event = EventFactory.DepositIssueFoundEventBuilder
+					.aDepositIssueFoundEvent(DepositIssueType.RANDOM_DEPOSIT, SenderIdentificationMethod.NOT_APPLICABLE)
+					.withCreateApprovedSender(true)
+					.build()
+
+			initializeSecurityContext()
+		and:
+			doReturn(TestFixtures.aPersonalProfile()).when(profileClient).getProfileById(eq(event.getSenderProfileId()))
+			doReturn(TestFixtures.anAccount()).when(accountDetailsClient).createAccount(any())
+
+			doReturn(TestFixtures.aQuote()).when(quoteClient).newQuoteWithRecipient(any(), any(), any(), any(), any(), any(), any())
+			doReturn(TestFixtures.aTransfer()).when(publicTransferClient).createTransfer(any(), any())
+		when:
+			testKafkaEventSender.sendEvent(LinkingServiceMessagingQueue.DEPOSIT_ISSUE_FOUND, event)
+		and: "deposit issue task completes"
+			testTaskHelper.waitForTaskToFinish(TaskType.DEPOSIT_ISSUE.name(), event.getBankTransactionId().toString(), 10)
+		and: "wait for linking creation event"
+			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+				def messages = tkmsSentMessagesCollector.getSentJsonMessages(LinkingServiceMessagingQueue.CREATE_LINKS_COMMAND_V1, CreateLinksCommand.class)
+				return messages.size() >= 1 &&
+						messages.stream().anyMatch {
+							it.transactionId == event.getBankTransactionId()
+						}
+			}
+		then:
+			noExceptionThrown()
+		and:
+			verify(notificationServiceClient, times(1)).sendNotification(argThat{ it -> it.notificationId == DepositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND})
+	}
 
 	def "Verify full pipeline for a deposit issue event" () {
 		given:

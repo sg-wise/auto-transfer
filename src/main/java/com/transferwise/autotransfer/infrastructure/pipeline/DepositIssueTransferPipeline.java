@@ -62,6 +62,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+import static com.transferwise.autotransfer.infrastructure.service.DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink;
 import static com.transferwise.fx.payment.SiteCurrency.AED;
 import static com.transferwise.fx.payment.SiteCurrency.BDT;
 import static com.transferwise.fx.payment.SiteCurrency.BRL;
@@ -90,6 +91,10 @@ import static com.transferwise.fx.payment.SiteCurrency.THB;
 import static com.transferwise.fx.payment.SiteCurrency.UAH;
 import static com.transferwise.fx.payment.SiteCurrency.VND;
 import static com.transferwise.fx.payment.SiteCurrency.ZAR;
+import static com.transferwise.linking.constant.DepositIssueType.BALANCE_FALLBACK;
+import static com.transferwise.linking.constant.DepositIssueType.B_REF_MISMATCH;
+import static com.transferwise.linking.constant.DepositIssueType.RANDOM_DEPOSIT;
+import static com.transferwise.linking.constant.SenderIdentificationMethod.NOT_APPLICABLE;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.INITIATION_FLOW;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.TRANSFER_TYPE;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.BALANCE_INCOMING_DEPOSIT;
@@ -121,6 +126,10 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private static final String JPY_DEPO_NO_ORDER_TOP_UP = "jpy-depo-no-order-top-up";
 
     private static final String SKIP_EXISTING_BALANCE_CHECK = "skip-existing-balance-check";
+
+    private static final String RANDOM_DEPOSIT_LOG_PREFIX = "RANDOM DEPOSIT";
+    private static final String RANDOM_DEPOSIT_REFUND_REASON = "unknown sender detected";
+
 
     public static final int MAX_JPY_NO_DEPO_TOP_UP_AMOUNT = 1000000;
 
@@ -220,10 +229,15 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             throw new RuntimeException("This customer has problematic tags.");
         }
 
-        boolean isBRefMismatch = DepositIssueType.B_REF_MISMATCH.equals(event.getIssueType());
-        boolean isBalanceFallback = DepositIssueType.BALANCE_FALLBACK.equals(event.getIssueType());
-        Optional<Long> transferId = Optional.empty();
+        if (isRandomDeposit(event) && actorId == null) {
+            refundRandomDeposit(event, eventId, profile);
+            return;
+        }
 
+        boolean isBRefMismatch = B_REF_MISMATCH.equals(event.getIssueType());
+        boolean isBalanceFallback = BALANCE_FALLBACK.equals(event.getIssueType());
+
+        Optional<Long> transferId = Optional.empty();
         try {
             long balanceRecipientId = eligibleBalanceRecipientForAutoTransfer(profile, currency, amount.doubleValue());
             if (isBalanceFallback) {
@@ -245,24 +259,19 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             } else {
                 PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, balanceRecipientId, eventId, true, null, event.getBankAccountId());
                 transferId = Optional.of(createdTransfer.getId());
-                kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer, profile));
+                sendCustomerNotification(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer, profile);
 
-                DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, actorId, createdTransfer.getId()), true);
+                DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(buildDoubleApprovalRequestForReceiveLink(event, actorId, createdTransfer.getId()), true);
                 triggerLinkCreateEvent(event, createdTransfer.getId(), true, actorId, doubleApprovalResponse, event.getIssueType());
             }
         } catch (BalanceTopupNotPossibleException e) {
             if (!isBalanceFallback) {
-                log.info("[DEPO NO ORDER] Refund transfer will be created for deposit {} and profile {}, because {}", event.getBankTransactionId(),
-                    event.getSenderProfileId(), e.getMessage());
-                PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount,
-                    getOrCreateEmptyRecipient(profile, currency, event.getBankAccountId()).getId(), eventId, false, null, event.getBankAccountId());
-                transferId = Optional.of(createdTransfer.getId());
-                triggerRefundByCancellingTransfer(createdTransfer.getId());
-                kafkaNotificationClient.sendNotification(prepareCommand(ADMIN_NO_PAYMENT_REFUND, createdTransfer, profile));
+                recordTransactionRefund(event, "DEPO NO ORDER", e.getMessage());
 
-                DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(
-                    DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink(event, actorId, createdTransfer.getId()), false);
-                triggerLinkCreateEvent(event, createdTransfer.getId(), false, actorId, doubleApprovalResponse, event.getIssueType());
+                PublicTransferDto transfer = refundAndGetCancelledTransfer(event, eventId, actorId, profile);
+                transferId = Optional.of(transfer.getId());
+
+                sendCustomerNotification(ADMIN_NO_PAYMENT_REFUND, transfer, profile);
             } else {
                 log.info("[DEPO NO ORDER] [Balance Fallback] Refund will not be created for deposit {} and profile {}, because {}", event.getBankTransactionId(),
                     event.getSenderProfileId(), e.getMessage());
@@ -274,6 +283,46 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         log.info("[DEPO NO ORDER] message processed: {}", event);
     }
 
+    private void refundRandomDeposit(DepositIssueFoundEvent event, UUID eventId, Profile profile) {
+        recordTransactionRefund(event, RANDOM_DEPOSIT_LOG_PREFIX, RANDOM_DEPOSIT_REFUND_REASON);
+
+        PublicTransferDto transfer = refundAndGetCancelledTransfer(event, eventId, null, profile);
+        sendCustomerNotification(ADMIN_NO_PAYMENT_REFUND, transfer, profile);
+    }
+
+    private boolean isRandomDeposit(DepositIssueFoundEvent event) {
+        return RANDOM_DEPOSIT.equals(event.getIssueType()) &&
+            NOT_APPLICABLE.equals(event.getIdentifiedBy());
+    }
+
+    private PublicTransferDto refundAndGetCancelledTransfer(DepositIssueFoundEvent event, UUID eventId, Long actorId, Profile profile) {
+        SiteCurrency currency = SiteCurrency.valueOf(event.getCurrency());
+        BigDecimal amount = BigDecimal.valueOf(event.getAmount());
+
+        Account recipient = getOrCreateEmptyRecipient(profile, currency, event.getBankAccountId());
+        PublicTransferDto transfer = createTransferWithQuote(
+            profile, currency, amount, recipient.getId(),
+            eventId, false, null, event.getBankAccountId()
+        );
+
+        triggerRefundByCancellingTransfer(transfer.getId());
+
+        DoubleApprovalResponse doubleApproval = runDoubleApprovalCheck(event, actorId, transfer.getId(), false);
+        triggerLinkCreateEvent(event, transfer.getId(), false, actorId, doubleApproval, event.getIssueType());
+
+        return transfer;
+    }
+
+    private DoubleApprovalResponse runDoubleApprovalCheck(DepositIssueFoundEvent event, Long actorId, Long transferId, boolean isBalanceTopUp) {
+        DoubleApprovalService.DoubleApprovalRequest request = buildDoubleApprovalRequestForReceiveLink(event, actorId, transferId);
+
+        return doubleApprovalService.shouldRequireDoubleApproval(request, isBalanceTopUp);
+    }
+
+    private static void recordTransactionRefund(DepositIssueFoundEvent event, String logPrefix, String reason) {
+        log.info("[{}] Refund transfer will be created for deposit {} - {} and profile {}, because {}",
+            logPrefix, event.getBankTransactionId(), event.getCurrency(), event.getSenderProfileId(), reason);
+    }
 
     public void eligibleBalanceRecipientForAutoTransfer(DepositIssueFoundEvent event) {
         SiteCurrency currency = SiteCurrency.valueOf(event.getCurrency());
@@ -378,7 +427,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
 
         remarkBuilder.append(isBalanceTopup ? BALANCE_TOPUP_REMARK : REFUND_TRANSFER_REMARK);
-        if (depositIssueType.equals(DepositIssueType.BALANCE_FALLBACK)) {
+        if (depositIssueType.equals(BALANCE_FALLBACK)) {
             remarkBuilder.append(" - ");
             remarkBuilder.append(depositIssueType.name());
         }
@@ -484,6 +533,10 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         address.setCity(profileAddress.getCity());
         address.setState(profileAddress.getStateCode());
         return address;
+    }
+
+    private void sendCustomerNotification(String notificationId, PublicTransferDto transfer, Profile profile) {
+        kafkaNotificationClient.sendNotification(prepareCommand(notificationId, transfer, profile));
     }
 
     private TransferCreationCommand createTransferCommand(String quoteId, Long recipientId, Long userId, boolean balanceTopup) {
