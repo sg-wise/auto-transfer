@@ -190,6 +190,9 @@ dependencies {
 	implementation "com.transferwise:global-switch-off-core"
 	implementation "com.transferwise:global-switch-off-core-spring-boot-starter"
 
+    implementation 'com.transferwise:delivery-estimator-client:2.0.2'
+    implementation 'com.transferwise:delivery-estimator-interface:2.0.2'
+
     implementation("com.wise.service.capability-hub:capability-hub-client-starter")
 
 	// TW Deps

@@ -6,18 +6,18 @@ import com.transferwise.autotransfer.transferestimates.tasks.processor.ScheduleE
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
-import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Configuration;
 
-@Service
+@Configuration
 @RequiredArgsConstructor
-public class ScheduleEstimatesCalculationTaskHandler {
+public class ScheduleEstimatesCalculationTaskConfig {
 
     private final TaskConfigurationHelper taskConfigurationHelper;
-    private final ScheduleEstimatesCalculationTaskProcessor transferStateChangeEventTaskProcessor;
+    private final ScheduleEstimatesCalculationTaskProcessor scheduleEstimatesCalculationTaskProcessor;
 
     @Bean
-    public ITaskHandler transferStateChangeEventProcessor() {
+    public ITaskHandler scheduleEstimatesCalculationTaskHandler() {
         return taskConfigurationHelper.buildTaskHandler(TaskType.SCHEDULE_ESTIMATES_CALCULATION.name(),
-            transferStateChangeEventTaskProcessor);
+            scheduleEstimatesCalculationTaskProcessor);
     }
 }

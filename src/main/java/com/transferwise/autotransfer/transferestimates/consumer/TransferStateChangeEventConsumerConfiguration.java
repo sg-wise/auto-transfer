@@ -31,6 +31,6 @@ public class TransferStateChangeEventConsumerConfiguration {
     }
 
     private Function<TransferStateChangeEvent, Set<String>> fetchTasksToBeCreatedIfHandlerIsPresent() {
-        return transferStateChangeEventProcessorFactory::checkHandlersAndGetTasksToBeCreated;
+        return transferStateChangeEventProcessorFactory::checkTransferStateChangeEventHandlersAndGetTasksToBeCreated;
     }
 }

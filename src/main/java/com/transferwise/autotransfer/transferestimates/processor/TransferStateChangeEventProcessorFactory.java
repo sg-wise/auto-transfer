@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.transferestimates.processor;
 
+import com.transferwise.autotransfer.transferestimates.processor.transferstatechange.ISchedulingEstimationCalculationProcessor;
 import com.transferwise.autotransfer.transferestimates.processor.transferstatechange.ITransferStateChangeEventProcessor;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
 import lombok.RequiredArgsConstructor;
@@ -12,12 +13,19 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class TransferStateChangeEventProcessorFactory {
+    private final List<ISchedulingEstimationCalculationProcessor> schedulingEstimationCalculationProcessors;
     private final List<ITransferStateChangeEventProcessor> transferStateChangeEventProcessors;
 
-    public Set<String> checkHandlersAndGetTasksToBeCreated(TransferStateChangeEvent transferStateChangeEvent) {
+    public Set<String> checkTransferStateChangeEventHandlersAndGetTasksToBeCreated(TransferStateChangeEvent transferStateChangeEvent) {
         return transferStateChangeEventProcessors.stream()
-            .filter(processor -> processor.handles(transferStateChangeEvent))
+            .filter(processor -> processor.handlesTransferStateChangeEvent(transferStateChangeEvent))
             .map(processor -> processor.getTaskType(transferStateChangeEvent))
             .collect(Collectors.toSet());
+    }
+
+    public List<ISchedulingEstimationCalculationProcessor> getHandlersForSchedulingEstimationCalculation(TransferStateChangeEvent event) {
+        return schedulingEstimationCalculationProcessors.stream()
+            .filter(processor -> processor.handlesEstimationCalculation(event))
+            .collect(Collectors.toList());
     }
 }

@@ -23,5 +23,6 @@ class TransferStateChangeEventConsumerIntTest extends BaseIntegrationSpec {
         then:
             testTaskHelper.waitForTaskToBeEnqueued(SCHEDULE_ESTIMATES_CALCULATION.name(), null);
             testTaskHelper.waitForTaskToFinish(SCHEDULE_ESTIMATES_CALCULATION.name(), null);
+
     }
 }

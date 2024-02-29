@@ -32,6 +32,7 @@ import com.transferwise.autotransfer.infrastructure.service.MCADeactivationServi
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService
 import com.transferwise.autotransfer.service.messaging.notification.SlackNotificationService
 import com.transferwise.common.systemoption.domain.ISystemOptionService
+import com.transferwise.deliveryestimator.api.client.DeliveryEstimatorClient
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.tasks.TasksProperties
@@ -231,6 +232,13 @@ class TestConfiguration {
     @Primary
     InternalVerificationClient verificationClient() {
         return mock(InternalVerificationClient.class)
+    }
+
+
+    @Bean
+    @Primary
+    DeliveryEstimatorClient mockDeliveryEstimatorClient() {
+        return mock(DeliveryEstimatorClient.class)
     }
 
     @Bean

@@ -60,11 +60,18 @@ public class TestTaskHelper {
     }
 
     public void submitTask(String type, String subtype, Object payload) {
+        submitTask(null, type, subtype, payload);
+    }
+
+    public void submitTask(String uniqueKey, String type, String subtype, Object payload) {
         transactionsHelper.withTransaction().call(() -> {
             ITasksService.AddTaskRequest request = new ITasksService.AddTaskRequest();
             request.setData(taskDataSerializer.serializeToJson(payload));
             request.setType(type);
             request.setSubType(subtype);
+            if (uniqueKey != null) {
+                request.setUniqueKey(uniqueKey);
+            }
             tasksService.addTask(request);
             return null;
         });

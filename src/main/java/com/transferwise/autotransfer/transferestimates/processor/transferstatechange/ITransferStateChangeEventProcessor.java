@@ -3,7 +3,7 @@ package com.transferwise.autotransfer.transferestimates.processor.transferstatec
 import com.transferwise.transfer.api.TransferStateChangeEvent;
 
 public interface ITransferStateChangeEventProcessor {
-    boolean handles(TransferStateChangeEvent transferStateChangeEvent);
+    boolean handlesTransferStateChangeEvent(TransferStateChangeEvent transferStateChangeEvent);
 
     String getTaskType(TransferStateChangeEvent transferStateChangeEvent);
 }
