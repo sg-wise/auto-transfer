@@ -34,8 +34,8 @@ public class JpnType1ReceivedTransferChangeEventProcessor implements ITransferSt
     }
 
     @Override
-    public String getTaskType(TransferStateChangeEvent transferStateChangeEvent) {
-        return TaskType.SCHEDULE_ESTIMATES_CALCULATION.name();
+    public TaskType getTaskType(TransferStateChangeEvent transferStateChangeEvent) {
+        return TaskType.SCHEDULE_ESTIMATES_CALCULATION;
     }
 
     private boolean isHandlingEstimatesFeatureEnabled(TransferStateChangeEvent event) {

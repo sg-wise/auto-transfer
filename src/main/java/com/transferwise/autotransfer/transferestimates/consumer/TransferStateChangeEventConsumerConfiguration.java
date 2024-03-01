@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.transferestimates.consumer;
 
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
+import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.transferestimates.processor.TransferStateChangeEventProcessorFactory;
 import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
@@ -30,7 +31,7 @@ public class TransferStateChangeEventConsumerConfiguration {
             (evt, taskName) -> UUID.nameUUIDFromBytes((taskName + "-" + evt.getTransferId()).getBytes()));
     }
 
-    private Function<TransferStateChangeEvent, Set<String>> fetchTasksToBeCreatedIfHandlerIsPresent() {
+    private Function<TransferStateChangeEvent, Set<TaskType>> fetchTasksToBeCreatedIfHandlerIsPresent() {
         return transferStateChangeEventProcessorFactory::checkTransferStateChangeEventHandlersAndGetTasksToBeCreated;
     }
 }

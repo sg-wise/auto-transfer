@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.transferestimates.processor;
 
+import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.transferestimates.processor.transferstatechange.ISchedulingEstimationCalculationProcessor;
 import com.transferwise.autotransfer.transferestimates.processor.transferstatechange.ITransferStateChangeEventProcessor;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
@@ -16,7 +17,7 @@ public class TransferStateChangeEventProcessorFactory {
     private final List<ISchedulingEstimationCalculationProcessor> schedulingEstimationCalculationProcessors;
     private final List<ITransferStateChangeEventProcessor> transferStateChangeEventProcessors;
 
-    public Set<String> checkTransferStateChangeEventHandlersAndGetTasksToBeCreated(TransferStateChangeEvent transferStateChangeEvent) {
+    public Set<TaskType> checkTransferStateChangeEventHandlersAndGetTasksToBeCreated(TransferStateChangeEvent transferStateChangeEvent) {
         return transferStateChangeEventProcessors.stream()
             .filter(processor -> processor.handlesTransferStateChangeEvent(transferStateChangeEvent))
             .map(processor -> processor.getTaskType(transferStateChangeEvent))

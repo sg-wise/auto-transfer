@@ -27,7 +27,6 @@ import org.springframework.util.CollectionUtils;
 
 import javax.annotation.Nullable;
 import java.time.Duration;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -100,7 +99,7 @@ public class TaskConfigurationHelper {
     public <M> IKafkaMessageHandler<String> buildKafkaToMultipleTwTaskHandler(
         String kafkaTopicName,
         Class<M> eventClazz,
-        Function<M, Set<String>> taskTypeProvider,
+        Function<M, Set<TaskType>> taskTypeProvider,
         @Nullable BiFunction<M, String, UUID> taskIdProvider) {
         return buildKafkaToMultipleTwTaskHandler(kafkaTopicName, eventClazz, taskTypeProvider, null, taskIdProvider);
     }
@@ -108,7 +107,7 @@ public class TaskConfigurationHelper {
     public <M> IKafkaMessageHandler<String> buildKafkaToMultipleTwTaskHandler(
         String kafkaTopicName,
         Class<M> eventClazz,
-        Function<M, Set<String>> taskTypeProvider,
+        Function<M, Set<TaskType>> taskTypeProvider,
         @Nullable CorruptedMessageRecoveryStrategy corruptedMessageRecoveryStrategy,
         @Nullable BiFunction<M, String, UUID> taskIdProvider) {
 
@@ -127,15 +126,15 @@ public class TaskConfigurationHelper {
             (event, record, addTaskRequest) -> {
                 logMetric("kafka.incoming.total", record, null);
 
-                Set<String> taskTypes = Optional.ofNullable(taskTypeProvider).map(fn -> fn.apply(event)).orElse(Set.of());
+                Set<TaskType> taskTypes = Optional.ofNullable(taskTypeProvider).map(fn -> fn.apply(event)).orElse(Set.of());
 
                 if (!CollectionUtils.isEmpty(taskTypes)) {
                     taskTypes.forEach(taskType -> {
                         addTaskRequest
-                            .setTaskId(Optional.ofNullable(taskIdProvider).map(fn -> fn.apply(event, taskType)).orElse(null))
+                            .setTaskId(Optional.ofNullable(taskIdProvider).map(fn -> fn.apply(event, taskType.name())).orElse(null))
                             .setData(jsonConverter.fromObjectToBytes(event))
-                            .setType(taskType);
-                        logMetric("kafka.incoming.processing", record, taskType);
+                            .setType(taskType.name());
+                        logMetric("kafka.incoming.processing", record, taskType.name());
                     });
                     return true;
                 }
