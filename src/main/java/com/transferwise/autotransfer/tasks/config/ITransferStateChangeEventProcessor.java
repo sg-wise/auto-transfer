@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.transferestimates.processor.transferstatechange;
+package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.transfer.api.TransferStateChangeEvent;

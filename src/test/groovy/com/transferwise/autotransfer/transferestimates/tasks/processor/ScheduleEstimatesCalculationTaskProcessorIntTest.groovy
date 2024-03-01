@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.transferestimates.tasks.processor
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.transferestimates.enums.ValidateEstimatesTaskSubType
 import com.transferwise.autotransfer.transferestimates.utils.TransferEstimatesUtils
 
 import static com.transferwise.autotransfer.tasks.KafkaTopics.TRANSFER_STATE_CHANGE
@@ -25,6 +26,6 @@ class ScheduleEstimatesCalculationTaskProcessorIntTest extends BaseIntegrationSp
             testTaskHelper.waitForTaskToBeEnqueued(SCHEDULE_ESTIMATE_VALIDATION.name(), null);
             testTaskHelper.waitForTaskToFinish(SCHEDULE_ESTIMATE_VALIDATION.name(), null);
             //Validating that the task to validate estimates is created with a sub-type.
-            testTaskHelper.waitForTaskToBeEnqueued(VALIDATE_TRANSFER_ESTIMATES.name(), "japan-type-1");
+            testTaskHelper.waitForTaskToBeEnqueued(VALIDATE_TRANSFER_ESTIMATES.name(), ValidateEstimatesTaskSubType.JAPAN_TYPE_1.name());
     }
 }

@@ -2,7 +2,9 @@ package com.transferwise.autotransfer.transferestimates.processor.transferstatec
 
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.autotransfer.tasks.config.ITransferStateChangeEventProcessor;
 import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimationValidationDto;
+import com.transferwise.autotransfer.transferestimates.enums.ValidateEstimatesTaskSubType;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.deliveryestimator.api.client.DeliveryEstimatorClient;
 import com.transferwise.deliveryestimator.historicalestimation.api.response.HistoricalEstimationDto;
@@ -86,7 +88,7 @@ public class JpnType1ReceivedTransferChangeEventProcessor implements ITransferSt
         //TODO Add logic to process and get the time for scheduling validation. (separate PR)
         return ScheduleEstimationValidationDto.builder()
             .estimatedTime(ZonedDateTime.now(ClockHolder.getClock()))
-            .taskSubType("japan-type-1")
+            .taskSubType(ValidateEstimatesTaskSubType.JAPAN_TYPE_1)
             .build();
     }
 

@@ -47,7 +47,7 @@ public class ScheduleEstimatesCalculationTaskProcessor implements ISyncTaskProce
         ValidateTransferEstimatesTaskPayload payload = ValidateTransferEstimatesTaskPayload.fromTransferStateChangeEvent(event);
         tasksService.addTask(new ITasksService.AddTaskRequest().setTaskId(UUID.randomUUID())
             .setType(TaskType.VALIDATE_TRANSFER_ESTIMATES.name())
-            .setSubType(scheduleEstimationValidationDto.getTaskSubType())
+            .setSubType(scheduleEstimationValidationDto.getTaskSubType().name())
             .setUniqueKey("validating-transfer-estimates-" + scheduleEstimationValidationDto.getTaskSubType() + "-" + payload.getTransferId())
             .setData(jsonConverter.fromObjectToBytes(payload))
             .setRunAfterTime(scheduleEstimationValidationDto.getEstimatedTime()));
