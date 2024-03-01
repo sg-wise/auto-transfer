@@ -183,6 +183,7 @@ public class ExcessMoneyTransferPipeline {
 		// For partners, the configuration is hardcoded from a map. This is a temporary solution.
 		if (profile.getCreatorClientId() != null && PARTNER_EXCESS_MONEY_TARGET_CURRENCY.get(profile.getCreatorClientId()) != null) {
 			recipientCurrency = PARTNER_EXCESS_MONEY_TARGET_CURRENCY.get(profile.getCreatorClientId());
+			log.info("[PARTNER EXCESS MONEY] {}: Excess money for profileId {}  with target currency {}", profile.getCreatorClientId(), profile.getId(), recipientCurrency);
 		}
 
 		QuoteClient.QuoteResponse bestQuote = findBestQuote(excessMoney, profile, recipientCurrency);
