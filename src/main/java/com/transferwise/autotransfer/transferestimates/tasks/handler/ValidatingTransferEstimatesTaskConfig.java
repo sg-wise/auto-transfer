@@ -17,7 +17,7 @@ public class ValidatingTransferEstimatesTaskConfig {
 
     @Bean
     public ITaskHandler validatingTransferEstimatesTaskHandler() {
-        return taskConfigurationHelper.buildTaskHandler(TaskType.VALIDATING_TRANSFER_ESTIMATES.name(),
+        return taskConfigurationHelper.buildTaskHandler(TaskType.VALIDATE_TRANSFER_ESTIMATES.name(),
             validatingTransferEstimatesTaskProcessor);
     }
 }

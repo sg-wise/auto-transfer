@@ -4,7 +4,7 @@ import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.transferestimates.utils.TransferEstimatesUtils
 
 import static com.transferwise.autotransfer.tasks.KafkaTopics.TRANSFER_STATE_CHANGE
-import static com.transferwise.autotransfer.tasks.TaskType.SCHEDULE_ESTIMATES_CALCULATION
+import static com.transferwise.autotransfer.tasks.TaskType.SCHEDULE_ESTIMATE_VALIDATION
 import static com.transferwise.autotransfer.transferestimates.processor.transferstatechange.JpnType1ReceivedTransferChangeEventProcessor.HANDLING_TRANSFER_ESTIMATES_FEATURE
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
@@ -21,8 +21,8 @@ class TransferStateChangeEventConsumerIntTest extends BaseIntegrationSpec {
         when:
             testKafkaEventSender.sendEvent(TRANSFER_STATE_CHANGE, event)
         then:
-            testTaskHelper.waitForTaskToBeEnqueued(SCHEDULE_ESTIMATES_CALCULATION.name(), null);
-            testTaskHelper.waitForTaskToFinish(SCHEDULE_ESTIMATES_CALCULATION.name(), null);
+            testTaskHelper.waitForTaskToBeEnqueued(SCHEDULE_ESTIMATE_VALIDATION.name(), null);
+            testTaskHelper.waitForTaskToFinish(SCHEDULE_ESTIMATE_VALIDATION.name(), null);
 
     }
 }

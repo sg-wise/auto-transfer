@@ -17,7 +17,7 @@ public class ScheduleEstimatesCalculationTaskConfig {
 
     @Bean
     public ITaskHandler scheduleEstimatesCalculationTaskHandler() {
-        return taskConfigurationHelper.buildTaskHandler(TaskType.SCHEDULE_ESTIMATES_CALCULATION.name(),
+        return taskConfigurationHelper.buildTaskHandler(TaskType.SCHEDULE_ESTIMATE_VALIDATION.name(),
             scheduleEstimatesCalculationTaskProcessor);
     }
 }
