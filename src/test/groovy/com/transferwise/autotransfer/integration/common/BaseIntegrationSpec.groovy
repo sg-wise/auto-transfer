@@ -39,6 +39,7 @@ import com.transferwise.japan.verification.client.JapanVerificationServiceClient
 import com.transferwise.kafka.tkms.test.ITkmsRegisteredMessagesCollector
 import com.transferwise.kafka.tkms.test.ITkmsSentMessagesCollector
 import com.transferwise.switchoff.condition.ConditionData
+import com.transferwise.switchoff.domain.Actor
 import com.transferwise.switchoff.domain.CreateSwitchOffRequest
 import com.transferwise.switchoff.service.SwitchOffService
 import com.transferwise.tasks.test.ITestTasksService
@@ -203,7 +204,8 @@ class BaseIntegrationSpec extends Specification {
                 .conditions(List.of(sourceCurrencyMatches, bankAccountIdMatches))
                 .build()
 
-        switchOffService.create(createSwitchOffRequest, "PrincipalName")
+        Actor actor = new Actor(Actor.ActorType.UNKNOWN, "PrincipalName")
+        switchOffService.create(createSwitchOffRequest, actor)
         tkmsRegisteredMessagesCollector.clear()
         tkmsSentMessagesCollector.clear()
     }
