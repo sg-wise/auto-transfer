@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.transferestimates.dto;
 
-import com.transferwise.autotransfer.transferestimates.enums.ValidateEstimatesTaskSubType;
+import com.transferwise.autotransfer.transferestimates.enums.EstimateValidationTaskSubType;
 import lombok.Builder;
 import lombok.Data;
 
@@ -8,7 +8,7 @@ import java.time.ZonedDateTime;
 
 @Data
 @Builder
-public class ScheduleEstimationValidationDto {
+public class ScheduleEstimateValidationDto {
     private ZonedDateTime estimatedTime;
-    private ValidateEstimatesTaskSubType taskSubType;
+    private EstimateValidationTaskSubType taskSubType;
 }

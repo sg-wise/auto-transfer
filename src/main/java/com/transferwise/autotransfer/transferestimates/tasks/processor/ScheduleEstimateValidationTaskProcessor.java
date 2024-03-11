@@ -1,8 +1,8 @@
 package com.transferwise.autotransfer.transferestimates.tasks.processor;
 
 import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimationValidationDto;
-import com.transferwise.autotransfer.transferestimates.dto.ValidateTransferEstimatesTaskPayload;
+import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimateValidationDto;
+import com.transferwise.autotransfer.transferestimates.dto.EstimateValidationDto;
 import com.transferwise.autotransfer.transferestimates.processor.TransferStateChangeEventProcessorFactory;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.tasks.ITasksService;
@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class ScheduleEstimatesCalculationTaskProcessor implements ISyncTaskProcessor {
+public class ScheduleEstimateValidationTaskProcessor implements ISyncTaskProcessor {
     private final JsonConverter jsonConverter;
     private final TransferStateChangeEventProcessorFactory transferStateChangeEventProcessorFactory;
     private final TasksService tasksService;
@@ -30,26 +30,26 @@ public class ScheduleEstimatesCalculationTaskProcessor implements ISyncTaskProce
     public ProcessResult process(ITask task) {
         TransferStateChangeEvent event = jsonConverter.toObject(task.getData(), TransferStateChangeEvent.class);
         log.info("Received event for handling estimates: transferId: {}, transferState: {}", event.getTransferId(), event.getNewState());
-        handleAndGetTimeToScheduleEstimationValidation(event).forEach(dto -> createTaskForValidatingEstimates(event, dto));
+        handleAndGetTimeToScheduleEstimateValidation(event).forEach(dto -> createTaskForValidatingEstimates(event, dto));
         return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
     }
 
-    private List<ScheduleEstimationValidationDto> handleAndGetTimeToScheduleEstimationValidation(TransferStateChangeEvent event) {
-        return transferStateChangeEventProcessorFactory.getHandlersForSchedulingEstimationCalculation(event)
+    private List<ScheduleEstimateValidationDto> handleAndGetTimeToScheduleEstimateValidation(TransferStateChangeEvent event) {
+        return transferStateChangeEventProcessorFactory.getHandlersForSchedulingEstimateValidation(event)
             .stream()
-            .map(handler -> handler.getExpectedTimeToRunEstimationValidation(event))
+            .map(handler -> handler.getTimeToRunEstimateValidation(event))
             .collect(Collectors.toList());
     }
 
     private void createTaskForValidatingEstimates(TransferStateChangeEvent event,
-                                                  ScheduleEstimationValidationDto scheduleEstimationValidationDto) {
-        log.info("Creating task for validating estimates, schedule {}", scheduleEstimationValidationDto);
-        ValidateTransferEstimatesTaskPayload payload = ValidateTransferEstimatesTaskPayload.fromTransferStateChangeEvent(event);
+                                                  ScheduleEstimateValidationDto scheduleEstimateValidationDto) {
+        log.info("Creating task for validating estimates, schedule {}", scheduleEstimateValidationDto);
+        EstimateValidationDto payload = EstimateValidationDto.fromTransferStateChangeEvent(event);
         tasksService.addTask(new ITasksService.AddTaskRequest().setTaskId(UUID.randomUUID())
-            .setType(TaskType.VALIDATE_TRANSFER_ESTIMATES.name())
-            .setSubType(scheduleEstimationValidationDto.getTaskSubType().name())
-            .setUniqueKey("validating-transfer-estimates-" + scheduleEstimationValidationDto.getTaskSubType() + "-" + payload.getTransferId())
+            .setType(TaskType.ESTIMATE_VALIDATION.name())
+            .setSubType(scheduleEstimateValidationDto.getTaskSubType().name())
+            .setUniqueKey("estimate-validation-" + scheduleEstimateValidationDto.getTaskSubType() + "-" + payload.getTransferId())
             .setData(jsonConverter.fromObjectToBytes(payload))
-            .setRunAfterTime(scheduleEstimationValidationDto.getEstimatedTime()));
+            .setRunAfterTime(scheduleEstimateValidationDto.getEstimatedTime()));
     }
 }

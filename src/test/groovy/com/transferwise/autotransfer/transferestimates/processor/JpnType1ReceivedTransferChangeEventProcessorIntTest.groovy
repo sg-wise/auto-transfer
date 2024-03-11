@@ -55,7 +55,7 @@ class JpnType1ReceivedTransferChangeEventProcessorIntTest extends BaseIntegratio
             TransferStateChangeEvent event = aTransferStateChangeEventForType1Transfer(PROFILE_ID);
             doReturn(List.of()).when(deliveryEstimatorClient).getHistoricalEstimations(anyLong())
         when:
-            var result = jpnType1ReceivedTransferChangeEventProcessor.getExpectedTimeToRunEstimationValidation(event);
+            var result = jpnType1ReceivedTransferChangeEventProcessor.getTimeToRunEstimateValidation(event);
         then:
             result != null
             result.getTaskSubType() != null

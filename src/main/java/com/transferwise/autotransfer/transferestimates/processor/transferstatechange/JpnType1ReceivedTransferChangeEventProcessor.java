@@ -3,8 +3,8 @@ package com.transferwise.autotransfer.transferestimates.processor.transferstatec
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.tasks.config.ITransferStateChangeEventProcessor;
-import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimationValidationDto;
-import com.transferwise.autotransfer.transferestimates.enums.ValidateEstimatesTaskSubType;
+import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimateValidationDto;
+import com.transferwise.autotransfer.transferestimates.enums.EstimateValidationTaskSubType;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.deliveryestimator.api.client.DeliveryEstimatorClient;
 import com.transferwise.deliveryestimator.historicalestimation.api.response.HistoricalEstimationDto;
@@ -24,7 +24,7 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class JpnType1ReceivedTransferChangeEventProcessor implements ITransferStateChangeEventProcessor, ISchedulingEstimationCalculationProcessor {
+public class JpnType1ReceivedTransferChangeEventProcessor implements ITransferStateChangeEventProcessor, IScheduleEstimateValidationProcessor {
     private final JapanVerificationServiceClientV2 japanVerificationServiceClientV2;
     private final DeliveryEstimatorClient deliveryEstimatorClient;
     private final FeatureServiceClient featureServiceClient;
@@ -32,7 +32,7 @@ public class JpnType1ReceivedTransferChangeEventProcessor implements ITransferSt
 
     @Override
     public boolean handlesTransferStateChangeEvent(TransferStateChangeEvent event) {
-        return handlesEstimationCalculation(event);
+        return schedulesEstimateValidation(event);
     }
 
     @Override
@@ -60,7 +60,7 @@ public class JpnType1ReceivedTransferChangeEventProcessor implements ITransferSt
     }
 
     @Override
-    public boolean handlesEstimationCalculation(TransferStateChangeEvent event) {
+    public boolean schedulesEstimateValidation(TransferStateChangeEvent event) {
         if (!RequestStateName.RECEIVED.name()
             .equals(event.getNewState())) {
             return false;
@@ -70,25 +70,25 @@ public class JpnType1ReceivedTransferChangeEventProcessor implements ITransferSt
     }
 
     @Override
-    public ScheduleEstimationValidationDto getExpectedTimeToRunEstimationValidation(TransferStateChangeEvent transferStateChangeEvent) {
+    public ScheduleEstimateValidationDto getTimeToRunEstimateValidation(TransferStateChangeEvent transferStateChangeEvent) {
         List<HistoricalEstimationDto> historicalEstimatesForTransfer = fetchHistoricalEstimates(transferStateChangeEvent);
-        ScheduleEstimationValidationDto scheduleEstimationValidationDto =
+        ScheduleEstimateValidationDto scheduleEstimateValidationDto =
             processHistoricalEstimatesAndGetScheduleTime(historicalEstimatesForTransfer, transferStateChangeEvent);
-        persistDetailsInJvs(scheduleEstimationValidationDto, transferStateChangeEvent);
-        return scheduleEstimationValidationDto;
+        persistDetailsInJvs(scheduleEstimateValidationDto, transferStateChangeEvent);
+        return scheduleEstimateValidationDto;
     }
 
-    private void persistDetailsInJvs(ScheduleEstimationValidationDto scheduleEstimationValidationDto,
+    private void persistDetailsInJvs(ScheduleEstimateValidationDto scheduleEstimateValidationDto,
                                      TransferStateChangeEvent transferStateChangeEvent) {
         //TODO Call JVS API to save the details. (separate PR)
     }
 
-    private ScheduleEstimationValidationDto processHistoricalEstimatesAndGetScheduleTime(List<HistoricalEstimationDto> historicalEstimatesForTransfer,
-                                                                                         TransferStateChangeEvent transferStateChangeEvent) {
+    private ScheduleEstimateValidationDto processHistoricalEstimatesAndGetScheduleTime(List<HistoricalEstimationDto> historicalEstimatesForTransfer,
+                                                                                       TransferStateChangeEvent transferStateChangeEvent) {
         //TODO Add logic to process and get the time for scheduling validation. (separate PR)
-        return ScheduleEstimationValidationDto.builder()
+        return ScheduleEstimateValidationDto.builder()
             .estimatedTime(ZonedDateTime.now(ClockHolder.getClock()))
-            .taskSubType(ValidateEstimatesTaskSubType.JAPAN_TYPE_1)
+            .taskSubType(EstimateValidationTaskSubType.JAPAN_TYPE_1)
             .build();
     }
 

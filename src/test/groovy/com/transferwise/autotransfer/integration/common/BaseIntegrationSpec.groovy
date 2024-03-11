@@ -43,6 +43,9 @@ import com.transferwise.switchoff.domain.Actor
 import com.transferwise.switchoff.domain.CreateSwitchOffRequest
 import com.transferwise.switchoff.service.SwitchOffService
 import com.transferwise.tasks.test.ITestTasksService
+import com.transferwise.transfer.client.v3.TransferServiceClientV3
+import com.transferwise.transfer.client.v3.operations.StateOperations
+import com.transferwise.transfer.client.v3.operations.TransferOperations
 import groovy.transform.TypeChecked
 import groovy.util.logging.Slf4j
 import org.awaitility.Awaitility
@@ -57,6 +60,9 @@ import java.time.Clock
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
+
+import static org.mockito.Mockito.doReturn
+import static org.mockito.Mockito.mock
 
 @Slf4j
 @TypeChecked
@@ -180,6 +186,13 @@ class BaseIntegrationSpec extends Specification {
     @Autowired
     ExcessMoneyTransferService excessMoneyTransferService
 
+    @Autowired
+    TransferServiceClientV3 transferServiceClientV3
+
+    TransferOperations transferOperations;
+
+    StateOperations stateOperations;
+
     JsonConverter jsonConverter = new DefaultJsonConverter()
 
     static {
@@ -189,6 +202,11 @@ class BaseIntegrationSpec extends Specification {
     }
 
     def setup() {
+        transferOperations = mock(TransferOperations.class)
+        stateOperations = mock(StateOperations.class)
+        doReturn(transferOperations).when(transferServiceClientV3).transfers();
+        doReturn(stateOperations).when(transferServiceClientV3).states();
+
         def sourceCurrencyMatches = ConditionData.builder()
                 .type("SOURCE_CURRENCY_MATCHES")
                 .parameters(new SourceCurrencyMatchesConditionParameters(Set.of("SGD", "USD")))
@@ -242,7 +260,8 @@ class BaseIntegrationSpec extends Specification {
                 verificationClient,
                 balanceLimitService,
                 depositIssueTransferPipeline,
-                excessMoneyTransferService
+                excessMoneyTransferService,
+                transferServiceClientV3
         )
         rateClient.cleanup()
         autoTransferRepository.deleteAll()

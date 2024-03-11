@@ -10,12 +10,12 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ValidateTransferEstimatesTaskPayload {
+public class EstimateValidationDto {
     private long transferId;
     private long profileId;
 
-    public static ValidateTransferEstimatesTaskPayload fromTransferStateChangeEvent(TransferStateChangeEvent transferStateChangeEvent) {
-        return ValidateTransferEstimatesTaskPayload.builder()
+    public static EstimateValidationDto fromTransferStateChangeEvent(TransferStateChangeEvent transferStateChangeEvent) {
+        return EstimateValidationDto.builder()
             .transferId(transferStateChangeEvent.getTransferId())
             .profileId(transferStateChangeEvent.getTransferSnapshot()
                 .getProfileId())

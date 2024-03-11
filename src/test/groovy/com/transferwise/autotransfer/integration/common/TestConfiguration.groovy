@@ -41,6 +41,7 @@ import com.transferwise.tasks.test.ITestTasksService
 import com.transferwise.tasks.test.TestTasksService
 import com.transferwise.tasks.test.dao.ITestTaskDao
 import com.transferwise.tasks.test.dao.PostgresTestTaskDao
+import com.transferwise.transfer.client.v3.TransferServiceClientV3
 import ee.tw.rate.core.SimpleRateClient
 import groovy.util.logging.Slf4j
 import org.springframework.beans.factory.annotation.Autowired
@@ -172,6 +173,12 @@ class TestConfiguration {
     @Primary
     FeatureServiceClient featureServiceClient() {
         return mock(FeatureServiceClient.class)
+    }
+
+    @Bean
+    @Primary
+    TransferServiceClientV3 transferClientV3() {
+        return mock(TransferServiceClientV3.class);
     }
 
     @Bean
