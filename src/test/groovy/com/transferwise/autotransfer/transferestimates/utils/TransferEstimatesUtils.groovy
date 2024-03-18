@@ -12,8 +12,25 @@ import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.
 class TransferEstimatesUtils {
 
     static TransferStateChangeEvent aTransferStateChangeEventForType1Transfer(long profileId = 100,
+                                                                              long transferId = 1,
                                                                               RequestStateName transferState = RequestStateName.RECEIVED) {
-        aTransferStateChangeEvent(aTransferDto(1L, transferState,
-            List.of(aTransferAttributeDto(LICENSE_TYPE, JP_TYPE_1)), profileId));
+        return aTransferStateChangeEventWithTransferAttributes(profileId, transferId, transferState,
+            List.of(aTransferAttributeDto(LICENSE_TYPE, JP_TYPE_1)));
+    }
+
+    static TransferStateChangeEvent aTransferStateChangeEventWithoutAttributes(long profileId = 100,
+                                                                               long transferId = 1,
+                                                                               RequestStateName transferState = RequestStateName.RECEIVED) {
+        return aTransferStateChangeEventWithTransferAttributes(profileId, transferId, transferState,
+            List.of());
+    }
+
+
+    static TransferStateChangeEvent aTransferStateChangeEventWithTransferAttributes(long profileId = 100,
+                                                                                    long transferId = 1,
+                                                                                    RequestStateName transferState = RequestStateName.RECEIVED,
+                                                                                    List attributes = null) {
+        return aTransferStateChangeEvent(aTransferDto(transferId, transferState,
+            attributes, profileId));
     }
 }

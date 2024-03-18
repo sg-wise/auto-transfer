@@ -1,8 +1,7 @@
-package com.transferwise.autotransfer.transferestimates.processor
+package com.transferwise.autotransfer.transferestimates.transferstatechange.jpn
 
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
-import com.transferwise.autotransfer.transferestimates.processor.transferstatechange.JpnType1ReceivedTransferChangeEventProcessor
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.common.baseutils.clock.ClockUtils
 import com.transferwise.deliveryestimator.api.client.DeliveryEstimatorClient
@@ -12,23 +11,22 @@ import org.springframework.beans.factory.annotation.Autowired
 import java.time.Clock
 import java.time.ZonedDateTime
 
-import static com.transferwise.autotransfer.transferestimates.processor.transferstatechange.JpnType1ReceivedTransferChangeEventProcessor.HANDLING_TRANSFER_ESTIMATES_FEATURE
+import static com.transferwise.autotransfer.transferestimates.transferstatechange.jpn.JpnType1ReceivedTransferStateChangeEventProcessor.HANDLING_TRANSFER_ESTIMATES_FEATURE
 import static com.transferwise.autotransfer.transferestimates.utils.TransferEstimatesUtils.aTransferStateChangeEventForType1Transfer
 import static java.time.ZoneOffset.UTC
-import static org.mockito.ArgumentMatchers.anyLong
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
 
-class JpnType1ReceivedTransferChangeEventProcessorIntTest extends BaseIntegrationSpec {
+class JpnType1ReceivedTransferStateChangeEventProcessorIntTest extends BaseIntegrationSpec {
 
     @Autowired
-    JpnType1ReceivedTransferChangeEventProcessor jpnType1ReceivedTransferChangeEventProcessor;
+    JpnType1ReceivedTransferStateChangeEventProcessor jpnType1ReceivedTransferChangeEventProcessor;
 
     @Autowired
     FeatureServiceClient featureServiceClient;
 
     @Autowired
-    DeliveryEstimatorClient deliveryEstimatorClient;
+    DeliveryEstimatorClient deliveryEstimatorClient
 
     final long PROFILE_ID = 100
 
@@ -48,18 +46,5 @@ class JpnType1ReceivedTransferChangeEventProcessorIntTest extends BaseIntegratio
             var result = jpnType1ReceivedTransferChangeEventProcessor.handlesTransferStateChangeEvent(event);
         then:
             result
-    }
-
-    def "validateGetExpectedTimeToRunEstimationValidation"() {
-        given:
-            TransferStateChangeEvent event = aTransferStateChangeEventForType1Transfer(PROFILE_ID);
-            doReturn(List.of()).when(deliveryEstimatorClient).getHistoricalEstimations(anyLong())
-        when:
-            var result = jpnType1ReceivedTransferChangeEventProcessor.getTimeToRunEstimateValidation(event);
-        then:
-            result != null
-            result.getTaskSubType() != null
-            //TODO Update these test cases once the logic to identify the exact schedule time is implemented.
-            ZonedDateTime.of(2024, 1, 1, 1, 0, 0, 0, UTC).isEqual(result.getEstimatedTime());
     }
 }

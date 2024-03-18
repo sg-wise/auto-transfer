@@ -1,15 +1,15 @@
-package com.transferwise.autotransfer.transferestimates
+package com.transferwise.autotransfer.transferestimates.transferstatechange.jpn
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.transferestimates.utils.TransferEstimatesUtils
 
 import static com.transferwise.autotransfer.tasks.KafkaTopics.TRANSFER_STATE_CHANGE
 import static com.transferwise.autotransfer.tasks.TaskType.SCHEDULE_ESTIMATE_VALIDATION
-import static com.transferwise.autotransfer.transferestimates.processor.transferstatechange.JpnType1ReceivedTransferChangeEventProcessor.HANDLING_TRANSFER_ESTIMATES_FEATURE
+import static com.transferwise.autotransfer.transferestimates.transferstatechange.jpn.JpnType1ReceivedTransferStateChangeEventProcessor.HANDLING_TRANSFER_ESTIMATES_FEATURE
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
 
-class TransferStateChangeEventConsumerIntTest extends BaseIntegrationSpec {
+class JpnType1TransferStateChangeEventConsumerIntTest extends BaseIntegrationSpec {
 
     final long PROFILE_ID = 100L;
 

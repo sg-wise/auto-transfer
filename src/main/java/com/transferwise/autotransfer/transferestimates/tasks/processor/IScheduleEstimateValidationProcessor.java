@@ -1,6 +1,7 @@
-package com.transferwise.autotransfer.transferestimates.processor.transferstatechange;
+package com.transferwise.autotransfer.transferestimates.tasks.processor;
 
 import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimateValidationDto;
+import com.transferwise.autotransfer.transferestimates.enums.EstimateValidationTaskSubType;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
 
 public interface IScheduleEstimateValidationProcessor {
@@ -8,4 +9,5 @@ public interface IScheduleEstimateValidationProcessor {
 
     ScheduleEstimateValidationDto getTimeToRunEstimateValidation(TransferStateChangeEvent transferStateChangeEvent);
 
+    EstimateValidationTaskSubType getValidationTaskSubtype();
 }

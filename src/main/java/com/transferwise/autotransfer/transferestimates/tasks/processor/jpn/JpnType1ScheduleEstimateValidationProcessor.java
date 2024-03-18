@@ -1,22 +1,19 @@
-package com.transferwise.autotransfer.transferestimates.processor.transferstatechange;
+package com.transferwise.autotransfer.transferestimates.tasks.processor.jpn;
 
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
-import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.autotransfer.tasks.config.ITransferStateChangeEventProcessor;
 import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimateValidationDto;
 import com.transferwise.autotransfer.transferestimates.enums.EstimateValidationTaskSubType;
+import com.transferwise.autotransfer.transferestimates.service.TransferService;
+import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Service;
+import com.transferwise.autotransfer.transferestimates.tasks.processor.IScheduleEstimateValidationProcessor;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.deliveryestimator.api.client.DeliveryEstimatorClient;
 import com.transferwise.deliveryestimator.historicalestimation.api.response.HistoricalEstimationDto;
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2;
 import com.transferwise.transfer.api.RequestStateName;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
-import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
-import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.util.CollectionUtils;
 
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -24,58 +21,38 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class JpnType1ReceivedTransferChangeEventProcessor implements ITransferStateChangeEventProcessor, IScheduleEstimateValidationProcessor {
+public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEstimateValidationProcessor {
+    private final JpnType1Service jpnType1Service;
+    private final TransferService transferService;
     private final JapanVerificationServiceClientV2 japanVerificationServiceClientV2;
     private final DeliveryEstimatorClient deliveryEstimatorClient;
-    private final FeatureServiceClient featureServiceClient;
-    public static final String HANDLING_TRANSFER_ESTIMATES_FEATURE = "handling-transfer-estimates";
 
-    @Override
-    public boolean handlesTransferStateChangeEvent(TransferStateChangeEvent event) {
-        return schedulesEstimateValidation(event);
-    }
-
-    @Override
-    public TaskType getTaskType(TransferStateChangeEvent transferStateChangeEvent) {
-        return TaskType.SCHEDULE_ESTIMATE_VALIDATION;
-    }
-
-    private boolean isHandlingEstimatesFeatureEnabled(TransferStateChangeEvent event) {
-        return (event.getTransferSnapshot() != null && event.getTransferSnapshot()
-            .getProfileId() != null && featureServiceClient.isEnabledForProfile(HANDLING_TRANSFER_ESTIMATES_FEATURE, event.getTransferSnapshot()
-            .getProfileId()));
-    }
-
-    private boolean isJapanType1(TransferStateChangeEvent event) {
-        if (event.getTransferSnapshot() != null && !CollectionUtils.isEmpty(event.getTransferSnapshot()
-            .getAttributes())) {
-            return event.getTransferSnapshot()
-                .getAttributes()
-                .stream()
-                .anyMatch(attribute -> TransferAttributeType.LICENSE_TYPE.name()
-                    .equals(attribute.getType()) && TransferAttributeValue.JP_TYPE_1.name()
-                    .equals(attribute.getValue()));
-        }
-        return false;
-    }
 
     @Override
     public boolean schedulesEstimateValidation(TransferStateChangeEvent event) {
-        if (!RequestStateName.RECEIVED.name()
-            .equals(event.getNewState())) {
+        if (!transferService.isTransferStateChangingTo(event, RequestStateName.RECEIVED)) {
             return false;
         }
 
-        return isJapanType1(event) && isHandlingEstimatesFeatureEnabled(event);
+        return jpnType1Service.isJpnType1Event(event);
     }
 
     @Override
     public ScheduleEstimateValidationDto getTimeToRunEstimateValidation(TransferStateChangeEvent transferStateChangeEvent) {
+        log.info("[JpnType1ScheduleEstimateValidationProcessor] Getting time to run estimate validation, transfer id #{}",
+            transferStateChangeEvent.getTransferId());
         List<HistoricalEstimationDto> historicalEstimatesForTransfer = fetchHistoricalEstimates(transferStateChangeEvent);
         ScheduleEstimateValidationDto scheduleEstimateValidationDto =
             processHistoricalEstimatesAndGetScheduleTime(historicalEstimatesForTransfer, transferStateChangeEvent);
+        log.info("[JpnType1ScheduleEstimateValidationProcessor] Calculated time to process estimate validation for transfer #{} - {}",
+            transferStateChangeEvent.getTransferId(), scheduleEstimateValidationDto);
         persistDetailsInJvs(scheduleEstimateValidationDto, transferStateChangeEvent);
         return scheduleEstimateValidationDto;
+    }
+
+    @Override
+    public EstimateValidationTaskSubType getValidationTaskSubtype() {
+        return EstimateValidationTaskSubType.JAPAN_TYPE_1;
     }
 
     private void persistDetailsInJvs(ScheduleEstimateValidationDto scheduleEstimateValidationDto,
@@ -88,12 +65,13 @@ public class JpnType1ReceivedTransferChangeEventProcessor implements ITransferSt
         //TODO Add logic to process and get the time for scheduling validation. (separate PR)
         return ScheduleEstimateValidationDto.builder()
             .estimatedTime(ZonedDateTime.now(ClockHolder.getClock()))
-            .taskSubType(EstimateValidationTaskSubType.JAPAN_TYPE_1)
+            .taskSubType(getValidationTaskSubtype())
             .build();
     }
 
     private List<HistoricalEstimationDto> fetchHistoricalEstimates(TransferStateChangeEvent transferStateChangeEvent) {
-        log.info("Fetching historical estimates for transfer: {}", transferStateChangeEvent.getTransferId());
+        log.info("[JpnType1ScheduleEstimateValidationProcessor] Fetching historical estimates for transfer: #{}",
+            transferStateChangeEvent.getTransferId());
         return deliveryEstimatorClient.getHistoricalEstimations(transferStateChangeEvent.getTransferId());
     }
 }
