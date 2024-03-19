@@ -123,6 +123,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private static final String BALANCE_FALLBACK_REFERENCE = "Balance topup";
     private static final String PAYIN_CHANNEL = "BANK_TRANSFER";
     private static final String VIA_ASA_REMARK = " via ASA";
+    private static final String VIA_RANDOM_DEPO_REMARK = " via random depo automation";
     private static final String JPY_DEPO_NO_ORDER_TOP_UP = "jpy-depo-no-order-top-up";
 
     private static final String SKIP_EXISTING_BALANCE_CHECK = "skip-existing-balance-check";
@@ -229,7 +230,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             throw new RuntimeException("This customer has problematic tags.");
         }
 
-        if (isRandomDeposit(event) && actorId == null) {
+        if (isRandomDeposit(event, actorId)) {
             refundRandomDeposit(event, eventId, profile);
             return;
         }
@@ -285,14 +286,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private void refundRandomDeposit(DepositIssueFoundEvent event, UUID eventId, Profile profile) {
         recordTransactionRefund(event, RANDOM_DEPOSIT_LOG_PREFIX, RANDOM_DEPOSIT_REFUND_REASON);
-
-        PublicTransferDto transfer = refundAndGetCancelledTransfer(event, eventId, null, profile);
-        sendCustomerNotification(ADMIN_NO_PAYMENT_REFUND, transfer, profile);
+        refundAndGetCancelledTransfer(event, eventId, null, profile);
     }
 
-    private boolean isRandomDeposit(DepositIssueFoundEvent event) {
+    private boolean isRandomDeposit(DepositIssueFoundEvent event, Long actorId) {
         return RANDOM_DEPOSIT.equals(event.getIssueType()) &&
-            NOT_APPLICABLE.equals(event.getIdentifiedBy());
+            NOT_APPLICABLE.equals(event.getIdentifiedBy()) &&
+            actorId == null;
     }
 
     private PublicTransferDto refundAndGetCancelledTransfer(DepositIssueFoundEvent event, UUID eventId, Long actorId, Profile profile) {
@@ -431,10 +431,14 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             remarkBuilder.append(" - ");
             remarkBuilder.append(depositIssueType.name());
         }
+        if (isRandomDeposit(event, reviewerId)) {
+            remarkBuilder.append(VIA_RANDOM_DEPO_REMARK);
+        }
 
         if (event.getIdentifiedBy() == SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT) {
             remarkBuilder.append(VIA_ASA_REMARK);
         }
+
         asyncLinkingClient.publishCreateLinksCommand(transferId, event.getBankTransactionId(), event.getCurrency(), event.getAmount(), remarkBuilder.toString(), reviewerId, confirmLink);
     }
 

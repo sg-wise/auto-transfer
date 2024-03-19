@@ -49,8 +49,6 @@ class DepositIssuePipelineIntegrationTest extends BaseIntegrationSpec {
 			}
 		then:
 			noExceptionThrown()
-		and:
-			verify(notificationServiceClient, times(1)).sendNotification(argThat{ it -> it.notificationId == DepositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND})
 	}
 
 	def "Verify full pipeline for a deposit issue event" () {
