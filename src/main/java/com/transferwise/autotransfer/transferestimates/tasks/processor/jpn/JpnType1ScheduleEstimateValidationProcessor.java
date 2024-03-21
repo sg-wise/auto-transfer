@@ -8,7 +8,6 @@ import com.transferwise.autotransfer.transferestimates.tasks.processor.ISchedule
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.deliveryestimator.api.client.DeliveryEstimatorClient;
 import com.transferwise.deliveryestimator.historicalestimation.api.response.HistoricalEstimationDto;
-import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2;
 import com.transferwise.transfer.api.RequestStateName;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +23,6 @@ import java.util.List;
 public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEstimateValidationProcessor {
     private final JpnType1Service jpnType1Service;
     private final TransferService transferService;
-    private final JapanVerificationServiceClientV2 japanVerificationServiceClientV2;
     private final DeliveryEstimatorClient deliveryEstimatorClient;
 
 
@@ -46,18 +44,13 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
             processHistoricalEstimatesAndGetScheduleTime(historicalEstimatesForTransfer, transferStateChangeEvent);
         log.info("[JpnType1ScheduleEstimateValidationProcessor] Calculated time to process estimate validation for transfer #{} - {}",
             transferStateChangeEvent.getTransferId(), scheduleEstimateValidationDto);
-        persistDetailsInJvs(scheduleEstimateValidationDto, transferStateChangeEvent);
+        jpnType1Service.saveType1Transfer(transferStateChangeEvent, scheduleEstimateValidationDto);
         return scheduleEstimateValidationDto;
     }
 
     @Override
     public EstimateValidationTaskSubType getValidationTaskSubtype() {
         return EstimateValidationTaskSubType.JAPAN_TYPE_1;
-    }
-
-    private void persistDetailsInJvs(ScheduleEstimateValidationDto scheduleEstimateValidationDto,
-                                     TransferStateChangeEvent transferStateChangeEvent) {
-        //TODO Call JVS API to save the details. (separate PR)
     }
 
     private ScheduleEstimateValidationDto processHistoricalEstimatesAndGetScheduleTime(List<HistoricalEstimationDto> historicalEstimatesForTransfer,

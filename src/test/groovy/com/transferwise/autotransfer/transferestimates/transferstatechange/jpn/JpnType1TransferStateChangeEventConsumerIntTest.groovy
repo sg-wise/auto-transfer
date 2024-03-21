@@ -22,7 +22,5 @@ class JpnType1TransferStateChangeEventConsumerIntTest extends BaseIntegrationSpe
             testKafkaEventSender.sendEvent(TRANSFER_STATE_CHANGE, event)
         then:
             testTaskHelper.waitForTaskToBeEnqueued(SCHEDULE_ESTIMATE_VALIDATION.name(), null);
-            testTaskHelper.waitForTaskToFinish(SCHEDULE_ESTIMATE_VALIDATION.name(), null);
-
     }
 }

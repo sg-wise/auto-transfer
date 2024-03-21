@@ -1,13 +1,34 @@
 package com.transferwise.autotransfer.transferestimates.service.jpn;
 
+import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimateValidationDto;
+import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesRequiredFieldMissingException;
+import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesScheduleValidationFailureException;
+import com.transferwise.japan.apiutils.ApiResponse;
+import com.transferwise.japan.type1.interfaces.FilterType1TransferRequestDto;
+import com.transferwise.japan.type1.interfaces.JpnType1TransferDto;
+import com.transferwise.japan.type1.interfaces.SaveType1TransferRequestDto;
+import com.transferwise.japan.type1.interfaces.UpdateType1TransferRequestDto;
+import com.transferwise.japan.type1.interfaces.enums.JpnType1TransferStatus;
+import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
+import com.transferwise.transfer.api.entity.TransferDto;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
+import java.time.ZoneId;
+import java.util.List;
+
 @Service
+@RequiredArgsConstructor
+@Slf4j
 public class JpnType1Service {
+    private final JapanVerificationServiceClientV2 japanVerificationServiceClientV2;
+
     public boolean isJpnType1Event(TransferStateChangeEvent event) {
         if (event.getTransferSnapshot() != null && !CollectionUtils.isEmpty(event.getTransferSnapshot()
             .getAttributes())) {
@@ -19,5 +40,76 @@ public class JpnType1Service {
                     .equals(attribute.getValue()));
         }
         return false;
+    }
+
+    public JpnType1TransferDto saveType1Transfer(TransferStateChangeEvent event,
+                                                 ScheduleEstimateValidationDto scheduleEstimateValidationDto) {
+        TransferDto transferDto = event.getTransferSnapshot();
+        if (transferDto == null) {
+            throw new TransferEstimatesRequiredFieldMissingException("Transfer DTO not found for event with transfer ID: #" + event.getTransferId());
+        }
+
+        if (transferDto.getProfileId() == null) {
+            throw new TransferEstimatesRequiredFieldMissingException(
+                "Profile ID is required for persisting data in JVS for event with transfer ID: #" + event.getTransferId());
+        }
+
+        SaveType1TransferRequestDto dto = buildSaveType1TransferRequest(event, transferDto);
+        ApiResponse<JpnType1TransferDto> response =
+            japanVerificationServiceClientV2.saveType1Transfer(event.getTransferId(), transferDto.getProfileId(), dto)
+                .block();
+        if (response != null && response.getData() != null) {
+            log.info("[saveType1Transfer] Saved type1 transfer details for transfer #{}", event.getTransferId());
+            return response.getData();
+        }
+        throw new TransferEstimatesScheduleValidationFailureException("Unable to persist details in JVS for transfer #" + event.getTransferId());
+    }
+
+    public JpnType1TransferDto findType1TransferByTransferId(long transferId) {
+        FilterType1TransferRequestDto filterType1TransferRequestDto = FilterType1TransferRequestDto.builder()
+            .transferId(transferId)
+            .build();
+        ApiResponse<List<JpnType1TransferDto>> response = japanVerificationServiceClientV2.filterType1Transfers(filterType1TransferRequestDto)
+            .block();
+        if (response != null && response.getData() != null) {
+            List<JpnType1TransferDto> jpnType1Transfers = response.getData();
+            if (!CollectionUtils.isEmpty(jpnType1Transfers)) {
+                log.info("[findType1TransferByTransferId] Found {} type 1 transfers for transfer id: #{}", jpnType1Transfers.size(), transferId);
+                return jpnType1Transfers.get(0);
+            }
+        }
+
+        throw new TransferEstimatesScheduleValidationFailureException("Unable to fetch type 1 transfers for transfer " + transferId);
+    }
+
+    public JpnType1TransferDto updateType1TransferState(Long jpnType1TransferId,
+                                                        JpnType1TransferStatus jpnType1TransferStatus) {
+        UpdateType1TransferRequestDto updateType1TransferRequestDto = UpdateType1TransferRequestDto.builder()
+            .type1TransferState(jpnType1TransferStatus)
+            .build();
+        ApiResponse<JpnType1TransferDto> response =
+            japanVerificationServiceClientV2.updateType1Transfer(jpnType1TransferId, updateType1TransferRequestDto)
+                .block();
+        if (response != null && response.getData() != null) {
+            JpnType1TransferDto jpnType1TransferDto = response.getData();
+            log.info("Updated type1 transfer state to {} for transfer with id #{}", jpnType1TransferStatus, jpnType1TransferDto.getTransferId());
+            return jpnType1TransferDto;
+        }
+        throw new TransferEstimatesScheduleValidationFailureException(
+            "Unable to update type 1 transfers for jpn type 1 transfer #" + jpnType1TransferId);
+    }
+
+    @NotNull
+    private static SaveType1TransferRequestDto buildSaveType1TransferRequest(TransferStateChangeEvent event,
+                                                                             TransferDto transferDto) {
+        SaveType1TransferRequestDto dto = new SaveType1TransferRequestDto();
+        dto.setSourceCurrency(transferDto.getSourceCurrency());
+        dto.setSourceAmount(transferDto.getSourceValue());
+        dto.setTargetCurrency(transferDto.getTargetCurrency());
+        dto.setTransferReceivedTime(event.getEventTime()
+            .toInstant()
+            .atZone(ZoneId.systemDefault()));
+        dto.setJpnType1TransferStatus(JpnType1TransferStatus.TRANSFER_CREATED);
+        return dto;
     }
 }

@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.transferestimates.utils
 
+import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.transfer.api.RequestStateName
 import com.transferwise.transfer.api.TransferStateChangeEvent
 
@@ -30,7 +31,9 @@ class TransferEstimatesUtils {
                                                                                     long transferId = 1,
                                                                                     RequestStateName transferState = RequestStateName.RECEIVED,
                                                                                     List attributes = null) {
-        return aTransferStateChangeEvent(aTransferDto(transferId, transferState,
+        TransferStateChangeEvent event = aTransferStateChangeEvent(aTransferDto(transferId, transferState,
             attributes, profileId));
+        event.eventTime = Date.from(ClockHolder.getClock().instant());
+        return event;
     }
 }
