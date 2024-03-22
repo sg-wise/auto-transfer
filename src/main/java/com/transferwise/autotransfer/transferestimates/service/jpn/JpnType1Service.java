@@ -3,6 +3,8 @@ package com.transferwise.autotransfer.transferestimates.service.jpn;
 import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimateValidationDto;
 import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesRequiredFieldMissingException;
 import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesScheduleValidationFailureException;
+import com.transferwise.autotransfer.util.SystemOptions;
+import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.japan.apiutils.ApiResponse;
 import com.transferwise.japan.type1.interfaces.FilterType1TransferRequestDto;
 import com.transferwise.japan.type1.interfaces.JpnType1TransferDto;
@@ -27,19 +29,56 @@ import java.util.List;
 @RequiredArgsConstructor
 @Slf4j
 public class JpnType1Service {
+    private final ISystemOptionService systemOptionService;
     private final JapanVerificationServiceClientV2 japanVerificationServiceClientV2;
+    public static final String LIVE = "live";
+    public static final String SHADOW = "shadow";
+
+    public boolean isJpnType1EstimateRunningInShadowOrLiveMode() {
+        String rolloutState = systemOptionService.getStringValue(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE, "");
+        return List.of(LIVE, SHADOW)
+            .contains(rolloutState);
+    }
+
+    public boolean isJpnType1EstimateValidationLive() {
+        String rolloutState = systemOptionService.getStringValue(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE, "");
+        return LIVE.equals(rolloutState);
+    }
 
     public boolean isJpnType1Event(TransferStateChangeEvent event) {
-        if (event.getTransferSnapshot() != null && !CollectionUtils.isEmpty(event.getTransferSnapshot()
-            .getAttributes())) {
-            return event.getTransferSnapshot()
-                .getAttributes()
-                .stream()
-                .anyMatch(attribute -> TransferAttributeType.LICENSE_TYPE.name()
-                    .equals(attribute.getType()) && TransferAttributeValue.JP_TYPE_1.name()
-                    .equals(attribute.getValue()));
+        TransferAttributeValue licenseTypeAttributeValue = findLicenseTypeAttributeValue(event);
+        if (licenseTypeAttributeValue == null) {
+            return false;
         }
-        return false;
+
+        return TransferAttributeValue.JP_TYPE_1 == licenseTypeAttributeValue;
+    }
+
+    public boolean isJpnType1OrType2Event(TransferStateChangeEvent event) {
+        TransferAttributeValue licenseTypeAttributeValue = findLicenseTypeAttributeValue(event);
+        if (licenseTypeAttributeValue == null) {
+            return false;
+        }
+
+        return List.of(TransferAttributeValue.JP_TYPE_1, TransferAttributeValue.JP_TYPE_2)
+            .contains(licenseTypeAttributeValue);
+    }
+
+    private TransferAttributeValue findLicenseTypeAttributeValue(TransferStateChangeEvent event) {
+        if (event.getTransferSnapshot() == null || CollectionUtils.isEmpty(event.getTransferSnapshot()
+            .getAttributes())) {
+            return null;
+        }
+
+        return event.getTransferSnapshot()
+            .getAttributes()
+            .stream()
+            .filter(attribute -> TransferAttributeType.LICENSE_TYPE.name()
+                .equals(attribute.getType()))
+            .findFirst()
+            .map(transferAttributeDto -> TransferAttributeValue.valueOf(transferAttributeDto.getValue()))
+            .orElse(null);
+
     }
 
     public JpnType1TransferDto saveType1Transfer(TransferStateChangeEvent event,

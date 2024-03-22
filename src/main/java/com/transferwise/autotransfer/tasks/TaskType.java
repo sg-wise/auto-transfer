@@ -20,5 +20,9 @@ public enum TaskType {
     BACKFILL_PROFILE_ID,
     BANK_DETAILS_PAYMENT_REJECTED,
     SCHEDULE_ESTIMATE_VALIDATION,
-    ESTIMATE_VALIDATION
+    ESTIMATE_VALIDATION,
+    //Adding a regional specific task type to run and
+    //validate estimates for Jpn Type 1 transfers.
+    //This will be removed once the testing is complete.
+    JPN_TYPE_1_NEW_TRANSFER_ESTIMATION
 }

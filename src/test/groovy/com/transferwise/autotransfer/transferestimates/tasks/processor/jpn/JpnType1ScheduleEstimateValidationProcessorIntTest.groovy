@@ -10,7 +10,7 @@ import reactor.core.publisher.Mono
 
 import java.time.ZonedDateTime
 
-import static com.transferwise.autotransfer.transferestimates.utils.TransferEstimatesUtils.aTransferStateChangeEventForType1Transfer
+import static com.transferwise.autotransfer.transferestimates.utils.TransferEstimatesUtils.aTransferStateChangeEventWithLicenseTypeAttribute
 import static com.transferwise.autotransfer.transferestimates.utils.jpn.JpnType1Utils.aJpnType1TransferDtoApiResponse
 import static java.time.ZoneOffset.UTC
 import static org.mockito.ArgumentMatchers.any
@@ -35,7 +35,7 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
 
     def "validateGetExpectedTimeToRunEstimationValidation"() {
         given:
-            TransferStateChangeEvent event = aTransferStateChangeEventForType1Transfer(PROFILE_ID);
+            TransferStateChangeEvent event = aTransferStateChangeEventWithLicenseTypeAttribute(PROFILE_ID);
             doReturn(List.of()).when(deliveryEstimatorClient).getHistoricalEstimations(anyLong())
             doReturn(Mono.just(aJpnType1TransferDtoApiResponse())).when(japanVerificationServiceClientV2).saveType1Transfer(anyLong(), anyLong(),
                 any())

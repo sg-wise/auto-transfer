@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.transferestimates.transferstatechange.jpn;
 
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.tasks.config.ITransferStateChangeEventProcessor;
 import com.transferwise.autotransfer.transferestimates.service.TransferService;
@@ -17,9 +16,6 @@ import org.springframework.stereotype.Service;
 public class JpnType1ReceivedTransferStateChangeEventProcessor implements ITransferStateChangeEventProcessor {
     private final JpnType1Service jpnType1Service;
     private final TransferService transferService;
-    private final FeatureServiceClient featureServiceClient;
-
-    public static final String HANDLING_TRANSFER_ESTIMATES_FEATURE = "handling-transfer-estimates";
 
     @Override
     public boolean handlesTransferStateChangeEvent(TransferStateChangeEvent event) {
@@ -27,18 +23,12 @@ public class JpnType1ReceivedTransferStateChangeEventProcessor implements ITrans
             return false;
         }
 
-        return jpnType1Service.isJpnType1Event(event) && isHandlingEstimatesFeatureEnabled(event);
+        return (jpnType1Service.isJpnType1EstimateValidationLive() && jpnType1Service.isJpnType1Event(event)) ||
+            (jpnType1Service.isJpnType1EstimateRunningInShadowOrLiveMode() && jpnType1Service.isJpnType1OrType2Event(event));
     }
 
     @Override
     public TaskType getTaskType(TransferStateChangeEvent transferStateChangeEvent) {
         return TaskType.SCHEDULE_ESTIMATE_VALIDATION;
     }
-
-    private boolean isHandlingEstimatesFeatureEnabled(TransferStateChangeEvent event) {
-        return (event.getTransferSnapshot() != null && event.getTransferSnapshot()
-            .getProfileId() != null && featureServiceClient.isEnabledForProfile(HANDLING_TRANSFER_ESTIMATES_FEATURE, event.getTransferSnapshot()
-            .getProfileId()));
-    }
-
 }

@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.transferestimates.utils
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.transfer.api.RequestStateName
 import com.transferwise.transfer.api.TransferStateChangeEvent
+import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
 
 import static com.transferwise.autotransfer.integration.TestFixtures.aTransferAttributeDto
 import static com.transferwise.autotransfer.integration.TestFixtures.aTransferDto
@@ -12,11 +13,15 @@ import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.
 
 class TransferEstimatesUtils {
 
-    static TransferStateChangeEvent aTransferStateChangeEventForType1Transfer(long profileId = 100,
-                                                                              long transferId = 1,
-                                                                              RequestStateName transferState = RequestStateName.RECEIVED) {
+    static TransferStateChangeEvent aTransferStateChangeEventWithLicenseTypeAttribute(long profileId = 100,
+                                                                                      long transferId = 1,
+                                                                                      RequestStateName transferState = RequestStateName.RECEIVED,
+                                                                                      TransferAttributeValue licenseTypeAttributeValue = JP_TYPE_1) {
+        if (licenseTypeAttributeValue == null) {
+            return aTransferStateChangeEventWithoutAttributes(profileId, transferId, transferState)
+        }
         return aTransferStateChangeEventWithTransferAttributes(profileId, transferId, transferState,
-            List.of(aTransferAttributeDto(LICENSE_TYPE, JP_TYPE_1)));
+            List.of(aTransferAttributeDto(LICENSE_TYPE, licenseTypeAttributeValue)))
     }
 
     static TransferStateChangeEvent aTransferStateChangeEventWithoutAttributes(long profileId = 100,
