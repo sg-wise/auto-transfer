@@ -1,0 +1,110 @@
+package com.transferwise.autotransfer.transferestimates.tasks.processor.jpn
+
+import com.transferwise.autotransfer.transferestimates.service.TransferService
+import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Service
+import com.transferwise.autotransfer.transferestimates.utils.TransferEstimatesUtils
+import com.transferwise.common.baseutils.clock.ClockHolder
+import com.transferwise.common.baseutils.clock.ClockUtils
+import com.transferwise.deliveryestimator.api.client.DeliveryEstimatorClient
+import com.transferwise.deliveryestimator.historicalestimation.api.response.HistoricalEstimationDto
+import spock.lang.Specification
+
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
+
+import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.EstimationTrigger.API_V3
+import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.EstimationTrigger.STATE_CHANGE_RECEIVED
+import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.CONSTANT_DELIVERY_SCHEDULE
+import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.UNPLANNED_LIQUIDITY_DELAY
+import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.PayinChannel.BALANCE
+import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.PayinChannel.BANK_TRANSFER
+import static com.transferwise.autotransfer.transferestimates.utils.HistoricalEstimationTestUtils.aHistoricalEstimationDtoBuilder
+import static com.transferwise.transfer.api.RequestStateName.NEW
+import static com.transferwise.transfer.api.RequestStateName.RECEIVED
+import static java.time.temporal.ChronoUnit.MINUTES
+
+class JpnType1ScheduleEstimateValidationProcessorTest extends Specification {
+
+    JpnType1ScheduleEstimateValidationProcessor jpnType1ScheduleEstimateValidationProcessor
+    JpnType1Service jpnType1Service = Mock(JpnType1Service)
+    TransferService transferService = Mock(TransferService)
+    DeliveryEstimatorClient deliveryEstimatorClient = Mock(DeliveryEstimatorClient)
+
+    static final Instant ESTIMATED_DELIVERY_TIME_RECEIVED_STATE = ZonedDateTime.of(2024, 1, 1, 2, 0, 0, 0, ZoneId.of("Asia/Tokyo")).toInstant()
+    static final Instant ESTIMATED_DELIVERY_TIME_NEW_STATE = ZonedDateTime.of(2024, 1, 1, 1, 0, 0, 0, ZoneId.of("Asia/Tokyo")).toInstant()
+
+    def setup() {
+        ClockUtils.setFrom(ZonedDateTime.of(2024, 1, 1, 1, 0, 0, 0, ZoneId.of("Asia/Tokyo")))
+        jpnType1ScheduleEstimateValidationProcessor = new JpnType1ScheduleEstimateValidationProcessor(jpnType1Service, transferService,
+            deliveryEstimatorClient)
+    }
+
+    def "uses estimated time at NEW state if problematic delays are present"() {
+        given:
+            deliveryEstimatorClient.getHistoricalEstimations(_ as Long) >> getHistoricalEstimatesWithProblematicDelays()
+            def event = TransferEstimatesUtils.aTransferStateChangeEventWithLicenseTypeAttribute()
+            event.eventTime = Date.from(Instant.now(ClockHolder.getClock()))
+        when:
+            def scheduleEstimationValidationDto = jpnType1ScheduleEstimateValidationProcessor.getTimeToRunEstimateValidation(event)
+        then:
+            assert scheduleEstimationValidationDto != null
+            assert ESTIMATED_DELIVERY_TIME_NEW_STATE == scheduleEstimationValidationDto.getEstimatedTime().toInstant()
+    }
+
+    def "uses estimated time at RECEIVED state if problematic delays are not present"() {
+        given:
+            deliveryEstimatorClient.getHistoricalEstimations(_ as Long) >> getHistoricalEstimatesWithoutProblematicDelays()
+            def event = TransferEstimatesUtils.aTransferStateChangeEventWithLicenseTypeAttribute()
+        when:
+            def scheduleEstimationValidationDto = jpnType1ScheduleEstimateValidationProcessor.getTimeToRunEstimateValidation(event)
+        then:
+            assert scheduleEstimationValidationDto != null
+            /*
+            Received estimations are used if there are no problematic delays.
+            The promisedDeliveryTime/estimatedTime for scheduling the job to validate estimations
+            is calculated based on different components.
+            -> 10 MINUTES (time taken to move from RECEIVED to RFC as per estimations in NEW state.
+            -> 40 MINUTES (time taken to move from RFC to DELIVERED as per estimations in RECEIVED state.
+             */
+            assert Instant.now(ClockHolder.getClock()).plus(10, MINUTES).plus(40,
+                MINUTES) == scheduleEstimationValidationDto.getEstimatedTime().toInstant()
+    }
+
+    private static List<HistoricalEstimationDto> getHistoricalEstimatesWithoutProblematicDelays() {
+        Instant currentTime = Instant.now(ClockHolder.getClock())
+        return List.of(aHistoricalEstimationDtoBuilder(RECEIVED, STATE_CHANGE_RECEIVED, BALANCE, CONSTANT_DELIVERY_SCHEDULE)
+            .calculationTime(currentTime.minus(10, MINUTES))
+            .estimatedRfcTime(currentTime.plus(30, MINUTES))
+            .estimatedDeliveredTime(currentTime.plus(70, MINUTES))
+            .build(),
+            aHistoricalEstimationDtoBuilder(NEW, API_V3, BALANCE, CONSTANT_DELIVERY_SCHEDULE)
+                .estimatedDeliveredTime(ESTIMATED_DELIVERY_TIME_NEW_STATE)
+                .calculationTime(currentTime.minus(60, MINUTES))
+                .estimatedReceivedTime(currentTime.plus(10, MINUTES))
+                .estimatedRfcTime(currentTime.plus(20, MINUTES))
+                .build(),
+            aHistoricalEstimationDtoBuilder(NEW, API_V3, BANK_TRANSFER, CONSTANT_DELIVERY_SCHEDULE)
+                .estimatedDeliveredTime(ESTIMATED_DELIVERY_TIME_NEW_STATE.minus(1, ChronoUnit.HOURS))
+                .calculationTime(currentTime.minus(60, MINUTES))
+                .build())
+    }
+
+    private static List<HistoricalEstimationDto> getHistoricalEstimatesWithProblematicDelays() {
+        Instant currentTime = Instant.now(ClockHolder.getClock())
+
+        List<HistoricalEstimationDto> historicalEstimatesList = new ArrayList<>(getHistoricalEstimatesWithoutProblematicDelays())
+        historicalEstimatesList.add(aHistoricalEstimationDtoBuilder(NEW, API_V3, BALANCE, UNPLANNED_LIQUIDITY_DELAY)
+            .estimatedDeliveredTime(ESTIMATED_DELIVERY_TIME_NEW_STATE.plus(10, MINUTES))
+            .calculationTime(currentTime.minus(20, MINUTES))
+            .build())
+
+        return historicalEstimatesList
+    }
+
+    def cleanup() {
+        ClockHolder.setClock(Clock.systemUTC())
+    }
+}

@@ -1,8 +1,10 @@
 package com.transferwise.autotransfer.transferestimates.tasks.processor.jpn
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.transferestimates.utils.HistoricalEstimationTestUtils
 import com.transferwise.common.baseutils.clock.ClockUtils
 import com.transferwise.deliveryestimator.api.client.DeliveryEstimatorClient
+import com.transferwise.deliveryestimator.historicalestimation.api.response.HistoricalEstimationDto
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.transfer.api.TransferStateChangeEvent
 import org.springframework.beans.factory.annotation.Autowired
@@ -36,7 +38,8 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
     def "validateGetExpectedTimeToRunEstimationValidation"() {
         given:
             TransferStateChangeEvent event = aTransferStateChangeEventWithLicenseTypeAttribute(PROFILE_ID);
-            doReturn(List.of()).when(deliveryEstimatorClient).getHistoricalEstimations(anyLong())
+            List<HistoricalEstimationDto> historicalEstimations = HistoricalEstimationTestUtils.aListOfHistoricalEstimations()
+            doReturn(historicalEstimations).when(deliveryEstimatorClient).getHistoricalEstimations(anyLong())
             doReturn(Mono.just(aJpnType1TransferDtoApiResponse())).when(japanVerificationServiceClientV2).saveType1Transfer(anyLong(), anyLong(),
                 any())
         when:
