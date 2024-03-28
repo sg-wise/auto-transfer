@@ -95,7 +95,7 @@ public class JpnType1Service {
 
         SaveType1TransferRequestDto dto = buildSaveType1TransferRequest(event, transferDto);
         ApiResponse<JpnType1TransferDto> response =
-            japanVerificationServiceClientV2.saveType1Transfer(event.getTransferId(), transferDto.getProfileId(), dto)
+            japanVerificationServiceClientV2.saveType1Transfer(transferDto.getProfileId(), event.getTransferId(), dto)
                 .block();
         if (response != null && response.getData() != null) {
             log.info("[saveType1Transfer] Saved type1 transfer details for transfer #{}", event.getTransferId());
@@ -116,6 +116,10 @@ public class JpnType1Service {
                 log.info("[findType1TransferByTransferId] Found {} type 1 transfers for transfer id: #{}", jpnType1Transfers.size(), transferId);
                 return jpnType1Transfers.get(0);
             }
+        }
+
+        if (response != null) {
+            log.warn("Unable to fetch type 1 transfer for transferID: #{}, data {}, error {}", transferId, response.getData(), response.getError());
         }
 
         throw new TransferEstimatesScheduleValidationFailureException("Unable to fetch type 1 transfers for transfer " + transferId);
