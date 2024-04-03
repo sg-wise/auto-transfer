@@ -1,0 +1,32 @@
+package com.transferwise.autotransfer.client.bss;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.transferwise.bss.grpc.transaction.BankTransactions;
+import com.transferwise.common.mapper.DefaultJsonConverter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+import java.util.Optional;
+
+@Component
+@RequiredArgsConstructor
+public class BssTransactionHelper {
+
+    private static final String DATA_METADATA_KEY = "data";
+
+    private final DefaultJsonConverter jsonConverter;
+
+    public Optional<JsonNode> parseMetadataDataField(BankTransactions.BankTransaction transaction) {
+        String metadata = transaction.getMetadata().toStringUtf8();
+        if (metadata.isBlank()) {
+            return Optional.empty();
+        }
+
+        var metadataJson = jsonConverter.toObject(metadata, JsonNode.class);
+        if (metadataJson == null || metadataJson.isNull() || metadataJson.get(DATA_METADATA_KEY) == null) {
+            return Optional.empty();
+        }
+
+        return Optional.of(metadataJson.get(DATA_METADATA_KEY));
+    }
+}

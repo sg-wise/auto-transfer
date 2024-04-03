@@ -18,6 +18,7 @@ import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.rate.FakeSimpleRateClient
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
+import com.transferwise.autotransfer.client.sepa.SepaClient
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient

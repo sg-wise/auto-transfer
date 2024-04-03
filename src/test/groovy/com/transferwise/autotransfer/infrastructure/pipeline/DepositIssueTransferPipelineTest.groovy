@@ -17,6 +17,7 @@ import com.transferwise.autotransfer.client.notification.INotificationServiceCli
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.quote.FakeQuoteClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
+import com.transferwise.autotransfer.client.sepa.SepaClient
 import com.transferwise.autotransfer.client.transfer.FakePublicTransferClient
 import com.transferwise.autotransfer.factory.AccountFactory
 import com.transferwise.autotransfer.factory.AddressFactory
@@ -66,6 +67,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 	GlobalSwitchOffService globalSwitchOffService
 	DeactivationClient deactivationClient
     CapabilityClient capabilityClient
+	SepaClient sepaClient
 
 	def setup() {
 		depositIssueTransferPipeline = new DepositIssueTransferPipeline()
@@ -104,7 +106,10 @@ class DepositIssueTransferPipelineTest extends Specification {
         featureServiceClient = Mock(FeatureServiceClient)
         depositIssueTransferPipeline.featureServiceClient = featureServiceClient
 		globalSwitchOffService = Mock(GlobalSwitchOffService)
-        depositIssueTransferPipeline.globalSwitchOffService = globalSwitchOffService
+		depositIssueTransferPipeline.globalSwitchOffService = globalSwitchOffService
+		sepaClient = Mock(SepaClient)
+		depositIssueTransferPipeline.sepaclient = sepaClient
+
 		deactivationClient = Mock(DeactivationClient) {
 			getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.ACTIVE).build()
 		}
@@ -486,6 +491,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 					.withCreateApprovedSender(true)
 					.build()
 
+			sepaClient.isAutomaticReturn(_ as Long) >> true
 			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
 			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
 				assert args[1] == false
@@ -497,7 +503,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 		when:
 			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, null)
 		then:
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK + depositIssueTransferPipeline.VIA_RANDOM_DEPO_REMARK, null, true)
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK + depositIssueTransferPipeline.VIA_RANDOM_DEPO_REMARK_SEPA, null, true)
 			1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 	}
 

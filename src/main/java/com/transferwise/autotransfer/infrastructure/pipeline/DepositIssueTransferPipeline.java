@@ -21,6 +21,7 @@ import com.transferwise.autotransfer.client.notification.INotificationServiceCli
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient.QuoteType;
+import com.transferwise.autotransfer.client.sepa.SepaClient;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.infrastructure.service.DoubleApprovalService;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
@@ -70,6 +71,7 @@ import static com.transferwise.fx.payment.SiteCurrency.CLP;
 import static com.transferwise.fx.payment.SiteCurrency.CNY;
 import static com.transferwise.fx.payment.SiteCurrency.CRC;
 import static com.transferwise.fx.payment.SiteCurrency.EGP;
+import static com.transferwise.fx.payment.SiteCurrency.EUR;
 import static com.transferwise.fx.payment.SiteCurrency.GEL;
 import static com.transferwise.fx.payment.SiteCurrency.HKD;
 import static com.transferwise.fx.payment.SiteCurrency.IDR;
@@ -124,6 +126,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private static final String PAYIN_CHANNEL = "BANK_TRANSFER";
     private static final String VIA_ASA_REMARK = " via ASA";
     private static final String VIA_RANDOM_DEPO_REMARK = " via random depo automation";
+    private static final String VIA_RANDOM_DEPO_REMARK_SEPA = VIA_RANDOM_DEPO_REMARK + " - sepa";
     private static final String JPY_DEPO_NO_ORDER_TOP_UP = "jpy-depo-no-order-top-up";
 
     private static final String SKIP_EXISTING_BALANCE_CHECK = "skip-existing-balance-check";
@@ -203,6 +206,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     @Autowired
     CapabilityClient capabilityClient;
+
+    @Autowired
+    SepaClient sepaclient;
 
     @Override
     public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount, Long actorId) {
@@ -432,7 +438,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             remarkBuilder.append(depositIssueType.name());
         }
         if (isRandomDeposit(event, reviewerId)) {
-            remarkBuilder.append(VIA_RANDOM_DEPO_REMARK);
+            buildRandomDepositRemark(event, remarkBuilder);
         }
 
         if (event.getIdentifiedBy() == SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT) {
@@ -440,6 +446,14 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
 
         asyncLinkingClient.publishCreateLinksCommand(transferId, event.getBankTransactionId(), event.getCurrency(), event.getAmount(), remarkBuilder.toString(), reviewerId, confirmLink);
+    }
+
+    private void buildRandomDepositRemark(DepositIssueFoundEvent event, StringBuilder remarkBuilder) {
+        if (EUR.name().equals(event.getCurrency()) && sepaclient.isAutomaticReturn(event.getBankTransactionId())) {
+            remarkBuilder.append(VIA_RANDOM_DEPO_REMARK_SEPA);
+        } else {
+            remarkBuilder.append(VIA_RANDOM_DEPO_REMARK);
+        }
     }
 
     private boolean isJpyDepoNoOrderTopUpAllowed(Profile profile, SiteCurrency currency, Double amount) {
