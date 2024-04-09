@@ -23,10 +23,11 @@ public class BssTransactionHelper {
         }
 
         var metadataJson = jsonConverter.toObject(metadata, JsonNode.class);
-        if (metadataJson == null || metadataJson.isNull() || metadataJson.get(DATA_METADATA_KEY) == null) {
+        if (metadataJson == null || metadataJson.isNull()) {
             return Optional.empty();
         }
 
-        return Optional.of(metadataJson.get(DATA_METADATA_KEY));
+        return Optional.ofNullable(metadataJson.get(DATA_METADATA_KEY))
+            .filter(dataField -> !dataField.isNull() && !dataField.isEmpty());
     }
 }

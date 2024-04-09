@@ -39,6 +39,24 @@ class SepaClientIntSpec extends BaseIntegrationSpec {
             result
     }
 
+    def "isAutomaticReturn should return false if expected metadata exist but null"() {
+        given:
+            def dataFields = Map.of("shouldAutoReturn", "null")
+            def metadata = Map.of("data", dataFields)
+            def metadataJson = jsonConverter.fromObjectToBytes(metadata)
+
+            def transaction = BankTransactions.BankTransaction.newBuilder()
+                    .setId(TRX_ID)
+                    .setMetadata(ByteString.copyFrom(metadataJson))
+                    .build()
+            TestBankTransactionsGrpcService.mockFindByIds({ r -> List.of(transaction) })
+
+        when:
+            def result = sepaClient.isAutomaticReturn(TRX_ID)
+        then:
+            !result
+    }
+
     def "isAutomaticReturn should return false if expected metadata field does not exist"() {
         given:
             def dataFields = Map.of("any", "true")
@@ -58,9 +76,10 @@ class SepaClientIntSpec extends BaseIntegrationSpec {
             !result
     }
 
-    def "isAutomaticReturn should return false if data metadata field does not exist"() {
+    def "isAutomaticReturn should return false if data metadata field is null"() {
         given:
-            def metadata = Map.of("data", "null")
+            def metadata = new HashMap<>()
+            metadata.put("data", null)
             def metadataJson = jsonConverter.fromObjectToBytes(metadata)
 
             def transaction = BankTransactions.BankTransaction.newBuilder()

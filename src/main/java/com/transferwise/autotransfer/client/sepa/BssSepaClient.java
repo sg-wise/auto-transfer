@@ -28,7 +28,9 @@ public class BssSepaClient implements SepaClient {
             }
 
             return metadata
-                .map(node -> node.get(AUTO_RETURN_METADATA_KEY).asBoolean(false))
+                .map(node -> node.get(AUTO_RETURN_METADATA_KEY))
+                .filter(field -> !field.isNull())
+                .map(field -> field.asBoolean(false))
                 .orElse(false);
 
         } catch (Exception e) {
