@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.transferestimates.tasks.processor.jpn
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
-import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Service
 import com.transferwise.autotransfer.transferestimates.utils.HistoricalEstimationTestUtils
 import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.common.baseutils.clock.ClockHolder
@@ -51,6 +50,7 @@ import static org.mockito.ArgumentMatchers.anyLong
 import static org.mockito.ArgumentMatchers.anyString
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
+import static org.mockito.Mockito.never
 import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
 
@@ -96,7 +96,7 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
             null           | ""                             | false
     }
 
-    def "validateGetExpectedTimeToRunEstimationValidation for Type 2 transfer in Shadow mode when there is no unplanned liquidity delay."() {
+    def "validateGetExpectedTimeToRunEstimationValidation for Type 2 transfer in Shadow mode when UNPLANNED LIQUIDITY DELAY IS NOT FOUND."() {
         given:
             TransferStateChangeEvent event = aTransferStateChangeEventWithLicenseTypeAttribute(PROFILE_ID, TRANSFER_ID, RECEIVED, JP_TYPE_2);
 
@@ -134,11 +134,7 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
 
             doReturn(historicalEstimations).when(deliveryEstimatorClient).getHistoricalEstimations(anyLong())
             doReturn(estimationResponse).when(deliveryEstimatorClient).calculateEstimatesWithDelay(any())
-            doReturn(JpnType1Service.SHADOW).when(systemOptionServiceSpy).getStringValue(
-                eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE), anyString());
-
-            doReturn(Mono.just(aJpnType1TransferDtoApiResponse())).when(japanVerificationServiceClientV2).saveType1Transfer(anyLong(), anyLong(),
-                any())
+            doReturn(SHADOW).when(systemOptionServiceSpy).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE), anyString());
 
             doReturn(Mono.just(wrapWithApiResponse(List.of(existingType1Transfer))),
                 Mono.just(wrapWithApiResponse(List.of(existingType1TransferAfterUpdate))))
@@ -147,7 +143,6 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
             doReturn(Mono.just(aJpnType1ShadowTransfersDtoApiResponse())).when(japanVerificationServiceClientV2).saveOrUpdateJpnType1ShadowTransfer(
                 anyLong(), anyLong(), any())
 
-            ArgumentCaptor<SaveType1TransferRequestDto> saveType1TransferCaptor = ArgumentCaptor.forClass(SaveType1TransferRequestDto.class)
             ArgumentCaptor<SaveOrUpdateType1ShadowTransfersRequestDto> saveShadowTransferCaptor = ArgumentCaptor.forClass(
                 SaveOrUpdateType1ShadowTransfersRequestDto.class)
 
@@ -163,13 +158,15 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
 
         and:
             assert verify(japanVerificationServiceClientV2, times(2)).filterType1ShadowTransfers(any()) || true
-            assert verify(japanVerificationServiceClientV2, times(1)).saveType1Transfer(eq(PROFILE_ID), eq(TRANSFER_ID),
-                saveType1TransferCaptor.capture())                                                    || true
             assert verify(japanVerificationServiceClientV2, times(2)).saveOrUpdateJpnType1ShadowTransfer(eq(PROFILE_ID), eq(TRANSFER_ID),
                 saveShadowTransferCaptor.capture())                                                                    || true
 
         and:
-            assert saveType1TransferCaptor.getAllValues().size() == 1
+            assert verify(japanVerificationServiceClientV2, never()).saveType1Transfer(anyLong(), anyLong(), any()) || true
+            assert verify(japanVerificationServiceClientV2, never()).filterType1Transfers(any()) || true
+            assert verify(japanVerificationServiceClientV2, never()).updateType1Transfer(anyLong(), any()) || true
+
+        and:
             assert saveShadowTransferCaptor.getAllValues().size() == 2
 
         and:
@@ -187,17 +184,13 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
                 0).deliveryTimeAtNewState == existingType1Transfer.estimationComponentAtNewState.payinMethodToEstimationsPayload.get(
                 DEFAULT_PAYIN_METHOD).estimatedDeliveredTime
 
-            //Validating the saveType1Transfer transfer request.
-            assert saveType1TransferCaptor.getAllValues().get(0) != null
-            assert saveType1TransferCaptor.getAllValues().get(0).getJpnType1TransferStatus() == JpnType1TransferStatus.TRANSFER_CREATED
-
             //Validating the 2nd saveShadow transfer request.
             assert saveShadowTransferCaptor.getAllValues().get(1) != null
             assert saveShadowTransferCaptor.getAllValues().get(1).getPromisedDeliveryTime() != null
             assert now().plusMinutes(120).plusMinutes(720).isEqual(saveShadowTransferCaptor.getAllValues().get(1).getPromisedDeliveryTime())
     }
 
-    def "validateGetExpectedTimeToRunEstimationValidation for Type 2 transfer in Shadow mode when the unplanned liquidity delay is present."() {
+    def "validateGetExpectedTimeToRunEstimationValidation for Type 2 transfer in Shadow mode when UNPLANNED LIQUIDITY DELAY IS FOUND."() {
         given:
             TransferStateChangeEvent event = aTransferStateChangeEventWithLicenseTypeAttribute(PROFILE_ID, TRANSFER_ID, RECEIVED, JP_TYPE_2);
 
@@ -230,11 +223,7 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
 
             doReturn(historicalEstimations).when(deliveryEstimatorClient).getHistoricalEstimations(anyLong())
             doReturn(estimatorWithDelayResponse()).when(deliveryEstimatorClient).calculateEstimatesWithDelay(any())
-            doReturn(JpnType1Service.SHADOW).when(systemOptionServiceSpy).getStringValue(
-                eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE), anyString());
-
-            doReturn(Mono.just(aJpnType1TransferDtoApiResponse())).when(japanVerificationServiceClientV2).saveType1Transfer(anyLong(), anyLong(),
-                any())
+            doReturn(SHADOW).when(systemOptionServiceSpy).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE), anyString());
 
             doReturn(Mono.just(wrapWithApiResponse(List.of(existingType1Transfer))),
                 Mono.just(wrapWithApiResponse(List.of(existingType1TransferAfterUpdate))))
@@ -247,9 +236,14 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
             var result = jpnType1ScheduleEstimateCalculationProcessor.getTimeToRunEstimateValidation(event);
         then:
             assert result != null
-            assert estimationComponentDtoAtNewState.payinMethodToEstimationsPayload.get(DEFAULT_PAYIN_METHOD).estimatedDeliveredTime.isEqual(
-                result.getEstimatedTime());
-            //TODO add more cases/validations in follow-up PR.
+            assert now().plusMinutes(480).minusMinutes(120).isEqual(result.getEstimatedTime());
+
+        and:
+            //Ensuring no interactions with JapanType1Transfers entity.
+            assert verify(japanVerificationServiceClientV2, times(2)).filterType1ShadowTransfers(any()) || true
+            assert verify(japanVerificationServiceClientV2, never()).saveType1Transfer(anyLong(), anyLong(), any()) || true
+            assert verify(japanVerificationServiceClientV2, never()).updateType1Transfer(anyLong(), any()) || true
+            //TODO Add more validations.
     }
 
     def "validateGetExpectedTimeToRunEstimationValidation for Type 1 transfer in Shadow mode when any UNPLANNED LIQUIDITY DELAY IS NOT FOUND."() {
@@ -272,8 +266,7 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
             doReturn(historicalEstimations).when(deliveryEstimatorClient).getHistoricalEstimations(anyLong())
             doReturn(Mono.just(aJpnType1TransferDtoApiResponse())).when(japanVerificationServiceClientV2).saveType1Transfer(anyLong(), anyLong(),
                 any())
-            doReturn(JpnType1Service.SHADOW).when(systemOptionServiceSpy).getStringValue(
-                eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE), anyString());
+            doReturn(SHADOW).when(systemOptionServiceSpy).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE), anyString());
 
             JpnType1ShadowTransfersDto existingType1Transfer = aJpnType1ShadowTransfersDto();
             existingType1Transfer.estimationComponentAtNewState = anEstimationComponentDto()
@@ -300,7 +293,34 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
                 saveType1TransferCaptor.capture())                                                    || true
             assert verify(japanVerificationServiceClientV2, times(2)).saveOrUpdateJpnType1ShadowTransfer(eq(PROFILE_ID), eq(TRANSFER_ID),
                 saveShadowTransferCaptor.capture())                                                                    || true
-            //TODO add more cases/validations in follow-up PR.
+
+        and:
+            assert saveType1TransferCaptor.getAllValues().size() == 1
+            assert saveShadowTransferCaptor.getAllValues().size() == 2
+
+        and:
+            //Validating the 1st saveShadow transfer request.
+            assert saveShadowTransferCaptor.getAllValues().get(0) != null
+            assert saveShadowTransferCaptor.getAllValues().get(0).estimationComponentAtReceivedState != null
+
+            assert saveShadowTransferCaptor.getAllValues().get(0).deliveryTimeAtReceivedState != null
+            // Using the estimations from estimator (by updating the amount to run it as a Type 1 transfer).
+            assert saveShadowTransferCaptor.getAllValues().get(0).deliveryTimeAtReceivedState == ZonedDateTime.ofInstant(
+                historicalEstimationForReceivedState.getEstimatedDeliveredTime(), ZoneId.systemDefault())
+
+            assert saveShadowTransferCaptor.getAllValues().get(0).deliveryTimeAtNewState != null
+            assert saveShadowTransferCaptor.getAllValues().get(
+                0).deliveryTimeAtNewState == existingType1Transfer.estimationComponentAtNewState.payinMethodToEstimationsPayload.get(
+                DEFAULT_PAYIN_METHOD).estimatedDeliveredTime
+
+            //Validating the saveType1Transfer transfer request.
+            assert saveType1TransferCaptor.getAllValues().get(0) != null
+            assert saveType1TransferCaptor.getAllValues().get(0).getJpnType1TransferStatus() == JpnType1TransferStatus.TRANSFER_CREATED
+
+            //Validating the 2nd saveShadow transfer request.
+            assert saveShadowTransferCaptor.getAllValues().get(1) != null
+            assert saveShadowTransferCaptor.getAllValues().get(1).getPromisedDeliveryTime() != null
+            assert now().plusMinutes(120).plusMinutes(720).isEqual(saveShadowTransferCaptor.getAllValues().get(1).getPromisedDeliveryTime())
     }
 
     def "validateGetExpectedTimeToRunEstimationValidation for Type 1 transfer in Shadow mode when any UNPLANNED LIQUIDITY DELAY IS FOUND."() {
@@ -330,8 +350,7 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
             doReturn(historicalEstimations).when(deliveryEstimatorClient).getHistoricalEstimations(anyLong())
             doReturn(Mono.just(aJpnType1TransferDtoApiResponse())).when(japanVerificationServiceClientV2).saveType1Transfer(anyLong(), anyLong(),
                 any())
-            doReturn(JpnType1Service.SHADOW).when(systemOptionServiceSpy).getStringValue(
-                eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE), anyString());
+            doReturn(SHADOW).when(systemOptionServiceSpy).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE), anyString());
 
             JpnType1ShadowTransfersDto existingType1Transfer = aJpnType1ShadowTransfersDto();
             existingType1Transfer.estimationComponentAtNewState = anEstimationComponentDto()
@@ -340,16 +359,26 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
             doReturn(Mono.just(aJpnType1ShadowTransfersDtoApiResponse())).when(japanVerificationServiceClientV2).saveOrUpdateJpnType1ShadowTransfer(
                 anyLong(), anyLong(), any())
 
+            ArgumentCaptor<SaveType1TransferRequestDto> saveType1TransferCaptor = ArgumentCaptor.forClass(SaveType1TransferRequestDto.class)
+            ArgumentCaptor<SaveOrUpdateType1ShadowTransfersRequestDto> saveShadowTransferCaptor = ArgumentCaptor.forClass(
+                SaveOrUpdateType1ShadowTransfersRequestDto.class)
+
         when:
             var result = jpnType1ScheduleEstimateCalculationProcessor.getTimeToRunEstimateValidation(event);
         then:
             assert result != null
             // Expected time:
-            // adding 2 hours for moving RECEIVED to RFC as per the estimates on NEW state.
-            // adding 12 hours for moving from RECEIVED to DELIVERED as per the estimates on RECEIVED state.
-            assert ZonedDateTime.ofInstant(historicalEstimationForNewState.estimatedDeliveredTime, ZoneId.systemDefault()).isEqual(
-                result.getEstimatedTime());
+            // delivered time at new state is current time + 480 mins.
+            // received time at new state is current time + 120 mins.
+            // so the expected delivery time would be: transferStateChangeEventTime (i.e., when transfer is received) + 480 mins - 120 mins.
+            assert now().plusMinutes(480).minusMinutes(120).isEqual(result.getEstimatedTime())
             //TODO add more cases/validations in follow-up PR.
+        and:
+            assert verify(japanVerificationServiceClientV2, times(1)).filterType1ShadowTransfers(any()) || true
+            assert verify(japanVerificationServiceClientV2, times(1)).saveType1Transfer(eq(PROFILE_ID), eq(TRANSFER_ID),
+                saveType1TransferCaptor.capture())                                                    || true
+            assert verify(japanVerificationServiceClientV2, times(2)).saveOrUpdateJpnType1ShadowTransfer(eq(PROFILE_ID), eq(TRANSFER_ID),
+                saveShadowTransferCaptor.capture())                                                                    || true
     }
 
     private static Map<String, EstimateWithDelay> estimatorWithDelayResponse() {

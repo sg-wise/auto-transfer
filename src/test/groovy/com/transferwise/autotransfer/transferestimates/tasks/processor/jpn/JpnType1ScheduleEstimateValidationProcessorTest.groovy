@@ -36,9 +36,6 @@ class JpnType1ScheduleEstimateValidationProcessorTest extends Specification {
     EstimatorService estimatorService = Mock(EstimatorService)
     JpnType1ShadowService jpnType1ShadowService = Mock(JpnType1ShadowService)
 
-    static final Instant ESTIMATED_DELIVERY_TIME_RECEIVED_STATE = ZonedDateTime.of(2024, 1, 1, 2, 0, 0, 0, ZoneId.of("Asia/Tokyo")).toInstant()
-    static final Instant ESTIMATED_DELIVERY_TIME_NEW_STATE = ZonedDateTime.of(2024, 1, 1, 1, 0, 0, 0, ZoneId.of("Asia/Tokyo")).toInstant()
-
     def setup() {
         ClockUtils.setFrom(ZonedDateTime.of(2024, 1, 1, 1, 0, 0, 0, ZoneId.of("Asia/Tokyo")))
         jpnType1ScheduleEstimateValidationProcessor = new JpnType1ScheduleEstimateValidationProcessor(jpnType1Service, transferService,
@@ -54,7 +51,9 @@ class JpnType1ScheduleEstimateValidationProcessorTest extends Specification {
             def scheduleEstimationValidationDto = jpnType1ScheduleEstimateValidationProcessor.getTimeToRunEstimateValidation(event)
         then:
             assert scheduleEstimationValidationDto != null
-            assert ESTIMATED_DELIVERY_TIME_NEW_STATE == scheduleEstimationValidationDto.getEstimatedTime().toInstant()
+            //Estimated time would be the eventTime + estimatedDeliveryTimeAtNewState (120M) minus estimatedReceivedTimeAtReceivedState (10M)
+            assert Instant.now(ClockHolder.getClock()).plus(120, MINUTES).minus(10,
+                MINUTES) == scheduleEstimationValidationDto.getEstimatedTime().toInstant()
     }
 
     def "uses estimated time at RECEIVED state if problematic delays are not present"() {
@@ -84,13 +83,13 @@ class JpnType1ScheduleEstimateValidationProcessorTest extends Specification {
             .estimatedDeliveredTime(currentTime.plus(70, MINUTES))
             .build(),
             aHistoricalEstimationDtoBuilder(NEW, API_V3, BALANCE, CONSTANT_DELIVERY_SCHEDULE)
-                .estimatedDeliveredTime(ESTIMATED_DELIVERY_TIME_NEW_STATE)
+                .estimatedDeliveredTime(currentTime.plus(120, MINUTES))
                 .calculationTime(currentTime.minus(60, MINUTES))
                 .estimatedReceivedTime(currentTime.plus(10, MINUTES))
                 .estimatedRfcTime(currentTime.plus(20, MINUTES))
                 .build(),
             aHistoricalEstimationDtoBuilder(NEW, API_V3, BANK_TRANSFER, CONSTANT_DELIVERY_SCHEDULE)
-                .estimatedDeliveredTime(ESTIMATED_DELIVERY_TIME_NEW_STATE.minus(1, ChronoUnit.HOURS))
+                .estimatedDeliveredTime(currentTime.plus(120, MINUTES).minus(1, ChronoUnit.HOURS))
                 .calculationTime(currentTime.minus(60, MINUTES))
                 .build())
     }
@@ -100,7 +99,7 @@ class JpnType1ScheduleEstimateValidationProcessorTest extends Specification {
 
         List<HistoricalEstimationDto> historicalEstimatesList = new ArrayList<>(getHistoricalEstimatesWithoutProblematicDelays())
         historicalEstimatesList.add(aHistoricalEstimationDtoBuilder(NEW, API_V3, BALANCE, UNPLANNED_LIQUIDITY_DELAY)
-            .estimatedDeliveredTime(ESTIMATED_DELIVERY_TIME_NEW_STATE.plus(10, MINUTES))
+            .estimatedDeliveredTime(currentTime.plus(120, MINUTES).plus(10, MINUTES))
             .calculationTime(currentTime.minus(20, MINUTES))
             .build())
 

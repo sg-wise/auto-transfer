@@ -108,6 +108,11 @@ public class JpnType1Service {
             throw new TransferEstimatesRequiredFieldMissingException("Transfer DTO not found for event with transfer ID: #" + event.getTransferId());
         }
 
+        if (!isJpnType1Transfer(transferDto)) {
+            log.info("[saveType1Transfer] Not persisting the transfer to DB, since it is not type 1. TransferID: #{}", transferDto.getId());
+            return null;
+        }
+
         if (transferDto.getProfileId() == null) {
             throw new TransferEstimatesRequiredFieldMissingException(
                 "Profile ID is required for persisting data in JVS for event with transfer ID: #" + event.getTransferId());

@@ -145,7 +145,13 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
         }
 
         if (RequestStateName.NEW == applicableTransferStateForEstimation) {
-            return ZonedDateTime.ofInstant(historicalEstimationDtoForNewState.getEstimatedDeliveredTime(), ZoneId.systemDefault());
+            Duration estimationFromReceivedToDelivered = Duration.between(historicalEstimationDtoForNewState.getEstimatedReceivedTime(),
+                historicalEstimationDtoForNewState.getEstimatedDeliveredTime());
+            Instant estimatedDeliveryTime = transferStateChangeEvent.getEventTime()
+                .toInstant()
+                .plusMillis(estimationFromReceivedToDelivered.toMillis());
+            log.info("Calculating estimated delivery time (using NEW estimates): {} ({})", transferStateChangeEvent.getEventTime(), estimationFromReceivedToDelivered);
+            return ZonedDateTime.ofInstant(estimatedDeliveryTime, ZoneId.systemDefault());
         }
 
         Duration estimationFromReceivedToRfc =
@@ -153,7 +159,7 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
         Duration estimationFromRfcToDelivered = Duration.between(historicalEstimationDtoForReceivedState.getEstimatedRfcTime(),
             historicalEstimationDtoForReceivedState.getEstimatedDeliveredTime());
 
-        log.info("Calculating estimated delivery time: {} ({}, {})", transferStateChangeEvent.getEventTime(), estimationFromReceivedToRfc,
+        log.info("Calculating estimated delivery time (using received estimates): {} ({}, {})", transferStateChangeEvent.getEventTime(), estimationFromReceivedToRfc,
             estimationFromRfcToDelivered);
 
         Instant estimatedDeliveryTime = transferStateChangeEvent.getEventTime()

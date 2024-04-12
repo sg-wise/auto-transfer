@@ -50,10 +50,12 @@ public class JpnType1ShadowService {
 
     public static final BigDecimal JPN_TYPE1_ALLOWED_AMOUNT_FOR_ESTIMATES = BigDecimal.valueOf(10_000_000);
 
-    public BigDecimal getSourceAmountForType1TransferInCurrency(TransferDto transferDto, SiteCurrency sourceCurrency) {
+    public BigDecimal getSourceAmountForType1TransferInCurrency(TransferDto transferDto,
+                                                                SiteCurrency sourceCurrency) {
         try {
             SimpleRate rate = simpleRateClient.getRate(SiteCurrency.JPY, sourceCurrency);
-            log.info("[JpnType1ShadowService] Conversion rate for transfer #{} from JPY to {} is: {}", transferDto.getId(), sourceCurrency, rate.getValue());
+            log.info("[JpnType1ShadowService] Conversion rate for transfer #{} from JPY to {} is: {}", transferDto.getId(), sourceCurrency,
+                rate.getValue());
             return JPN_TYPE1_ALLOWED_AMOUNT_FOR_ESTIMATES.multiply(BigDecimal.valueOf(rate.getValue()));
         } catch (RateException e) {
             log.error("[JpnType1ShadowService] Unable to fetch conversion rate from JPY to " + sourceCurrency.getAlpha3Code(), e);
@@ -120,14 +122,35 @@ public class JpnType1ShadowService {
             .build();
     }
 
-    public void updateJpnType1ShadowTransfer(TransferStateChangeEvent event,
-                                             SaveOrUpdateType1ShadowTransfersRequestDto saveOrUpdateType1ShadowTransfersRequestDto) {
-        log.info("[updateJpnType1ShadowTransfer] Updating type 1 shadow transfer in JVS. Profile ID: {}, transfer ID: {}, dto: {}",
-            event.getTransferSnapshot()
-                .getProfileId(), event.getTransferId(), saveOrUpdateType1ShadowTransfersRequestDto);
-        japanVerificationServiceClientV2.saveOrUpdateJpnType1ShadowTransfer(event.getTransferSnapshot()
-                .getProfileId(), event.getTransferId(), saveOrUpdateType1ShadowTransfersRequestDto)
-            .block();
+    public JpnType1ShadowTransfersDto updateJpnType1ShadowTransfer(TransferStateChangeEvent event,
+                                                                   SaveOrUpdateType1ShadowTransfersRequestDto saveOrUpdateType1ShadowTransfersRequestDto) {
+        return updateJpnType1ShadowTransfer(event.getTransferSnapshot()
+            .getProfileId(), event.getTransferId(), saveOrUpdateType1ShadowTransfersRequestDto);
+    }
+
+    public JpnType1ShadowTransfersDto updateJpnType1ShadowTransfer(long profileId,
+                                                                   long transferId,
+                                                                   SaveOrUpdateType1ShadowTransfersRequestDto saveOrUpdateType1ShadowTransfersRequestDto) {
+        log.info("[updateJpnType1ShadowTransfer] Updating type 1 shadow transfer in JVS. Profile ID: {}, transfer ID: {}, dto: {}", profileId,
+            transferId, saveOrUpdateType1ShadowTransfersRequestDto);
+
+        ApiResponse<JpnType1ShadowTransfersDto> response =
+            japanVerificationServiceClientV2.saveOrUpdateJpnType1ShadowTransfer(profileId, transferId, saveOrUpdateType1ShadowTransfersRequestDto)
+                .block();
+
+        if (response != null && response.getData() != null) {
+            JpnType1ShadowTransfersDto jpnType1ShadowTransfersDto = response.getData();
+            log.info("Updated Jpn shadow transfer for profile: {}, transfer: {}", jpnType1ShadowTransfersDto.getUserProfileId(),
+                jpnType1ShadowTransfersDto.getTransferId());
+            return response.getData();
+        }
+
+        if (response != null) {
+            log.warn("Unable to update type 1 shadow transfer for transferID: #{}, data {}, error {}", transferId, response.getData(),
+                response.getError());
+        }
+
+        throw new RuntimeException("Unable to update type 1 shadow transfers for transfer " + transferId);
     }
 
     public JpnType1ShadowTransfersDto findJpnType1ShadowTransferByTransferId(long transferId) {

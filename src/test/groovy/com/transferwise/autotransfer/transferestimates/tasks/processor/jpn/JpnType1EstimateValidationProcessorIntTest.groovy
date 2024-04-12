@@ -22,6 +22,8 @@ import reactor.core.publisher.Mono
 import spock.lang.Unroll
 
 import static com.transferwise.autotransfer.integration.TestFixtures.aTransferStateChangeEvent
+import static com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Service.SHADOW
+import static com.transferwise.autotransfer.transferestimates.utils.jpn.JpnType1ShadowTransfersUtils.aJpnType1ShadowTransfersDtoApiResponse
 import static com.transferwise.autotransfer.transferestimates.utils.jpn.JpnType1Utils.aJpnType1TransferDtoApiResponse
 import static com.transferwise.autotransfer.transferestimates.utils.jpn.JpnType1Utils.aJpnType1TransferDtoListApiResponse
 import static org.mockito.ArgumentMatchers.any
@@ -46,8 +48,9 @@ class JpnType1EstimateValidationProcessorIntTest extends BaseIntegrationSpec {
     def "cancellation initiated when transfer is in received state and estimate validation is live and processing a Type 1 transfer."() {
         given:
             ArgumentCaptor<UpdateType1TransferRequestDto> type1UpdateRequestCaptor = ArgumentCaptor.forClass(UpdateType1TransferRequestDto.class)
-            TransferDto transferDto = TestFixtures.aTransferDto(TRANSFER_ID, RequestStateName.RECEIVED)
-            transferDto.attributes = Set.of(TestFixtures.aTransferAttributeDto(TransferAttributeType.LICENSE_TYPE, TransferAttributeValue.JP_TYPE_1))
+            TransferDto transferDto = TestFixtures.aTransferDto(TRANSFER_ID, RequestStateName.RECEIVED,
+                Set.of(TestFixtures.aTransferAttributeDto(TransferAttributeType.LICENSE_TYPE, TransferAttributeValue.JP_TYPE_1)), PROFILE_ID)
+
             doReturn(DefaultTransferServiceClientResponse.successMono(transferDto)).when(transferOperations).getById(anyLong())
             doReturn(DefaultTransferServiceClientResponse.successMono(aTransferStateChangeEvent(transferDto))).when(
                 stateOperations).markTransferCanceled(anyLong(), anyString());
@@ -56,6 +59,8 @@ class JpnType1EstimateValidationProcessorIntTest extends BaseIntegrationSpec {
                 any())
             doReturn(JpnType1Service.LIVE).when(systemOptionServiceSpy).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE),
                 eq(""));
+            doReturn(Mono.just(aJpnType1ShadowTransfersDtoApiResponse())).when(japanVerificationServiceClientV2).saveOrUpdateJpnType1ShadowTransfer(
+                anyLong(), anyLong(), any())
         when:
             testTaskHelper.submitTask(TaskType.ESTIMATE_VALIDATION.name(),
                 EstimateValidationTaskSubType.JAPAN_TYPE_1.name(),
@@ -72,24 +77,29 @@ class JpnType1EstimateValidationProcessorIntTest extends BaseIntegrationSpec {
             UpdateType1TransferRequestDto updateRequest = type1UpdateRequestCaptor.getValue()
             assert updateRequest != null
             assert updateRequest.getType1TransferState() == JpnType1TransferStatus.AUTO_REFUNDED
+            verify(japanVerificationServiceClientV2, times(1)).saveOrUpdateJpnType1ShadowTransfer(anyLong(), anyLong(), any()) || true
     }
 
     @Unroll
     def "cancellation skipped when transfer is in received state and estimate validation is running in SHADOW mode or is a Type 2 transfer."() {
         given:
             ArgumentCaptor<UpdateType1TransferRequestDto> type1UpdateRequestCaptor = ArgumentCaptor.forClass(UpdateType1TransferRequestDto.class)
-            TransferDto transferDto = TestFixtures.aTransferDto(TRANSFER_ID, RequestStateName.RECEIVED)
-            transferDto.attributes = Set.of(TestFixtures.aTransferAttributeDto(TransferAttributeType.LICENSE_TYPE, licenseTypeAttributeValue))
+            TransferDto transferDto = TestFixtures.aTransferDto(TRANSFER_ID, RequestStateName.RECEIVED,
+                Set.of(TestFixtures.aTransferAttributeDto(TransferAttributeType.LICENSE_TYPE, licenseTypeAttributeValue)), PROFILE_ID)
 
             doReturn(DefaultTransferServiceClientResponse.successMono(transferDto)).when(transferOperations).getById(anyLong())
             doReturn(DefaultTransferServiceClientResponse.successMono(aTransferStateChangeEvent(transferDto))).when(
                 stateOperations).markTransferCanceled(anyLong(), anyString());
+
             doReturn(Mono.just(aJpnType1TransferDtoListApiResponse())).when(japanVerificationServiceClientV2).filterType1Transfers(any())
             doReturn(Mono.just(aJpnType1TransferDtoApiResponse())).when(japanVerificationServiceClientV2).updateType1Transfer(anyLong(),
                 any())
-            doReturn(rolloutState).when(systemOptionServiceSpy).getStringValue(
-                eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE),
+            doReturn(rolloutState).when(systemOptionServiceSpy).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE),
                 eq(""));
+
+            doReturn(Mono.just(aJpnType1ShadowTransfersDtoApiResponse())).when(japanVerificationServiceClientV2).saveOrUpdateJpnType1ShadowTransfer(
+                anyLong(), anyLong(), any())
+
         when:
             testTaskHelper.submitTask(TaskType.ESTIMATE_VALIDATION.name(),
                 EstimateValidationTaskSubType.JAPAN_TYPE_1.name(),
@@ -106,20 +116,53 @@ class JpnType1EstimateValidationProcessorIntTest extends BaseIntegrationSpec {
 
         where:
             licenseTypeAttributeValue        | rolloutState
-            TransferAttributeValue.JP_TYPE_1 | JpnType1Service.SHADOW
-            TransferAttributeValue.JP_TYPE_2 | JpnType1Service.SHADOW
+            TransferAttributeValue.JP_TYPE_1 | SHADOW
+            TransferAttributeValue.JP_TYPE_2 | SHADOW
             TransferAttributeValue.JP_TYPE_2 | JpnType1Service.LIVE
             TransferAttributeValue.JP_TYPE_2 | ""
+    }
+
+    def "no calls to save/update/fetch JapanType1Transfers or cancel transfer when the job is scheduled for Type 2 transfer."() {
+        given:
+            TransferDto transferDto = TestFixtures.aTransferDto(TRANSFER_ID, RequestStateName.RECEIVED,
+                Set.of(TestFixtures.aTransferAttributeDto(TransferAttributeType.LICENSE_TYPE, TransferAttributeValue.JP_TYPE_2)), PROFILE_ID)
+
+            doReturn(DefaultTransferServiceClientResponse.successMono(transferDto)).when(transferOperations).getById(anyLong())
+
+            doReturn(SHADOW).when(systemOptionServiceSpy).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE),
+                eq(""));
+
+            doReturn(Mono.just(aJpnType1ShadowTransfersDtoApiResponse())).when(japanVerificationServiceClientV2).saveOrUpdateJpnType1ShadowTransfer(
+                anyLong(), anyLong(), any())
+
+        when:
+            testTaskHelper.submitTask(TaskType.ESTIMATE_VALIDATION.name(),
+                EstimateValidationTaskSubType.JAPAN_TYPE_1.name(),
+                EstimateValidationDto.builder()
+                    .transferId(TRANSFER_ID)
+                    .profileId(PROFILE_ID)
+                    .build());
+        then:
+            testTaskHelper.waitForTaskToFinish(TaskType.ESTIMATE_VALIDATION.name(),
+                EstimateValidationTaskSubType.JAPAN_TYPE_1.name())
+            verify(stateOperations, never()).markTransferCanceled(anyLong(), anyString()) || true
+        and:
+            verify(japanVerificationServiceClientV2, never()).updateType1Transfer(anyLong(), any()) || true
+            verify(japanVerificationServiceClientV2, never()).saveType1Transfer(anyLong(), anyLong(), any()) || true
+            verify(japanVerificationServiceClientV2, never()).filterType1Transfers(any()) || true
     }
 
     def "cancellation not initiated when transfer is in MATCHED state"() {
         given:
             ArgumentCaptor<UpdateType1TransferRequestDto> type1UpdateRequestCaptor = ArgumentCaptor.forClass(UpdateType1TransferRequestDto.class)
-            TransferDto transferDto = TestFixtures.aTransferDto(TRANSFER_ID, RequestStateName.MATCHED)
+            TransferDto transferDto = TestFixtures.aTransferDto(TRANSFER_ID, RequestStateName.MATCHED,
+                Set.of(TestFixtures.aTransferAttributeDto(TransferAttributeType.LICENSE_TYPE, TransferAttributeValue.JP_TYPE_1)), PROFILE_ID)
             doReturn(DefaultTransferServiceClientResponse.successMono(transferDto)).when(transferOperations).getById(anyLong())
             doReturn(Mono.just(aJpnType1TransferDtoListApiResponse())).when(japanVerificationServiceClientV2).filterType1Transfers(any())
             doReturn(Mono.just(aJpnType1TransferDtoApiResponse())).when(japanVerificationServiceClientV2).updateType1Transfer(anyLong(),
                 any())
+            doReturn(Mono.just(aJpnType1ShadowTransfersDtoApiResponse())).when(japanVerificationServiceClientV2).saveOrUpdateJpnType1ShadowTransfer(
+                anyLong(), anyLong(), any())
         when:
             testTaskHelper.submitTask(TaskType.ESTIMATE_VALIDATION.name(),
                 EstimateValidationTaskSubType.JAPAN_TYPE_1.name(),
