@@ -24,7 +24,7 @@ public class JpnType1ReceivedTransferStateChangeEventProcessor implements ITrans
         }
 
         return (jpnType1Service.isJpnType1EstimateValidationLive() && jpnType1Service.isJpnType1Event(event)) ||
-            (jpnType1Service.isJpnType1EstimateRunningInShadowOrLiveMode() && jpnType1Service.isJpnType1OrType2Event(event));
+            (jpnType1Service.isJpnType1EstimateValidationRunningInShadowMode() && jpnType1Service.isJpnType1OrType2Event(event));
     }
 
     @Override

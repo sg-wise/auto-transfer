@@ -54,6 +54,16 @@ public class JpnType1EstimateValidationProcessor implements IEstimateValidationP
         log.info("[JpnType1EstimateValidationProcessor] Initiating auto-refund since transfer #{} is still in {} state.", transferDto.getId(),
             transferDto.getState());
 
+        if (!jpnType1Service.isJpnType1EstimateValidationLive()) {
+            log.info("[JpnType1EstimateValidationProcessor] Estimate validation not live, skipping cancellation {}", transferDto.getId());
+            return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
+        }
+
+        if(!jpnType1Service.isJpnType1Transfer(transferDto)) {
+            log.info("[JpnType1EstimateValidationProcessor] Skipping cancellation for Type 2 transfer {}", transferDto.getId());
+            return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
+        }
+
         TransferServiceClientResponse<TransferStateChangeEvent> cancellationResponse = transferServiceClient.states()
             .markTransferCanceled(transferDto.getId(), "auto-transfer")
             .block();

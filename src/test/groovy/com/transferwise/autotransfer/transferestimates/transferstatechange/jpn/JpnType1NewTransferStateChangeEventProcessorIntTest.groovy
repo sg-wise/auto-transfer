@@ -42,7 +42,7 @@ class JpnType1NewTransferStateChangeEventProcessorIntTest extends BaseIntegratio
             ""                     | TransferAttributeValue.JP_TYPE_1 | false
             JpnType1Service.LIVE   | TransferAttributeValue.JP_TYPE_1 | true
             JpnType1Service.SHADOW | TransferAttributeValue.JP_TYPE_1 | true
-            JpnType1Service.LIVE   | TransferAttributeValue.JP_TYPE_2 | true
+            JpnType1Service.LIVE   | TransferAttributeValue.JP_TYPE_2 | false
             JpnType1Service.SHADOW | TransferAttributeValue.JP_TYPE_2 | true
             JpnType1Service.LIVE   | null                             | false
             JpnType1Service.SHADOW | null                             | false

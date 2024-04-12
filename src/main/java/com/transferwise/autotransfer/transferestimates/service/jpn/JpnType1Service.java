@@ -19,6 +19,7 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
@@ -45,6 +46,11 @@ public class JpnType1Service {
         return LIVE.equals(rolloutState);
     }
 
+    public boolean isJpnType1EstimateValidationRunningInShadowMode() {
+        String rolloutState = systemOptionService.getStringValue(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE, "");
+        return SHADOW.equals(rolloutState);
+    }
+
     public boolean isJpnType1Event(TransferStateChangeEvent event) {
         TransferAttributeValue licenseTypeAttributeValue = findLicenseTypeAttributeValue(event);
         if (licenseTypeAttributeValue == null) {
@@ -64,13 +70,28 @@ public class JpnType1Service {
             .contains(licenseTypeAttributeValue);
     }
 
+    public boolean isJpnType1Transfer(TransferDto transferDto) {
+        TransferAttributeValue licenseTypeAttributeValue = findLicenseTypeAttributeValueFromTransferDto(transferDto);
+        return TransferAttributeValue.JP_TYPE_1 == licenseTypeAttributeValue;
+    }
+
     private TransferAttributeValue findLicenseTypeAttributeValue(TransferStateChangeEvent event) {
         if (event.getTransferSnapshot() == null || CollectionUtils.isEmpty(event.getTransferSnapshot()
             .getAttributes())) {
             return null;
         }
 
-        return event.getTransferSnapshot()
+        return findLicenseTypeAttributeValueFromTransferDto(event.getTransferSnapshot());
+
+    }
+
+    @Nullable
+    private static TransferAttributeValue findLicenseTypeAttributeValueFromTransferDto(TransferDto transferDto) {
+        if (CollectionUtils.isEmpty(transferDto.getAttributes())) {
+            return null;
+        }
+
+        return transferDto
             .getAttributes()
             .stream()
             .filter(attribute -> TransferAttributeType.LICENSE_TYPE.name()
@@ -78,7 +99,6 @@ public class JpnType1Service {
             .findFirst()
             .map(transferAttributeDto -> TransferAttributeValue.valueOf(transferAttributeDto.getValue()))
             .orElse(null);
-
     }
 
     public JpnType1TransferDto saveType1Transfer(TransferStateChangeEvent event,

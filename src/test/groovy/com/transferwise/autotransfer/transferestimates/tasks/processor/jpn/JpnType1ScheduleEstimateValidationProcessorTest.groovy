@@ -1,12 +1,14 @@
 package com.transferwise.autotransfer.transferestimates.tasks.processor.jpn
 
+import com.transferwise.autotransfer.transferestimates.service.EstimatorService
 import com.transferwise.autotransfer.transferestimates.service.TransferService
 import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Service
+import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1ShadowService
 import com.transferwise.autotransfer.transferestimates.utils.TransferEstimatesUtils
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.common.baseutils.clock.ClockUtils
-import com.transferwise.deliveryestimator.api.client.DeliveryEstimatorClient
 import com.transferwise.deliveryestimator.historicalestimation.api.response.HistoricalEstimationDto
+import com.transferwise.transfer.api.TransferStateChangeEvent
 import spock.lang.Specification
 
 import java.time.Clock
@@ -31,7 +33,8 @@ class JpnType1ScheduleEstimateValidationProcessorTest extends Specification {
     JpnType1ScheduleEstimateValidationProcessor jpnType1ScheduleEstimateValidationProcessor
     JpnType1Service jpnType1Service = Mock(JpnType1Service)
     TransferService transferService = Mock(TransferService)
-    DeliveryEstimatorClient deliveryEstimatorClient = Mock(DeliveryEstimatorClient)
+    EstimatorService estimatorService = Mock(EstimatorService)
+    JpnType1ShadowService jpnType1ShadowService = Mock(JpnType1ShadowService)
 
     static final Instant ESTIMATED_DELIVERY_TIME_RECEIVED_STATE = ZonedDateTime.of(2024, 1, 1, 2, 0, 0, 0, ZoneId.of("Asia/Tokyo")).toInstant()
     static final Instant ESTIMATED_DELIVERY_TIME_NEW_STATE = ZonedDateTime.of(2024, 1, 1, 1, 0, 0, 0, ZoneId.of("Asia/Tokyo")).toInstant()
@@ -39,12 +42,12 @@ class JpnType1ScheduleEstimateValidationProcessorTest extends Specification {
     def setup() {
         ClockUtils.setFrom(ZonedDateTime.of(2024, 1, 1, 1, 0, 0, 0, ZoneId.of("Asia/Tokyo")))
         jpnType1ScheduleEstimateValidationProcessor = new JpnType1ScheduleEstimateValidationProcessor(jpnType1Service, transferService,
-            deliveryEstimatorClient)
+            jpnType1ShadowService, estimatorService)
     }
 
     def "uses estimated time at NEW state if problematic delays are present"() {
         given:
-            deliveryEstimatorClient.getHistoricalEstimations(_ as Long) >> getHistoricalEstimatesWithProblematicDelays()
+            estimatorService.fetchHistoricalEstimates(_ as TransferStateChangeEvent) >> getHistoricalEstimatesWithProblematicDelays()
             def event = TransferEstimatesUtils.aTransferStateChangeEventWithLicenseTypeAttribute()
             event.eventTime = Date.from(Instant.now(ClockHolder.getClock()))
         when:
@@ -56,7 +59,7 @@ class JpnType1ScheduleEstimateValidationProcessorTest extends Specification {
 
     def "uses estimated time at RECEIVED state if problematic delays are not present"() {
         given:
-            deliveryEstimatorClient.getHistoricalEstimations(_ as Long) >> getHistoricalEstimatesWithoutProblematicDelays()
+            estimatorService.fetchHistoricalEstimates(_ as TransferStateChangeEvent) >> getHistoricalEstimatesWithoutProblematicDelays()
             def event = TransferEstimatesUtils.aTransferStateChangeEventWithLicenseTypeAttribute()
         when:
             def scheduleEstimationValidationDto = jpnType1ScheduleEstimateValidationProcessor.getTimeToRunEstimateValidation(event)

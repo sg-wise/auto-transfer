@@ -10,11 +10,18 @@ import java.time.Instant
 import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.EstimationTrigger.API_V3
 import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.EstimationTrigger.STATE_CHANGE_RECEIVED
 import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.CONSTANT_DELIVERY_SCHEDULE
+import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.UNPLANNED_LIQUIDITY_DELAY
 import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.PayinChannel.BALANCE
 
 class HistoricalEstimationTestUtils {
     static List<HistoricalEstimationDto> aListOfHistoricalEstimations() {
         return List.of(aHistoricalEstimationDtoBuilder(RequestStateName.RECEIVED, STATE_CHANGE_RECEIVED).build(),
+            aHistoricalEstimationDtoBuilder(RequestStateName.NEW, API_V3).build())
+    }
+
+    static List<HistoricalEstimationDto> aListOfHistoricalEstimationsWithUnplannedLiquidityDelay() {
+        return List.of(aHistoricalEstimationDtoBuilder(RequestStateName.RECEIVED, STATE_CHANGE_RECEIVED).build(),
+            aHistoricalEstimationDtoBuilder(RequestStateName.NEW, API_V3, BALANCE, UNPLANNED_LIQUIDITY_DELAY).build(),
             aHistoricalEstimationDtoBuilder(RequestStateName.NEW, API_V3).build())
     }
 
