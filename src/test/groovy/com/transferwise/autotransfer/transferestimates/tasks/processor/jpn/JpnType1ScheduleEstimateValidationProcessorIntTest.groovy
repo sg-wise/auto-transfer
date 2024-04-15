@@ -316,6 +316,8 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
             //Validating the saveType1Transfer transfer request.
             assert saveType1TransferCaptor.getAllValues().get(0) != null
             assert saveType1TransferCaptor.getAllValues().get(0).getJpnType1TransferStatus() == JpnType1TransferStatus.TRANSFER_CREATED
+            assert saveType1TransferCaptor.getAllValues().get(0).getPromisedDeliveryTime() != null
+            assert now().plusMinutes(120).plusMinutes(720).isEqual(saveType1TransferCaptor.getAllValues().get(0).getPromisedDeliveryTime())
 
             //Validating the 2nd saveShadow transfer request.
             assert saveShadowTransferCaptor.getAllValues().get(1) != null

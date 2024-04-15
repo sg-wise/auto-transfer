@@ -1,8 +1,10 @@
 package com.transferwise.autotransfer.transferestimates.service
 
+import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimateValidationDto
 import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Service
 import com.transferwise.autotransfer.transferestimates.utils.TransferEstimatesUtils
 import com.transferwise.autotransfer.transferestimates.utils.jpn.JpnType1Utils
+import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.japan.type1.interfaces.FilterType1TransferRequestDto
 import com.transferwise.japan.type1.interfaces.JpnType1TransferDto
@@ -12,6 +14,8 @@ import com.transferwise.transfer.api.TransferStateChangeEvent
 import reactor.core.publisher.Mono
 import spock.lang.Specification
 import spock.lang.Unroll
+
+import java.time.ZonedDateTime
 
 class JpnType1ServiceTest extends Specification {
     private JpnType1Service jpnType1Service;
@@ -55,8 +59,10 @@ class JpnType1ServiceTest extends Specification {
                 _ as SaveType1TransferRequestDto) >> Mono.just(JpnType1Utils.aJpnType1TransferDtoApiResponse())
 
             TransferStateChangeEvent event = TransferEstimatesUtils.aTransferStateChangeEventWithLicenseTypeAttribute(PROFILE_ID, TRANSFER_ID)
+            ScheduleEstimateValidationDto dto = ScheduleEstimateValidationDto.builder().estimatedTime(
+                ZonedDateTime.now(ClockHolder.getClock())).build()
         when:
-            JpnType1TransferDto transferDto = jpnType1Service.saveType1Transfer(event, null);
+            JpnType1TransferDto transferDto = jpnType1Service.saveType1Transfer(event, dto);
         then:
             assert transferDto != null
             assert transferDto.getId() == 1

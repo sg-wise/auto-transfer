@@ -118,7 +118,7 @@ public class JpnType1Service {
                 "Profile ID is required for persisting data in JVS for event with transfer ID: #" + event.getTransferId());
         }
 
-        SaveType1TransferRequestDto dto = buildSaveType1TransferRequest(event, transferDto);
+        SaveType1TransferRequestDto dto = buildSaveType1TransferRequest(event, transferDto, scheduleEstimateValidationDto);
         ApiResponse<JpnType1TransferDto> response =
             japanVerificationServiceClientV2.saveType1Transfer(transferDto.getProfileId(), event.getTransferId(), dto)
                 .block();
@@ -169,7 +169,8 @@ public class JpnType1Service {
 
     @NotNull
     private static SaveType1TransferRequestDto buildSaveType1TransferRequest(TransferStateChangeEvent event,
-                                                                             TransferDto transferDto) {
+                                                                             TransferDto transferDto,
+                                                                             ScheduleEstimateValidationDto scheduleEstimateValidationDto) {
         SaveType1TransferRequestDto dto = new SaveType1TransferRequestDto();
         dto.setSourceCurrency(transferDto.getSourceCurrency());
         dto.setSourceAmount(transferDto.getSourceValue());
@@ -177,6 +178,7 @@ public class JpnType1Service {
         dto.setTransferReceivedTime(event.getEventTime()
             .toInstant()
             .atZone(ZoneId.systemDefault()));
+        dto.setPromisedDeliveryTime(scheduleEstimateValidationDto.getEstimatedTime());
         dto.setJpnType1TransferStatus(JpnType1TransferStatus.TRANSFER_CREATED);
         return dto;
     }
