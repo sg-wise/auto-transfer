@@ -1,6 +1,8 @@
 package com.transferwise.autotransfer.tasks;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.transferwise.autotransfer.tasks.config.TaskParams;
+import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.tasks.ITasksService;
 import com.transferwise.tasks.domain.IBaseTask;
@@ -27,6 +29,8 @@ import org.springframework.util.CollectionUtils;
 
 import javax.annotation.Nullable;
 import java.time.Duration;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -99,7 +103,7 @@ public class TaskConfigurationHelper {
     public <M> IKafkaMessageHandler<String> buildKafkaToMultipleTwTaskHandler(
         String kafkaTopicName,
         Class<M> eventClazz,
-        Function<M, Set<TaskType>> taskTypeProvider,
+        Function<M, Set<TaskParams>> taskTypeProvider,
         @Nullable BiFunction<M, String, UUID> taskIdProvider) {
         return buildKafkaToMultipleTwTaskHandler(kafkaTopicName, eventClazz, taskTypeProvider, null, taskIdProvider);
     }
@@ -107,7 +111,7 @@ public class TaskConfigurationHelper {
     public <M> IKafkaMessageHandler<String> buildKafkaToMultipleTwTaskHandler(
         String kafkaTopicName,
         Class<M> eventClazz,
-        Function<M, Set<TaskType>> taskTypeProvider,
+        Function<M, Set<TaskParams>> taskTypeProvider,
         @Nullable CorruptedMessageRecoveryStrategy corruptedMessageRecoveryStrategy,
         @Nullable BiFunction<M, String, UUID> taskIdProvider) {
 
@@ -126,15 +130,21 @@ public class TaskConfigurationHelper {
             (event, record, addTaskRequest) -> {
                 logMetric("kafka.incoming.total", record, null);
 
-                Set<TaskType> taskTypes = Optional.ofNullable(taskTypeProvider).map(fn -> fn.apply(event)).orElse(Set.of());
+                Set<TaskParams> taskParamsSet = Optional.ofNullable(taskTypeProvider).map(fn -> fn.apply(event)).orElse(Set.of());
 
-                if (!CollectionUtils.isEmpty(taskTypes)) {
-                    taskTypes.forEach(taskType -> {
+                if (!CollectionUtils.isEmpty(taskParamsSet)) {
+                    taskParamsSet.forEach(taskParams -> {
+                        ZonedDateTime taskScheduleTime = ZonedDateTime.now(ClockHolder.getClock());
+                        if(taskParams.getDelayInMillis() != null) {
+                            taskScheduleTime = taskScheduleTime.plus(taskParams.getDelayInMillis().toMillis(), ChronoUnit.MILLIS);
+                        }
+
                         addTaskRequest
-                            .setTaskId(Optional.ofNullable(taskIdProvider).map(fn -> fn.apply(event, taskType.name())).orElse(null))
+                            .setTaskId(Optional.ofNullable(taskIdProvider).map(fn -> fn.apply(event, taskParams.getTaskType().name())).orElse(null))
                             .setData(jsonConverter.fromObjectToBytes(event))
-                            .setType(taskType.name());
-                        logMetric("kafka.incoming.processing", record, taskType.name());
+                            .setRunAfterTime(taskScheduleTime)
+                            .setType(taskParams.getTaskType().name());
+                        logMetric("kafka.incoming.processing", record, taskParams.getTaskType().name());
                     });
                     return true;
                 }
@@ -162,6 +172,14 @@ public class TaskConfigurationHelper {
 				processor
        );
 	}
+
+    public ITaskHandler buildTaskHandler(@NonNull String taskType, @NonNull ITaskProcessor processor, ITaskRetryPolicy taskRetryPolicy) {
+        return buildTaskHandler(
+            task -> taskType.equals(task.getType()),
+            processor,
+            taskRetryPolicy
+        );
+    }
 
 	public ITaskHandler buildTaskHandler(Predicate<IBaseTask> handlesPredicate, ITaskProcessor processor) {
 		return buildTaskHandler(handlesPredicate, processor, defaultTaskRetryPolicy);

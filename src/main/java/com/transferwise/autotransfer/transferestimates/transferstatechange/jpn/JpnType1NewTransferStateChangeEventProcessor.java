@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.transferestimates.transferstatechange.jpn;
 
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.tasks.config.ITransferStateChangeEventProcessor;
+import com.transferwise.autotransfer.tasks.config.TaskParams;
 import com.transferwise.autotransfer.transferestimates.service.TransferService;
 import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Service;
 import com.transferwise.transfer.api.RequestStateName;
@@ -28,7 +29,7 @@ public class JpnType1NewTransferStateChangeEventProcessor implements ITransferSt
     }
 
     @Override
-    public TaskType getTaskType(TransferStateChangeEvent transferStateChangeEvent) {
-        return TaskType.JPN_TYPE_1_NEW_TRANSFER_ESTIMATION;
+    public TaskParams getTaskParams(TransferStateChangeEvent transferStateChangeEvent) {
+        return TaskParams.builder().taskType(TaskType.JPN_TYPE_1_NEW_TRANSFER_ESTIMATION).build();
     }
 }

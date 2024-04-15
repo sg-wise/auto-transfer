@@ -2,7 +2,6 @@ package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
-import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
 import lombok.RequiredArgsConstructor;
@@ -32,10 +31,10 @@ public class TransferStateChangeEventConsumerConfiguration {
             (evt, taskName) -> UUID.nameUUIDFromBytes((taskName + "-" + evt.getTransferId()).getBytes()));
     }
 
-    private Function<TransferStateChangeEvent, Set<TaskType>> fetchTasksToBeCreatedIfHandlerIsPresent() {
+    private Function<TransferStateChangeEvent, Set<TaskParams>> fetchTasksToBeCreatedIfHandlerIsPresent() {
         return (transferStateChangeEvent) -> transferStateChangeEventProcessors.stream()
             .filter(processor -> processor.handlesTransferStateChangeEvent(transferStateChangeEvent))
-            .map(processor -> processor.getTaskType(transferStateChangeEvent))
+            .map(processor -> processor.getTaskParams(transferStateChangeEvent))
             .collect(Collectors.toSet());
     }
 }

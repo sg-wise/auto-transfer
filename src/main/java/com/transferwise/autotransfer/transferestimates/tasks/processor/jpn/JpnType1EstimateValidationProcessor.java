@@ -14,11 +14,17 @@ import com.transferwise.transfer.api.TransferStateChangeEvent;
 import com.transferwise.transfer.api.entity.TransferDto;
 import com.transferwise.transfer.client.v3.TransferServiceClientV3;
 import com.transferwise.transfer.client.v3.dto.TransferServiceClientResponse;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+
+import static com.transferwise.autotransfer.transferestimates.TransferEstimateUtils.JPN_TYPE1_AUTO_REFUNDS_METRIC_NAME_PREFIX;
+import static com.transferwise.autotransfer.transferestimates.TransferEstimateUtils.SOURCE_CURRENCY;
+import static com.transferwise.autotransfer.transferestimates.TransferEstimateUtils.TARGET_CURRENCY;
+import static com.transferwise.autotransfer.transferestimates.TransferEstimateUtils.TRANSFER_STATE;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +33,7 @@ public class JpnType1EstimateValidationProcessor implements IEstimateValidationP
     private final TransferServiceClientV3 transferServiceClient;
     private final JpnType1Service jpnType1Service;
     private final JpnType1ShadowService jpnType1ShadowService;
+    private final MeterRegistry meterRegistry;
 
     private static final List<RequestStateName> TRANSFER_STATES_FOR_INITIATING_AUTO_REFUND =
         List.of(RequestStateName.RECEIVED, RequestStateName.READY_FOR_CONVERSION, RequestStateName.RECEIVED_WAITING_RECIPIENT_DETAILS);
@@ -69,6 +76,14 @@ public class JpnType1EstimateValidationProcessor implements IEstimateValidationP
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
         }
 
+        //Adding metrics for auto-refunding scenarios
+        meterRegistry.counter(JPN_TYPE1_AUTO_REFUNDS_METRIC_NAME_PREFIX + SOURCE_CURRENCY, SOURCE_CURRENCY,
+                transferDto.getSourceCurrency(), TRANSFER_STATE, currentTransferState.name())
+            .increment();
+        meterRegistry.counter(JPN_TYPE1_AUTO_REFUNDS_METRIC_NAME_PREFIX + TARGET_CURRENCY, TARGET_CURRENCY,
+                transferDto.getSourceCurrency(), TRANSFER_STATE, currentTransferState.name())
+            .increment();
+
         if (!jpnType1Service.isJpnType1EstimateValidationLive()) {
             log.info("[JpnType1EstimateValidationProcessor] Estimate validation not live, skipping cancellation {}", transferDto.getId());
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
@@ -91,6 +106,8 @@ public class JpnType1EstimateValidationProcessor implements IEstimateValidationP
                 cancellationResponse != null ? cancellationResponse.getErrors() : "NA");
 
             jpnType1Service.updateType1TransferState(jpnType1TransferDto.getId(), JpnType1TransferStatus.AUTO_REFUND_FAILED);
+            meterRegistry.counter(JPN_TYPE1_AUTO_REFUNDS_METRIC_NAME_PREFIX + "failures")
+                .increment();
 
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
         }

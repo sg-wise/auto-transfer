@@ -2,13 +2,17 @@ package com.transferwise.autotransfer.transferestimates.transferstatechange.jpn;
 
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.tasks.config.ITransferStateChangeEventProcessor;
+import com.transferwise.autotransfer.tasks.config.TaskParams;
 import com.transferwise.autotransfer.transferestimates.service.TransferService;
 import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Service;
+import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.transfer.api.RequestStateName;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+
+import java.time.Duration;
 
 @Service
 @RequiredArgsConstructor
@@ -16,6 +20,7 @@ import org.springframework.stereotype.Service;
 public class JpnType1ReceivedTransferStateChangeEventProcessor implements ITransferStateChangeEventProcessor {
     private final JpnType1Service jpnType1Service;
     private final TransferService transferService;
+    private final ISystemOptionService systemOptionService;
 
     @Override
     public boolean handlesTransferStateChangeEvent(TransferStateChangeEvent event) {
@@ -28,7 +33,10 @@ public class JpnType1ReceivedTransferStateChangeEventProcessor implements ITrans
     }
 
     @Override
-    public TaskType getTaskType(TransferStateChangeEvent transferStateChangeEvent) {
-        return TaskType.SCHEDULE_ESTIMATE_VALIDATION;
+    public TaskParams getTaskParams(TransferStateChangeEvent transferStateChangeEvent) {
+        return TaskParams.builder()
+            .taskType(TaskType.SCHEDULE_ESTIMATE_VALIDATION)
+            .delayInMillis(Duration.ofMillis(systemOptionService.getIntValue("SCHEDULE_ESTIMATE_VALIDATION_PROCESSING_DELAY", 5 * 1000)))
+            .build();
     }
 }

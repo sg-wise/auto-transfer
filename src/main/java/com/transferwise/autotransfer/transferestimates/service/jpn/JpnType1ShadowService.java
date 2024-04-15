@@ -58,7 +58,21 @@ public class JpnType1ShadowService {
                 rate.getValue());
             return JPN_TYPE1_ALLOWED_AMOUNT_FOR_ESTIMATES.multiply(BigDecimal.valueOf(rate.getValue()));
         } catch (RateException e) {
-            log.error("[JpnType1ShadowService] Unable to fetch conversion rate from JPY to " + sourceCurrency.getAlpha3Code(), e);
+            log.error("[JpnType1ShadowService] Unable to fetch conversion rate from JPY to {}", sourceCurrency.getAlpha3Code(), e);
+            throw new RuntimeException(e);
+        }
+    }
+
+    private BigDecimal convertAmount(BigDecimal amount,
+                                     SiteCurrency sourceCurrency,
+                                     SiteCurrency targetCurrency) {
+        try {
+            SimpleRate rate = simpleRateClient.getRate(sourceCurrency, targetCurrency);
+            log.info("[JpnType1ShadowService] Conversion rate from {} to {} is: {}", sourceCurrency, targetCurrency, rate.getValue());
+            return amount.multiply(BigDecimal.valueOf(rate.getValue()));
+        } catch (RateException e) {
+            log.error("[JpnType1ShadowService] Unable to fetch conversion rate from {} to {}", sourceCurrency.getAlpha3Code(),
+                targetCurrency.getAlpha3Code(), e);
             throw new RuntimeException(e);
         }
     }
@@ -83,6 +97,9 @@ public class JpnType1ShadowService {
             .calculationRequestId(payinMethod)
             .payinChannel(payinMethod)
             .sourceAmount(transferAmountForType1Transfer.doubleValue())
+            //Converting and setting the target amount, since estimator expects both amounts to be present.
+            .targetAmount(convertAmount(transferAmountForType1Transfer, SiteCurrency.valueOf(transferDto.getSourceCurrency()),
+                SiteCurrency.valueOf(transferDto.getTargetCurrency())).doubleValue())
             .sourceCurrency(SiteCurrency.valueOf(transferDto.getSourceCurrency()))
             .targetCurrency(SiteCurrency.valueOf(transferDto.getTargetCurrency()))
             .userId(transferDto.getUserId())
@@ -214,8 +231,7 @@ public class JpnType1ShadowService {
             SaveOrUpdateType1ShadowTransfersRequestDto.builder();
 
         EstimationComponentDto estimationComponentAtReceivedState = EstimationComponentDto.builder()
-            .payinMethodToEstimationsPayload(
-                Map.of(getPayinMethod(receivedEstimates), convertHistoricalEstimatesToEstimationDto(receivedEstimates)))
+            .payinMethodToEstimationsPayload(Map.of(getPayinMethod(receivedEstimates), convertHistoricalEstimatesToEstimationDto(receivedEstimates)))
             .build();
 
         updateRequestBuilder.estimationComponentAtReceivedState(estimationComponentAtReceivedState);
