@@ -2,8 +2,10 @@ package com.transferwise.autotransfer.transferestimates.tasks.processor.jpn;
 
 import com.transferwise.autotransfer.transferestimates.dto.EstimateValidationDto;
 import com.transferwise.autotransfer.transferestimates.enums.EstimateValidationTaskSubType;
+import com.transferwise.autotransfer.transferestimates.exception.jpn.JpnType1ProcessingException;
 import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Service;
 import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1ShadowService;
+import com.transferwise.autotransfer.transferestimates.tasks.handler.EstimateValidationTaskConfig;
 import com.transferwise.autotransfer.transferestimates.tasks.processor.IEstimateValidationProcessor;
 import com.transferwise.japan.type1.interfaces.JpnType1TransferDto;
 import com.transferwise.japan.type1.interfaces.enums.JpnType1TransferStatus;
@@ -45,80 +47,97 @@ public class JpnType1EstimateValidationProcessor implements IEstimateValidationP
 
     @Override
     public ISyncTaskProcessor.ProcessResult processEstimateValidation(EstimateValidationDto payload,
-                                                                      TransferDto transferDto) {
-        log.info("[JpnType1EstimateValidationProcessor] Processing estimate validation for transfer #{} in state {}", transferDto.getId(),
-            transferDto.getState());
+                                                                      TransferDto transferDto,
+                                                                      long processingTriesCount) {
+        try {
+            log.info("[JpnType1EstimateValidationProcessor] Processing estimate validation for transfer #{} in state {}", transferDto.getId(),
+                transferDto.getState());
 
-        JpnType1TransferDto jpnType1TransferDto = null;
-        boolean isJpnType1Transfer = jpnType1Service.isJpnType1Transfer(transferDto);
-        if (isJpnType1Transfer) {
-            jpnType1TransferDto = jpnType1Service.findType1TransferByTransferId(payload.getTransferId());
-        }
-
-        RequestStateName currentTransferState = RequestStateName.valueOf(transferDto.getState());
-
-        if (jpnType1Service.isJpnType1EstimateRunningInShadowOrLiveMode()) {
-            jpnType1ShadowService.updateJpnType1ShadowTransfer(transferDto.getProfileId(), transferDto.getId(),
-                SaveOrUpdateType1ShadowTransfersRequestDto.builder()
-                    .transferStateAtPromisedDeliveryTime(transferDto.getState())
-                    .build());
-        }
-
-        if (!TRANSFER_STATES_FOR_INITIATING_AUTO_REFUND.contains(currentTransferState)) {
-            log.info(
-                "[JpnType1EstimateValidationProcessor] Transfer already processed, and not eligible for auto-refund. Transfer ID: #{} and state: {}",
-                transferDto.getId(), transferDto.getState());
-
+            JpnType1TransferDto jpnType1TransferDto = null;
+            boolean isJpnType1Transfer = jpnType1Service.isJpnType1Transfer(transferDto);
             if (isJpnType1Transfer) {
-                jpnType1Service.updateType1TransferState(jpnType1TransferDto.getId(), JpnType1TransferStatus.PROCESSED);
+                jpnType1TransferDto = jpnType1Service.findType1TransferByTransferId(payload.getTransferId());
             }
 
-            return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
-        }
+            RequestStateName currentTransferState = RequestStateName.valueOf(transferDto.getState());
 
-        //Adding metrics for auto-refunding scenarios
-        meterRegistry.counter(JPN_TYPE1_AUTO_REFUNDS_METRIC_NAME_PREFIX + SOURCE_CURRENCY, SOURCE_CURRENCY,
-                transferDto.getSourceCurrency(), TRANSFER_STATE, currentTransferState.name())
-            .increment();
-        meterRegistry.counter(JPN_TYPE1_AUTO_REFUNDS_METRIC_NAME_PREFIX + TARGET_CURRENCY, TARGET_CURRENCY,
-                transferDto.getSourceCurrency(), TRANSFER_STATE, currentTransferState.name())
-            .increment();
+            if (jpnType1Service.isJpnType1EstimateRunningInShadowOrLiveMode()) {
+                jpnType1ShadowService.updateJpnType1ShadowTransfer(transferDto.getProfileId(), transferDto.getId(),
+                    SaveOrUpdateType1ShadowTransfersRequestDto.builder()
+                        .transferStateAtPromisedDeliveryTime(transferDto.getState())
+                        .build());
+            }
 
-        if (!jpnType1Service.isJpnType1EstimateValidationLive()) {
-            log.info("[JpnType1EstimateValidationProcessor] Estimate validation not live, skipping cancellation {}", transferDto.getId());
-            return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
-        }
+            if (!TRANSFER_STATES_FOR_INITIATING_AUTO_REFUND.contains(currentTransferState)) {
+                log.info(
+                    "[JpnType1EstimateValidationProcessor] Transfer already processed, and not eligible for auto-refund. Transfer ID: #{} and state: {}",
+                    transferDto.getId(), transferDto.getState());
 
-        if (!isJpnType1Transfer) {
-            log.info("[JpnType1EstimateValidationProcessor] Skipping cancellation for Type 2 transfer {}", transferDto.getId());
-            return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
-        }
+                if (isJpnType1Transfer) {
+                    jpnType1Service.updateType1TransferState(jpnType1TransferDto.getId(), JpnType1TransferStatus.PROCESSED);
+                }
 
-        log.info("[JpnType1EstimateValidationProcessor] Initiating auto-refund since transfer #{} is still in {} state.", transferDto.getId(),
-            transferDto.getState());
+                return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
+            }
 
-        TransferServiceClientResponse<TransferStateChangeEvent> cancellationResponse = transferServiceClient.states()
-            .markTransferCanceled(transferDto.getId(), "auto-transfer")
-            .block();
-
-        if (cancellationResponse == null || !cancellationResponse.isSuccess()) {
-            log.warn("[processEstimateValidation] Cancellation failed for transfer #{}. Error {}", transferDto.getId(),
-                cancellationResponse != null ? cancellationResponse.getErrors() : "NA");
-
-            jpnType1Service.updateType1TransferState(jpnType1TransferDto.getId(), JpnType1TransferStatus.AUTO_REFUND_FAILED);
-            meterRegistry.counter(JPN_TYPE1_AUTO_REFUNDS_METRIC_NAME_PREFIX + "failures")
+            //Adding metrics for auto-refunding scenarios
+            meterRegistry.counter(JPN_TYPE1_AUTO_REFUNDS_METRIC_NAME_PREFIX + SOURCE_CURRENCY, SOURCE_CURRENCY, transferDto.getSourceCurrency(),
+                    TRANSFER_STATE, currentTransferState.name())
+                .increment();
+            meterRegistry.counter(JPN_TYPE1_AUTO_REFUNDS_METRIC_NAME_PREFIX + TARGET_CURRENCY, TARGET_CURRENCY, transferDto.getSourceCurrency(),
+                    TRANSFER_STATE, currentTransferState.name())
                 .increment();
 
+            if (!jpnType1Service.isJpnType1EstimateValidationLive()) {
+                log.info("[JpnType1EstimateValidationProcessor] Estimate validation not live, skipping cancellation {}", transferDto.getId());
+                return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
+            }
+
+            if (!isJpnType1Transfer) {
+                log.info("[JpnType1EstimateValidationProcessor] Skipping cancellation for Type 2 transfer {}", transferDto.getId());
+                return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
+            }
+
+            log.info("[JpnType1EstimateValidationProcessor] Initiating auto-refund since transfer #{} is still in {} state.", transferDto.getId(),
+                transferDto.getState());
+
+            TransferServiceClientResponse<TransferStateChangeEvent> cancellationResponse = transferServiceClient.states()
+                .markTransferCanceled(transferDto.getId(), "auto-transfer")
+                .block();
+
+            if (cancellationResponse == null || !cancellationResponse.isSuccess()) {
+                log.warn("[processEstimateValidation] Cancellation failed for transfer #{}. Error {}", transferDto.getId(),
+                    cancellationResponse != null ? cancellationResponse.getErrors() : "NA");
+
+                jpnType1Service.updateType1TransferState(jpnType1TransferDto.getId(), JpnType1TransferStatus.AUTO_REFUND_FAILED);
+                meterRegistry.counter(JPN_TYPE1_AUTO_REFUNDS_METRIC_NAME_PREFIX + "failures")
+                    .increment();
+
+                return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
+            }
+
+            TransferStateChangeEvent cancelTransferResponse = cancellationResponse.getBody();
+
+            log.info("[JpnType1EstimateValidationProcessor] Successfully cancelled the transfer #{} and new state is: {}", transferDto.getId(),
+                cancelTransferResponse.getNewState());
+
+            jpnType1Service.updateType1TransferState(jpnType1TransferDto.getId(), JpnType1TransferStatus.AUTO_REFUNDED);
+
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
+
+        } catch (JpnType1ProcessingException ex) {
+
+            if (processingTriesCount >= EstimateValidationTaskConfig.MAX_PROCESSING_TRIES - 1) {
+                log.error(String.format("[ERROR] Failed to process estimation validation task for transfer %d and try count: %d", transferDto.getId(),
+                    processingTriesCount), ex);
+            } else {
+                log.warn(
+                    String.format("[WARNING] Failed to process estimation validation task for transfer %d and try count: %d", transferDto.getId(),
+                        processingTriesCount), ex);
+            }
+
+            return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.COMMIT_AND_RETRY);
         }
 
-        TransferStateChangeEvent cancelTransferResponse = cancellationResponse.getBody();
-
-        log.info("[JpnType1EstimateValidationProcessor] Successfully cancelled the transfer #{} and new state is: {}", transferDto.getId(),
-            cancelTransferResponse.getNewState());
-
-        jpnType1Service.updateType1TransferState(jpnType1TransferDto.getId(), JpnType1TransferStatus.AUTO_REFUNDED);
-
-        return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
     }
 }

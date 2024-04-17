@@ -49,7 +49,7 @@ public class EstimateValidationTaskProcessor implements ISyncTaskProcessor {
         }
 
         log.info("[EstimateValidationTaskProcessor] Processing with transferId: #{}", event.getTransferId());
-        return estimateValidationProcessor.processEstimateValidation(event, transferDto);
+        return estimateValidationProcessor.processEstimateValidation(event, transferDto, task.getProcessingTriesCount());
     }
 
 }

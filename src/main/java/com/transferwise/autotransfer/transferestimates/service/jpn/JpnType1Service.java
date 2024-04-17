@@ -2,7 +2,7 @@ package com.transferwise.autotransfer.transferestimates.service.jpn;
 
 import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimateValidationDto;
 import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesRequiredFieldMissingException;
-import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesScheduleValidationFailureException;
+import com.transferwise.autotransfer.transferestimates.exception.jpn.JpnType1ProcessingException;
 import com.transferwise.autotransfer.util.SystemOptions;
 import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.japan.apiutils.ApiResponse;
@@ -126,7 +126,7 @@ public class JpnType1Service {
             log.info("[saveType1Transfer] Saved type1 transfer details for transfer #{}", event.getTransferId());
             return response.getData();
         }
-        throw new TransferEstimatesScheduleValidationFailureException("Unable to persist details in JVS for transfer #" + event.getTransferId());
+        throw new JpnType1ProcessingException("Unable to persist details in JVS for transfer #" + event.getTransferId());
     }
 
     public JpnType1TransferDto findType1TransferByTransferId(long transferId) {
@@ -147,7 +147,7 @@ public class JpnType1Service {
             log.warn("Unable to fetch type 1 transfer for transferID: #{}, data {}, error {}", transferId, response.getData(), response.getError());
         }
 
-        throw new TransferEstimatesScheduleValidationFailureException("Unable to fetch type 1 transfers for transfer " + transferId);
+        throw new JpnType1ProcessingException("Unable to fetch type 1 transfers for transfer " + transferId);
     }
 
     public JpnType1TransferDto updateType1TransferState(Long jpnType1TransferId,
@@ -163,7 +163,7 @@ public class JpnType1Service {
             log.info("Updated type1 transfer state to {} for transfer with id #{}", jpnType1TransferStatus, jpnType1TransferDto.getTransferId());
             return jpnType1TransferDto;
         }
-        throw new TransferEstimatesScheduleValidationFailureException(
+        throw new JpnType1ProcessingException(
             "Unable to update type 1 transfers for jpn type 1 transfer #" + jpnType1TransferId);
     }
 

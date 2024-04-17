@@ -2,10 +2,14 @@ package com.transferwise.autotransfer.transferestimates.tasks.processor.jpn;
 
 import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimateValidationDto;
 import com.transferwise.autotransfer.transferestimates.enums.EstimateValidationTaskSubType;
+import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesProcessingException;
+import com.transferwise.autotransfer.transferestimates.exception.jpn.JpnType1ProcessingException;
+import com.transferwise.autotransfer.transferestimates.service.EstimatorClientException;
 import com.transferwise.autotransfer.transferestimates.service.EstimatorService;
 import com.transferwise.autotransfer.transferestimates.service.TransferService;
 import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Service;
 import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1ShadowService;
+import com.transferwise.autotransfer.transferestimates.tasks.handler.ScheduleEstimateValidationTaskConfig;
 import com.transferwise.autotransfer.transferestimates.tasks.processor.IScheduleEstimateValidationProcessor;
 import com.transferwise.deliveryestimator.historicalestimation.api.response.HistoricalEstimationDto;
 import com.transferwise.japan.type1.interfaces.shadow.JpnType1ShadowTransfersDto;
@@ -58,30 +62,43 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
     }
 
     @Override
-    public ScheduleEstimateValidationDto getTimeToRunEstimateValidation(TransferStateChangeEvent transferStateChangeEvent) {
-        log.info("[JpnType1ScheduleEstimateValidationProcessor] Getting time to run estimate validation, transfer id #{}",
-            transferStateChangeEvent.getTransferId());
-        List<HistoricalEstimationDto> historicalEstimationsForTransfer = estimatorService.fetchHistoricalEstimates(transferStateChangeEvent);
+    public ScheduleEstimateValidationDto getTimeToRunEstimateValidation(TransferStateChangeEvent transferStateChangeEvent,
+                                                                        long processingTriesCount) {
+        try {
+            log.info("[JpnType1ScheduleEstimateValidationProcessor] Getting time to run estimate validation, transfer id #{}",
+                transferStateChangeEvent.getTransferId());
+            List<HistoricalEstimationDto> historicalEstimationsForTransfer = estimatorService.fetchHistoricalEstimates(transferStateChangeEvent);
 
-        //Remove when cleaning up shadow mode run.
-        if (jpnType1Service.isJpnType1EstimateRunningInShadowOrLiveMode()) {
-            //Populate shadow transfer data. estimation component, delivery time at new/received states on the basis of payin method selected.
-            jpnType1ShadowService.prepareAndPopulateTransferEstimatesInReceivedStateForShadowMode(transferStateChangeEvent,
-                historicalEstimationsForTransfer);
+            //Remove when cleaning up shadow mode run.
+            if (jpnType1Service.isJpnType1EstimateRunningInShadowOrLiveMode()) {
+                //Populate shadow transfer data. estimation component, delivery time at new/received states on the basis of payin method selected.
+                jpnType1ShadowService.prepareAndPopulateTransferEstimatesInReceivedStateForShadowMode(transferStateChangeEvent,
+                    historicalEstimationsForTransfer);
+            }
+
+            ScheduleEstimateValidationDto scheduleEstimateValidationDto =
+                processHistoricalEstimatesAndGetScheduleTime(historicalEstimationsForTransfer, transferStateChangeEvent);
+            log.info("[JpnType1ScheduleEstimateValidationProcessor] Calculated time to process estimate validation for transfer #{} - {}",
+                transferStateChangeEvent.getTransferId(), scheduleEstimateValidationDto);
+            jpnType1Service.saveType1Transfer(transferStateChangeEvent, scheduleEstimateValidationDto);
+
+            //Remove when cleaning up shadow mode run.
+            if (jpnType1Service.isJpnType1EstimateRunningInShadowOrLiveMode()) {
+                jpnType1ShadowService.populatePromisedDeliveryTimeForShadowModeInJvs(transferStateChangeEvent, scheduleEstimateValidationDto);
+            }
+
+            return scheduleEstimateValidationDto;
+        } catch (JpnType1ProcessingException | EstimatorClientException ex) {
+            if (processingTriesCount >= ScheduleEstimateValidationTaskConfig.MAX_PROCESSING_TRIES - 1) {
+                log.error(String.format("[ERROR] Failed to process schedule estimation task for transfer %d and try count: %d",
+                    transferStateChangeEvent.getTransferId(), processingTriesCount), ex);
+            } else {
+                log.warn(String.format("[WARNING] Failed to process schedule estimation task for transfer %d and try count: %d",
+                    transferStateChangeEvent.getTransferId(), processingTriesCount), ex);
+            }
+            throw new TransferEstimatesProcessingException(
+                "Unable to process scheduling event for transfer " + transferStateChangeEvent.getTransferId() + ", retrying.");
         }
-
-        ScheduleEstimateValidationDto scheduleEstimateValidationDto =
-            processHistoricalEstimatesAndGetScheduleTime(historicalEstimationsForTransfer, transferStateChangeEvent);
-        log.info("[JpnType1ScheduleEstimateValidationProcessor] Calculated time to process estimate validation for transfer #{} - {}",
-            transferStateChangeEvent.getTransferId(), scheduleEstimateValidationDto);
-        jpnType1Service.saveType1Transfer(transferStateChangeEvent, scheduleEstimateValidationDto);
-
-        //Remove when cleaning up shadow mode run.
-        if (jpnType1Service.isJpnType1EstimateRunningInShadowOrLiveMode()) {
-            jpnType1ShadowService.populatePromisedDeliveryTimeForShadowModeInJvs(transferStateChangeEvent, scheduleEstimateValidationDto);
-        }
-
-        return scheduleEstimateValidationDto;
     }
 
     @Override
@@ -150,7 +167,8 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
             Instant estimatedDeliveryTime = transferStateChangeEvent.getEventTime()
                 .toInstant()
                 .plusMillis(estimationFromReceivedToDelivered.toMillis());
-            log.info("Calculating estimated delivery time (using NEW estimates): {} ({})", transferStateChangeEvent.getEventTime(), estimationFromReceivedToDelivered);
+            log.info("Calculating estimated delivery time for transfer: #{} (using NEW estimates): {} ({})", transferStateChangeEvent.getTransferId(),
+                transferStateChangeEvent.getEventTime(), estimationFromReceivedToDelivered);
             return ZonedDateTime.ofInstant(estimatedDeliveryTime, ZoneId.systemDefault());
         }
 
@@ -159,7 +177,8 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
         Duration estimationFromRfcToDelivered = Duration.between(historicalEstimationDtoForReceivedState.getEstimatedRfcTime(),
             historicalEstimationDtoForReceivedState.getEstimatedDeliveredTime());
 
-        log.info("Calculating estimated delivery time (using received estimates): {} ({}, {})", transferStateChangeEvent.getEventTime(), estimationFromReceivedToRfc,
+        log.info("Calculating estimated delivery time transfer: #{} (using received estimates): {} ({}, {})",
+            transferStateChangeEvent.getTransferId(), transferStateChangeEvent.getEventTime(), estimationFromReceivedToRfc,
             estimationFromRfcToDelivered);
 
         Instant estimatedDeliveryTime = transferStateChangeEvent.getEventTime()
@@ -184,8 +203,7 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
         HistoricalEstimationDto receivedEstimates = getHistoricalEstimationForReceivedState(historicalEstimationsForTransfer);
 
         return historicalEstimationsForTransfer.stream()
-            .filter(historicalEstimationDto -> getPayinMethod(receivedEstimates)
-                .equals(getPayinMethod(historicalEstimationDto)))
+            .filter(historicalEstimationDto -> getPayinMethod(receivedEstimates).equals(getPayinMethod(historicalEstimationDto)))
             .collect(Collectors.toList());
     }
 

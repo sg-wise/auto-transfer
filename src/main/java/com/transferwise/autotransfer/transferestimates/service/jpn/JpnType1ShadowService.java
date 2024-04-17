@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.transferestimates.service.jpn;
 
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimateValidationDto;
+import com.transferwise.autotransfer.transferestimates.exception.jpn.JpnType1ProcessingException;
 import com.transferwise.autotransfer.transferestimates.service.EstimatorService;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.deliveryestimator.api.TransferState;
@@ -167,7 +168,7 @@ public class JpnType1ShadowService {
                 response.getError());
         }
 
-        throw new RuntimeException("Unable to update type 1 shadow transfers for transfer " + transferId);
+        throw new JpnType1ProcessingException("Unable to update type 1 shadow transfers for transfer " + transferId);
     }
 
     public JpnType1ShadowTransfersDto findJpnType1ShadowTransferByTransferId(long transferId) {
@@ -191,7 +192,7 @@ public class JpnType1ShadowService {
                 response.getError());
         }
 
-        throw new RuntimeException("Unable to fetch type 1 shadow transfers for transfer " + transferId);
+        throw new JpnType1ProcessingException("Unable to fetch type 1 shadow transfers for transfer " + transferId);
     }
 
     public void populatePromisedDeliveryTimeForShadowModeInJvs(TransferStateChangeEvent transferStateChangeEvent,
@@ -303,7 +304,7 @@ public class JpnType1ShadowService {
                 .build();
         }
 
-        throw new RuntimeException("Unable to fetch historical estimates from shadow transfers. Transfer ID: " + event.getTransferId());
+        throw new JpnType1ProcessingException("Unable to fetch historical estimates from shadow transfers. Transfer ID: " + event.getTransferId());
     }
 
     private EstimationsDto convertHistoricalEstimatesToEstimationDto(HistoricalEstimationDto receivedEstimates) {

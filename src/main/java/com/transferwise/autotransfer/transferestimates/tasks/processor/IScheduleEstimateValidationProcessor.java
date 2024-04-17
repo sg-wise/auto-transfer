@@ -7,7 +7,7 @@ import com.transferwise.transfer.api.TransferStateChangeEvent;
 public interface IScheduleEstimateValidationProcessor {
     boolean schedulesEstimateValidation(TransferStateChangeEvent event);
 
-    ScheduleEstimateValidationDto getTimeToRunEstimateValidation(TransferStateChangeEvent transferStateChangeEvent);
+    ScheduleEstimateValidationDto getTimeToRunEstimateValidation(TransferStateChangeEvent transferStateChangeEvent, long processingTriesCount);
 
     EstimateValidationTaskSubType getValidationTaskSubtype();
 }

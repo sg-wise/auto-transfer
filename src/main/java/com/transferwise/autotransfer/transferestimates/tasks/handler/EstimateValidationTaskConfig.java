@@ -14,6 +14,7 @@ import java.time.Duration;
 @Configuration
 @RequiredArgsConstructor
 public class EstimateValidationTaskConfig {
+    public static final int MAX_PROCESSING_TRIES = 6;
 
     private final TaskConfigurationHelper taskConfigurationHelper;
     private final EstimateValidationTaskProcessor estimateValidationTaskProcessor;

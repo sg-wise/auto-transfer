@@ -148,7 +148,7 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
 
 
         when:
-            var result = jpnType1ScheduleEstimateCalculationProcessor.getTimeToRunEstimateValidation(event);
+            var result = jpnType1ScheduleEstimateCalculationProcessor.getTimeToRunEstimateValidation(event, 1);
         then:
             assert result != null
             // Expected time:
@@ -233,7 +233,7 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
                 anyLong(), anyLong(), any())
 
         when:
-            var result = jpnType1ScheduleEstimateCalculationProcessor.getTimeToRunEstimateValidation(event);
+            var result = jpnType1ScheduleEstimateCalculationProcessor.getTimeToRunEstimateValidation(event, 1);
         then:
             assert result != null
             assert now().plusMinutes(480).minusMinutes(120).isEqual(result.getEstimatedTime());
@@ -280,7 +280,7 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
                 SaveOrUpdateType1ShadowTransfersRequestDto.class)
 
         when:
-            var result = jpnType1ScheduleEstimateCalculationProcessor.getTimeToRunEstimateValidation(event);
+            var result = jpnType1ScheduleEstimateCalculationProcessor.getTimeToRunEstimateValidation(event, 1);
         then:
             assert result != null
             // Expected time:
@@ -366,7 +366,7 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
                 SaveOrUpdateType1ShadowTransfersRequestDto.class)
 
         when:
-            var result = jpnType1ScheduleEstimateCalculationProcessor.getTimeToRunEstimateValidation(event);
+            var result = jpnType1ScheduleEstimateCalculationProcessor.getTimeToRunEstimateValidation(event, 1);
         then:
             assert result != null
             // Expected time:

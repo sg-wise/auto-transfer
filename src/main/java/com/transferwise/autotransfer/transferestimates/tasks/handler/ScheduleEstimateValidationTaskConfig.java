@@ -14,6 +14,7 @@ import java.time.Duration;
 @Configuration
 @RequiredArgsConstructor
 public class ScheduleEstimateValidationTaskConfig {
+    public static final int MAX_PROCESSING_TRIES = 6;
 
     private final TaskConfigurationHelper taskConfigurationHelper;
     private final ScheduleEstimateValidationTaskProcessor scheduleEstimateValidationTaskProcessor;
@@ -22,7 +23,7 @@ public class ScheduleEstimateValidationTaskConfig {
     public ITaskHandler scheduleEstimateValidationTaskHandler() {
         return taskConfigurationHelper.buildTaskHandler(TaskType.SCHEDULE_ESTIMATE_VALIDATION.name(), scheduleEstimateValidationTaskProcessor,
             new ExponentialTaskRetryPolicy().setDelay(Duration.ofMinutes(1))
-                .setMaxCount(6)
+                .setMaxCount(MAX_PROCESSING_TRIES)
                 .setMaxDelay(Duration.ofMinutes(30)));
     }
 }

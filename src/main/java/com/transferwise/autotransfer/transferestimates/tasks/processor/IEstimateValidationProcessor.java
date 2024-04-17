@@ -9,5 +9,6 @@ public interface IEstimateValidationProcessor {
     EstimateValidationTaskSubType handlesValidationTaskSubtype();
 
     ISyncTaskProcessor.ProcessResult processEstimateValidation(EstimateValidationDto payload,
-                                                               TransferDto transferDto);
+                                                               TransferDto transferDto,
+                                                               long processingTriesCount);
 }

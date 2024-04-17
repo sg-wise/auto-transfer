@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.transferestimates.tasks.processor;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.transferestimates.dto.EstimateValidationDto;
 import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimateValidationDto;
+import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesProcessingException;
 import com.transferwise.autotransfer.transferestimates.tasks.TransferEstimationTasksProcessorFactory;
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.tasks.ITasksService;
@@ -31,14 +32,23 @@ public class ScheduleEstimateValidationTaskProcessor implements ISyncTaskProcess
         TransferStateChangeEvent event = jsonConverter.toObject(task.getData(), TransferStateChangeEvent.class);
         log.info("[ScheduleEstimatesValidationTaskProcessor] Received event for handling estimate validation: transferId: #{}, transferState: {}",
             event.getTransferId(), event.getNewState());
-        handleAndGetTimeToScheduleEstimateValidation(event).forEach(dto -> createTaskForValidatingEstimates(event, dto));
+        try {
+            handleAndGetTimeToScheduleEstimateValidation(event, task.getProcessingTriesCount()).forEach(
+                dto -> createTaskForValidatingEstimates(event, dto));
+        } catch (TransferEstimatesProcessingException ex) {
+            log.warn(String.format("Unable to process schedule estimation task for transfer %d, try count %d, taskID: %s", event.getTransferId(),
+                task.getProcessingTriesCount(), task.getId()), ex);
+            return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.COMMIT_AND_RETRY);
+        }
+
         return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
     }
 
-    private List<ScheduleEstimateValidationDto> handleAndGetTimeToScheduleEstimateValidation(TransferStateChangeEvent event) {
+    private List<ScheduleEstimateValidationDto> handleAndGetTimeToScheduleEstimateValidation(TransferStateChangeEvent event,
+                                                                                             long processingTriesCount) {
         return transferEstimationTasksProcessorFactory.getHandlersForSchedulingEstimateValidation(event)
             .stream()
-            .map(handler -> handler.getTimeToRunEstimateValidation(event))
+            .map(handler -> handler.getTimeToRunEstimateValidation(event, processingTriesCount))
             .collect(Collectors.toList());
     }
 
@@ -49,7 +59,8 @@ public class ScheduleEstimateValidationTaskProcessor implements ISyncTaskProcess
         EstimateValidationDto payload = EstimateValidationDto.fromTransferStateChangeEvent(event);
         tasksService.addTask(new ITasksService.AddTaskRequest().setTaskId(UUID.randomUUID())
             .setType(TaskType.ESTIMATE_VALIDATION.name())
-            .setSubType(scheduleEstimateValidationDto.getTaskSubType().name())
+            .setSubType(scheduleEstimateValidationDto.getTaskSubType()
+                .name())
             .setUniqueKey("estimate-validation-" + scheduleEstimateValidationDto.getTaskSubType() + "-" + payload.getTransferId())
             .setData(jsonConverter.fromObjectToBytes(payload))
             .setRunAfterTime(scheduleEstimateValidationDto.getEstimatedTime()));

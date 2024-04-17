@@ -48,7 +48,7 @@ class JpnType1ScheduleEstimateValidationProcessorTest extends Specification {
             def event = TransferEstimatesUtils.aTransferStateChangeEventWithLicenseTypeAttribute()
             event.eventTime = Date.from(Instant.now(ClockHolder.getClock()))
         when:
-            def scheduleEstimationValidationDto = jpnType1ScheduleEstimateValidationProcessor.getTimeToRunEstimateValidation(event)
+            def scheduleEstimationValidationDto = jpnType1ScheduleEstimateValidationProcessor.getTimeToRunEstimateValidation(event, 1)
         then:
             assert scheduleEstimationValidationDto != null
             //Estimated time would be the eventTime + estimatedDeliveryTimeAtNewState (120M) minus estimatedReceivedTimeAtReceivedState (10M)
@@ -61,7 +61,7 @@ class JpnType1ScheduleEstimateValidationProcessorTest extends Specification {
             estimatorService.fetchHistoricalEstimates(_ as TransferStateChangeEvent) >> getHistoricalEstimatesWithoutProblematicDelays()
             def event = TransferEstimatesUtils.aTransferStateChangeEventWithLicenseTypeAttribute()
         when:
-            def scheduleEstimationValidationDto = jpnType1ScheduleEstimateValidationProcessor.getTimeToRunEstimateValidation(event)
+            def scheduleEstimationValidationDto = jpnType1ScheduleEstimateValidationProcessor.getTimeToRunEstimateValidation(event, 1)
         then:
             assert scheduleEstimationValidationDto != null
             /*

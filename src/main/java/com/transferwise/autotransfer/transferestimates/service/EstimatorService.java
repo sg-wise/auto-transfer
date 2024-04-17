@@ -8,6 +8,7 @@ import com.transferwise.transfer.api.TransferStateChangeEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import java.util.List;
 import java.util.Map;
@@ -24,14 +25,25 @@ public class EstimatorService {
 
     public List<HistoricalEstimationDto> fetchHistoricalEstimates(TransferStateChangeEvent transferStateChangeEvent) {
         log.info("[EstimatorService] Fetching historical estimates for transfer: #{}", transferStateChangeEvent.getTransferId());
-        return deliveryEstimatorClient.getHistoricalEstimations(transferStateChangeEvent.getTransferId());
+        try {
+            return deliveryEstimatorClient.getHistoricalEstimations(transferStateChangeEvent.getTransferId());
+        } catch (WebClientResponseException.GatewayTimeout ex) {
+            log.warn(String.format("Unable to fetch historical estimates for transfer: #%d", transferStateChangeEvent.getTransferId()), ex);
+            throw new EstimatorClientException("Unable to fetch historical estimates for transfer: #" + transferStateChangeEvent.getTransferId());
+        }
+
     }
 
     public Map<String, EstimateWithDelay> calculateEstimatesWithDelay(long transferId,
                                                                       Set<CalculationRequest> calculationRequest) {
         log.info("[calculateEstimatesWithDelay] Fetching estimates for transfer with ID: #{} and no of calculation requests #{}", transferId,
             calculationRequest.size());
-        return deliveryEstimatorClient.calculateEstimatesWithDelay(calculationRequest);
+        try {
+            return deliveryEstimatorClient.calculateEstimatesWithDelay(calculationRequest);
+        } catch (WebClientResponseException.GatewayTimeout ex) {
+            log.warn(String.format("Unable to calculate estimates for transfer: #%d", transferId), ex);
+            throw new EstimatorClientException("Unable to calulate estimates for transfer: #" + transferId);
+        }
     }
 
     public static HistoricalEstimationDto getHistoricalEstimationForReceivedState(List<HistoricalEstimationDto> historicalEstimationsForTransfer) {
