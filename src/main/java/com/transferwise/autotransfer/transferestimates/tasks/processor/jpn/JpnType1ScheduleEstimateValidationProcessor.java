@@ -88,8 +88,8 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
             }
 
             return scheduleEstimateValidationDto;
-        } catch (JpnType1ProcessingException | EstimatorClientException ex) {
-            if (processingTriesCount >= ScheduleEstimateValidationTaskConfig.MAX_PROCESSING_TRIES - 1) {
+        } catch (JpnType1ProcessingException | EstimatorClientException | TransferEstimatesProcessingException ex) {
+            if (processingTriesCount >= ScheduleEstimateValidationTaskConfig.MAX_PROCESSING_TRIES) {
                 log.error(String.format("[ERROR] Failed to process schedule estimation task for transfer %d and try count: %d",
                     transferStateChangeEvent.getTransferId(), processingTriesCount), ex);
             } else {
@@ -196,7 +196,7 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
             .filter(historicalEstimationDto -> transferState.name()
                 .equals(historicalEstimationDto.getCurrentState()))
             .findFirst()
-            .orElseThrow(() -> new RuntimeException("Can't find historical estimation for " + transferState + " state."));
+            .orElseThrow(() -> new JpnType1ProcessingException("Can't find historical estimation for " + transferState + " state."));
     }
 
     private List<HistoricalEstimationDto> findHistoricalEstimationsForPayinMethodUsed(List<HistoricalEstimationDto> historicalEstimationsForTransfer) {

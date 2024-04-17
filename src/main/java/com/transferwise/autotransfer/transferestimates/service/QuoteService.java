@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.transferestimates.service;
 
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
+import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesProcessingException;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.transfer.api.entity.TransferDto;
@@ -31,7 +32,7 @@ public class QuoteService {
         if (CollectionUtils.isEmpty(quoteResponse.getPaymentOptions())) {
             log.error("Unable to find payment options from quote response for quote id: {}, transfer id: {}", quoteResponse.getId(),
                 transferDto.getId());
-            throw new RuntimeException("Unable to fetch payment options for " + transferDto.getId());
+            throw new TransferEstimatesProcessingException("Unable to fetch payment options for " + transferDto.getId());
         }
 
         return quoteResponse;

@@ -2,7 +2,9 @@ package com.transferwise.autotransfer.transferestimates.tasks.processor.jpn;
 
 import com.transferwise.autotransfer.transferestimates.dto.EstimateValidationDto;
 import com.transferwise.autotransfer.transferestimates.enums.EstimateValidationTaskSubType;
+import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesProcessingException;
 import com.transferwise.autotransfer.transferestimates.exception.jpn.JpnType1ProcessingException;
+import com.transferwise.autotransfer.transferestimates.service.EstimatorClientException;
 import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Service;
 import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1ShadowService;
 import com.transferwise.autotransfer.transferestimates.tasks.handler.EstimateValidationTaskConfig;
@@ -125,9 +127,9 @@ public class JpnType1EstimateValidationProcessor implements IEstimateValidationP
 
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
 
-        } catch (JpnType1ProcessingException ex) {
+        } catch (JpnType1ProcessingException | EstimatorClientException | TransferEstimatesProcessingException ex) {
 
-            if (processingTriesCount >= EstimateValidationTaskConfig.MAX_PROCESSING_TRIES - 1) {
+            if (processingTriesCount >= EstimateValidationTaskConfig.MAX_PROCESSING_TRIES) {
                 log.error(String.format("[ERROR] Failed to process estimation validation task for transfer %d and try count: %d", transferDto.getId(),
                     processingTriesCount), ex);
             } else {

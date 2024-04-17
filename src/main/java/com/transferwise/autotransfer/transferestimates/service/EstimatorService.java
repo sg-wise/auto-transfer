@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.transferestimates.service;
 
+import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesProcessingException;
 import com.transferwise.deliveryestimator.api.client.DeliveryEstimatorClient;
 import com.transferwise.deliveryestimator.api.request.CalculationRequest;
 import com.transferwise.deliveryestimator.api.response.EstimateWithDelay;
@@ -51,7 +52,7 @@ public class EstimatorService {
             .filter(historicalEstimationDto -> STATE_CHANGE_RECEIVED.name()
                 .equals(historicalEstimationDto.getTrigger()))
             .findFirst()
-            .orElseThrow(() -> new RuntimeException("Can't find historical estimation for received state."));
+            .orElseThrow(() -> new TransferEstimatesProcessingException("Can't find historical estimation for received state."));
     }
 
     public static String getPayinMethod(HistoricalEstimationDto historicalEstimationDto) {

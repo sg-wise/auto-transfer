@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.transferestimates.tasks.processor.jpn;
 
 import com.transferwise.autotransfer.client.quote.QuoteClient;
+import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesProcessingException;
 import com.transferwise.autotransfer.transferestimates.exception.jpn.JpnType1ProcessingException;
 import com.transferwise.autotransfer.transferestimates.service.EstimatorClientException;
 import com.transferwise.autotransfer.transferestimates.service.EstimatorService;
@@ -72,15 +73,15 @@ public class JpnType1NewTransferEstimationProcessor implements ISyncTaskProcesso
 
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
 
-        } catch (JpnType1ProcessingException | EstimatorClientException ex) {
+        } catch (JpnType1ProcessingException | EstimatorClientException | TransferEstimatesProcessingException ex) {
 
-            if (task.getProcessingTriesCount() >= JpnType1NewTransferEstimationTaskConfig.MAX_PROCESSING_TRIES - 1) {
+            if (task.getProcessingTriesCount() >= JpnType1NewTransferEstimationTaskConfig.MAX_PROCESSING_TRIES) {
                 log.error(
-                    String.format("[ERROR] Failed to process estimation validation task for transfer %d and try count: %d", event.getTransferId(),
+                    String.format("[ERROR] Failed to process new transfer estimation task for transfer %d and try count: %d", event.getTransferId(),
                         task.getProcessingTriesCount()), ex);
             } else {
                 log.warn(
-                    String.format("[WARNING] Failed to process estimation validation task for transfer %d and try count: %d", event.getTransferId(),
+                    String.format("[WARNING] Failed to process new transfer estimation task for transfer %d and try count: %d", event.getTransferId(),
                         task.getProcessingTriesCount()), ex);
             }
 
