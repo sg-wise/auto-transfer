@@ -5,8 +5,10 @@ import com.transferwise.autotransfer.tasks.config.ITransferStateChangeEventProce
 import com.transferwise.autotransfer.tasks.config.TaskParams;
 import com.transferwise.autotransfer.transferestimates.service.TransferService;
 import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Service;
+import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.transfer.api.RequestStateName;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
+import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -17,6 +19,7 @@ import org.springframework.stereotype.Service;
 public class JpnType1NewTransferStateChangeEventProcessor implements ITransferStateChangeEventProcessor {
     private final TransferService transferService;
     private final JpnType1Service jpnType1Service;
+    private final ISystemOptionService systemOptionService;
 
     @Override
     public boolean handlesTransferStateChangeEvent(TransferStateChangeEvent event) {
@@ -30,6 +33,9 @@ public class JpnType1NewTransferStateChangeEventProcessor implements ITransferSt
 
     @Override
     public TaskParams getTaskParams(TransferStateChangeEvent transferStateChangeEvent) {
-        return TaskParams.builder().taskType(TaskType.JPN_TYPE_1_NEW_TRANSFER_ESTIMATION).build();
+        return TaskParams.builder()
+                .taskType(TaskType.JPN_TYPE_1_NEW_TRANSFER_ESTIMATION)
+                .delayInMillis(Duration.ofMillis(systemOptionService.getIntValue("JPN_TYPE_1_NEW_TRANSFER_ESTIMATION_PROCESSING_DELAY", 15 * 1000)))
+                .build();
     }
 }

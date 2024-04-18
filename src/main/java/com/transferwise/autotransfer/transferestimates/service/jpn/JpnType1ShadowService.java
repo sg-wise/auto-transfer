@@ -79,15 +79,6 @@ public class JpnType1ShadowService {
     }
 
     public CalculationRequest prepareCalculationRequestForType1Transfer(TransferDto transferDto,
-                                                                        TransferStateChangeEvent event,
-                                                                        BigDecimal transferAmountForType1Transfer,
-                                                                        QuoteClient.QuoteResponse quoteResponse,
-                                                                        QuoteClient.PaymentOptionResponse paymentOption) {
-        return prepareCalculationRequestForType1Transfer(transferDto, event, transferAmountForType1Transfer, quoteResponse.getId(),
-            paymentOption.getPayIn());
-    }
-
-    private CalculationRequest prepareCalculationRequestForType1Transfer(TransferDto transferDto,
                                                                          TransferStateChangeEvent event,
                                                                          BigDecimal transferAmountForType1Transfer,
                                                                          String quoteId,

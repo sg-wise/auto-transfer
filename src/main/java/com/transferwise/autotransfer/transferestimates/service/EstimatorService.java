@@ -61,6 +61,13 @@ public class EstimatorService {
         }
         return historicalEstimationDto.getPayinChannel();
     }
+
+    public static String getPayinMethod(String payinMethod) {
+        if ("REGULAR".equalsIgnoreCase(payinMethod)) {
+            return "BANK_TRANSFER";
+        }
+        return payinMethod;
+    }
 }
 
 

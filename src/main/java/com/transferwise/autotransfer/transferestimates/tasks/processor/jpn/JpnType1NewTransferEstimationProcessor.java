@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.transferestimates.tasks.processor.jpn;
 
-import com.transferwise.autotransfer.client.quote.QuoteClient;
+import static com.transferwise.autotransfer.transferestimates.service.EstimatorService.getPayinMethod;
+
 import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesProcessingException;
 import com.transferwise.autotransfer.transferestimates.exception.jpn.JpnType1ProcessingException;
 import com.transferwise.autotransfer.transferestimates.service.EstimatorClientException;
@@ -11,12 +12,15 @@ import com.transferwise.autotransfer.transferestimates.tasks.handler.jpn.JpnType
 import com.transferwise.common.mapper.JsonConverter;
 import com.transferwise.deliveryestimator.api.request.CalculationRequest;
 import com.transferwise.deliveryestimator.api.response.EstimateWithDelay;
+import com.transferwise.deliveryestimator.historicalestimation.api.response.HistoricalEstimationDto;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.japan.type1.interfaces.shadow.SaveOrUpdateType1ShadowTransfersRequestDto;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
 import com.transferwise.transfer.api.entity.TransferDto;
+import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -51,19 +55,20 @@ public class JpnType1NewTransferEstimationProcessor implements ISyncTaskProcesso
             BigDecimal transferAmountForType1Transfer =
                 jpnType1ShadowService.getSourceAmountForType1TransferInCurrency(transferDto, SiteCurrency.valueOf(transferDto.getSourceCurrency()));
 
-            QuoteClient.QuoteResponse quoteResponse =
-                quoteService.newQuoteFromTransferDtoAndSourceAmount(transferDto, transferAmountForType1Transfer);
-            log.info("[JpnType1NewTransferEstimationProcessor] Received quote response for transfer #{}: QuoteID: #{}, paymentOptions: {} options",
-                transferDto.getId(), quoteResponse.getId(), quoteResponse.getPaymentOptions()
-                    .size());
+            List<HistoricalEstimationDto> estimationDtos = estimatorService.fetchHistoricalEstimates(event);
+            Set<String> payinChannels = estimationDtos.stream()
+                    .filter(estimationDto -> Objects.equals(estimationDto.getCurrentState(), "NEW"))
+                    .map(HistoricalEstimationDto::getPayinChannel).collect(Collectors.toSet());
+            log.info("[JpnType1NewTransferEstimationProcessor] Received estimator response for transfer #{}, quote #{}, paymentOptions: {} options",
+                    transferDto.getId(), transferDto.getQuoteUuid(), payinChannels.size());
 
-            Set<CalculationRequest> estimationCalculationRequests = quoteResponse.getPaymentOptions()
-                .stream()
-                .map(paymentOption -> jpnType1ShadowService.prepareCalculationRequestForType1Transfer(transferDto, event,
-                    transferAmountForType1Transfer, quoteResponse, paymentOption))
-                .collect(Collectors.toSet());
-            log.info("[JpnType1NewTransferEstimationProcessor] Prepared {} estimation requests for transfer #{}. ",
-                estimationCalculationRequests.size(), transferDto.getId());
+            Set<CalculationRequest> estimationCalculationRequests = payinChannels
+                    .stream()
+                    .map(paymentOption -> jpnType1ShadowService.prepareCalculationRequestForType1Transfer(transferDto, event, transferAmountForType1Transfer,
+                            "type1-quote-" + transferDto.getId(), getPayinMethod(paymentOption)))
+                    .collect(Collectors.toSet());
+            log.info("[JpnType1NewTransferEstimationProcessor] Prepared {} estimation requests for transfer #{}. ", estimationCalculationRequests.size(),
+                    transferDto.getId());
 
             Map<String, EstimateWithDelay> estimatorResponse =
                 estimatorService.calculateEstimatesWithDelay(transferDto.getId(), estimationCalculationRequests);
