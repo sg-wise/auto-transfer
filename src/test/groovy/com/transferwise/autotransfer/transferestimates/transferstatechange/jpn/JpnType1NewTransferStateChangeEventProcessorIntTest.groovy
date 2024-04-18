@@ -11,6 +11,8 @@ import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Autowired
 import spock.lang.Unroll
 
+import java.text.SimpleDateFormat
+
 import static com.transferwise.autotransfer.integration.TestFixtures.aTransferAttributeDto
 import static com.transferwise.autotransfer.transferestimates.utils.TransferEstimatesUtils.aTransferStateChangeEventWithLicenseTypeAttribute
 import static com.transferwise.autotransfer.transferestimates.utils.TransferEstimatesUtils.aTransferStateChangeEventWithTransferAttributes
@@ -18,6 +20,7 @@ import static com.transferwise.autotransfer.transferestimates.utils.TransferEsti
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.INITIATION_FLOW
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.LICENSE_TYPE
 import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.anyString
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.never
@@ -70,7 +73,8 @@ class JpnType1NewTransferStateChangeEventProcessorIntTest extends BaseIntegratio
 
             assert shouldProcess == result
             if (!shouldProcess) {
-                Mockito.verify(systemOptionServiceSpy, never()).getStringValue(any(), any()) || true
+                Mockito.verify(systemOptionServiceSpy, never()).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE),
+                    any())                                                                                                    || true
             }
 
         where:
@@ -113,7 +117,8 @@ class JpnType1NewTransferStateChangeEventProcessorIntTest extends BaseIntegratio
 
             assert shouldProcess == result
             if (!shouldProcess) {
-                Mockito.verify(systemOptionServiceSpy, never()).getStringValue(any(), any()) || true
+                Mockito.verify(systemOptionServiceSpy, never()).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE),
+                    any())                                                                                                    || true
             }
 
         where:
@@ -121,6 +126,27 @@ class JpnType1NewTransferStateChangeEventProcessorIntTest extends BaseIntegratio
             "bank-details-payment" | TransferAttributeValue.BALANCE_INCOMING_DEPOSIT | false
             "bank-details-payment" | TransferAttributeValue.REGULAR                  | true
             "bank-details-payment" | null                                            | true
+    }
+
+    @Unroll
+    def "handles transfers only created after rollout date"() {
+        given:
+            TransferStateChangeEvent event = aTransferStateChangeEventWithLicenseTypeAttribute(PROFILE_ID, TRANSFER_ID, RequestStateName.NEW,
+                TransferAttributeValue.JP_TYPE_1);
+            event.transferSnapshot.submitTime = new SimpleDateFormat("yyyy-MM-dd").parse(transferSubmitTime);
+            doReturn(JpnType1Service.LIVE).when(systemOptionServiceSpy).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE),
+                eq(""));
+            doReturn(rollOutDateSystemOption).when(systemOptionServiceSpy).getStringValue(eq(SystemOptions.JPN_TYPE1_ROLLOUT_DATE),
+                anyString());
+        when:
+            var result = jpnType1NewTransferStateChangeEventProcessor.handlesTransferStateChangeEvent(event);
+        then:
+            assert shouldBeProcessed == result
+        where:
+            rollOutDateSystemOption | transferSubmitTime | shouldBeProcessed
+            "2024-04-16"            | "2024-04-15"       | false
+            "2024-04-16"            | "2024-04-16"       | true
+            "2024-04-16"            | "2024-04-17"       | true
     }
 
     def "should not handle non Jpn transfers with NEW state even if completely rolled out"() {

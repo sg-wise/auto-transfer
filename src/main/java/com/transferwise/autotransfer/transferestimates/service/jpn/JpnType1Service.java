@@ -23,7 +23,9 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
+import java.text.SimpleDateFormat;
 import java.time.ZoneId;
+import java.util.Date;
 import java.util.List;
 
 @Service
@@ -222,5 +224,16 @@ public class JpnType1Service {
             .findFirst()
             .map(transferAttributeDto -> TransferAttributeValue.valueOf(transferAttributeDto.getValue()))
             .orElse(null);
+    }
+
+    public boolean isTransferCreatedBeforeRollout(TransferDto dto) {
+        String rolloutDateString = systemOptionService.getStringValue(SystemOptions.JPN_TYPE1_ROLLOUT_DATE, "2024-04-15");
+        try {
+            Date rolloutDate = new SimpleDateFormat("yyyy-MM-dd").parse(rolloutDateString);
+            return rolloutDate.compareTo(dto.getSubmitTime()) > 0;
+        } catch (Exception ex) {
+            log.warn("Error while checking rollout date for transfer " + dto.getId(), ex);
+            return false;
+        }
     }
 }

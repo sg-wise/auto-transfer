@@ -28,7 +28,12 @@ public class JpnType1ReceivedTransferStateChangeEventProcessor implements ITrans
             return false;
         }
 
-        if(!jpnType1Service.isEventSupportedForJpnType1(event)) {
+        if (jpnType1Service.isTransferCreatedBeforeRollout(event.getTransferSnapshot())) {
+            log.info("Skipping processing the event since the transfer is created before rollout date. Transfer ID: #{}", event.getTransferId());
+            return false;
+        }
+
+        if (!jpnType1Service.isEventSupportedForJpnType1(event)) {
             return false;
         }
 

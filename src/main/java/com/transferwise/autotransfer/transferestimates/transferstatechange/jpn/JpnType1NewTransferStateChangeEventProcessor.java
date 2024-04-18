@@ -8,10 +8,11 @@ import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Servi
 import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.transfer.api.RequestStateName;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
-import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+
+import java.time.Duration;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +28,11 @@ public class JpnType1NewTransferStateChangeEventProcessor implements ITransferSt
             return false;
         }
 
+        if (jpnType1Service.isTransferCreatedBeforeRollout(event.getTransferSnapshot())) {
+            log.info("Skipping processing the event since the transfer is created before rollout date. Transfer ID: #{}", event.getTransferId());
+            return false;
+        }
+
         if (!jpnType1Service.isEventSupportedForJpnType1(event)) {
             return false;
         }
@@ -38,8 +44,8 @@ public class JpnType1NewTransferStateChangeEventProcessor implements ITransferSt
     @Override
     public TaskParams getTaskParams(TransferStateChangeEvent transferStateChangeEvent) {
         return TaskParams.builder()
-                .taskType(TaskType.JPN_TYPE_1_NEW_TRANSFER_ESTIMATION)
-                .delayInMillis(Duration.ofMillis(systemOptionService.getIntValue("JPN_TYPE_1_NEW_TRANSFER_ESTIMATION_PROCESSING_DELAY", 15 * 1000)))
-                .build();
+            .taskType(TaskType.JPN_TYPE_1_NEW_TRANSFER_ESTIMATION)
+            .delayInMillis(Duration.ofMillis(systemOptionService.getIntValue("JPN_TYPE_1_NEW_TRANSFER_ESTIMATION_PROCESSING_DELAY", 15 * 1000)))
+            .build();
     }
 }

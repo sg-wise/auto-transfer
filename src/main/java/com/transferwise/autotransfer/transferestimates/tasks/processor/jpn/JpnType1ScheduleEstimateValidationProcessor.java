@@ -56,6 +56,11 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
             return false;
         }
 
+        if (jpnType1Service.isTransferCreatedBeforeRollout(event.getTransferSnapshot())) {
+            log.info("Skipping processing the event since the transfer is created before rollout date. Transfer ID: #{}", event.getTransferId());
+            return false;
+        }
+
         if (!jpnType1Service.isEventSupportedForJpnType1(event)) {
             return false;
         }

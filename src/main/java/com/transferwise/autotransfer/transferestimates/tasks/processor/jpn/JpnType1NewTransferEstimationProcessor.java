@@ -24,6 +24,7 @@ import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
 import java.util.Map;
@@ -42,8 +43,8 @@ public class JpnType1NewTransferEstimationProcessor implements ISyncTaskProcesso
     @Override
     public ProcessResult process(ITask task) {
         TransferStateChangeEvent event = jsonConverter.toObject(task.getData(), TransferStateChangeEvent.class);
-        log.info("Consumed TSCE for type 1 transfer in new state with id: {} and taskID: {}", event.getTransferId(), task.getId()
-            .toString());
+        log.info("Consumed TSCE for type 1 transfer in new state with id: {} and taskID: {} and event time: {}", event.getTransferId(), task.getId()
+            .toString(), event.getEventTime());
 
         if (event.getTransferSnapshot() == null) {
             log.error("Transfer snapshot is null, should not happen. Transfer ID: #{}", event.getTransferId());
@@ -61,6 +62,10 @@ public class JpnType1NewTransferEstimationProcessor implements ISyncTaskProcesso
                     .map(HistoricalEstimationDto::getPayinChannel).collect(Collectors.toSet());
             log.info("[JpnType1NewTransferEstimationProcessor] Received estimator response for transfer #{}, quote #{}, paymentOptions: {} options",
                     transferDto.getId(), transferDto.getQuoteUuid(), payinChannels.size());
+
+            if (CollectionUtils.isEmpty(payinChannels)) {
+                throw new JpnType1ProcessingException("Unable to find historical estimates in NEW state for transfer: " + transferDto.getId());
+            }
 
             Set<CalculationRequest> estimationCalculationRequests = payinChannels
                     .stream()

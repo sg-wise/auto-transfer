@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.transferestimates.tasks.processor.jpn;
 
+import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.transferestimates.dto.EstimateValidationDto;
 import com.transferwise.autotransfer.transferestimates.enums.EstimateValidationTaskSubType;
 import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesProcessingException;
@@ -38,9 +39,12 @@ public class JpnType1EstimateValidationProcessor implements IEstimateValidationP
     private final JpnType1Service jpnType1Service;
     private final JpnType1ShadowService jpnType1ShadowService;
     private final MeterRegistry meterRegistry;
+    private final FeatureServiceClient featureServiceClient;
 
     private static final List<RequestStateName> TRANSFER_STATES_FOR_INITIATING_AUTO_REFUND =
         List.of(RequestStateName.RECEIVED, RequestStateName.READY_FOR_CONVERSION, RequestStateName.RECEIVED_WAITING_RECIPIENT_DETAILS);
+
+    public static final String FEATURE_AUTO_REFUND_ENABLED_FOR_PROFILE = "AUTO_REFUND_ENABLED";
 
     @Override
     public EstimateValidationTaskSubType handlesValidationTaskSubtype() {
@@ -90,7 +94,7 @@ public class JpnType1EstimateValidationProcessor implements IEstimateValidationP
                     TRANSFER_STATE, currentTransferState.name())
                 .increment();
 
-            if (!jpnType1Service.isJpnType1EstimateValidationLive()) {
+            if (!jpnType1Service.isJpnType1EstimateValidationLive() && !featureServiceClient.isEnabledForProfile(FEATURE_AUTO_REFUND_ENABLED_FOR_PROFILE, transferDto.getProfileId())) {
                 log.info("[JpnType1EstimateValidationProcessor] Estimate validation not live, skipping cancellation {}", transferDto.getId());
                 return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
             }
