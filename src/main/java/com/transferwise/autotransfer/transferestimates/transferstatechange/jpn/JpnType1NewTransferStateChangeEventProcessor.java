@@ -27,6 +27,10 @@ public class JpnType1NewTransferStateChangeEventProcessor implements ITransferSt
             return false;
         }
 
+        if (!jpnType1Service.isEventSupportedForJpnType1(event)) {
+            return false;
+        }
+
         return (jpnType1Service.isJpnType1EstimateValidationLive() && jpnType1Service.isJpnType1Event(event)) ||
             (jpnType1Service.isJpnType1EstimateValidationRunningInShadowMode() && jpnType1Service.isJpnType1OrType2Event(event));
     }

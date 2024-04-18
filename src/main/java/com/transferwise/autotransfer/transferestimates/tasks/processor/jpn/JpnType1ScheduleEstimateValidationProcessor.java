@@ -56,6 +56,10 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
             return false;
         }
 
+        if (!jpnType1Service.isEventSupportedForJpnType1(event)) {
+            return false;
+        }
+
         //TODO Add test cases for validating this.
         return (jpnType1Service.isJpnType1EstimateValidationLive() && jpnType1Service.isJpnType1Event(event)) ||
             (jpnType1Service.isJpnType1EstimateValidationRunningInShadowMode() && jpnType1Service.isJpnType1OrType2Event(event));

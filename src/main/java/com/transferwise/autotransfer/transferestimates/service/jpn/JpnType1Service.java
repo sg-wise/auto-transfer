@@ -91,14 +91,7 @@ public class JpnType1Service {
             return null;
         }
 
-        return transferDto
-            .getAttributes()
-            .stream()
-            .filter(attribute -> TransferAttributeType.LICENSE_TYPE.name()
-                .equals(attribute.getType()))
-            .findFirst()
-            .map(transferAttributeDto -> TransferAttributeValue.valueOf(transferAttributeDto.getValue()))
-            .orElse(null);
+        return getTransferAttributeValue(transferDto, TransferAttributeType.LICENSE_TYPE);
     }
 
     public JpnType1TransferDto saveType1Transfer(TransferStateChangeEvent event,
@@ -163,8 +156,7 @@ public class JpnType1Service {
             log.info("Updated type1 transfer state to {} for transfer with id #{}", jpnType1TransferStatus, jpnType1TransferDto.getTransferId());
             return jpnType1TransferDto;
         }
-        throw new JpnType1ProcessingException(
-            "Unable to update type 1 transfers for jpn type 1 transfer #" + jpnType1TransferId);
+        throw new JpnType1ProcessingException("Unable to update type 1 transfers for jpn type 1 transfer #" + jpnType1TransferId);
     }
 
     @NotNull
@@ -181,5 +173,54 @@ public class JpnType1Service {
         dto.setPromisedDeliveryTime(scheduleEstimateValidationDto.getEstimatedTime());
         dto.setJpnType1TransferStatus(JpnType1TransferStatus.TRANSFER_CREATED);
         return dto;
+    }
+
+    public boolean isEventSupportedForJpnType1(TransferStateChangeEvent event) {
+
+        if (isBalanceIncomingDeposit(event)) {
+            log.info("[Event not supported for Type 1 processing] Balance incoming deposit. TransferID: #{}", event.getTransferId());
+            return false;
+        }
+
+        if (isAutoCreditOrAutoRefund(event)) {
+            log.info("[Event not supported for Type 1 processing] Auto-refund or auto-credit transfer. TransferID: #{}", event.getTransferId());
+            return false;
+        }
+
+        return true;
+    }
+
+    private static boolean isBalanceIncomingDeposit(TransferStateChangeEvent event) {
+        if (event.getTransferSnapshot() == null || event.getTransferSnapshot()
+            .getClientKey() == null) {
+            return false;
+        }
+
+        return "bank-details-payment".equalsIgnoreCase(event.getTransferSnapshot()
+            .getClientKey()) && getTransferAttributeValue(event.getTransferSnapshot(), TransferAttributeType.INITIATION_FLOW) ==
+            TransferAttributeValue.BALANCE_INCOMING_DEPOSIT;
+    }
+
+    private static boolean isAutoCreditOrAutoRefund(TransferStateChangeEvent event) {
+        if (event.getTransferSnapshot()
+            .getPaymentReference() == null) {
+            return false;
+        }
+
+        return "auto-transfer".equalsIgnoreCase(event.getTransferSnapshot()
+            .getClientKey()) && List.of("AutoCredit", "AutoRefund")
+            .contains(event.getTransferSnapshot()
+                .getPaymentReference());
+    }
+
+    private static @Nullable TransferAttributeValue getTransferAttributeValue(TransferDto event,
+                                                                              TransferAttributeType transferAttributeType) {
+        return event.getAttributes()
+            .stream()
+            .filter(attribute -> transferAttributeType.name()
+                .equals(attribute.getType()))
+            .findFirst()
+            .map(transferAttributeDto -> TransferAttributeValue.valueOf(transferAttributeDto.getValue()))
+            .orElse(null);
     }
 }
