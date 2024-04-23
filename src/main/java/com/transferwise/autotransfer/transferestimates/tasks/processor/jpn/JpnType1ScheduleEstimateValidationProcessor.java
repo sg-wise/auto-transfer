@@ -90,7 +90,7 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
             if (jpnType1Service.isJpnType1EstimateRunningInShadowOrLiveMode()) {
                 //Populate shadow transfer data. estimation component, delivery time at new/received states on the basis of payin method selected.
                 jpnType1ShadowService.prepareAndPopulateTransferEstimatesInReceivedStateForShadowMode(transferStateChangeEvent,
-                    historicalEstimationsForTransfer);
+                    historicalEstimationsForTransfer, processingTriesCount);
             }
 
             ScheduleEstimateValidationDto scheduleEstimateValidationDto =
@@ -161,8 +161,14 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
                                                          RequestStateName applicableTransferStateForEstimation,
                                                          List<HistoricalEstimationDto> historicalEstimationsForNewAndReceivedStates) {
 
-        HistoricalEstimationDto historicalEstimationDtoForNewState =
-            findFirstHistoricalEstimateForGivenState(historicalEstimationsForNewAndReceivedStates, RequestStateName.NEW);
+        HistoricalEstimationDto historicalEstimationDtoForNewState = null;
+        try {
+            historicalEstimationDtoForNewState =
+                findFirstHistoricalEstimateForGivenState(historicalEstimationsForNewAndReceivedStates, RequestStateName.NEW);
+        } catch (JpnType1ProcessingException ex) {
+            log.warn(String.format("Error while fetching historical estimates for NEW state, falling back using RECEIVED estimates #%s",
+                transferStateChangeEvent.getTransferId()), ex);
+        }
 
         HistoricalEstimationDto historicalEstimationDtoForReceivedState =
             findFirstHistoricalEstimateForGivenState(historicalEstimationsForNewAndReceivedStates, RequestStateName.RECEIVED);
@@ -170,12 +176,25 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
         //Remove when cleaning up shadow mode run.
         //Updating the historical estimates in case of type 2 event (when shadow/live mode is running)
         if (jpnType1Service.isJpnType1EstimateRunningInShadowOrLiveMode() && !jpnType1Service.isJpnType1Event(transferStateChangeEvent)) {
+
             JpnType1ShadowTransfersDto jpnType1ShadowTransfersDto =
                 jpnType1ShadowService.findJpnType1ShadowTransferByTransferId(transferStateChangeEvent.getTransferId());
-            historicalEstimationDtoForNewState = jpnType1ShadowService.convertEstimationDtoToHistoricalEstimate(transferStateChangeEvent,
-                jpnType1ShadowTransfersDto.getEstimationComponentAtNewState(), historicalEstimationDtoForNewState);
+
+            if (jpnType1ShadowTransfersDto.getEstimationComponentAtNewState() != null) {
+                historicalEstimationDtoForNewState = jpnType1ShadowService.convertEstimationDtoToHistoricalEstimate(transferStateChangeEvent,
+                    jpnType1ShadowTransfersDto.getEstimationComponentAtNewState(), historicalEstimationDtoForNewState);
+            } else {
+                //Explicitly setting it as null for Type 2 transfers.
+                historicalEstimationDtoForNewState = null;
+            }
+
             historicalEstimationDtoForReceivedState = jpnType1ShadowService.convertEstimationDtoToHistoricalEstimate(transferStateChangeEvent,
                 jpnType1ShadowTransfersDto.getEstimationComponentAtReceivedState(), historicalEstimationDtoForReceivedState);
+        }
+
+        if (historicalEstimationDtoForNewState == null) {
+            log.info("Estimated time in new state is null, using received estimates for transfer {}", transferStateChangeEvent.getTransferId());
+            return ZonedDateTime.ofInstant(historicalEstimationDtoForReceivedState.getEstimatedDeliveredTime(), ZoneId.systemDefault());
         }
 
         if (RequestStateName.NEW == applicableTransferStateForEstimation) {

@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.transferestimates.tasks.processor.jpn
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.transferestimates.tasks.handler.ScheduleEstimateValidationTaskConfig
 import com.transferwise.autotransfer.transferestimates.utils.HistoricalEstimationTestUtils
 import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.common.baseutils.clock.ClockHolder
@@ -381,6 +382,96 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
                 saveType1TransferCaptor.capture())                                                    || true
             assert verify(japanVerificationServiceClientV2, times(2)).saveOrUpdateJpnType1ShadowTransfer(eq(PROFILE_ID), eq(TRANSFER_ID),
                 saveShadowTransferCaptor.capture())                                                                    || true
+    }
+
+    def "when historical estimates are not found in NEW state and shadow transfer is not present for a TYPE 1 transfer."() {
+        given:
+            TransferStateChangeEvent event = aTransferStateChangeEventWithLicenseTypeAttribute(PROFILE_ID, TRANSFER_ID);
+
+            HistoricalEstimationDto historicalEstimationForReceivedState = HistoricalEstimationTestUtils.aHistoricalEstimationDtoBuilder(RECEIVED,
+                STATE_CHANGE_RECEIVED)
+                .estimatedReceivedTime(Instant.now(ClockHolder.getClock()).plus(0, ChronoUnit.MINUTES))
+                .estimatedRfcTime(Instant.now(ClockHolder.getClock()).plus(240, ChronoUnit.MINUTES))
+                .estimatedDeliveredTime(Instant.now(ClockHolder.getClock()).plus(960, ChronoUnit.MINUTES))
+                .build()
+
+            List<HistoricalEstimationDto> historicalEstimations = List.of(historicalEstimationForReceivedState)
+
+            //Historical estimates in NEW state are not found.
+            doReturn(historicalEstimations).when(deliveryEstimatorClient).getHistoricalEstimations(anyLong())
+            doReturn(Mono.just(aJpnType1TransferDtoApiResponse())).when(japanVerificationServiceClientV2).saveType1Transfer(anyLong(), anyLong(),
+                any())
+
+            doReturn(SHADOW).when(systemOptionServiceSpy).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE), anyString());
+
+            //JVS returns empty response if the transfer is not found.
+            doReturn(Mono.empty()).when(japanVerificationServiceClientV2).filterType1ShadowTransfers(any())
+
+            doReturn(Mono.just(aJpnType1ShadowTransfersDtoApiResponse())).when(japanVerificationServiceClientV2).saveOrUpdateJpnType1ShadowTransfer(
+                anyLong(), anyLong(), any())
+
+        when:
+            var result = jpnType1ScheduleEstimateCalculationProcessor.getTimeToRunEstimateValidation(event,
+                ScheduleEstimateValidationTaskConfig.MAX_PROCESSING_TRIES);
+        then:
+            assert result != null
+            assert result.getEstimatedTime() != null
+            assert result.getEstimatedTime().isEqual(
+                ZonedDateTime.ofInstant(historicalEstimationForReceivedState.getEstimatedDeliveredTime(), ZoneId.systemDefault()))
+    }
+
+    def "when historical estimates are not found in NEW state and shadow transfer is not present for a TYPE 2 transfer."() {
+        given:
+            TransferStateChangeEvent event = aTransferStateChangeEventWithLicenseTypeAttribute(PROFILE_ID, TRANSFER_ID, RECEIVED, JP_TYPE_2);
+
+            HistoricalEstimationDto historicalEstimationForReceivedState = HistoricalEstimationTestUtils.aHistoricalEstimationDtoBuilder(RECEIVED,
+                STATE_CHANGE_RECEIVED)
+                .estimatedReceivedTime(Instant.now(ClockHolder.getClock()).plus(0, ChronoUnit.MINUTES))
+                .estimatedRfcTime(Instant.now(ClockHolder.getClock()).plus(240, ChronoUnit.MINUTES))
+                .estimatedDeliveredTime(Instant.now(ClockHolder.getClock()).plus(960, ChronoUnit.MINUTES))
+                .build()
+
+            List<HistoricalEstimationDto> historicalEstimations = List.of(historicalEstimationForReceivedState)
+
+            //Historical estimates in NEW state are not found.
+            doReturn(historicalEstimations).when(deliveryEstimatorClient).getHistoricalEstimations(anyLong())
+            doReturn(Mono.just(aJpnType1TransferDtoApiResponse())).when(japanVerificationServiceClientV2).saveType1Transfer(anyLong(), anyLong(),
+                any())
+
+            doReturn(SHADOW).when(systemOptionServiceSpy).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE), anyString());
+
+            Map<String, EstimateWithDelay> estimationResponse = estimatorWithDelayResponse()
+            estimationResponse.get(DEFAULT_PAYIN_METHOD).estimates.estimatedDeliveryDate = Date.from(ClockHolder.getClock().instant().plusSeconds(10))
+
+            doReturn(estimationResponse).when(deliveryEstimatorClient).calculateEstimatesWithDelay(any())
+
+
+            JpnType1ShadowTransfersDto existingType1TransferAfterUpdate = aJpnType1ShadowTransfersDto();
+            EstimationComponentDto estimationComponentDtoAtReceivedState = anEstimationComponentDto();
+            // After receiving the money,
+            // estimate for moving from RECEIVED to RFC - 4 hours
+            // estimate for moving from RFC to DELIVERED - 12 hours
+            estimationComponentDtoAtReceivedState.payinMethodToEstimationsPayload.get(DEFAULT_PAYIN_METHOD).estimatedReceivedTime = now().plusMinutes(
+                0)
+            estimationComponentDtoAtReceivedState.payinMethodToEstimationsPayload.get(DEFAULT_PAYIN_METHOD).estimatedRfcTime = now().plusMinutes(240)
+            estimationComponentDtoAtReceivedState.payinMethodToEstimationsPayload.get(
+                DEFAULT_PAYIN_METHOD).estimatedDeliveredTime = now().plusMinutes(960)
+            existingType1TransferAfterUpdate.estimationComponentAtReceivedState = estimationComponentDtoAtReceivedState
+
+            //JVS returns empty response if the transfer is not found.
+            doReturn(Mono.empty(), Mono.just(wrapWithApiResponse(List.of(existingType1TransferAfterUpdate)))).when(japanVerificationServiceClientV2).filterType1ShadowTransfers(any())
+
+            doReturn(Mono.just(aJpnType1ShadowTransfersDtoApiResponse())).when(japanVerificationServiceClientV2).saveOrUpdateJpnType1ShadowTransfer(
+                anyLong(), anyLong(), any())
+
+        when:
+            var result = jpnType1ScheduleEstimateCalculationProcessor.getTimeToRunEstimateValidation(event,
+                ScheduleEstimateValidationTaskConfig.MAX_PROCESSING_TRIES);
+        then:
+            assert result != null
+            assert result.getEstimatedTime() != null
+            assert result.getEstimatedTime().isEqual(
+                ZonedDateTime.ofInstant(historicalEstimationForReceivedState.getEstimatedDeliveredTime(), ZoneId.systemDefault()))
     }
 
     private static Map<String, EstimateWithDelay> estimatorWithDelayResponse() {

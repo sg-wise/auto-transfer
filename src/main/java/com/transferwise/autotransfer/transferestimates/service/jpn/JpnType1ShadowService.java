@@ -1,9 +1,9 @@
 package com.transferwise.autotransfer.transferestimates.service.jpn;
 
-import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimateValidationDto;
 import com.transferwise.autotransfer.transferestimates.exception.jpn.JpnType1ProcessingException;
 import com.transferwise.autotransfer.transferestimates.service.EstimatorService;
+import com.transferwise.autotransfer.transferestimates.tasks.handler.ScheduleEstimateValidationTaskConfig;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.deliveryestimator.api.TransferState;
 import com.transferwise.deliveryestimator.api.request.CalculationRequest;
@@ -79,10 +79,10 @@ public class JpnType1ShadowService {
     }
 
     public CalculationRequest prepareCalculationRequestForType1Transfer(TransferDto transferDto,
-                                                                         TransferStateChangeEvent event,
-                                                                         BigDecimal transferAmountForType1Transfer,
-                                                                         String quoteId,
-                                                                         String payinMethod) {
+                                                                        TransferStateChangeEvent event,
+                                                                        BigDecimal transferAmountForType1Transfer,
+                                                                        String quoteId,
+                                                                        String payinMethod) {
         Instant currentTime = Instant.now(ClockHolder.getClock());
         return CalculationRequest.builder()
             .quoteId(quoteId)
@@ -197,12 +197,29 @@ public class JpnType1ShadowService {
     }
 
     public void prepareAndPopulateTransferEstimatesInReceivedStateForShadowMode(TransferStateChangeEvent transferStateChangeEvent,
-                                                                                List<HistoricalEstimationDto> historicalEstimationsForTransfer) {
+                                                                                List<HistoricalEstimationDto> historicalEstimationsForTransfer,
+                                                                                long processingTriesCount) {
 
         TransferDto transferDto = transferStateChangeEvent.getTransferSnapshot();
         HistoricalEstimationDto receivedEstimates = getHistoricalEstimationForReceivedState(historicalEstimationsForTransfer);
         log.info("Found historical estimates for transfer {}, pay-in method {}.", transferDto.getId(), receivedEstimates.getPayinChannel());
-        JpnType1ShadowTransfersDto existingShadowTransfer = findJpnType1ShadowTransferByTransferId(transferStateChangeEvent.getTransferId());
+        JpnType1ShadowTransfersDto existingShadowTransfer = null;
+        try {
+            existingShadowTransfer = findJpnType1ShadowTransferByTransferId(transferStateChangeEvent.getTransferId());
+        } catch (JpnType1ProcessingException ex) {
+
+            if (processingTriesCount < ScheduleEstimateValidationTaskConfig.MAX_PROCESSING_TRIES) {
+                throw ex;
+            }
+
+            log.warn(String.format("Error while fetching the shadow transfer, falling back to creating a new shadow transfer for #%s",
+                transferDto.getId()), ex);
+            existingShadowTransfer = JpnType1ShadowTransfersDto.builder()
+                .transferId(transferDto.getId())
+                .userProfileId(transferDto.getProfileId())
+                .build();
+        }
+
 
         if (jpnType1Service.isJpnType1Event(transferStateChangeEvent)) {
             log.info("Preparing shadow transfer details for type 1 transfer: {}", transferDto.getId());
@@ -230,10 +247,13 @@ public class JpnType1ShadowService {
         updateRequestBuilder.deliveryTimeAtReceivedState(estimationComponentAtReceivedState.getPayinMethodToEstimationsPayload()
             .get(getPayinMethod(receivedEstimates))
             .getEstimatedDeliveredTime());
-        updateRequestBuilder.deliveryTimeAtNewState(existingShadowTransfer.getEstimationComponentAtNewState()
-            .getPayinMethodToEstimationsPayload()
-            .get(getPayinMethod(receivedEstimates))
-            .getEstimatedDeliveredTime());
+
+        if (existingShadowTransfer.getEstimationComponentAtNewState() != null) {
+            updateRequestBuilder.deliveryTimeAtNewState(existingShadowTransfer.getEstimationComponentAtNewState()
+                .getPayinMethodToEstimationsPayload()
+                .get(getPayinMethod(receivedEstimates))
+                .getEstimatedDeliveredTime());
+        }
 
         updateJpnType1ShadowTransfer(event, updateRequestBuilder.build());
     }
@@ -269,10 +289,12 @@ public class JpnType1ShadowService {
         updateRequestBuilder.deliveryTimeAtReceivedState(estimationComponentAtReceivedState.getPayinMethodToEstimationsPayload()
             .get(payinChannel)
             .getEstimatedDeliveredTime());
-        updateRequestBuilder.deliveryTimeAtNewState(existingShadowTransfer.getEstimationComponentAtNewState()
-            .getPayinMethodToEstimationsPayload()
-            .get(payinChannel)
-            .getEstimatedDeliveredTime());
+        if (existingShadowTransfer.getEstimationComponentAtNewState() != null) {
+            updateRequestBuilder.deliveryTimeAtNewState(existingShadowTransfer.getEstimationComponentAtNewState()
+                .getPayinMethodToEstimationsPayload()
+                .get(payinChannel)
+                .getEstimatedDeliveredTime());
+        }
 
         updateJpnType1ShadowTransfer(event, updateRequestBuilder.build());
     }
