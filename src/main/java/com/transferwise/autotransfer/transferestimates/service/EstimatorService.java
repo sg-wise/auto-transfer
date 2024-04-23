@@ -1,11 +1,14 @@
 package com.transferwise.autotransfer.transferestimates.service;
 
 import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesProcessingException;
+import com.transferwise.autotransfer.util.SystemOptions;
+import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.deliveryestimator.api.client.DeliveryEstimatorClient;
 import com.transferwise.deliveryestimator.api.request.CalculationRequest;
 import com.transferwise.deliveryestimator.api.response.EstimateWithDelay;
 import com.transferwise.deliveryestimator.historicalestimation.api.response.HistoricalEstimationDto;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
+import com.transferwise.transfer.api.entity.TransferDto;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -23,6 +26,7 @@ import static com.transferwise.autotransfer.transferestimates.HistoricalEstimati
 public class EstimatorService {
 
     private final DeliveryEstimatorClient deliveryEstimatorClient;
+    private final ISystemOptionService systemOptionService;
 
     public List<HistoricalEstimationDto> fetchHistoricalEstimates(TransferStateChangeEvent transferStateChangeEvent) {
         log.info("[EstimatorService] Fetching historical estimates for transfer: #{}", transferStateChangeEvent.getTransferId());
@@ -67,6 +71,13 @@ public class EstimatorService {
             return "BANK_TRANSFER";
         }
         return payinMethod;
+    }
+
+    public String getQuoteIdForCalculatingEstimates(TransferDto transferDto) {
+        if(systemOptionService.getBooleanValue("JPN_USE_QUOTE_ID_FOR_DUMMY_ESTIMATES", false) && transferDto.getQuoteUuid() != null) {
+            return transferDto.getQuoteUuid();
+        }
+        return "type1-quote-" + transferDto.getId();
     }
 }
 

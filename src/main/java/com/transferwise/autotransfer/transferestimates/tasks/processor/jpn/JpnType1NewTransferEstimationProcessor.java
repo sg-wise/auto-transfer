@@ -1,7 +1,5 @@
 package com.transferwise.autotransfer.transferestimates.tasks.processor.jpn;
 
-import static com.transferwise.autotransfer.transferestimates.service.EstimatorService.getPayinMethod;
-
 import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesProcessingException;
 import com.transferwise.autotransfer.transferestimates.exception.jpn.JpnType1ProcessingException;
 import com.transferwise.autotransfer.transferestimates.service.EstimatorClientException;
@@ -19,17 +17,19 @@ import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
 import com.transferwise.transfer.api.entity.TransferDto;
-import java.util.List;
-import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+
+import static com.transferwise.autotransfer.transferestimates.service.EstimatorService.getPayinMethod;
 
 @Service
 @RequiredArgsConstructor
@@ -70,7 +70,7 @@ public class JpnType1NewTransferEstimationProcessor implements ISyncTaskProcesso
             Set<CalculationRequest> estimationCalculationRequests = payinChannels
                     .stream()
                     .map(paymentOption -> jpnType1ShadowService.prepareCalculationRequestForType1Transfer(transferDto, event, transferAmountForType1Transfer,
-                            "type1-quote-" + transferDto.getId(), getPayinMethod(paymentOption)))
+                        estimatorService.getQuoteIdForCalculatingEstimates(transferDto), getPayinMethod(paymentOption)))
                     .collect(Collectors.toSet());
             log.info("[JpnType1NewTransferEstimationProcessor] Prepared {} estimation requests for transfer #{}. ", estimationCalculationRequests.size(),
                     transferDto.getId());

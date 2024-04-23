@@ -264,7 +264,7 @@ public class JpnType1ShadowService {
                                                                                 JpnType1ShadowTransfersDto existingShadowTransfer) {
         CalculationRequest calculationRequest = prepareCalculationRequestForType1Transfer(transferDto, transferStateChangeEvent,
             getSourceAmountForType1TransferInCurrency(transferDto, SiteCurrency.valueOf(transferDto.getSourceCurrency())),
-            "type1-quote-" + transferStateChangeEvent.getTransferId(), getPayinMethod(receivedEstimates));
+            estimatorService.getQuoteIdForCalculatingEstimates(transferDto), getPayinMethod(receivedEstimates));
 
         Map<String, EstimateWithDelay> estimates = estimatorService.calculateEstimatesWithDelay(transferDto.getId(), Set.of(calculationRequest));
         log.info("[JpnType1NewTransferEstimationProcessor] Estimator response {} for transfer #{}. ", estimates, transferDto.getId());
