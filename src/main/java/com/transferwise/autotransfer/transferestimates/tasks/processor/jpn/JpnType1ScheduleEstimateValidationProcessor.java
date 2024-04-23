@@ -15,6 +15,7 @@ import com.transferwise.deliveryestimator.historicalestimation.api.response.Hist
 import com.transferwise.japan.type1.interfaces.shadow.JpnType1ShadowTransfersDto;
 import com.transferwise.transfer.api.RequestStateName;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -31,6 +32,7 @@ import java.util.stream.Collectors;
 import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.LIQUIDITY_SHORTAGE;
 import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.PLANNED_LIQUIDITY_DELAY;
 import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.UNPLANNED_LIQUIDITY_DELAY;
+import static com.transferwise.autotransfer.transferestimates.TransferEstimateUtils.JPN_TYPE1_PREFIX;
 import static com.transferwise.autotransfer.transferestimates.service.EstimatorService.getHistoricalEstimationForReceivedState;
 import static com.transferwise.autotransfer.transferestimates.service.EstimatorService.getPayinMethod;
 
@@ -42,6 +44,7 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
     private final TransferService transferService;
     private final JpnType1ShadowService jpnType1ShadowService;
     private final EstimatorService estimatorService;
+    private final MeterRegistry meterRegistry;
 
     private static final List<String> TRANSFER_STATES_FOR_PROCESSING_HISTORICAL_ESTIMATIONS =
         List.of(RequestStateName.RECEIVED.name(), RequestStateName.NEW.name());
@@ -74,8 +77,13 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
     public ScheduleEstimateValidationDto getTimeToRunEstimateValidation(TransferStateChangeEvent transferStateChangeEvent,
                                                                         long processingTriesCount) {
         try {
-            log.info("[JpnType1ScheduleEstimateValidationProcessor] Getting time to run estimate validation, transfer id #{}",
-                transferStateChangeEvent.getTransferId());
+            if (jpnType1Service.isJpnType1Event(transferStateChangeEvent)) {
+                meterRegistry.counter(JPN_TYPE1_PREFIX + "transfer")
+                    .increment();
+            }
+
+            log.info("[JpnType1ScheduleEstimateValidationProcessor] Getting time to run estimate validation, transfer id #{}, and isType1: {}",
+                transferStateChangeEvent.getTransferId(), jpnType1Service.isJpnType1Event(transferStateChangeEvent));
             List<HistoricalEstimationDto> historicalEstimationsForTransfer = estimatorService.fetchHistoricalEstimates(transferStateChangeEvent);
 
             //Remove when cleaning up shadow mode run.

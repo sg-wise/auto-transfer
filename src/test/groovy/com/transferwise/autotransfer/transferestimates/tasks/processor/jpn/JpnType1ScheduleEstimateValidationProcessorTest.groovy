@@ -9,6 +9,7 @@ import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.common.baseutils.clock.ClockUtils
 import com.transferwise.deliveryestimator.historicalestimation.api.response.HistoricalEstimationDto
 import com.transferwise.transfer.api.TransferStateChangeEvent
+import io.micrometer.core.instrument.MeterRegistry
 import spock.lang.Specification
 
 import java.time.Clock
@@ -35,11 +36,12 @@ class JpnType1ScheduleEstimateValidationProcessorTest extends Specification {
     TransferService transferService = Mock(TransferService)
     EstimatorService estimatorService = Mock(EstimatorService)
     JpnType1ShadowService jpnType1ShadowService = Mock(JpnType1ShadowService)
+    MeterRegistry meterRegistry = Mock(MeterRegistry)
 
     def setup() {
         ClockUtils.setFrom(ZonedDateTime.of(2024, 1, 1, 1, 0, 0, 0, ZoneId.of("Asia/Tokyo")))
         jpnType1ScheduleEstimateValidationProcessor = new JpnType1ScheduleEstimateValidationProcessor(jpnType1Service, transferService,
-            jpnType1ShadowService, estimatorService)
+            jpnType1ShadowService, estimatorService, meterRegistry)
     }
 
     def "uses estimated time at NEW state if problematic delays are present"() {
