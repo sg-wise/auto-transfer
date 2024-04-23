@@ -66,6 +66,9 @@ public class JpnType1EstimateValidationProcessor implements IEstimateValidationP
             }
 
             RequestStateName currentTransferState = RequestStateName.valueOf(transferDto.getState());
+            List<RequestStateName> historicalTransferStates = transferDto.getStates() != null
+                    ? transferDto.getStates().stream().map(state -> RequestStateName.valueOf(state.getType())).toList()
+                    : List.of();
 
             if (jpnType1Service.isJpnType1EstimateRunningInShadowOrLiveMode()) {
                 jpnType1ShadowService.updateJpnType1ShadowTransfer(transferDto.getProfileId(), transferDto.getId(),
@@ -74,10 +77,10 @@ public class JpnType1EstimateValidationProcessor implements IEstimateValidationP
                         .build());
             }
 
-            if (!TRANSFER_STATES_FOR_INITIATING_AUTO_REFUND.contains(currentTransferState)) {
+            if (!TRANSFER_STATES_FOR_INITIATING_AUTO_REFUND.contains(currentTransferState) || historicalTransferStates.contains(RequestStateName.MATCHED)) {
                 log.info(
-                    "[JpnType1EstimateValidationProcessor] Transfer already processed, and not eligible for auto-refund. Transfer ID: #{} and state: {}",
-                    transferDto.getId(), transferDto.getState());
+                    "[JpnType1EstimateValidationProcessor] Transfer already processed, and not eligible for auto-refund. Transfer ID: #{}, state: {} and states: {}",
+                    transferDto.getId(), transferDto.getState(), transferDto.getStates());
 
                 if (isJpnType1Transfer) {
                     jpnType1Service.updateType1TransferState(jpnType1TransferDto.getId(), JpnType1TransferStatus.PROCESSED);

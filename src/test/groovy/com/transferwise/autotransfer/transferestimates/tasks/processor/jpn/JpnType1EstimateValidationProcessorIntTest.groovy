@@ -12,6 +12,7 @@ import com.transferwise.japan.type1.interfaces.enums.JpnType1TransferStatus
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.transfer.api.RequestStateName
 import com.transferwise.transfer.api.entity.TransferDto
+import com.transferwise.transfer.api.entity.TransferStateDto
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
 import com.transferwise.transfer.client.v3.TransferServiceClientV3
@@ -221,6 +222,36 @@ class JpnType1EstimateValidationProcessorIntTest extends BaseIntegrationSpec {
         then:
             testTaskHelper.waitForTaskToFinish(TaskType.ESTIMATE_VALIDATION.name(),
                 EstimateValidationTaskSubType.JAPAN_TYPE_1.name())
+            verify(stateOperations, never()).markTransferCanceled(anyLong(), anyString()) || true
+
+        and:
+            verify(japanVerificationServiceClientV2, times(1)).updateType1Transfer(anyLong(), type1UpdateRequestCaptor.capture()) || true
+            UpdateType1TransferRequestDto updateRequest = type1UpdateRequestCaptor.getValue()
+            assert updateRequest != null
+            assert updateRequest.getType1TransferState() == JpnType1TransferStatus.PROCESSED
+    }
+
+    def "cancellation not initiated when transfer has MATCHED historical states"() {
+        given:
+            ArgumentCaptor<UpdateType1TransferRequestDto> type1UpdateRequestCaptor = ArgumentCaptor.forClass(UpdateType1TransferRequestDto.class)
+            TransferDto transferDto = TestFixtures.aTransferDto(TRANSFER_ID, RequestStateName.RECEIVED,
+                    Set.of(TestFixtures.aTransferAttributeDto(TransferAttributeType.LICENSE_TYPE, TransferAttributeValue.JP_TYPE_1)), PROFILE_ID)
+            transferDto.setStates(List.of(new TransferStateDto(type: RequestStateName.MATCHED)))
+            doReturn(DefaultTransferServiceClientResponse.successMono(transferDto)).when(transferOperations).getById(anyLong())
+            doReturn(Mono.just(aJpnType1TransferDtoListApiResponse())).when(japanVerificationServiceClientV2).filterType1Transfers(any())
+            doReturn(Mono.just(aJpnType1TransferDtoApiResponse())).when(japanVerificationServiceClientV2).updateType1Transfer(anyLong(),
+                    any())
+            doReturn(Mono.just(aJpnType1ShadowTransfersDtoApiResponse())).when(japanVerificationServiceClientV2).saveOrUpdateJpnType1ShadowTransfer(
+                    anyLong(), anyLong(), any())
+        when:
+            testTaskHelper.submitTask(TaskType.ESTIMATE_VALIDATION.name(),
+                    EstimateValidationTaskSubType.JAPAN_TYPE_1.name(),
+                    EstimateValidationDto.builder()
+                            .transferId(TRANSFER_ID)
+                            .profileId(PROFILE_ID)
+                            .build());
+        then:
+            testTaskHelper.waitForTaskToFinish(TaskType.ESTIMATE_VALIDATION.name(), EstimateValidationTaskSubType.JAPAN_TYPE_1.name())
             verify(stateOperations, never()).markTransferCanceled(anyLong(), anyString()) || true
 
         and:
