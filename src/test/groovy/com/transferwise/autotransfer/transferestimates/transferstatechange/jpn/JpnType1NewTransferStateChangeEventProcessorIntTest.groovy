@@ -43,6 +43,8 @@ class JpnType1NewTransferStateChangeEventProcessorIntTest extends BaseIntegratio
                 licenseTypeAttributeValue);
             doReturn(type1RolloutState).when(systemOptionServiceSpy).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE),
                 eq(""));
+            doReturn(Set.of("gmo-bank")).when(systemOptionServiceSpy).getOptionAsSet(eq(SystemOptions.JPN_TYPE1_EXCLUDED_CLIENT_KEYS),
+                any());
         when:
             var result = jpnType1NewTransferStateChangeEventProcessor.handlesTransferStateChangeEvent(event);
         then:
@@ -64,6 +66,8 @@ class JpnType1NewTransferStateChangeEventProcessorIntTest extends BaseIntegratio
                 TransferAttributeValue.JP_TYPE_1);
             doReturn(JpnType1Service.LIVE).when(systemOptionServiceSpy).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE),
                 eq(""));
+            doReturn(Set.of("gmo-bank")).when(systemOptionServiceSpy).getOptionAsSet(eq(SystemOptions.JPN_TYPE1_EXCLUDED_CLIENT_KEYS),
+                any());
 
             event.transferSnapshot.clientKey = clientKey
             event.transferSnapshot.paymentReference = paymentReference
@@ -80,17 +84,19 @@ class JpnType1NewTransferStateChangeEventProcessorIntTest extends BaseIntegratio
         where:
             clientKey        | paymentReference | shouldProcess
 
-            "auto-transfer"  | "AutoCredit"     | false
-            "auto-transfer"  | "AutoRefund"     | false
-            "auto-transfer"  | "any-reference"  | true
-            "auto-transfer"  | ""               | true
-            "auto-transfer"  | null             | true
+            "auto-transfer"  | "AutoCredit"    | false
+            "auto-transfer"  | "AutoRefund"    | false
+            "auto-transfer"  | "any-reference" | true
+            "auto-transfer"  | ""              | true
+            "auto-transfer"  | null            | true
 
-            "any-client-key" | "AutoCredit"     | true
-            "any-client-key" | "AutoRefund"     | true
-            "any-client-key" | "any-reference"  | true
+            "any-client-key" | "AutoCredit"    | true
+            "any-client-key" | "AutoRefund"    | true
+            "any-client-key" | "any-reference" | true
 
-            null             | "any-reference"  | true
+            "gmo-bank"       | "any-reference" | false
+
+            null             | "any-reference" | true
 
     }
 

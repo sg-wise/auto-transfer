@@ -78,6 +78,8 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
             def event = aTransferStateChangeEventWithLicenseTypeAttribute(PROFILE_ID, TRANSFER_ID, RECEIVED, attributeValue)
             doReturn(estimateValidationRolloutState).when(systemOptionServiceSpy).getStringValue(
                 eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE), anyString());
+            doReturn(Set.of("gmo-bank")).when(systemOptionServiceSpy).getOptionAsSet(eq(SystemOptions.JPN_TYPE1_EXCLUDED_CLIENT_KEYS),
+                any());
         when:
             def result = jpnType1ScheduleEstimateCalculationProcessor.schedulesEstimateValidation(event)
         then:

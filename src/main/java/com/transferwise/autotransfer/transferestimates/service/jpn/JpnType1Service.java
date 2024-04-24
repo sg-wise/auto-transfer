@@ -27,6 +27,7 @@ import java.text.SimpleDateFormat;
 import java.time.ZoneId;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -189,7 +190,34 @@ public class JpnType1Service {
             return false;
         }
 
+        if (isClientKeyExcludedFromProcessing(event)) {
+            log.info("[Event not supported for Type 1 processing] Client key [{}] excluded from processing. TransferID: #{}",
+                event.getTransferSnapshot()
+                    .getClientKey(), event.getTransferId());
+            return false;
+        }
+
         return true;
+    }
+
+    private boolean isClientKeyExcludedFromProcessing(TransferStateChangeEvent event) {
+        if (event.getTransferSnapshot().getClientKey() == null) {
+            return false;
+        }
+
+        Set<String> disabledClientKeys = systemOptionService.getOptionAsSet(SystemOptions.JPN_TYPE1_EXCLUDED_CLIENT_KEYS, Set.of("gmo-bank"));
+        if (disabledClientKeys == null) {
+            return false;
+        }
+
+        if (disabledClientKeys.contains(event.getTransferSnapshot()
+            .getClientKey())) {
+            log.info("[Event not supported for Type 1 processing] Client key for transfer is excluded from processing {}, is {}", event.getTransferId(),
+                event.getTransferSnapshot()
+                    .getClientKey());
+            return true;
+        }
+        return false;
     }
 
     private static boolean isBalanceIncomingDeposit(TransferStateChangeEvent event) {
