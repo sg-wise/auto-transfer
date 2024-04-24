@@ -181,8 +181,13 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
                 jpnType1ShadowService.findJpnType1ShadowTransferByTransferId(transferStateChangeEvent.getTransferId());
 
             if (jpnType1ShadowTransfersDto.getEstimationComponentAtNewState() != null) {
-                historicalEstimationDtoForNewState = jpnType1ShadowService.convertEstimationDtoToHistoricalEstimate(transferStateChangeEvent,
-                    jpnType1ShadowTransfersDto.getEstimationComponentAtNewState(), historicalEstimationDtoForNewState);
+                try {
+                    historicalEstimationDtoForNewState = jpnType1ShadowService.convertEstimationDtoToHistoricalEstimate(transferStateChangeEvent,
+                        jpnType1ShadowTransfersDto.getEstimationComponentAtNewState(), historicalEstimationDtoForNewState);
+                } catch (JpnType1ProcessingException ex) {
+                    log.warn("Unable to fetch historical estimates for NEW state for transfer: {}, payin method: {}", transferStateChangeEvent.getTransferId(), historicalEstimationDtoForNewState.getPayinChannel());
+                    historicalEstimationDtoForNewState = null;
+                }
             } else {
                 //Explicitly setting it as null for Type 2 transfers.
                 historicalEstimationDtoForNewState = null;
