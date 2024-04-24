@@ -290,10 +290,14 @@ public class JpnType1ShadowService {
             .get(payinChannel)
             .getEstimatedDeliveredTime());
         if (existingShadowTransfer.getEstimationComponentAtNewState() != null) {
-            updateRequestBuilder.deliveryTimeAtNewState(existingShadowTransfer.getEstimationComponentAtNewState()
-                .getPayinMethodToEstimationsPayload()
-                .get(payinChannel)
-                .getEstimatedDeliveredTime());
+            if (existingShadowTransfer.getEstimationComponentAtNewState().getPayinMethodToEstimationsPayload().containsKey(payinChannel)) {
+                updateRequestBuilder.deliveryTimeAtNewState(existingShadowTransfer.getEstimationComponentAtNewState()
+                    .getPayinMethodToEstimationsPayload()
+                    .get(payinChannel)
+                    .getEstimatedDeliveredTime());
+            } else {
+                log.warn("Payin channel not found in NEW state estimates. Transfer: {}, expected pay-in-channel: {}", event.getTransferId(), payinChannel);
+            }
         }
 
         updateJpnType1ShadowTransfer(event, updateRequestBuilder.build());
