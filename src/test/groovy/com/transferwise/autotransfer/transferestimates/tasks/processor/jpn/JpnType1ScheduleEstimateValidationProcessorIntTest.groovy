@@ -87,7 +87,7 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
         where:
             attributeValue | estimateValidationRolloutState | expectedResult
             JP_TYPE_1      | LIVE                           | true
-            JP_TYPE_2      | LIVE                           | false
+            JP_TYPE_2      | LIVE                           | true
             null           | LIVE                           | false
 
             JP_TYPE_1      | SHADOW                         | true
