@@ -66,13 +66,6 @@ public class JpnType1EstimateValidationProcessor implements IEstimateValidationP
                     ? transferDto.getStates().stream().map(state -> RequestStateName.valueOf(state.getType())).toList()
                     : List.of();
 
-            if (jpnType1Service.isJpnType1EstimateRunningInShadowOrLiveMode()) {
-                jpnType1ShadowService.updateJpnType1ShadowTransfer(transferDto.getProfileId(), transferDto.getId(),
-                    SaveOrUpdateType1ShadowTransfersRequestDto.builder()
-                        .transferStateAtPromisedDeliveryTime(transferDto.getState())
-                        .build());
-            }
-
             if (!TRANSFER_STATES_FOR_INITIATING_AUTO_REFUND.contains(currentTransferState) || historicalTransferStates.contains(RequestStateName.MATCHED)) {
                 log.info(
                     "[JpnType1EstimateValidationProcessor] Transfer already processed, and not eligible for auto-refund. Transfer ID: #{}, state: {} and states: {}",
@@ -82,7 +75,23 @@ public class JpnType1EstimateValidationProcessor implements IEstimateValidationP
                     jpnType1Service.updateType1TransferState(jpnType1TransferDto.getId(), JpnType1TransferStatus.PROCESSED);
                 }
 
+                if (jpnType1Service.isJpnType1EstimateRunningInShadowOrLiveMode()) {
+                    jpnType1ShadowService.updateJpnType1ShadowTransfer(transferDto.getProfileId(), transferDto.getId(),
+                        SaveOrUpdateType1ShadowTransfersRequestDto.builder()
+                            .transferStateAtPromisedDeliveryTime(transferDto.getState())
+                            .type1ShadowTransferState(JpnType1TransferStatus.PROCESSED)
+                            .build());
+                }
+
                 return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
+            }
+
+            if (jpnType1Service.isJpnType1EstimateRunningInShadowOrLiveMode()) {
+                jpnType1ShadowService.updateJpnType1ShadowTransfer(transferDto.getProfileId(), transferDto.getId(),
+                    SaveOrUpdateType1ShadowTransfersRequestDto.builder()
+                        .transferStateAtPromisedDeliveryTime(transferDto.getState())
+                        .type1ShadowTransferState(JpnType1TransferStatus.AUTO_REFUNDED)
+                        .build());
             }
 
             if (!jpnType1Service.isJpnType1EstimateValidationLive()) {

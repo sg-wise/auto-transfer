@@ -6,6 +6,7 @@ import com.transferwise.deliveryestimator.api.response.EstimateDto
 import com.transferwise.deliveryestimator.api.response.EstimateWithDelay
 import com.transferwise.deliveryestimator.historicalestimation.api.response.HistoricalEstimationDto
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.japan.type1.interfaces.enums.JpnType1TransferStatus
 import com.transferwise.japan.type1.interfaces.shadow.SaveOrUpdateType1ShadowTransfersRequestDto
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.profile.interfaces.Profile
@@ -79,6 +80,7 @@ class JpnType1NewTransferEstimationProcessorIntTest extends BaseIntegrationSpec 
             assert saveOrUpdateType1ShadowTransfersRequestDtoArgumentCaptor.getValue().getEstimationComponentAtNewState() != null
             assert saveOrUpdateType1ShadowTransfersRequestDtoArgumentCaptor.getValue().getEstimationComponentAtNewState().getPayinMethodToEstimationsPayload() != null
             assert saveOrUpdateType1ShadowTransfersRequestDtoArgumentCaptor.getValue().getEstimationComponentAtNewState().getPayinMethodToEstimationsPayload().size() == 1
+            assert saveOrUpdateType1ShadowTransfersRequestDtoArgumentCaptor.getValue().getType1ShadowTransferState() == JpnType1TransferStatus.TRANSFER_CREATED
     }
 
     private static List<HistoricalEstimationDto> aDeliveryEstimatorResponse() {

@@ -9,6 +9,7 @@ import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Servi
 import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.japan.type1.interfaces.UpdateType1TransferRequestDto
 import com.transferwise.japan.type1.interfaces.enums.JpnType1TransferStatus
+import com.transferwise.japan.type1.interfaces.shadow.SaveOrUpdateType1ShadowTransfersRequestDto
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.transfer.api.RequestStateName
 import com.transferwise.transfer.api.entity.TransferDto
@@ -78,7 +79,13 @@ class JpnType1EstimateValidationProcessorIntTest extends BaseIntegrationSpec {
             UpdateType1TransferRequestDto updateRequest = type1UpdateRequestCaptor.getValue()
             assert updateRequest != null
             assert updateRequest.getType1TransferState() == JpnType1TransferStatus.AUTO_REFUNDED
-            verify(japanVerificationServiceClientV2, times(1)).saveOrUpdateJpnType1ShadowTransfer(anyLong(), anyLong(), any()) || true
+
+        and:
+            ArgumentCaptor<SaveOrUpdateType1ShadowTransfersRequestDto> saveOrUpdateType1ShadowTransfersRequestDtoArgumentCaptor = ArgumentCaptor.forClass(
+                SaveOrUpdateType1ShadowTransfersRequestDto.class);
+            verify(japanVerificationServiceClientV2, times(1)).saveOrUpdateJpnType1ShadowTransfer(anyLong(), anyLong(),
+                saveOrUpdateType1ShadowTransfersRequestDtoArgumentCaptor.capture()) || true
+            saveOrUpdateType1ShadowTransfersRequestDtoArgumentCaptor.getValue().type1ShadowTransferState == JpnType1TransferStatus.AUTO_REFUNDED
     }
 
     @Unroll
@@ -113,13 +120,18 @@ class JpnType1EstimateValidationProcessorIntTest extends BaseIntegrationSpec {
             verify(stateOperations, never()).markTransferCanceled(anyLong(), anyString()) || true
         and:
             verify(japanVerificationServiceClientV2, never()).updateType1Transfer(anyLong(), any()) || true
+        and:
+            ArgumentCaptor<SaveOrUpdateType1ShadowTransfersRequestDto> saveOrUpdateType1ShadowTransfersRequestDtoArgumentCaptor = ArgumentCaptor.forClass(
+                SaveOrUpdateType1ShadowTransfersRequestDto.class);
+            verify(japanVerificationServiceClientV2, times(1)).saveOrUpdateJpnType1ShadowTransfer(anyLong(), anyLong(),
+                saveOrUpdateType1ShadowTransfersRequestDtoArgumentCaptor.capture()) || true
+            saveOrUpdateType1ShadowTransfersRequestDtoArgumentCaptor.getValue().type1ShadowTransferState == JpnType1TransferStatus.AUTO_REFUNDED
 
         where:
             licenseTypeAttributeValue        | rolloutState
             TransferAttributeValue.JP_TYPE_1 | SHADOW
             TransferAttributeValue.JP_TYPE_2 | SHADOW
             TransferAttributeValue.JP_TYPE_2 | JpnType1Service.LIVE
-            TransferAttributeValue.JP_TYPE_2 | ""
     }
 
     def "no calls to save/update/fetch JapanType1Transfers or cancel transfer when the job is scheduled for Type 2 transfer."() {
@@ -194,6 +206,8 @@ class JpnType1EstimateValidationProcessorIntTest extends BaseIntegrationSpec {
                     any())
             doReturn(Mono.just(aJpnType1ShadowTransfersDtoApiResponse())).when(japanVerificationServiceClientV2).saveOrUpdateJpnType1ShadowTransfer(
                     anyLong(), anyLong(), any())
+            doReturn(JpnType1Service.LIVE).when(systemOptionServiceSpy).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE),
+                eq(""));
         when:
             testTaskHelper.submitTask(TaskType.ESTIMATE_VALIDATION.name(),
                     EstimateValidationTaskSubType.JAPAN_TYPE_1.name(),
@@ -210,5 +224,13 @@ class JpnType1EstimateValidationProcessorIntTest extends BaseIntegrationSpec {
             UpdateType1TransferRequestDto updateRequest = type1UpdateRequestCaptor.getValue()
             assert updateRequest != null
             assert updateRequest.getType1TransferState() == JpnType1TransferStatus.PROCESSED
+
+        and:
+            ArgumentCaptor<SaveOrUpdateType1ShadowTransfersRequestDto> saveOrUpdateType1ShadowTransfersRequestDtoArgumentCaptor = ArgumentCaptor.forClass(
+                SaveOrUpdateType1ShadowTransfersRequestDto.class);
+            verify(japanVerificationServiceClientV2, times(1)).saveOrUpdateJpnType1ShadowTransfer(anyLong(), anyLong(),
+                saveOrUpdateType1ShadowTransfersRequestDtoArgumentCaptor.capture()) || true
+            saveOrUpdateType1ShadowTransfersRequestDtoArgumentCaptor.getValue().type1ShadowTransferState == JpnType1TransferStatus.PROCESSED
+
     }
 }

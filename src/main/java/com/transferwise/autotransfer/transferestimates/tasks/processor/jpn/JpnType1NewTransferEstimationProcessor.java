@@ -12,6 +12,7 @@ import com.transferwise.deliveryestimator.api.request.CalculationRequest;
 import com.transferwise.deliveryestimator.api.response.EstimateWithDelay;
 import com.transferwise.deliveryestimator.historicalestimation.api.response.HistoricalEstimationDto;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.japan.type1.interfaces.enums.JpnType1TransferStatus;
 import com.transferwise.japan.type1.interfaces.shadow.SaveOrUpdateType1ShadowTransfersRequestDto;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
@@ -58,22 +59,25 @@ public class JpnType1NewTransferEstimationProcessor implements ISyncTaskProcesso
 
             List<HistoricalEstimationDto> estimationDtos = estimatorService.fetchHistoricalEstimates(event);
             Set<String> payinChannels = estimationDtos.stream()
-                    .filter(estimationDto -> Objects.equals(estimationDto.getCurrentState(), "NEW"))
-                    .map(HistoricalEstimationDto::getPayinChannel).collect(Collectors.toSet());
+                .filter(estimationDto -> Objects.equals(estimationDto.getCurrentState(), "NEW"))
+                .map(HistoricalEstimationDto::getPayinChannel)
+                .collect(Collectors.toSet());
             log.info("[JpnType1NewTransferEstimationProcessor] Received estimator response for transfer #{}, quote #{}, paymentOptions: {} options",
-                    transferDto.getId(), transferDto.getQuoteUuid(), payinChannels.size());
+                transferDto.getId(), transferDto.getQuoteUuid(), payinChannels.size());
 
             if (CollectionUtils.isEmpty(payinChannels)) {
                 throw new JpnType1ProcessingException("Unable to find historical estimates in NEW state for transfer: " + transferDto.getId());
             }
 
             Set<CalculationRequest> estimationCalculationRequests = payinChannels
-                    .stream()
-                    .map(paymentOption -> jpnType1ShadowService.prepareCalculationRequestForType1Transfer(transferDto, event, transferAmountForType1Transfer,
-                        estimatorService.getQuoteIdForCalculatingEstimates(transferDto), getPayinMethod(paymentOption)))
-                    .collect(Collectors.toSet());
-            log.info("[JpnType1NewTransferEstimationProcessor] Prepared {} estimation requests for transfer #{}. ", estimationCalculationRequests.size(),
-                    transferDto.getId());
+                .stream()
+                .map(paymentOption -> jpnType1ShadowService.prepareCalculationRequestForType1Transfer(transferDto, event,
+                    transferAmountForType1Transfer,
+                    estimatorService.getQuoteIdForCalculatingEstimates(transferDto), getPayinMethod(paymentOption)))
+                .collect(Collectors.toSet());
+            log.info("[JpnType1NewTransferEstimationProcessor] Prepared {} estimation requests for transfer #{}. ",
+                estimationCalculationRequests.size(),
+                transferDto.getId());
 
             Map<String, EstimateWithDelay> estimatorResponse =
                 estimatorService.calculateEstimatesWithDelay(transferDto.getId(), estimationCalculationRequests);
@@ -105,7 +109,8 @@ public class JpnType1NewTransferEstimationProcessor implements ISyncTaskProcesso
                                                                                 Map<String, EstimateWithDelay> estimatesMap) {
 
         SaveOrUpdateType1ShadowTransfersRequestDto.SaveOrUpdateType1ShadowTransfersRequestDtoBuilder
-            saveOrUpdateType1ShadowTransfersRequestDtoBuilder = SaveOrUpdateType1ShadowTransfersRequestDto.builder();
+            saveOrUpdateType1ShadowTransfersRequestDtoBuilder = SaveOrUpdateType1ShadowTransfersRequestDto.builder()
+            .type1ShadowTransferState(JpnType1TransferStatus.TRANSFER_CREATED);
 
         saveOrUpdateType1ShadowTransfersRequestDtoBuilder.estimationComponentAtNewState(
             jpnType1ShadowService.prepareEstimationComponentFromCalculationRequestAndEstimations(calculationRequests, estimatesMap));

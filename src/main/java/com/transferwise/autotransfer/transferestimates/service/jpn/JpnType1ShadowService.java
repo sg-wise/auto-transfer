@@ -11,6 +11,7 @@ import com.transferwise.deliveryestimator.api.response.EstimateWithDelay;
 import com.transferwise.deliveryestimator.historicalestimation.api.response.HistoricalEstimationDto;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.japan.apiutils.ApiResponse;
+import com.transferwise.japan.type1.interfaces.enums.JpnType1TransferStatus;
 import com.transferwise.japan.type1.interfaces.shadow.EstimationComponentDto;
 import com.transferwise.japan.type1.interfaces.shadow.EstimationsDto;
 import com.transferwise.japan.type1.interfaces.shadow.FilterType1ShadowTransferRequestDto;
@@ -192,6 +193,7 @@ public class JpnType1ShadowService {
             scheduleEstimateValidationDto.getEstimatedTime(), transferStateChangeEvent.getTransferId());
         SaveOrUpdateType1ShadowTransfersRequestDto saveOrUpdateType1ShadowTransfersRequestDto = SaveOrUpdateType1ShadowTransfersRequestDto.builder()
             .promisedDeliveryTime(scheduleEstimateValidationDto.getEstimatedTime())
+            .type1ShadowTransferState(JpnType1TransferStatus.TRANSFER_CREATED)
             .build();
         updateJpnType1ShadowTransfer(transferStateChangeEvent, saveOrUpdateType1ShadowTransfersRequestDto);
     }
@@ -237,7 +239,8 @@ public class JpnType1ShadowService {
                                                                       JpnType1ShadowTransfersDto existingShadowTransfer) {
 
         SaveOrUpdateType1ShadowTransfersRequestDto.SaveOrUpdateType1ShadowTransfersRequestDtoBuilder updateRequestBuilder =
-            SaveOrUpdateType1ShadowTransfersRequestDto.builder();
+            SaveOrUpdateType1ShadowTransfersRequestDto.builder()
+                .type1ShadowTransferState(JpnType1TransferStatus.TRANSFER_CREATED);
 
         EstimationComponentDto estimationComponentAtReceivedState = EstimationComponentDto.builder()
             .payinMethodToEstimationsPayload(Map.of(getPayinMethod(receivedEstimates), convertHistoricalEstimatesToEstimationDto(receivedEstimates)))
@@ -280,7 +283,8 @@ public class JpnType1ShadowService {
                                                                       JpnType1ShadowTransfersDto existingShadowTransfer) {
 
         SaveOrUpdateType1ShadowTransfersRequestDto.SaveOrUpdateType1ShadowTransfersRequestDtoBuilder updateRequestBuilder =
-            SaveOrUpdateType1ShadowTransfersRequestDto.builder();
+            SaveOrUpdateType1ShadowTransfersRequestDto.builder()
+                .type1ShadowTransferState(JpnType1TransferStatus.TRANSFER_CREATED);
 
         EstimationComponentDto estimationComponentAtReceivedState =
             prepareEstimationComponentFromCalculationRequestAndEstimations(calculationRequests, estimatesMap);
