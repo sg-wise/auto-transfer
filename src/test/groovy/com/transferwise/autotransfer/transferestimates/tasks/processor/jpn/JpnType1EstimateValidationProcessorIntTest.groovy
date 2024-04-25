@@ -82,55 +82,6 @@ class JpnType1EstimateValidationProcessorIntTest extends BaseIntegrationSpec {
     }
 
     @Unroll
-    def "cancellation initiated in SHADOW mode for Type 1 transfers only if the feature(AUTO_REFUND_ENABLED) is enabled for profile."() {
-        given:
-            ArgumentCaptor<UpdateType1TransferRequestDto> type1UpdateRequestCaptor = ArgumentCaptor.forClass(UpdateType1TransferRequestDto.class)
-            TransferDto transferDto = TestFixtures.aTransferDto(TRANSFER_ID, RequestStateName.RECEIVED,
-                Set.of(TestFixtures.aTransferAttributeDto(TransferAttributeType.LICENSE_TYPE, TransferAttributeValue.JP_TYPE_1)), PROFILE_ID)
-
-            doReturn(DefaultTransferServiceClientResponse.successMono(transferDto)).when(transferOperations).getById(anyLong())
-            doReturn(DefaultTransferServiceClientResponse.successMono(aTransferStateChangeEvent(transferDto))).when(
-                stateOperations).markTransferCanceled(anyLong(), anyString());
-            doReturn(Mono.just(aJpnType1TransferDtoListApiResponse())).when(japanVerificationServiceClientV2).filterType1Transfers(any())
-            doReturn(Mono.just(aJpnType1TransferDtoApiResponse())).when(japanVerificationServiceClientV2).updateType1Transfer(anyLong(),
-                any())
-            doReturn(SHADOW).when(systemOptionServiceSpy).getStringValue(eq(SystemOptions.JPN_TYPE1_ESTIMATE_VALIDATION_ROLLOUT_STATE),
-                eq(""));
-            doReturn(Mono.just(aJpnType1ShadowTransfersDtoApiResponse())).when(japanVerificationServiceClientV2).saveOrUpdateJpnType1ShadowTransfer(
-                anyLong(), anyLong(), any())
-
-            doReturn(autoRefundEnabledForProfile).when(featureServiceClient).isEnabledForProfile(
-                eq(JpnType1EstimateValidationProcessor.FEATURE_AUTO_REFUND_ENABLED_FOR_PROFILE), eq(PROFILE_ID))
-        when:
-            testTaskHelper.submitTask(TaskType.ESTIMATE_VALIDATION.name(),
-                EstimateValidationTaskSubType.JAPAN_TYPE_1.name(),
-                EstimateValidationDto.builder()
-                    .transferId(TRANSFER_ID)
-                    .profileId(PROFILE_ID)
-                    .build());
-        then:
-            testTaskHelper.waitForTaskToFinish(TaskType.ESTIMATE_VALIDATION.name(),
-                EstimateValidationTaskSubType.JAPAN_TYPE_1.name())
-        and:
-            if (shouldTriggerCancellation) {
-                verify(stateOperations, times(1)).markTransferCanceled(anyLong(), anyString()) || true
-                verify(japanVerificationServiceClientV2, times(1)).updateType1Transfer(anyLong(), type1UpdateRequestCaptor.capture()) || true
-                UpdateType1TransferRequestDto updateRequest = type1UpdateRequestCaptor.getValue()
-                assert updateRequest != null
-                assert updateRequest.getType1TransferState() == JpnType1TransferStatus.AUTO_REFUNDED
-                verify(japanVerificationServiceClientV2, times(1)).saveOrUpdateJpnType1ShadowTransfer(anyLong(), anyLong(), any()) || true
-            } else {
-                verify(stateOperations, never()).markTransferCanceled(anyLong(), anyString()) || true
-                verify(japanVerificationServiceClientV2, never()).updateType1Transfer(anyLong(), any()) || true
-            }
-
-        where:
-            autoRefundEnabledForProfile | shouldTriggerCancellation
-            true                        | true
-            false                       | false
-    }
-
-    @Unroll
     def "cancellation skipped when transfer is in received state and estimate validation is running in SHADOW mode or is a Type 2 transfer."() {
         given:
             TransferDto transferDto = TestFixtures.aTransferDto(TRANSFER_ID, RequestStateName.RECEIVED,
