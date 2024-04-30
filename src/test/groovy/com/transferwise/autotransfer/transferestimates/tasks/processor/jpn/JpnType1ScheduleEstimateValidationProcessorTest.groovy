@@ -21,7 +21,7 @@ import java.time.temporal.ChronoUnit
 import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.EstimationTrigger.API_V3
 import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.EstimationTrigger.STATE_CHANGE_RECEIVED
 import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.CONSTANT_DELIVERY_SCHEDULE
-import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.UNPLANNED_LIQUIDITY_DELAY
+import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.UNPLANNED_LIQUIDITY_ISSUES_COMPONENT
 import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.PayinChannel.BALANCE
 import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.PayinChannel.BANK_TRANSFER
 import static com.transferwise.autotransfer.transferestimates.utils.HistoricalEstimationTestUtils.aHistoricalEstimationDtoBuilder
@@ -100,7 +100,7 @@ class JpnType1ScheduleEstimateValidationProcessorTest extends Specification {
         Instant currentTime = Instant.now(ClockHolder.getClock())
 
         List<HistoricalEstimationDto> historicalEstimatesList = new ArrayList<>(getHistoricalEstimatesWithoutProblematicDelays())
-        historicalEstimatesList.add(aHistoricalEstimationDtoBuilder(NEW, API_V3, BALANCE, UNPLANNED_LIQUIDITY_DELAY)
+        historicalEstimatesList.add(aHistoricalEstimationDtoBuilder(NEW, API_V3, BALANCE, UNPLANNED_LIQUIDITY_ISSUES_COMPONENT)
             .estimatedDeliveredTime(currentTime.plus(120, MINUTES).plus(10, MINUTES))
             .calculationTime(currentTime.minus(20, MINUTES))
             .build())

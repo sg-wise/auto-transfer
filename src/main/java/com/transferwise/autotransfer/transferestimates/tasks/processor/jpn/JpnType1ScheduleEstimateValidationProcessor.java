@@ -29,9 +29,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.LIQUIDITY_SHORTAGE;
-import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.PLANNED_LIQUIDITY_DELAY;
-import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.UNPLANNED_LIQUIDITY_DELAY;
+import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.LIQUIDITY_ISSUES_COMPONENT;
+import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.LIQUIDITY_SHORTAGE_COMPONENT_TYPE;
+import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.UNPLANNED_LIQUIDITY_ISSUES_COMPONENT;
 import static com.transferwise.autotransfer.transferestimates.TransferEstimateUtils.JPN_TYPE1_PREFIX;
 import static com.transferwise.autotransfer.transferestimates.service.EstimatorService.getHistoricalEstimationForReceivedState;
 import static com.transferwise.autotransfer.transferestimates.service.EstimatorService.getPayinMethod;
@@ -50,7 +50,7 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
         List.of(RequestStateName.RECEIVED.name(), RequestStateName.NEW.name());
 
     private static final List<String> PROBLEMATIC_MATCHED_ESTIMATION_COMPONENT_TYPES =
-        List.of(UNPLANNED_LIQUIDITY_DELAY.name(), PLANNED_LIQUIDITY_DELAY.name(), LIQUIDITY_SHORTAGE.name());
+        List.of(UNPLANNED_LIQUIDITY_ISSUES_COMPONENT.name(), LIQUIDITY_ISSUES_COMPONENT.name(), LIQUIDITY_SHORTAGE_COMPONENT_TYPE.name());
 
 
     @Override

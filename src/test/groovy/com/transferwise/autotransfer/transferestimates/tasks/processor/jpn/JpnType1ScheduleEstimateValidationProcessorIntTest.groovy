@@ -29,7 +29,7 @@ import java.time.temporal.ChronoUnit
 
 import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.EstimationTrigger.API_V3
 import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.EstimationTrigger.STATE_CHANGE_RECEIVED
-import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.UNPLANNED_LIQUIDITY_DELAY
+import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.MatchedComponentType.UNPLANNED_LIQUIDITY_ISSUES_COMPONENT
 import static com.transferwise.autotransfer.transferestimates.HistoricalEstimationUtils.PayinChannel.BALANCE
 import static com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Service.LIVE
 import static com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Service.SHADOW
@@ -341,7 +341,7 @@ class JpnType1ScheduleEstimateValidationProcessorIntTest extends BaseIntegration
                 .estimatedDeliveredTime(Instant.now(ClockHolder.getClock()).plus(480, ChronoUnit.MINUTES))
                 .build()
             HistoricalEstimationDto historicalEstimationForNewStateWithUnplannedLiquidityDelay = HistoricalEstimationTestUtils.aHistoricalEstimationDtoBuilder(
-                NEW, API_V3, BALANCE, UNPLANNED_LIQUIDITY_DELAY)
+                NEW, API_V3, BALANCE, UNPLANNED_LIQUIDITY_ISSUES_COMPONENT)
                 .estimatedReceivedTime(Instant.now(ClockHolder.getClock()).plus(120, ChronoUnit.MINUTES))
                 .estimatedRfcTime(Instant.now(ClockHolder.getClock()).plus(240, ChronoUnit.MINUTES))
                 .estimatedDeliveredTime(Instant.now(ClockHolder.getClock()).plus(480, ChronoUnit.MINUTES))
