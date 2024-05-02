@@ -5,6 +5,8 @@ import com.transferwise.autotransfer.transferestimates.exception.jpn.JpnType1Pro
 import com.transferwise.autotransfer.transferestimates.service.EstimatorService;
 import com.transferwise.autotransfer.transferestimates.tasks.handler.ScheduleEstimateValidationTaskConfig;
 import com.transferwise.common.baseutils.clock.ClockHolder;
+import com.transferwise.common.systemoption.domain.ISystemOptionService;
+import com.transferwise.deliveryestimator.api.PayoutChannel;
 import com.transferwise.deliveryestimator.api.TransferState;
 import com.transferwise.deliveryestimator.api.request.CalculationRequest;
 import com.transferwise.deliveryestimator.api.response.EstimateWithDelay;
@@ -40,6 +42,7 @@ import java.util.Set;
 
 import static com.transferwise.autotransfer.transferestimates.service.EstimatorService.getHistoricalEstimationForReceivedState;
 import static com.transferwise.autotransfer.transferestimates.service.EstimatorService.getPayinMethod;
+import static com.transferwise.autotransfer.transferestimates.service.EstimatorService.getPayoutChannel;
 
 @Service
 @RequiredArgsConstructor
@@ -49,6 +52,7 @@ public class JpnType1ShadowService {
     private final JapanVerificationServiceClientV2 japanVerificationServiceClientV2;
     private final JpnType1Service jpnType1Service;
     private final EstimatorService estimatorService;
+    private final ISystemOptionService systemOptionService;
 
     public static final BigDecimal JPN_TYPE1_ALLOWED_AMOUNT_FOR_ESTIMATES = BigDecimal.valueOf(10_000_000);
 
@@ -83,12 +87,14 @@ public class JpnType1ShadowService {
                                                                         TransferStateChangeEvent event,
                                                                         BigDecimal transferAmountForType1Transfer,
                                                                         String quoteId,
-                                                                        String payinMethod) {
+                                                                        String payinMethod,
+                                                                        String payoutChannel) {
         Instant currentTime = Instant.now(ClockHolder.getClock());
-        return CalculationRequest.builder()
+        CalculationRequest request = CalculationRequest.builder()
             .quoteId(quoteId)
             .calculationRequestId(payinMethod)
             .payinChannel(payinMethod)
+            .payoutChannel(PayoutChannel.valueOf(payoutChannel))
             .sourceAmount(transferAmountForType1Transfer.doubleValue())
             //Converting and setting the target amount, since estimator expects both amounts to be present.
             .targetAmount(convertAmount(transferAmountForType1Transfer, SiteCurrency.valueOf(transferDto.getSourceCurrency()),
@@ -101,6 +107,13 @@ public class JpnType1ShadowService {
             .currentStateTime(Date.from(currentTime))
             .recipientId(transferDto.getTargetRecipientId())
             .build();
+
+        if (systemOptionService.getBooleanValue("JPN_TYPE_1_INCLUDE_TRANSFER_ID_PAYOUT_CHANNEL_FOR_ESTIMATION", false)) {
+            log.info("[JPN_TYPE_1] transfer id #{} was added for profile id #{}", transferDto.getId(), transferDto.getProfileId());
+            request.setTransferId(transferDto.getId());
+        }
+
+        return request;
     }
 
     public EstimationComponentDto prepareEstimationComponentFromCalculationRequestAndEstimations(Set<CalculationRequest> calculationRequests,
@@ -267,7 +280,7 @@ public class JpnType1ShadowService {
                                                                                 JpnType1ShadowTransfersDto existingShadowTransfer) {
         CalculationRequest calculationRequest = prepareCalculationRequestForType1Transfer(transferDto, transferStateChangeEvent,
             getSourceAmountForType1TransferInCurrency(transferDto, SiteCurrency.valueOf(transferDto.getSourceCurrency())),
-            estimatorService.getQuoteIdForCalculatingEstimates(transferDto), getPayinMethod(receivedEstimates));
+            estimatorService.getQuoteIdForCalculatingEstimates(transferDto), getPayinMethod(receivedEstimates), getPayoutChannel(receivedEstimates));
 
         Map<String, EstimateWithDelay> estimates = estimatorService.calculateEstimatesWithDelay(transferDto.getId(), Set.of(calculationRequest));
         log.info("[JpnType1NewTransferEstimationProcessor] Estimator response {} for transfer #{}. ", estimates, transferDto.getId());

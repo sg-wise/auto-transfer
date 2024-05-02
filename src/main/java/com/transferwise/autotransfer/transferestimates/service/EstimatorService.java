@@ -73,6 +73,22 @@ public class EstimatorService {
         return payinMethod;
     }
 
+    public static String getPayoutChannel(HistoricalEstimationDto historicalEstimationDto) {
+        if ("BALANCE".equalsIgnoreCase(historicalEstimationDto.getPayoutChannel())) {
+            return "BALANCE";
+        }
+        return "BANK_TRANSFER";
+    }
+
+    public static String getPayoutChannel(Set<String> payoutChannels) {
+        if (payoutChannels.contains("BANK_TRANSFER")) {
+            return "BANK_TRANSFER";
+        } else if (payoutChannels.contains("BALANCE")) {
+            return "BALANCE";
+        }
+        return "BANK_TRANSFER";
+    }
+
     public String getQuoteIdForCalculatingEstimates(TransferDto transferDto) {
         if(systemOptionService.getBooleanValue("JPN_USE_QUOTE_ID_FOR_DUMMY_ESTIMATES", false) && transferDto.getQuoteUuid() != null) {
             return transferDto.getQuoteUuid();

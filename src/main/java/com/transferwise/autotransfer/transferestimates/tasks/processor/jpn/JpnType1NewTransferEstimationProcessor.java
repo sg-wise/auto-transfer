@@ -31,6 +31,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.transferwise.autotransfer.transferestimates.service.EstimatorService.getPayinMethod;
+import static com.transferwise.autotransfer.transferestimates.service.EstimatorService.getPayoutChannel;
 
 @Service
 @RequiredArgsConstructor
@@ -69,11 +70,13 @@ public class JpnType1NewTransferEstimationProcessor implements ISyncTaskProcesso
                 throw new JpnType1ProcessingException("Unable to find historical estimates in NEW state for transfer: " + transferDto.getId());
             }
 
+            Set<String> payoutChannels = estimationDtos.stream().map(HistoricalEstimationDto::getPayoutChannel).collect(Collectors.toSet());
+
             Set<CalculationRequest> estimationCalculationRequests = payinChannels
                 .stream()
                 .map(paymentOption -> jpnType1ShadowService.prepareCalculationRequestForType1Transfer(transferDto, event,
                     transferAmountForType1Transfer,
-                    estimatorService.getQuoteIdForCalculatingEstimates(transferDto), getPayinMethod(paymentOption)))
+                    estimatorService.getQuoteIdForCalculatingEstimates(transferDto), getPayinMethod(paymentOption), getPayoutChannel(payoutChannels)))
                 .collect(Collectors.toSet());
             log.info("[JpnType1NewTransferEstimationProcessor] Prepared {} estimation requests for transfer #{}. ",
                 estimationCalculationRequests.size(),
