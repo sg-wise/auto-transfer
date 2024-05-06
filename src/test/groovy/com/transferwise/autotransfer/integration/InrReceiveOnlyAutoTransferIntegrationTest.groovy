@@ -14,6 +14,7 @@ import com.transferwise.autotransfer.receiveonly.tasks.IndiaReceiveOnlyProfileHa
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.util.Features
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.fx.verification.interfaces.model.transferpurposev2.SaveTransferPurposeResult
 import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse
@@ -128,6 +129,108 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                         it.transferAttributes*.value.contains("FORBIDDEN") &&
                         it.transferAttributes*.type.contains("INITIATION_FLOW") &&
                         it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
+            }), any(UUID.class))
+
+            verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+
+        and: "Transfer purpose is persisted"
+            verify(verificationClient, times(1)).updateTransferPurpose(argThat({
+                it.transfer.transferId == transfer.id
+                it.transferPurposes[0].code == "P0801"
+            }))
+
+        and: "Deposit notification is sent"
+            verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
+                it.payload.senderName == "Rich guy"
+                it.notificationId == "borderless-money-received-inr"
+                it.profileId == depositEvent.profileId
+                it.payload.transferId == transfer.id
+                it.payload.accountNoMasked == "3456"
+                it.payload.fee != null
+                it.payload.money != null
+                it.payload.moneyReceived != null
+            }))
+
+        then:
+            noExceptionThrown()
+    }
+
+    def "Happy scenario - Automatically create transfer to pay out on deposit events to receive-only accounts when payment reference is present & feature is enabled"() {
+        given:
+            def depositEvent = EventFactory.aDepositEvent()
+            def profileId = depositEvent.profileId
+            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+            def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateIndianRecipient().asDefault(true).build()
+            def quote = aQuote(profile.id,
+                new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+                new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+            def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
+            def transferAttributes = Set.of(
+                new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+                    value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
+            def payoutInfoResponse = aPayoutResponse(true, null, "Website design")
+            def saveTransferPurposeResponse = SaveTransferPurposeResult.builder().successful(true).build()
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
+        and: "profile is receive_only"
+            doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+        and: "payment reference collection feature is enabled"
+            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq(Features.RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION), eq(profileId))
+        and: "Topup transfer exists"
+            doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes))).when(transferClient).findById(any())
+        and: "within amount limits"
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
+        and: "verified account exists"
+            doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
+            doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
+        and: "quote + transfer is created successfully"
+            doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
+            doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == "${payoutInfoResponse.senderName} ${payoutInfoResponse.paymentReference}" }), any())
+        and: "payout info response is successful"
+            doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
+        and: "make payment for transfer"
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+        and: "sends notification"
+            doNothing().when(kafkaNotificationClient).sendNotification(any())
+        and: "populates the transfer purpose successfully"
+            doReturn(Mono.just(saveTransferPurposeResponse)).when(verificationClient).updateTransferPurpose(argThat({ it.transfer.transferId = transfer.id }))
+        when: "On Deposit event"
+            testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+
+        and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
+            testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+
+        and: "AutoTransferCreated event is sent"
+            await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+                def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
+                return messages.size() >= 1 &&
+                    messages.stream().anyMatch {
+                        it.profileId == profile.id &&
+                            it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT &&
+                            it.source.sourceMetadata &&
+                            it.source.sourceMetadata["DEPOSIT_EVENT_STEP_ID"] == depositEvent.getStepId().toString() &&
+                            it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL"] == depositEvent.getChannel().getName() &&
+                            it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL_REFERENCE"] == depositEvent.getChannel().getReferenceId() &&
+                            it.createdTransfer &&
+                            it.createdTransfer.id == transfer.id &&
+                            it.createdTransfer.quoteUuid == quote.id &&
+                            it.createdTransfer.sourceCurrency == transfer.sourceCurrency &&
+                            it.createdTransfer.targetCurrency == transfer.targetCurrency &&
+                            it.createdTransfer.targetRecipientId == transfer.targetAccount
+                    }
+            }
+
+        and: "Transfer is created & funded"
+            verify(publicTransferClient, times(1)).createTransfer(argThat({
+                it.recipientId == payoutAccount.id &&
+                    it.quoteUuid == quote.id &&
+                    it.userId == profile.userId &&
+                    it.paymentReference == "${payoutInfoResponse.senderName} ${payoutInfoResponse.paymentReference}" &&
+                    it.transferAttributes &&
+                    it.transferAttributes*.type.contains("USER_CANCELLATION") &&
+                    it.transferAttributes*.value.contains("FORBIDDEN") &&
+                    it.transferAttributes*.type.contains("INITIATION_FLOW") &&
+                    it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
             }), any(UUID.class))
 
             verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
@@ -403,6 +506,96 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
         and: "3. Finally the transfer is funded"
             inOrder.verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+
+        and: "Deposit notification is sent"
+            verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
+                it.payload.sender.name == "Rich guy"
+                it.notificationId == "self-service-balance-payment-request"
+                it.profileId == depositEvent.profileId
+                it.payload.transferId == transfer.id
+                it.payload.accountNoMasked == "3456"
+            }))
+        then:
+            noExceptionThrown()
+    }
+
+    def "Unhappy scenario - Create MISSING_PAYMENT_REQUEST self-service if no payment reference is found"() {
+        given:
+            def depositEvent = EventFactory.aDepositEvent()
+            def profileId = depositEvent.profileId
+            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+            def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateIndianRecipient().asDefault(true).build()
+            def quote = aQuote(profile.id,
+                new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+                new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+            def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
+            def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
+            def transferAttributes = Set.of(
+                new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+                    value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
+            def payoutInfoResponse = aPayoutResponse(true)
+            def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
+        and:
+            def inOrder = inOrder(publicTransferClient, selfServiceClient, payinServiceClient)
+
+        and: "profile is receive_only"
+            doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+        and: "payment reference collection feature is enabled"
+            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq(Features.RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION), eq(profileId))
+        and: "Topup transfer exists"
+            doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes))).when(transferClient).findById(any())
+        and: "within amount limits"
+            doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
+        and: "verified account exists"
+            doReturn(Mono.just(VerifiedAccountResponse.builder().successful(true).verifiedAccountId(payoutAccount.id).build())).when(inrOrchestratorClient).getVerifiedAccountForProfile(eq(profileId))
+            doReturn(payoutAccount).when(accountDetailsClient).getAccount(eq(payoutAccount.id))
+        and: "quote + transfer is created successfully"
+            doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.INR, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
+            doReturn(transfer).when(publicTransferClient).createTransfer(argThat({ it.paymentReference == payoutInfoResponse.senderName }), any())
+
+        and: "payout info response does not return a payment reference"
+            doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
+
+        and: "make payment for transfer"
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+
+        and: "fetches notification metadata"
+            doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
+            doNothing().when(kafkaNotificationClient).sendNotification(any())
+
+        when: "On Deposit event"
+            testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+
+        and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
+            testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+
+        and: "AutoTransferCreated event is sent"
+            await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
+                def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
+                return messages.size() >= 1 &&
+                    messages.stream().anyMatch {
+                        it.profileId == profile.id && it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT
+                    }
+            }
+
+        and: "1. First the transfer is created"
+            inOrder.verify(publicTransferClient, times(1)).createTransfer(argThat({
+                it.recipientId == payoutAccount.id
+                it.paymentReference == payoutInfoResponse.senderName
+            }), any(UUID.class))
+
+        and: "2. Then MISSING_PAYMENT_REQUEST self-service is created"
+            inOrder.verify(selfServiceClient, times(1)).openSelfServiceCase(
+                eq(transfer.id),
+                eq(SelfServiceClient.Type.MISSING_PAYMENT_REQUEST),
+                argThat({
+                    it -> it.channelReferenceId == depositEvent.getChannel().getReferenceId()
+                })
+            )
+
+        and: "3. Finally the transfer is not funded"
+            inOrder.verify(payinServiceClient, times(0)).makePayment(eq(transfer.id))
 
         and: "Deposit notification is sent"
             verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
@@ -764,13 +957,14 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
         )
     }
 
-    def static aPayoutResponse(Boolean successful, String message = null) {
+    def static aPayoutResponse(Boolean successful, String message = null, String paymentReference = null) {
         PayoutInfoResponse.builder()
             .successful(successful)
             .message(message)
             .purpose("P0801")
             .senderCountry("usa")
             .senderName("Sender someone")
+            .paymentReference(paymentReference)
             .build()
     }
 }

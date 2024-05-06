@@ -84,7 +84,7 @@ workflow {
 				ENV_DATASOURCE_FLYWAY_PASSWORD: "password",
 				GRADLE_OPTS: "-Djava.security.egd=file:/dev/./urandom -XX:+ExplicitGCInvokesConcurrent -XX:ReservedCodeCacheSize=1g -Dorg.gradle.daemon.idletimeout=900000 -Dorg.gradle.console=plain -Dorg.gradle.vfs.watch=false -Duser.country=GB -Duser.language=en-GB -Duser.timezone=Etc/UTC -Dfile.encoding=UTF-8"
 		]
-		buildAndTestJobConfig.container = "docker.tw.ee/actions_java17" // Bump java version here and run ./gradlew gGW to update GHA
+		buildAndTestJobConfig.container = "ci-images-release.arti.tw.ee/actions_java17:latest" // Bump java version here and run ./gradlew gGW to update GHA
 		buildAndTestJobConfig.containerSize = "large"
 	}
 }

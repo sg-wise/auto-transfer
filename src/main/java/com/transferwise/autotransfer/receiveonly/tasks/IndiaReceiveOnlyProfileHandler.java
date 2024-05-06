@@ -1,9 +1,12 @@
 package com.transferwise.autotransfer.receiveonly.tasks;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
+import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.inrorchestrator.InrOrchestratorClientInt;
+import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient;
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
@@ -15,9 +18,12 @@ import com.transferwise.fx.verification.interfaces.model.transferpurpose.Transfe
 import com.transferwise.fx.verification.interfaces.model.transferpurposev2.SaveTransferPurposeCommand;
 import com.transferwise.inrorchestrator.interfaces.response.BaseResponse;
 import com.transferwise.inrorchestrator.interfaces.response.PayoutInfoResponse;
+import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
+import com.transferwise.payin.interfaces.attempt.ResponseStatus;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferAttribute;
+import com.transferwise.publictransfer.api.TransferStatus;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
@@ -35,17 +41,21 @@ import java.util.Optional;
 import java.util.Set;
 
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRANSFER_PAYMENT_REF;
+import static com.transferwise.autotransfer.util.Features.*;
 
 @Slf4j
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @Component
 public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHandler {
+
     private final InrOrchestratorClientInt inrOrchestratorClient;
     private final AccountDetailsClient accountDetailsClient;
     private final SelfServiceClient selfServiceClient;
     private final NotificationService notificationService;
     private final ReceiveOnlyNotificationHandler notificationHandler;
     private final InternalVerificationClient verificationClient;
+    private final PayinServiceClient payinServiceClient;
+    private final FeatureServiceClient featureServiceClient;
     private final Set<TransferAttribute> TRANSFER_ATTRIBUTES =
         Set.of(new TransferAttribute(TransferAttributeType.USER_CANCELLATION.name(),
                 TransferAttributeValue.FORBIDDEN.name()),
@@ -56,10 +66,11 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
     private static final String SENDER_COUNTRY_HIGH_RISK_ERROR = "Sender country cannot be a high risk fatf country";
 
     IndiaReceiveOnlyProfileHandler(AccountDetailsClient accountDetailsClient,
-                                   @Qualifier("cached") InrOrchestratorClientInt inrOrchestratorClient,
-                                   SelfServiceClient selfServiceClient, NotificationService notificationService,
-                                   ReceiveOnlyNotificationHandler notificationHandler,
-                                   InternalVerificationClient verificationClient) {
+        @Qualifier("cached") InrOrchestratorClientInt inrOrchestratorClient,
+        SelfServiceClient selfServiceClient, NotificationService notificationService,
+        ReceiveOnlyNotificationHandler notificationHandler,
+        InternalVerificationClient verificationClient, PayinServiceClient restPayinServiceClient,
+        FeatureServiceClient featureServiceClient) {
 
         super(accountDetailsClient);
         this.inrOrchestratorClient = inrOrchestratorClient;
@@ -68,6 +79,8 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
         this.notificationService = notificationService;
         this.notificationHandler = notificationHandler;
         this.verificationClient = verificationClient;
+        this.payinServiceClient = restPayinServiceClient;
+        this.featureServiceClient = featureServiceClient;
     }
 
     @Override
@@ -88,31 +101,71 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
     @Override
     public String getPaymentReference(DepositEvent depositEvent) {
-        return fetchPayoutInfo(depositEvent)
+        var payoutInfo = fetchPayoutInfo(depositEvent);
+        var senderName = payoutInfo
             .filter(BaseResponse::isSuccessful)
             .filter(payoutInfoResponse -> StringUtils.isNotBlank(payoutInfoResponse.getSenderName()))
-            .map(PayoutInfoResponse::getSenderName)
-            .orElse(AUTO_TRANSFER_PAYMENT_REF);
+            .map(PayoutInfoResponse::getSenderName);
+        var paymentReference = payoutInfo
+            .filter(BaseResponse::isSuccessful)
+            .filter(payoutInfoResponse -> StringUtils.isNotBlank(payoutInfoResponse.getPaymentReference()))
+            .map(PayoutInfoResponse::getPaymentReference);
+
+        var finalPaymentReference = AUTO_TRANSFER_PAYMENT_REF;
+        if (senderName.isPresent()) {
+            finalPaymentReference = senderName.get();
+        }
+        if (paymentReference.isPresent()) {
+            finalPaymentReference += " " + paymentReference.get();
+        }
+
+        return finalPaymentReference.trim();
     }
 
     @Override
     public void postProcessTransfer(DepositEvent depositEvent, PublicTransferDto createdTransfer) {
         var createdTransferId = createdTransfer.getId();
         var payoutInfo = fetchPayoutInfo(depositEvent);
+
+        // temporarily using feature to control rollout (which will be either enabled or disabled)
+        var isReceiveInrPaymentReferenceCollectionEnabled = isReceiveInrPaymentReferenceCollectionEnabled(depositEvent.getProfileId());
+
         try {
-            if (shouldOpenSelfService(payoutInfo.orElse(null))) {
-                selfServiceClient.openSelfServiceCase(
-                    createdTransferId,
-                    SelfServiceClient.Type.MISSING_PAYMENT_REQUEST,
-                    new MissingPaymentRequestPayloadDto(depositEvent.getChannel().getReferenceId()));
-                notificationHandler.sendSelfServiceNotification(depositEvent, createdTransfer,
-                    getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null));
+            if (isReceiveInrPaymentReferenceCollectionEnabled) {
+                if (shouldOpenSelfServiceNew(payoutInfo.orElse(null))) {
+                    selfServiceClient.openSelfServiceCase(
+                        createdTransferId,
+                        SelfServiceClient.Type.MISSING_PAYMENT_REQUEST,
+                        new MissingPaymentRequestPayloadDto(depositEvent.getChannel().getReferenceId()));
+                    notificationHandler.sendSelfServiceNotification(depositEvent, createdTransfer,
+                        getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null));
+                } else {
+                    payoutInfo.ifPresent(payoutInfoResponse -> updateTransferPurpose(createdTransfer, payoutInfoResponse,
+                        depositEvent.getProfileId()));
+                    var senderName = payoutInfo.map(PayoutInfoResponse::getSenderName).orElse(Strings.EMPTY);
+                    notificationHandler.sendBorderlessDepositNotification(depositEvent, createdTransfer,
+                        getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null), senderName);
+
+                    if (TransferStatus.INCOMING_PAYMENT_WAITING.equals(createdTransfer.getStatus())) {
+                        payForTransferUsingBalance(createdTransfer.getId());
+                    }
+                }
             } else {
-                payoutInfo.ifPresent(payoutInfoResponse -> updateTransferPurpose(createdTransfer, payoutInfoResponse,
-                    depositEvent.getProfileId()));
-                var senderName = payoutInfo.map(PayoutInfoResponse::getSenderName).orElse(Strings.EMPTY);
-                notificationHandler.sendBorderlessDepositNotification(depositEvent, createdTransfer,
-                    getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null), senderName);
+                // this code block will be removed after rollout
+                if (shouldOpenSelfService(payoutInfo.orElse(null))) {
+                    selfServiceClient.openSelfServiceCase(
+                        createdTransferId,
+                        SelfServiceClient.Type.MISSING_PAYMENT_REQUEST,
+                        new MissingPaymentRequestPayloadDto(depositEvent.getChannel().getReferenceId()));
+                    notificationHandler.sendSelfServiceNotification(depositEvent, createdTransfer,
+                        getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null));
+                } else {
+                    payoutInfo.ifPresent(payoutInfoResponse -> updateTransferPurpose(createdTransfer, payoutInfoResponse,
+                        depositEvent.getProfileId()));
+                    var senderName = payoutInfo.map(PayoutInfoResponse::getSenderName).orElse(Strings.EMPTY);
+                    notificationHandler.sendBorderlessDepositNotification(depositEvent, createdTransfer,
+                        getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null), senderName);
+                }
             }
         } catch (Exception ex) {
             log.error("Error post-processing auto-transfer created transfer with id {}", createdTransferId, ex);
@@ -145,6 +198,14 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
         // Sender country being FATF high risk error isn't fixable by customer, so we shouldn't open a self-service
         return Optional.ofNullable(payoutInfo).map(payoutInfoResponse ->
             !payoutInfoResponse.isSuccessful() && !SENDER_COUNTRY_HIGH_RISK_ERROR.equals(payoutInfoResponse.getMessage())
+        ).orElse(true);
+    }
+
+    private boolean shouldOpenSelfServiceNew(PayoutInfoResponse payoutInfo) {
+        // Sender country being FATF high risk error isn't fixable by customer, so we shouldn't open a self-service
+        return Optional.ofNullable(payoutInfo).map(payoutInfoResponse ->
+            (!payoutInfoResponse.isSuccessful() && !SENDER_COUNTRY_HIGH_RISK_ERROR.equals(payoutInfoResponse.getMessage())) ||
+                (payoutInfoResponse.isSuccessful() && StringUtils.isBlank(payoutInfoResponse.getPaymentReference()))
         ).orElse(true);
     }
 
@@ -194,8 +255,25 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
         }
     }
 
+    private void payForTransferUsingBalance(Long transferId) {
+        var result = payinServiceClient.makePayment(transferId);
+        log.info("Payment attempt result for transfer:{} is {} {}",
+            transferId,
+            result.map(PaymentAttemptResponse::getStatus).orElse(null),
+            result.map(PaymentAttemptResponse::getErrorCode).orElse("")
+        );
+        Preconditions.checkArgument(
+            result.filter(r -> r.getStatus() != ResponseStatus.REJECTED).isPresent(),
+            "Pay-in rejected for transfer");
+    }
+
+    private boolean isReceiveInrPaymentReferenceCollectionEnabled(Long profileId) {
+        return featureServiceClient.isEnabledForProfile(RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION, profileId);
+    }
+
     @Data
     public static class MissingPaymentRequestPayloadDto {
+
         @JsonProperty("depositId")
         private final String channelReferenceId;
     }
