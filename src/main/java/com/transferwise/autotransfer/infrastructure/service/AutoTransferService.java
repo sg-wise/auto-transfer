@@ -1,0 +1,59 @@
+package com.transferwise.autotransfer.infrastructure.service;
+
+import static com.transferwise.autotransfer.tasks.TaskType.RESUME_TRANSFER;
+
+import com.google.common.base.Preconditions;
+import com.transferwise.autotransfer.client.payin.PayinServiceClient;
+import com.transferwise.autotransfer.client.transfer.TransferClient;
+import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
+import com.transferwise.payin.interfaces.attempt.ResponseStatus;
+import com.transferwise.tasks.ITasksService;
+import com.transferwise.transfer.api.RequestStateName;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AutoTransferService {
+
+    private final ITasksService tasksService;
+    private final JsonConverter jsonConverter;
+    private final TransferClient transferClient;
+    private final PayinServiceClient payinServiceClient;
+
+    private static final String AUTO_TRANSFER_NAMESPACE_UUID = "d2bd06c9-8c9a-4ce4-95ac-6f8c826ccfeb";
+
+    public void addResumeTransferTask(Long transferId) {
+        ITasksService.AddTaskResponse addTaskResponse = tasksService.addTask(new ITasksService.AddTaskRequest()
+            .setTaskId(UUID.nameUUIDFromBytes((AUTO_TRANSFER_NAMESPACE_UUID + transferId).getBytes())) // only 1 task per transferId should be created
+            .setType(RESUME_TRANSFER.name())
+            .setData(jsonConverter.fromObjectToBytes(transferId))
+        );
+
+        log.info("Added task with taskId={} to resume transfer for transferId={}", addTaskResponse.getTaskId(), transferId);
+    }
+
+    public void resumeTransfer(Long transferId) {
+        var transfer = transferClient.findById(transferId)
+            .orElseThrow(() -> new IllegalArgumentException("Unable to get transfer for transferId=" + transferId));
+
+        // transfer should still be in NEW state when SS closes
+        Preconditions.checkArgument(RequestStateName.NEW.name().equals(transfer.getState()),
+            "Transfer state is not NEW for transferId=" + transferId + " and state=" + transfer.getState());
+
+        payForTransferUsingBalance(transferId);
+    }
+
+    private void payForTransferUsingBalance(Long transferId) {
+        var result = payinServiceClient.makePayment(transferId);
+
+        log.info("Payment attempt result for transferId={} is {} {}", transferId, result.map(PaymentAttemptResponse::getStatus).orElse(null),
+            result.map(PaymentAttemptResponse::getErrorCode).orElse(""));
+        Preconditions.checkArgument(result.filter(r -> r.getStatus() != ResponseStatus.REJECTED).isPresent(),
+            "Pay-in rejected for transferId=" + transferId);
+    }
+}

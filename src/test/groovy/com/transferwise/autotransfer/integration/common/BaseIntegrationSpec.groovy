@@ -23,6 +23,7 @@ import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
+import com.transferwise.autotransfer.infrastructure.service.AutoTransferService
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
@@ -185,6 +186,9 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     ExcessMoneyTransferService excessMoneyTransferService
+
+    @Autowired
+    AutoTransferService autoTransferService
 
     @Autowired
     TransferServiceClientV3 transferServiceClientV3

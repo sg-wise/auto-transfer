@@ -25,6 +25,7 @@ import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
+import com.transferwise.autotransfer.infrastructure.service.AutoTransferService
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
@@ -281,5 +282,11 @@ class TestConfiguration {
     @Primary
     ExcessMoneyTransferService mockExcessMoneyTransferService() {
         return spy(ExcessMoneyTransferService.class)
+    }
+
+    @Bean
+    @Primary
+    AutoTransferService autoTransferServiceSpy(AutoTransferService service) {
+        return spy((AutoTransferService) AopTestUtils.getTargetObject(service))
     }
 }
