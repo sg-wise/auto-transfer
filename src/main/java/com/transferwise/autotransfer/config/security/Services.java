@@ -6,6 +6,7 @@ import lombok.experimental.UtilityClass;
 public class Services {
     public static final String ASIA_GATEWAY = "asia-gateway";
     public static final String SELF_SERVICE = "self-service";
+    public static final String LINKING = "linking";
 
     // for use in tests only
     public static final String FORBIDDEN_SERVICE = "forbidden-service";

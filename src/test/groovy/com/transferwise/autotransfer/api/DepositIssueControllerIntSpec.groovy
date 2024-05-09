@@ -5,15 +5,17 @@ import com.transferwise.autotransfer.config.security.Services
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
 import spock.lang.Shared
+import spock.lang.Unroll
 
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.anyLong
 import static org.mockito.Mockito.doNothing
-import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.doThrow
 import static org.mockito.Mockito.never
 import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
+import static org.springframework.http.HttpStatus.FORBIDDEN
+import static org.springframework.http.HttpStatus.OK
 
 class DepositIssueControllerIntSpec extends BaseControllerSpec {
 
@@ -75,7 +77,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
         expect:
             webTestClient.post()
                     .uri("/deposit-issues/eligible").bodyValue(depositIssueEvent)
-                    .headers(getBackofficeHeaders(Roles.ROLE_TRANSFER_DEPOSIT_ISSUE_EDIT))
+                    .headers(spiffeAuthMocking.headersFor(Services.SELF_SERVICE).rest())
                     .exchange()
                     .expectStatus().isOk()
                     .expectBody(String.class).isEqualTo("Profile is eligible for auto transfer with balance")
@@ -88,9 +90,36 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
         expect:
             webTestClient.post()
                     .uri("/deposit-issues/eligible").bodyValue(depositIssueEvent)
-                    .headers(getBackofficeHeaders(Roles.ROLE_TRANSFER_DEPOSIT_ISSUE_EDIT))
+                    .headers(spiffeAuthMocking.headersFor(Services.LINKING).rest())
                     .exchange()
                     .expectStatus().isBadRequest()
                     .expectBody().jsonPath('message').isEqualTo("no active balance for this profile and currency")
+    }
+
+    @Unroll
+    def "/deposit-issues/eligible auth works as expected"() {
+        given:
+            doNothing().when(depositIssueTransferPipeline).eligibleBalanceRecipientForAutoTransfer(any())
+            def auth
+            if (role) {
+                auth = getBackofficeHeaders(role)
+            } else if (spiffeService) {
+                auth = spiffeAuthMocking.headersFor(spiffeService).rest()
+            } else {
+                auth = spiffeAuthMocking.headersFor(Services.LINKING).rest()
+            }
+        expect:
+            webTestClient.post()
+                    .uri("/deposit-issues/eligible").bodyValue(depositIssueEvent)
+                    .headers(auth)
+                    .exchange()
+                    .expectStatus()
+                    .isEqualTo(expectedStatusCode)
+        where:
+            role                  |     spiffeService           | expectedStatusCode
+            "ROLE_BACS_OPS"       |     null                    | FORBIDDEN
+            null                  |     Services.LINKING        | OK
+            null                  |     Services.SELF_SERVICE   | OK
+            null                  |     Services.ASIA_GATEWAY   | FORBIDDEN
     }
 }

@@ -1,10 +1,10 @@
 package com.transferwise.autotransfer.api;
 
 import com.transferwise.autotransfer.config.security.policy.backoffice.TransferDepositIssueEditPolicy;
+import com.transferwise.autotransfer.config.security.policy.service.LinkingPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.SelfServicePolicy;
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline;
 import com.transferwise.autotransfer.util.SecurityUtil;
-import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
@@ -25,14 +25,14 @@ import java.util.Map;
 @RestController
 @RequestMapping(path = {"/deposit-issues"})
 @AllArgsConstructor
-@SecurityPolicy(anyOf = {
-    @AllOf(TransferDepositIssueEditPolicy.class),
-    @AllOf(SelfServicePolicy.class)
-})
 public class DepositIssueController {
 
 	private final DepositIssueTransferPipeline pipelineProcessor;
 
+	@SecurityPolicy(anyOf = {
+			@AllOf(TransferDepositIssueEditPolicy.class),
+			@AllOf(SelfServicePolicy.class)
+	})
 	@PostMapping(path="/", consumes = "application/json")
 	public ResponseEntity<?> submitDepositIssue(RequestContext context, @RequestBody DepositIssueFoundEvent event) {
         validateParameters(event);
@@ -44,6 +44,10 @@ public class DepositIssueController {
 		}
 	}
 
+	@SecurityPolicy(anyOf = {
+			@AllOf(SelfServicePolicy.class),
+			@AllOf(LinkingPolicy.class)
+	})
 	@PostMapping(path="/eligible", consumes = "application/json")
 	public ResponseEntity<?> eligibleToSubmit(@RequestBody DepositIssueFoundEvent event) {
 		try {
