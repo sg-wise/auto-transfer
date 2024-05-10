@@ -3,8 +3,6 @@ package com.transferwise.autotransfer.client.approvedSender
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.transferwise.autotransfer.client.approvedsender.WebApprovedSenderClient
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
-import com.transferwise.common.mapper.DefaultJsonConverter
-import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.common.servicecomms.ServiceCallManager
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
@@ -28,8 +26,6 @@ class WebApprovedSenderClientIntSpec extends BaseIntegrationSpec {
 	private WireMockServer wireMockServer
 
 	private WebApprovedSenderClient webApprovedSenderClient
-
-	private static final JsonConverter jsonConverter = new DefaultJsonConverter()
 
 	private static final WIREMOCK_ENDPOINT_TEST_PREFIX = '/approved-sender-accounts'
 

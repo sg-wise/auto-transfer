@@ -5,7 +5,8 @@ import com.transferwise.autotransfer.transferestimates.dto.EstimateValidationDto
 import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimateValidationDto;
 import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesProcessingException;
 import com.transferwise.autotransfer.transferestimates.tasks.TransferEstimationTasksProcessorFactory;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.tasks.ITasksService;
 import com.transferwise.tasks.TasksService;
 import com.transferwise.tasks.domain.ITask;
@@ -23,7 +24,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class ScheduleEstimateValidationTaskProcessor implements ISyncTaskProcessor {
-    private final JsonConverter jsonConverter;
+    private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
     private final TransferEstimationTasksProcessorFactory transferEstimationTasksProcessorFactory;
     private final TasksService tasksService;
 

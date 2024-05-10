@@ -6,10 +6,10 @@ import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigg
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositProcessor
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.util.DefaultJsonConverter
 import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.common.baseutils.clock.ClockHolder
-import com.transferwise.common.mapper.DefaultJsonConverter
-import com.transferwise.common.mapper.JsonConverter
+import com.transferwise.common.baseutils.jackson.JsonConverter
 import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.tasks.ITasksService
@@ -28,12 +28,12 @@ class ReceiveOnlyComplianceCheckServiceTest extends Specification {
     NotificationService notificationService = Mock()
     ISystemOptionService systemOptionService = Mock()
     ITasksService tasksService = Mock()
-    JsonConverter jsonConverter = new DefaultJsonConverter()
     ReceiveOnlyDepositProcessor refundProcessor = Mock()
+    JsonConverter jsonConverter = DefaultJsonConverter.instance()
 
     def setup() {
         ClockHolder.setClock(Clock.fixed(Instant.now(), ZoneOffset.UTC))
-        service = new ReceiveOnlyComplianceCheckService(balanceClient, notificationService, systemOptionService, refundProcessor, tasksService, jsonConverter)
+        service = new ReceiveOnlyComplianceCheckService(balanceClient, notificationService, systemOptionService, refundProcessor, tasksService)
     }
 
     @Unroll

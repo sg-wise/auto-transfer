@@ -13,8 +13,9 @@ import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyComplianceCh
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.util.BorderlessDepositUtil;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.autotransfer.util.LogUtil;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
 import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse;
@@ -58,7 +59,7 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
     private final ReceiveOnlyDepositProcessor refundBackToSender;
     private final ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService;
     private final TransferClient transferClient;
-    private final JsonConverter jsonConverter;
+    private static final JsonConverter jsonConverter = DefaultJsonConverter.instance();
     private final MeterRegistry meterRegistry;
     private final AutoTransferRepository autoTransferRepository;
     private final ProcessResult DONE = new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);

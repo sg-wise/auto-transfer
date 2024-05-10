@@ -4,7 +4,8 @@ import com.transferwise.autotransfer.infrastructure.pipeline.RecurringExcessMone
 import com.transferwise.autotransfer.model.RecurringExcessMoneyEvent;
 import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException;
 import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.domain.Task;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
@@ -18,8 +19,7 @@ public class RecurringExcessMoneyCheckTaskProcessor implements ISyncTaskProcesso
 	@Autowired
 	private RecurringExcessMoneyCheckPipeline pipeline;
 
-	@Autowired
-	private JsonConverter jsonConverter;
+	private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 
 	@Override
 	public ProcessResult process(ITask iTask) {

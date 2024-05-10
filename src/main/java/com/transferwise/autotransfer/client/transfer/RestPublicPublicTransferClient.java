@@ -1,7 +1,8 @@
 package com.transferwise.autotransfer.client.transfer;
 
 import com.transferwise.autotransfer.client.quote.QuoteClient;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.common.servicecomms.ServiceCallManager;
 import com.transferwise.ninjas.interfaces.Recipient;
 import com.transferwise.publictransfer.api.PublicTransferDto;
@@ -37,7 +38,7 @@ public class RestPublicPublicTransferClient implements PublicTransferClient {
     @Qualifier("publicTransferWebClient")
     private final WebClient webClient;
     private final ServiceCallManager serviceCallManager;
-    private final JsonConverter jsonConverter;
+    private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 
     @Override
     public Long createTransfer(

@@ -4,8 +4,9 @@ import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.tasks.config.ProfileUpdatedEventHandlingConfiguration
 import com.transferwise.autotransfer.tasks.handler.ReceiveOnlyProfileAddressCountryUpdatedHandler
 import com.transferwise.autotransfer.tasks.processor.ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor
+import com.transferwise.autotransfer.util.DefaultJsonConverter
+import com.transferwise.common.baseutils.jackson.JsonConverter
 import com.transferwise.common.domain.Country
-import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.profile.interfaces.Address
 import com.transferwise.profile.interfaces.BusinessProfile
 import com.transferwise.profile.interfaces.ProfileUpdatedEvent
@@ -17,11 +18,12 @@ class ReceiveOnlyProfileAddressCountryUpdatedTaskProcessorTest extends Specifica
 
 	ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor processor
 
-	JsonConverter jsonConverter = Mock()
 	ReceiveOnlyProfileAddressCountryUpdatedHandler handler = Mock()
 
+    JsonConverter jsonConverter = DefaultJsonConverter.instance()
+
 	def setup() {
-		processor = new ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor(jsonConverter, handler)
+		processor = new ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor(handler)
 	}
 
 	def "isTransactional is false"() {
@@ -33,10 +35,9 @@ class ReceiveOnlyProfileAddressCountryUpdatedTaskProcessorTest extends Specifica
 		given:
 			def event = aProfileUpdatedEvent()
 		when:
-			def result = processor.process(aTask())
+			def result = processor.process(aTask(jsonConverter.fromObject(event)))
 		then:
 			result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.DONE
-			1 * jsonConverter.toObject(_, ProfileUpdatedEvent.class) >> event
 			1 * handler.handle(event, _)
 	}
 
@@ -44,10 +45,9 @@ class ReceiveOnlyProfileAddressCountryUpdatedTaskProcessorTest extends Specifica
 		given:
 			def event = aProfileUpdatedEvent()
 		when:
-			def result = processor.process(aTask())
+			def result = processor.process(aTask(jsonConverter.fromObject(event)))
 		then:
 			result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.COMMIT_AND_RETRY
-			1 * jsonConverter.toObject(_, ProfileUpdatedEvent.class) >> event
 			1 * handler.handle(event, _) >> { throw new IllegalArgumentException() }
 	}
 
@@ -69,7 +69,7 @@ class ReceiveOnlyProfileAddressCountryUpdatedTaskProcessorTest extends Specifica
 				.build()
 	}
 
-	static aTask() {
-		new Task(type: TaskType.RECEIVE_ONLY_PROFILE_ADDRESS_COUNTRY_UPDATED.name())
+	static aTask(String data) {
+		new Task(type: TaskType.RECEIVE_ONLY_PROFILE_ADDRESS_COUNTRY_UPDATED.name(), data: data)
 	}
 }

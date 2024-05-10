@@ -2,8 +2,6 @@ package com.transferwise.autotransfer.client.feature
 
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
-import com.transferwise.common.mapper.DefaultJsonConverter
-import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.feature.interfaces.dto.AssignmentDTO
 import org.springframework.beans.factory.annotation.Autowired
 import spock.lang.Unroll
@@ -18,8 +16,6 @@ class RestFeatureServiceClientIntSpec extends BaseIntegrationSpec {
 
     @Autowired
     private RestFeatureServiceClient featureServiceClient
-
-    private static final JsonConverter jsonConverter = new DefaultJsonConverter()
 
     private static final WIREMOCK_ENDPOINT_TEST_PREFIX = '/feature-service'
 

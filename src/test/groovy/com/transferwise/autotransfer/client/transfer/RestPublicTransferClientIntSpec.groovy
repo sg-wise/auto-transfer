@@ -3,7 +3,7 @@ package com.transferwise.autotransfer.client.transfer
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.common.mapper.DefaultJsonConverter
-import com.transferwise.common.mapper.JsonConverter
+import com.transferwise.common.baseutils.jackson.JsonConverter
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.publictransfer.api.TransferAttribute
 import com.transferwise.publictransfer.api.TransferCreationCommand

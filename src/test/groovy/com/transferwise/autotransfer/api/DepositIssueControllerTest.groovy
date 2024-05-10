@@ -7,6 +7,7 @@ import com.transferwise.linking.event.DepositIssueFoundEvent
 import com.wise.common.security.RequestContext
 import com.wise.common.security.spiffe.SpiffeConstants
 import org.springframework.http.HttpStatus
+import org.springframework.http.HttpStatusCode
 import org.springframework.web.server.ResponseStatusException
 import spock.lang.Specification
 import spock.lang.Subject
@@ -26,7 +27,7 @@ class DepositIssueControllerTest extends Specification {
             controller.submitDepositIssue(mockRequestContext(), depositIssueFoundEvent)
         then:
             def ex = thrown(ResponseStatusException)
-            ex.status == HttpStatus.BAD_REQUEST
+            ex.getStatusCode() == HttpStatusCode.valueOf(HttpStatus.BAD_REQUEST.value())
             ex.reason == "Type: VIRTUAL_ESCROW_ACCOUNT is not supported"
     }
 

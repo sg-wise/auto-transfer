@@ -30,10 +30,10 @@ import com.transferwise.autotransfer.persistence.repository.AutoTransferReposito
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.switchoff.condition.bankaccount.BankAccountMatchesConditionParameters
 import com.transferwise.autotransfer.switchoff.condition.currency.SourceCurrencyMatchesConditionParameters
+import com.transferwise.autotransfer.util.DefaultJsonConverter
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.common.baseutils.transactionsmanagement.ITransactionsHelper
-import com.transferwise.common.mapper.DefaultJsonConverter
-import com.transferwise.common.mapper.JsonConverter
+import com.transferwise.common.baseutils.jackson.JsonConverter
 import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
@@ -197,7 +197,7 @@ class BaseIntegrationSpec extends Specification {
 
     StateOperations stateOperations;
 
-    JsonConverter jsonConverter = new DefaultJsonConverter()
+    JsonConverter jsonConverter = DefaultJsonConverter.instance()
 
     static {
         Awaitility.setDefaultPollInterval(5, TimeUnit.MILLISECONDS)

@@ -1,12 +1,11 @@
 package com.transferwise.autotransfer.service.messaging.notification;
 
-import com.transferwise.common.http.HttpUtils;
+import com.transferwise.rest.RestTemplateBuilder;
+import com.transferwise.rest.httpclient.HttpClientBuilder;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.http.client.HttpClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Profile;
-import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
@@ -21,11 +20,10 @@ public class SlackNotificationService implements NotificationService {
 	@Autowired
 	private SlackProperties slackProperties;
 
-	@Autowired
 	public SlackNotificationService() {
-		HttpClient httpClient = HttpUtils.createNonHangingHttpClient(5000, 30000, 100);
-		HttpComponentsClientHttpRequestFactory factory = new HttpComponentsClientHttpRequestFactory(httpClient);
-		restTemplate =  new RestTemplate(factory);
+        restTemplate = RestTemplateBuilder.aBuilder()
+            .withHttpClient(HttpClientBuilder.aBuilder().connectionTimeoutMs(5000).readTimeoutMs(30000).maxParallelConnections(100).build())
+            .build();
 	}
 
 	@Override

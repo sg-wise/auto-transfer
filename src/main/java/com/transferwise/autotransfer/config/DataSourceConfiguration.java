@@ -53,7 +53,7 @@ public class DataSourceConfiguration {
 		hds.setUsername(user);
 		hds.setPassword(password);
 		hds.setPoolName(poolName);
-		hds.setMaximumPoolSize(1);
+		hds.setMaximumPoolSize(2); // Keeping it 2 because the new version of Flyway uses 2 active connections for Postgres
 		hds.setMinimumIdle(0);
 		return hds;
 	}

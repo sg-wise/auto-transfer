@@ -71,7 +71,6 @@ transferwise:
   observability:
     base:
       logging:
-        include-config-file: logback-include.xml
         non-json-profile-expression: development | development-with-ce | integration
 
 tw-reliable-jdbc:

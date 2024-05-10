@@ -1,7 +1,8 @@
 package com.transferwise.autotransfer.tasks.processor;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.domain.Task;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
@@ -16,8 +17,7 @@ public class ExcessMoneyCheckTaskProcessor implements ISyncTaskProcessor {
     @Autowired
     private ExcessMoneyCheckPipeline excessMoneyCheckPipeline;
 
-    @Autowired
-    private JsonConverter jsonConverter;
+    private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 
     @Override
     public ProcessResult process(ITask iTask) {

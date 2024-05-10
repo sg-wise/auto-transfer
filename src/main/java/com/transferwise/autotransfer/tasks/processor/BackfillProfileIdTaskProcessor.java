@@ -2,7 +2,8 @@ package com.transferwise.autotransfer.tasks.processor;
 
 import com.transferwise.autotransfer.persistence.model.AutoTransfer;
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
@@ -19,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class BackfillProfileIdTaskProcessor implements ISyncTaskProcessor {
 
 	private final AutoTransferRepository autoTransferRepository;
-	private final JsonConverter jsonConverter;
+	private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 
 	@Override
 	public ProcessResult process(ITask task) {

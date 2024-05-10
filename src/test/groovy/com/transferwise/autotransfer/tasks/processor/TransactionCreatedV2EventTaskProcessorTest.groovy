@@ -3,8 +3,9 @@ package com.transferwise.autotransfer.tasks.processor
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.tasks.config.TransactionCreatedV2EventHandlingConfiguration
 import com.transferwise.autotransfer.tasks.handler.TransactionCreatedV2EventHandler
+import com.transferwise.autotransfer.util.DefaultJsonConverter
 import com.transferwise.bankstatements.events.TransactionCreatedV2
-import com.transferwise.common.mapper.JsonConverter
+import com.transferwise.common.baseutils.jackson.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.tasks.domain.Task
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor
@@ -14,11 +15,12 @@ class TransactionCreatedV2EventTaskProcessorTest extends Specification {
 
 	TransactionCreatedV2EventTaskProcessor processor
 
-	JsonConverter jsonConverter = Mock(JsonConverter)
+    JsonConverter jsonConverter = DefaultJsonConverter.instance()
+
 	TransactionCreatedV2EventHandler handler = Mock(TransactionCreatedV2EventHandler)
 
 	def setup() {
-		processor = new TransactionCreatedV2EventTaskProcessor(jsonConverter, handler)
+		processor = new TransactionCreatedV2EventTaskProcessor(handler)
 	}
 
 	def "isTransactional is false"() {
@@ -30,10 +32,9 @@ class TransactionCreatedV2EventTaskProcessorTest extends Specification {
 		given:
 			def event = aTransferCreatedV2Event()
 		when:
-			def result = processor.process(aTask())
+			def result = processor.process(aTask(jsonConverter.fromObject(event)))
 		then:
 			result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.DONE
-			1 * jsonConverter.toObject(_, TransactionCreatedV2.class) >> event
 			1 * handler.handle(event)
 	}
 
@@ -41,10 +42,9 @@ class TransactionCreatedV2EventTaskProcessorTest extends Specification {
 		given:
 			def event = aTransferCreatedV2Event()
 		when:
-			def result = processor.process(aTask())
+			def result = processor.process(aTask(jsonConverter.fromObject(event)))
 		then:
 			result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.COMMIT_AND_RETRY
-			1 * jsonConverter.toObject(_, TransactionCreatedV2.class) >> event
 			1 * handler.handle(event) >> { throw new IllegalArgumentException() }
 	}
 
@@ -61,7 +61,7 @@ class TransactionCreatedV2EventTaskProcessorTest extends Specification {
 				.build()
 	}
 
-	static aTask() {
-		new Task(type: TaskType.RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_LINKING.name())
+	static aTask(String data) {
+		new Task(type: TaskType.RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_LINKING.name(), data: data)
 	}
 }

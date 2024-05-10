@@ -6,7 +6,7 @@ import org.springframework.data.repository.PagingAndSortingRepository;
 
 import java.util.Optional;
 
-public interface AutoTransferRepository extends PagingAndSortingRepository<AutoTransfer, Long> {
+public interface AutoTransferRepository extends PagingAndSortingRepository<AutoTransfer, Long>, CrudRepository<AutoTransfer, Long> {
 	Optional<AutoTransfer> findFirstByTransferIdOrderByIdDesc(Long transferId);
 	boolean existsAutoTransfersByProfileId(Long profileId);
 }

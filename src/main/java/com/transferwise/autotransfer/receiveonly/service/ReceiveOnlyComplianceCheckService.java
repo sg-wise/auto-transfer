@@ -1,14 +1,14 @@
 package com.transferwise.autotransfer.receiveonly.service;
 
-import com.google.common.collect.ImmutableMap;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositProcessor;
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.autotransfer.util.SystemOptions;
 import com.transferwise.common.baseutils.clock.ClockHolder;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.tasks.ITasksService;
@@ -19,6 +19,7 @@ import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.ZonedDateTime;
+import java.util.Map;
 import java.util.UUID;
 import lombok.Data;
 import lombok.NonNull;
@@ -41,7 +42,7 @@ public class ReceiveOnlyComplianceCheckService {
     @Qualifier("receiveOnlyDepositRefundProcessor")
     private final ReceiveOnlyDepositProcessor refundBackToSender;
 	private final ITasksService tasksService;
-	private final JsonConverter jsonConverter;
+	private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 
 	public static final Duration SCHEDULED_TASK_RUN_AFTER = Duration.ofMinutes(1);
     private static final Duration SCHEDULED_MICRO_DEPOSIT_COMPLIANCE_TASK_RUN_AFTER = Duration.ofDays(3);
@@ -49,7 +50,7 @@ public class ReceiveOnlyComplianceCheckService {
     private static final String SLACK_MESSAGE_AMOUNT_LIMIT = "Receive only profile with profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d> has an incoming deposit greater or smaller than the allowed limits. Proceeding to refund to sender";
 	private static final String SLACK_GROUP_INR_OPS = "<!subteam^SNZDWERRA>";
 
-    private static final ImmutableMap<SiteCurrency, BigDecimal> MICRODEPOSIT_THRESHOLD = ImmutableMap.of(
+    private static final Map<SiteCurrency, BigDecimal> MICRODEPOSIT_THRESHOLD = Map.of(
         SiteCurrency.AUD, new BigDecimal(1),
         SiteCurrency.CAD, new BigDecimal(1),
         SiteCurrency.EUR, new BigDecimal(1),

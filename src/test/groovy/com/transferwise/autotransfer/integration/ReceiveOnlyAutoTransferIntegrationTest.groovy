@@ -17,10 +17,10 @@ import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositRefundP
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.util.DefaultJsonConverter
 import com.transferwise.autotransfer.util.SystemOptions
-import com.transferwise.common.mapper.JsonConverter
+import com.transferwise.common.baseutils.jackson.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
-import com.transferwise.inrorchestrator.interfaces.ErrorCode
 import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.publictransfer.api.PublicTransferDto
@@ -57,8 +57,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 	@Autowired
 	BalanceDepositWithdrawalRepository balanceDepositWithdrawalRepository
 
-	@Autowired
-	JsonConverter jsonConverter
+	JsonConverter jsonConverter = DefaultJsonConverter.instance()
 
 	def setup() {
 		testTaskHelper.makeDelayedTasksInstant()

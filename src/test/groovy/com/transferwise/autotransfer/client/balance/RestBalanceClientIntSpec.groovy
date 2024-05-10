@@ -2,8 +2,6 @@ package com.transferwise.autotransfer.client.balance
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.utils.BalanceHelper
-import com.transferwise.common.mapper.DefaultJsonConverter
-import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand
 import com.wise.balance.interfaces.query.BalancesQuery
@@ -25,8 +23,6 @@ class RestBalanceClientIntSpec extends BaseIntegrationSpec {
 
     @Autowired
     private RestBalanceClient balanceClient
-
-    private JsonConverter jsonConverter = new DefaultJsonConverter()
 
     private static final String WIREMOCK_ENDPOINT_TEST_PREFIX = "/balance-service"
 

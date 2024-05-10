@@ -1,7 +1,8 @@
 package com.transferwise.autotransfer.tasks.processor;
 
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
 import com.wise.balance.interfaces.event.v2.WithdrawalEvent;
@@ -12,8 +13,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 public class BalanceLimitActivationTaskProcessor implements ISyncTaskProcessor {
-    @Autowired
-    private JsonConverter jsonConverter;
+    private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
     @Autowired
     private BalanceLimitService balanceLimitService;
 

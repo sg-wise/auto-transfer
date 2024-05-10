@@ -2,8 +2,9 @@ package com.transferwise.autotransfer.tasks;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.transferwise.autotransfer.tasks.config.TaskParams;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.common.baseutils.clock.ClockHolder;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.tasks.ITasksService;
 import com.transferwise.tasks.domain.IBaseTask;
 import com.transferwise.tasks.domain.ITask;
@@ -27,7 +28,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
-import javax.annotation.Nullable;
+import jakarta.annotation.Nullable;
 import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
@@ -49,10 +50,9 @@ public class TaskConfigurationHelper {
 	public TaskConfigurationHelper(
 			ITasksService tasksService,
 			ObjectMapper objectMapper,
-			MeterRegistry meterRegistry,
-			JsonConverter jsonConverter) {
+			MeterRegistry meterRegistry) {
 		this.meterRegistry = meterRegistry;
-		this.jsonConverter = jsonConverter;
+		this.jsonConverter = DefaultJsonConverter.instance();;
 		this.kafkaMessageHandlerFactory = new KafkaMessageHandlerFactory(tasksService, objectMapper);
 	}
 

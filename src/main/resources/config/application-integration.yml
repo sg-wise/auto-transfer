@@ -1,8 +1,4 @@
-transferwise.security.bouncer.useMockToken: true
-transferwise.security.bouncer.client-id: auto-transfer
-transferwise.security.bouncer.client-secret: top-secret
 tw-bouncer-jwt.token-fetcher.mock-token: 'auto-transfer-bouncer-token'
-transferwise.security.tw-test-token.enabled: true
 bank-statement-service.mock-service: true
 
 transferwise.account-details.baseUri: "http://localhost:${wiremock.server.port}/account-details"

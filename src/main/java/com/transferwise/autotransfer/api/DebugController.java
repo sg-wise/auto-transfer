@@ -4,7 +4,8 @@ import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
 import com.transferwise.autotransfer.config.security.policy.backoffice.SouthAsiaDevPolicy;
 import com.transferwise.autotransfer.receiveonly.tasks.IndiaReceiveOnlyProfileHandler;
 import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.tasks.ITasksService;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import com.wise.common.security.annotations.SecurityPolicy;
@@ -25,7 +26,7 @@ import java.util.UUID;
 public class DebugController {
 
 	private final ITasksService tasksService;
-	private final JsonConverter jsonConverter;
+	private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
     private final SelfServiceClient selfServiceClient;
 
 	// temporary endpoint added to retrigger processing a deposit event

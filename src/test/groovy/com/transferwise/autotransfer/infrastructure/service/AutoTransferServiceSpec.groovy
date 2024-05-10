@@ -2,7 +2,6 @@ package com.transferwise.autotransfer.infrastructure.service
 
 import com.transferwise.autotransfer.client.payin.PayinServiceClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
-import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.payin.interfaces.attempt.ResponseStatus
 import com.transferwise.tasks.ITasksService
@@ -16,12 +15,11 @@ class AutoTransferServiceSpec extends Specification {
     private AutoTransferService autoTransferService
 
     private ITasksService tasksService = Mock()
-    private JsonConverter jsonConverter = Mock()
     private TransferClient transferClient = Mock()
     private PayinServiceClient payinServiceClient = Mock()
 
     def setup() {
-        autoTransferService = new AutoTransferService(tasksService, jsonConverter, transferClient, payinServiceClient)
+        autoTransferService = new AutoTransferService(tasksService, transferClient, payinServiceClient)
     }
 
     def "resume transfer works for transfers in NEW state"() {

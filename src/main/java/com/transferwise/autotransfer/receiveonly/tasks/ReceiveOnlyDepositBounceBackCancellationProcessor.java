@@ -1,7 +1,8 @@
 package com.transferwise.autotransfer.receiveonly.tasks;
 
 import com.transferwise.autotransfer.client.transfer.TransferClient;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
@@ -17,7 +18,7 @@ import org.springframework.stereotype.Component;
 public class ReceiveOnlyDepositBounceBackCancellationProcessor implements ISyncTaskProcessor {
 
 	private final TransferClient transferClient;
-	private final JsonConverter jsonConverter;
+	private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 	private final MeterRegistry meterRegistry;
 
 	@Override

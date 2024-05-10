@@ -1,8 +1,9 @@
 package com.transferwise.autotransfer.tasks.processor;
 
 import com.transferwise.autotransfer.tasks.handler.TransactionCreatedV2EventHandler;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.bankstatements.events.TransactionCreatedV2;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
 import lombok.RequiredArgsConstructor;
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class TransactionCreatedV2EventTaskProcessor implements ISyncTaskProcessor {
 
-	private final JsonConverter jsonConverter;
+	private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 	private final TransactionCreatedV2EventHandler handler;
 
 	@Override

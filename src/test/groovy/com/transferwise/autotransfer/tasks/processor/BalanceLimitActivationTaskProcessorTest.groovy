@@ -4,11 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.utils.TestObjectMapper
-import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.tasks.domain.Task
-import com.wise.balance.interfaces.event.v2.WithdrawalEvent
 import spock.lang.Specification
-import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
+import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 
 
 class BalanceLimitActivationTaskProcessorTest extends Specification {
@@ -18,7 +16,6 @@ class BalanceLimitActivationTaskProcessorTest extends Specification {
     def setup() {
         processor = new BalanceLimitActivationTaskProcessor()
         processor.balanceLimitService = Mock(BalanceLimitService)
-        processor.jsonConverter = Mock(JsonConverter)
     }
 
     def "process processes BalanceWithdrawal Events"() {
@@ -31,7 +28,6 @@ class BalanceLimitActivationTaskProcessorTest extends Specification {
         when:
             processor.process(task)
         then:
-            1 * processor.jsonConverter.toObject(eventBytes, WithdrawalEvent.class) >> event
             1 * processor.balanceLimitService.mcaActivate(profileId)
     }
 }

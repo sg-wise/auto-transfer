@@ -9,8 +9,8 @@ import com.transferwise.autotransfer.persistence.model.BalanceDepositWithdrawal;
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository;
 import com.transferwise.autotransfer.util.BorderlessDepositUtil;
-import com.transferwise.common.domain.Country;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
 import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse;
@@ -49,7 +49,7 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
 
     private final AutoTransferRepository autoTransferRepository;
 	private final BalanceDepositWithdrawalRepository balanceDepositWithdrawalRepository;
-	private final JsonConverter jsonConverter;
+	private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
     private final ReceiveOnlyNotificationHandler receiveOnlyNotificationHandler;
 
     private static final String RECEIVE_INR_INVALID_DEPOSIT_AMOUNT = "receive-inr-invalid-deposit-amount";

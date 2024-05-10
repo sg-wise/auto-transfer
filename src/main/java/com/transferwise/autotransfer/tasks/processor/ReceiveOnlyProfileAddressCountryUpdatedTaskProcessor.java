@@ -1,7 +1,8 @@
 package com.transferwise.autotransfer.tasks.processor;
 
 import com.transferwise.autotransfer.tasks.handler.ReceiveOnlyProfileAddressCountryUpdatedHandler;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.profile.interfaces.ProfileUpdatedEvent;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor implements ISyncTaskProcessor {
 
-	private final JsonConverter jsonConverter;
+	private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 	private final ReceiveOnlyProfileAddressCountryUpdatedHandler handler;
 
 	@Override

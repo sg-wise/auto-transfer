@@ -9,7 +9,6 @@ import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigg
 import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyComplianceCheckService
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.tasks.TaskType
-import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient
 import com.transferwise.tasks.domain.Task
@@ -30,7 +29,6 @@ class ReceiveOnlyDepositTaskProcessorTest extends Specification {
     ReceiveOnlyDepositRefundProcessor refundBackToSender = Mock()
     ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService = Mock()
     TransferClient transferClient = Mock()
-    JsonConverter jsonConverter = Mock()
     MeterRegistry meterRegistry = Mock()
     AutoTransferRepository autoTransferRepository = Mock()
     FeatureServiceClient featureServiceClient = Mock()
@@ -39,7 +37,7 @@ class ReceiveOnlyDepositTaskProcessorTest extends Specification {
 
     def setup() {
         processor = new ReceiveOnlyDepositTaskProcessor(balanceClient, payoutToLocalAccount, refundBackToSender, receiveOnlyComplianceCheckService,
-            transferClient, jsonConverter, meterRegistry, autoTransferRepository, featureServiceClient, notificationService, inrOrchestratorClient)
+            transferClient, meterRegistry, autoTransferRepository, featureServiceClient, notificationService, inrOrchestratorClient)
     }
 
     def "isTransactional is false"() {

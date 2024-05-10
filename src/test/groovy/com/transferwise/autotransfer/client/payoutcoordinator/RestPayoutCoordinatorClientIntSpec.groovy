@@ -2,8 +2,6 @@ package com.transferwise.autotransfer.client.payoutcoordinator
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.common.domain.TransferMethod
-import com.transferwise.common.mapper.DefaultJsonConverter
-import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
 import org.springframework.beans.factory.annotation.Autowired
 
@@ -14,8 +12,6 @@ class RestPayoutCoordinatorClientIntSpec extends BaseIntegrationSpec {
 
 	@Autowired
 	private RestPayoutCoordinatorClient payoutCoordinatorClient
-
-	private JsonConverter jsonConverter = new DefaultJsonConverter()
 
 	private static final String WIREMOCK_ENDPOINT_TEST_PREFIX = "/payout-coordinator"
 

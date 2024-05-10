@@ -1,9 +1,4 @@
-transferwise.security.bouncer.useMockToken: true
-transferwise.security.bouncer.client-id: auto-transfer
-transferwise.security.bouncer.client-secret: top-secret
 tw-bouncer-jwt.token-fetcher.mock-token: 'auto-transfer-bouncer-token'
-transferwise.security.tw-test-token.enabled: true
-
 
 ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
 ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101

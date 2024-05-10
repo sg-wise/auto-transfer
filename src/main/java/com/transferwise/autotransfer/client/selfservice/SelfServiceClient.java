@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.client.selfservice;
 
-import javax.annotation.Nullable;
+import jakarta.annotation.Nullable;
 
 public interface SelfServiceClient {
 

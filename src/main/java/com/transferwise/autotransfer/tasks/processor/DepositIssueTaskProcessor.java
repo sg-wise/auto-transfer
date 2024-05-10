@@ -1,7 +1,8 @@
 package com.transferwise.autotransfer.tasks.processor;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Component;
 public class DepositIssueTaskProcessor implements ISyncTaskProcessor {
 
     private final DepositIssueTransferPipeline depositIssueTransferPipeline;
-    private final JsonConverter jsonConverter;
+    private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 
     @Override
     public ProcessResult process(ITask task) {

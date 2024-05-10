@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.integration.common
 
-import com.transferwise.common.mapper.JsonConverter
+import com.transferwise.autotransfer.util.DefaultJsonConverter
+import com.transferwise.common.baseutils.jackson.JsonConverter
 import groovy.util.logging.Slf4j
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.kafka.core.KafkaTemplate
@@ -16,8 +17,7 @@ public class TestKafkaEventSender {
     @Autowired
     private KafkaTemplate<String, String> testKafkaTemplate
 
-    @Autowired
-    private JsonConverter jsonConverter
+    private JsonConverter jsonConverter = DefaultJsonConverter.instance()
 
     public void sendEvent(String topic, Object object) {
 
@@ -25,12 +25,14 @@ public class TestKafkaEventSender {
 
         def future = testKafkaTemplate.send(topic, jsonConverter.fromObject(object))
 
-        future.addCallback({
-            latch.countDown()
-            log.info("Sent test kafka event to topic {} : {}", topic, object)
-        },
-            { throw new RuntimeException("Unable to send message: " + it.getMessage(), it) }
-        )
+        future.whenComplete((res, ex) -> {
+            if (ex == null) {
+                latch.countDown()
+                log.info("Sent test kafka event to topic {} : {}", topic, object)
+            } else {
+                log.error("Unable to send message for topic {}: {}", topic, object)
+            }
+        })
 
         testKafkaTemplate.flush()
 

@@ -5,10 +5,8 @@ import com.transferwise.autotransfer.infrastructure.pipeline.RecurringExcessMone
 import com.transferwise.autotransfer.model.RecurringExcessMoneyEvent
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.utils.TestObjectMapper
-import com.transferwise.common.mapper.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.tasks.domain.Task
-import com.wise.balance.interfaces.event.v2.DepositEvent
 import spock.lang.Specification
 
 import java.time.Instant
@@ -24,7 +22,6 @@ class RecurringExcessMoneyCheckTaskProcessorTest extends Specification {
     def setup() {
         processor = new RecurringExcessMoneyCheckTaskProcessor()
         processor.pipeline = Mock(RecurringExcessMoneyCheckPipeline)
-        processor.jsonConverter = Mock(JsonConverter)
     }
 
     def "ExcessMoneyTransferTask processes DepositEvent"() {
@@ -36,7 +33,6 @@ class RecurringExcessMoneyCheckTaskProcessorTest extends Specification {
         when:
             processor.process(task)
         then:
-            1 * processor.jsonConverter.toObject(eventBytes, DepositEvent.class) >> event
             1 * processor.pipeline.process(*_)
     }
 
@@ -53,7 +49,6 @@ class RecurringExcessMoneyCheckTaskProcessorTest extends Specification {
         when:
             processor.process(task)
         then:
-            1 * processor.jsonConverter.toObject(eventBytes, RecurringExcessMoneyEvent.class) >> event
             1 * processor.pipeline.process(*_)
     }
 }

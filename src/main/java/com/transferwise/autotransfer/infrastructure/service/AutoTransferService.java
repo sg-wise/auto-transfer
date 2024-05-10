@@ -5,7 +5,8 @@ import static com.transferwise.autotransfer.tasks.TaskType.RESUME_TRANSFER;
 import com.google.common.base.Preconditions;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
 import com.transferwise.payin.interfaces.attempt.ResponseStatus;
 import com.transferwise.tasks.ITasksService;
@@ -21,7 +22,7 @@ import org.springframework.stereotype.Service;
 public class AutoTransferService {
 
     private final ITasksService tasksService;
-    private final JsonConverter jsonConverter;
+    private static final JsonConverter jsonConverter = DefaultJsonConverter.instance();
     private final TransferClient transferClient;
     private final PayinServiceClient payinServiceClient;
 

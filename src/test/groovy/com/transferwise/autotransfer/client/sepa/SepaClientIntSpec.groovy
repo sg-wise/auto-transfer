@@ -4,16 +4,12 @@ import com.google.protobuf.ByteString
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.bankstatements.client.TestBankTransactionsGrpcService
 import com.transferwise.bss.grpc.transaction.BankTransactions
-import com.transferwise.common.mapper.DefaultJsonConverter
 import org.springframework.beans.factory.annotation.Autowired
 
 class SepaClientIntSpec extends BaseIntegrationSpec {
 
     @Autowired
     private SepaClient sepaClient
-
-    @Autowired
-    private DefaultJsonConverter jsonConverter
 
     private static final TRX_ID = 123
 

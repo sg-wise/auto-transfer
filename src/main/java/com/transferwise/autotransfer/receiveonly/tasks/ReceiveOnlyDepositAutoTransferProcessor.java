@@ -12,7 +12,8 @@ import com.transferwise.autotransfer.persistence.model.AutoTransfer;
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
 import com.transferwise.payin.interfaces.attempt.ResponseStatus;
@@ -63,7 +64,7 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
     private final IKafkaHelper kafkaHelper;
     private final MeterRegistry meterRegistry;
     private final AutoTransferRepository autoTransferRepository;
-    private final JsonConverter jsonConverter;
+    private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
     private final DiscountClient discountClient;
     private final FeatureServiceClient featureServiceClient;
     private final List<ReceiveOnlyProfileHandler> receiveOnlyProfileHandlers;

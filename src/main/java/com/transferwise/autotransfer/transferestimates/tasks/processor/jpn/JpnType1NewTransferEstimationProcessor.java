@@ -7,7 +7,8 @@ import com.transferwise.autotransfer.transferestimates.service.EstimatorService;
 import com.transferwise.autotransfer.transferestimates.service.QuoteService;
 import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1ShadowService;
 import com.transferwise.autotransfer.transferestimates.tasks.handler.jpn.JpnType1NewTransferEstimationTaskConfig;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.deliveryestimator.api.request.CalculationRequest;
 import com.transferwise.deliveryestimator.api.response.EstimateWithDelay;
 import com.transferwise.deliveryestimator.historicalestimation.api.response.HistoricalEstimationDto;
@@ -37,7 +38,7 @@ import static com.transferwise.autotransfer.transferestimates.service.EstimatorS
 @RequiredArgsConstructor
 @Slf4j
 public class JpnType1NewTransferEstimationProcessor implements ISyncTaskProcessor {
-    private final JsonConverter jsonConverter;
+    private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
     private final EstimatorService estimatorService;
     private final QuoteService quoteService;
     private final JpnType1ShadowService jpnType1ShadowService;

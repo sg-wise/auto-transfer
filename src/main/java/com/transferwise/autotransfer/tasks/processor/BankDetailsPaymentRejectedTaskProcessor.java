@@ -1,8 +1,9 @@
 package com.transferwise.autotransfer.tasks.processor;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.BankDetailsPaymentRejectionPipeline;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.bankdetails.payment.api.event.PaymentStateChangedEvent;
-import com.transferwise.common.mapper.JsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
 import lombok.RequiredArgsConstructor;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Component;
 public class BankDetailsPaymentRejectedTaskProcessor implements ISyncTaskProcessor {
 
     private final BankDetailsPaymentRejectionPipeline bankDetailsPaymentRejectedPipeline;
-    private final JsonConverter jsonConverter;
+    private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 
     @Override
     public ProcessResult process(ITask task) {

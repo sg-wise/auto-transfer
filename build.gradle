@@ -131,7 +131,6 @@ dependencies {
 
 	// Security
 	implementation "org.springframework.boot:spring-boot-starter-security"
-	implementation "org.springframework.security.oauth:spring-security-oauth2"
 	implementation "org.springframework.security:spring-security-jwt"
 	implementation "com.wise.common.security:wise-security-spring-starter"
     implementation "com.wise.common.security:wise-security-tasks-starter"
@@ -184,7 +183,10 @@ dependencies {
         exclude group: 'io.swagger', module: 'swagger-annotations'
     }
 
-    implementation 'com.transferwise:verification-client'
+    implementation('com.transferwise:verification-client') {
+        exclude group: 'org.codehaus.groovy', module: 'groovy'
+    }
+    implementation 'org.apache.groovy:groovy'
 
 	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
 	implementation "com.transferwise:global-switch-off-core"
@@ -231,7 +233,6 @@ dependencies {
 	testImplementation "com.transferwise.kafka:tw-tkms-test-starter"
 
 	implementation "com.transferwise.common:tw-base-utils"
-	implementation "com.transferwise:common"
 
 	// curator
 	implementation "org.apache.curator:curator-framework"
@@ -265,7 +266,7 @@ dependencies {
     testImplementation "com.wise.common.security:wise-security-test-utils"
 
 	// Required for instantiating beans related to spring security
-	implementation 'javax.xml.bind:jaxb-api'
+	implementation 'jakarta.xml.bind:jakarta.xml.bind-api'
 	implementation 'org.glassfish.jaxb:jaxb-runtime'
 }
 
