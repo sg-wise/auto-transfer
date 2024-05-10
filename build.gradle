@@ -29,6 +29,7 @@ jacocoTestReport {
 
 workflow {
 	configService {
+        autogeneration = false
 		gradlePublishCommand = ""
 		dockerServices = [
 				standardDockerServices.postgres {
