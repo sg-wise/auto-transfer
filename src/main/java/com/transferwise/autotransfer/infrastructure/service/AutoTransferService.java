@@ -43,10 +43,12 @@ public class AutoTransferService {
             .orElseThrow(() -> new IllegalArgumentException("Unable to get transfer for transferId=" + transferId));
 
         // transfer should still be in NEW state when SS closes
-        Preconditions.checkArgument(RequestStateName.NEW.name().equals(transfer.getState()),
-            "Transfer state is not NEW for transferId=" + transferId + " and state=" + transfer.getState());
-
-        payForTransferUsingBalance(transferId);
+        if (RequestStateName.NEW.name().equals(transfer.getState())) {
+            payForTransferUsingBalance(transferId);
+        } else {
+            // to remove log after rollout
+            log.info("Transfer state is not NEW for transferId={} and state={}", transferId, transfer.getState());
+        }
     }
 
     private void payForTransferUsingBalance(Long transferId) {

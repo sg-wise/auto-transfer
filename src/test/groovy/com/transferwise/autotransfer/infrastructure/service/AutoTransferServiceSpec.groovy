@@ -33,15 +33,4 @@ class AutoTransferServiceSpec extends Specification {
                 .status(ResponseStatus.COMPLETED)
                 .build())
     }
-
-    def "resume transfer throws an error for transfers not in NEW state"() {
-        given:
-            def transferId = 123L
-        when:
-            autoTransferService.resumeTransfer(transferId)
-        then:
-            1 * transferClient.findById(transferId) >> Optional.of(aTransferDto(transferId, RequestStateName.RECEIVED))
-            0 * payinServiceClient.makePayment(transferId)
-            thrown(IllegalArgumentException)
-    }
 }
