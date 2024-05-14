@@ -192,6 +192,8 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
         and: "sends notification"
             doNothing().when(kafkaNotificationClient).sendNotification(any())
+        and: "links transfer to payment reference"
+            doReturn(Mono.just(Boolean.TRUE)).when(inrOrchestratorClient).linkTransferToPaymentReference(eq(transfer.id), eq(Long.parseLong(depositEvent.channel.referenceId)))
         and: "populates the transfer purpose successfully"
             doReturn(Mono.just(saveTransferPurposeResponse)).when(verificationClient).updateTransferPurpose(argThat({ it.transfer.transferId = transfer.id }))
         when: "On Deposit event"

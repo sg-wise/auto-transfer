@@ -14,6 +14,7 @@ import java.util.Optional;
 @Qualifier("cached")
 @RequiredArgsConstructor
 public class CachedInrOrchestratorClient implements InrOrchestratorClientInt {
+
     private final InrOrchestratorClient inrOrchestratorClient;
 
     @Override
@@ -26,5 +27,10 @@ public class CachedInrOrchestratorClient implements InrOrchestratorClientInt {
     @Cacheable(value = "inr-orchestrator-payout-info", unless = "#result == null")
     public Optional<PayoutInfoResponse> getOpgspPayoutReportingInfoForTransfer(Long profileId, Long payoutTransferId, Long depositTransferId) {
         return inrOrchestratorClient.getOpgspPayoutReportingInfoForTransfer(profileId, payoutTransferId, depositTransferId).blockOptional();
+    }
+
+    @Override
+    public Optional<Boolean> linkTransferToPaymentReference(Long transferId, Long depositTransferId) {
+        return inrOrchestratorClient.linkTransferToPaymentReference(transferId, depositTransferId).blockOptional();
     }
 }

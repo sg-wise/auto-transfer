@@ -9,4 +9,6 @@ public interface InrOrchestratorClientInt {
     Optional<VerifiedAccountResponse> getVerifiedAccountForProfile(Long profileId);
 
     Optional<PayoutInfoResponse> getOpgspPayoutReportingInfoForTransfer(Long profileId, Long payoutTransferId, Long depositTransferId);
+
+    Optional<Boolean> linkTransferToPaymentReference(Long transferId, Long depositTransferId);
 }

@@ -140,6 +140,18 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
                     notificationHandler.sendSelfServiceNotification(depositEvent, createdTransfer,
                         getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null));
                 } else {
+                    var depositTransferId = ReceiveOnlyUtil.getTransferIdFromDepositEvent(depositEvent).orElseThrow(
+                        () -> new IllegalArgumentException(
+                            "Unable to retrieve deposit transfer id from event for profileId= " + depositEvent.getProfileId())
+                    );
+
+                    var linkTransferToPaymentReferenceResponse = inrOrchestratorClient.linkTransferToPaymentReference(createdTransferId,
+                        depositTransferId);
+                    Preconditions.checkArgument(
+                        linkTransferToPaymentReferenceResponse.isPresent() && Boolean.TRUE.equals(linkTransferToPaymentReferenceResponse.get()),
+                        "Unable to link transfer to payment reference for profileId=" + depositEvent.getProfileId() + " and transferId="
+                            + createdTransferId);
+
                     payoutInfo.ifPresent(payoutInfoResponse -> updateTransferPurpose(createdTransfer, payoutInfoResponse,
                         depositEvent.getProfileId()));
                     var senderName = payoutInfo.map(PayoutInfoResponse::getSenderName).orElse(Strings.EMPTY);
