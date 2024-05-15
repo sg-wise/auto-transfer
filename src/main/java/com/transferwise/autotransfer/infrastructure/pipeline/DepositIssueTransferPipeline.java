@@ -272,13 +272,8 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                 triggerLinkCreateEvent(event, createdTransfer.getId(), true, actorId, doubleApprovalResponse, event.getIssueType());
             }
         } catch (BalanceTopupNotPossibleException e) {
-            if (!isBalanceFallback) {
-                recordTransactionRefund(event, "DEPO NO ORDER", e.getMessage());
-
-                PublicTransferDto transfer = refundAndGetCancelledTransfer(event, eventId, actorId, profile);
-                transferId = Optional.of(transfer.getId());
-
-                sendCustomerNotification(ADMIN_NO_PAYMENT_REFUND, transfer, profile);
+            if (canRefund(event, isBalanceFallback)) {
+                transferId = performRefund(profile, event, eventId, actorId, e.getMessage());
             } else {
                 log.info("[DEPO NO ORDER] [Balance Fallback] Refund will not be created for deposit {} and profile {}, because {}", event.getBankTransactionId(),
                     event.getSenderProfileId(), e.getMessage());
@@ -288,6 +283,19 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
          transferId.filter(tId -> event.getCreateSenderAccount() != null && event.getCreateSenderAccount()).ifPresent(tId -> approvedSenderClient.saveApprovedSender(event.getBankTransactionId(), tId, actorId));
 
         log.info("[DEPO NO ORDER] message processed: {}", event);
+    }
+
+    private Optional<Long> performRefund(Profile profile, DepositIssueFoundEvent event, UUID eventId, Long actorId, String reason) {
+        recordTransactionRefund(event, "DEPO NO ORDER", reason);
+        PublicTransferDto transfer = refundAndGetCancelledTransfer(event, eventId, actorId, profile);
+        var transferId = Optional.of(transfer.getId());
+        sendCustomerNotification(ADMIN_NO_PAYMENT_REFUND, transfer, profile);
+        return transferId;
+    }
+
+    private boolean canRefund(DepositIssueFoundEvent event, boolean isBalanceFallback) {
+        var isAutoRefundable = event.getIsAutoRefundable();
+        return !isBalanceFallback || (isAutoRefundable != null && isAutoRefundable);
     }
 
     private void refundRandomDeposit(DepositIssueFoundEvent event, UUID eventId, Profile profile) {

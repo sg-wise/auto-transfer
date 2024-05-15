@@ -751,6 +751,7 @@ class DepositIssueTransferPipelineTest extends Specification {
     def "balance fallback should not refund if user is deactivated"() {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+			depositIssueFoundEvent.setIsAutoRefundable(false)
             doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
                 assert args[1] == false
                 return DoubleApprovalResponse
@@ -768,6 +769,41 @@ class DepositIssueTransferPipelineTest extends Specification {
             0 * asyncTransferClient.publishCancelInitiatedEvent(_)
             0 * kafkaNotificationClient.sendNotification(_)
     }
+
+	def "balance fallback should refund if user is deactivated and auto refundable eligibility is true"() {
+		given:
+		DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder
+				.aDepositIssueFoundEvent(
+						DepositIssueType.BALANCE_FALLBACK,
+						SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT
+				).build()
+		depositIssueFoundEvent.setIsAutoRefundable(true)
+		doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+			assert args[1] == false
+			return DoubleApprovalResponse
+					.builder()
+					.required(false)
+					.build()
+		}
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+		then:
+			deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
+			1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
+			0 * excessMoneyConditionService.isApplicable(_)
+			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - refund - BALANCE_FALLBACK", 1L, true)
+			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+			1 * kafkaNotificationClient.sendNotification({
+				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
+				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+				it.id
+				it.userId == 1L
+				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+			} as CreateMessageCommand)
+	}
 
     def "silent fail for the 5th retry"() {
 		given:
