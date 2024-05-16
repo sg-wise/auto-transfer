@@ -25,7 +25,7 @@ public class ResumeTransferTaskHandlingConfiguration {
             task -> RESUME_TRANSFER.name().equals(task.getType()),
             taskConfigurationHelper.buildSyncTaskProcessor(Long.class, (task, transferId) -> {
                 try {
-                    autoTransferService.resumeTransfer(transferId);
+                    autoTransferService.resumeTransfer(task.getId(), transferId);
                     return ISyncTaskProcessor.ProcessResult.ResultCode.DONE;
                 } catch (Exception e) {
                     log.error("Error occurred while processing resume transfer task for transferId={}", transferId, e);

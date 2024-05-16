@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.receiveonly.tasks;
 
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.TRANSFER_CANCELLED_STATES;
 import static com.transferwise.autotransfer.util.BorderlessDepositUtil.getTransferIdFromDepositEvent;
+import static com.transferwise.autotransfer.util.Features.*;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
@@ -123,8 +124,11 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
             }
             throw e;
         } finally {
-            receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(),
-                task.getId(), ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER);
+            // this code block will be removed after rollout
+            if(!isReceiveInrPaymentReferenceCollectionEnabled(profileId)) {
+                receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(),
+                    task.getId(), ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER);
+            }
         }
 
         return DONE;
@@ -197,6 +201,10 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
         return !autoTransferRepository.existsAutoTransfersByProfileId(profileId)
             && depositTransfer.getTargetValue() <= amountLimit.getMinAmountLimit()
             && featureServiceClient.assignForProfile(FEE_CREDITS_FOR_FIRST_TRANSFER, profileId);
+    }
+
+    private boolean isReceiveInrPaymentReferenceCollectionEnabled(Long profileId) {
+        return featureServiceClient.isEnabledForProfile(RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION, profileId);
     }
 
     // NOTE: Fetching target currency limits since the DepositAmount checks are run against the targetValue.

@@ -9,6 +9,8 @@ import com.transferwise.autotransfer.client.inrorchestrator.InrOrchestratorClien
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient;
+import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger;
+import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyComplianceCheckService;
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.common.domain.Country;
@@ -27,6 +29,7 @@ import com.transferwise.publictransfer.api.TransferStatus;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
+import java.util.UUID;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -56,6 +59,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
     private final InternalVerificationClient verificationClient;
     private final PayinServiceClient payinServiceClient;
     private final FeatureServiceClient featureServiceClient;
+    private final ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService;
     private final Set<TransferAttribute> TRANSFER_ATTRIBUTES =
         Set.of(new TransferAttribute(TransferAttributeType.USER_CANCELLATION.name(),
                 TransferAttributeValue.FORBIDDEN.name()),
@@ -70,7 +74,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
         SelfServiceClient selfServiceClient, NotificationService notificationService,
         ReceiveOnlyNotificationHandler notificationHandler,
         InternalVerificationClient verificationClient, PayinServiceClient restPayinServiceClient,
-        FeatureServiceClient featureServiceClient) {
+        FeatureServiceClient featureServiceClient, ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService) {
 
         super(accountDetailsClient);
         this.inrOrchestratorClient = inrOrchestratorClient;
@@ -81,6 +85,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
         this.verificationClient = verificationClient;
         this.payinServiceClient = restPayinServiceClient;
         this.featureServiceClient = featureServiceClient;
+        this.receiveOnlyComplianceCheckService = receiveOnlyComplianceCheckService;
     }
 
     @Override
@@ -139,27 +144,35 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
                         new MissingPaymentRequestPayloadDto(depositEvent.getChannel().getReferenceId()));
                     notificationHandler.sendSelfServiceNotification(depositEvent, createdTransfer,
                         getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null));
+                    log.info("[payment-ref-collection] self service created for profileId={}, payoutTransferId={}", depositEvent.getProfileId(), createdTransferId);
                 } else {
-                    var depositTransferId = ReceiveOnlyUtil.getTransferIdFromDepositEvent(depositEvent).orElseThrow(
-                        () -> new IllegalArgumentException(
-                            "Unable to retrieve deposit transfer id from event for profileId= " + depositEvent.getProfileId())
-                    );
+                    try {
+                        var depositTransferId = ReceiveOnlyUtil.getTransferIdFromDepositEvent(depositEvent).orElseThrow(
+                            () -> new IllegalArgumentException(
+                                "Unable to retrieve deposit transfer id from event for profileId= " + depositEvent.getProfileId())
+                        );
 
-                    var linkTransferToPaymentReferenceResponse = inrOrchestratorClient.linkTransferToPaymentReference(createdTransferId,
-                        depositTransferId);
-                    Preconditions.checkArgument(
-                        linkTransferToPaymentReferenceResponse.isPresent() && Boolean.TRUE.equals(linkTransferToPaymentReferenceResponse.get()),
-                        "Unable to link transfer to payment reference for profileId=" + depositEvent.getProfileId() + " and transferId="
-                            + createdTransferId);
+                        var linkTransferToPaymentReferenceResponse = inrOrchestratorClient.linkTransferToPaymentReference(createdTransferId,
+                            depositTransferId);
+                        Preconditions.checkArgument(
+                            linkTransferToPaymentReferenceResponse.isPresent() && Boolean.TRUE.equals(linkTransferToPaymentReferenceResponse.get()),
+                            "Unable to link transfer to payment reference for profileId=" + depositEvent.getProfileId() + " and transferId="
+                                + createdTransferId);
 
-                    payoutInfo.ifPresent(payoutInfoResponse -> updateTransferPurpose(createdTransfer, payoutInfoResponse,
-                        depositEvent.getProfileId()));
-                    var senderName = payoutInfo.map(PayoutInfoResponse::getSenderName).orElse(Strings.EMPTY);
-                    notificationHandler.sendBorderlessDepositNotification(depositEvent, createdTransfer,
-                        getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null), senderName);
+                        payoutInfo.ifPresent(payoutInfoResponse -> updateTransferPurpose(createdTransfer, payoutInfoResponse,
+                            depositEvent.getProfileId()));
+                        var senderName = payoutInfo.map(PayoutInfoResponse::getSenderName).orElse(Strings.EMPTY);
+                        notificationHandler.sendBorderlessDepositNotification(depositEvent, createdTransfer,
+                            getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null), senderName);
 
-                    if (TransferStatus.INCOMING_PAYMENT_WAITING.equals(createdTransfer.getStatus())) {
-                        payForTransferUsingBalance(createdTransfer.getId());
+                        if (TransferStatus.INCOMING_PAYMENT_WAITING.equals(createdTransfer.getStatus())) {
+                            payForTransferUsingBalance(createdTransfer.getId());
+                            log.info("[payment-ref-collection] payment made for profileId={}, payoutTransferId={}", depositEvent.getProfileId(), createdTransferId);
+                        }
+                    } finally {
+                        // set up check to run 1 min after since no SS was created and transfer was funded
+                        receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(depositEvent.getProfileId(), ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(),
+                            UUID.nameUUIDFromBytes(createdTransferId.toString().getBytes()), ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER);
                     }
                 }
             } else {

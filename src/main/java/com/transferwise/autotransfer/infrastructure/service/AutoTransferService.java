@@ -5,6 +5,8 @@ import static com.transferwise.autotransfer.tasks.TaskType.RESUME_TRANSFER;
 import com.google.common.base.Preconditions;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
+import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger;
+import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyComplianceCheckService;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
@@ -25,6 +27,7 @@ public class AutoTransferService {
     private static final JsonConverter jsonConverter = DefaultJsonConverter.instance();
     private final TransferClient transferClient;
     private final PayinServiceClient payinServiceClient;
+    private final ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService;
 
     private static final String AUTO_TRANSFER_NAMESPACE_UUID = "d2bd06c9-8c9a-4ce4-95ac-6f8c826ccfeb";
 
@@ -38,13 +41,18 @@ public class AutoTransferService {
         log.info("Added task with taskId={} to resume transfer for transferId={}", addTaskResponse.getTaskId(), transferId);
     }
 
-    public void resumeTransfer(Long transferId) {
+    public void resumeTransfer(UUID taskId, Long transferId) {
         var transfer = transferClient.findById(transferId)
             .orElseThrow(() -> new IllegalArgumentException("Unable to get transfer for transferId=" + transferId));
 
         // transfer should still be in NEW state when SS closes
         if (RequestStateName.NEW.name().equals(transfer.getState())) {
-            payForTransferUsingBalance(transferId);
+            try {
+                payForTransferUsingBalance(transferId);
+            } finally {
+                receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(transfer.getProfileId(),
+                    ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), taskId, ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER);
+            }
         } else {
             // to remove log after rollout
             log.info("Transfer state is not NEW for transferId={} and state={}", transferId, transfer.getState());
