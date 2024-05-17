@@ -98,7 +98,7 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
             }
         }
         var quote = createQuote(getDepositAmount(depositEvent), payoutCurrency, profile, payoutRecipient.getId());
-        var paymentReference = profileHandler.getPaymentReference(depositEvent);
+        var paymentReference = ReceiveOnlyUtil.sanitizePaymentReference(profileHandler.getPaymentReference(depositEvent));
 
         PublicTransferDto transfer;
         try {
