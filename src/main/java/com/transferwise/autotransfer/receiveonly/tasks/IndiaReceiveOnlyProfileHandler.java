@@ -137,6 +137,9 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
         try {
             if (isReceiveInrPaymentReferenceCollectionEnabled) {
+                payoutInfo.ifPresent(payoutInfoResponse -> updateTransferPurpose(createdTransfer, payoutInfoResponse,
+                    depositEvent.getProfileId()));
+
                 if (shouldOpenSelfServiceNew(payoutInfo.orElse(null))) {
                     selfServiceClient.openSelfServiceCase(
                         createdTransferId,
@@ -158,9 +161,6 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
                             linkTransferToPaymentReferenceResponse.isPresent() && Boolean.TRUE.equals(linkTransferToPaymentReferenceResponse.get()),
                             "Unable to link transfer to payment reference for profileId=" + depositEvent.getProfileId() + " and transferId="
                                 + createdTransferId);
-
-                        payoutInfo.ifPresent(payoutInfoResponse -> updateTransferPurpose(createdTransfer, payoutInfoResponse,
-                            depositEvent.getProfileId()));
                         var senderName = payoutInfo.map(PayoutInfoResponse::getSenderName).orElse(Strings.EMPTY);
                         notificationHandler.sendBorderlessDepositNotification(depositEvent, createdTransfer,
                             getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null), senderName);

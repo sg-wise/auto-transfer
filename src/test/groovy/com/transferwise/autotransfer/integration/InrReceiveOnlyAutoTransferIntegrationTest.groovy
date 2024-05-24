@@ -549,6 +549,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                 new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
                     value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
             def payoutInfoResponse = aPayoutResponse(true)
+            def saveTransferPurposeResponse = SaveTransferPurposeResult.builder().successful(true).build()
             def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and:
             def inOrder = inOrder(publicTransferClient, selfServiceClient, payinServiceClient)
@@ -578,6 +579,9 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
         and: "fetches notification metadata"
             doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
             doNothing().when(kafkaNotificationClient).sendNotification(any())
+
+        and: "populates the transfer purpose successfully"
+            doReturn(Mono.just(saveTransferPurposeResponse)).when(verificationClient).updateTransferPurpose(argThat({ it.transfer.transferId = transfer.id }))
 
         when: "On Deposit event"
             testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
@@ -611,6 +615,12 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
         and: "3. Finally the transfer is not funded"
             inOrder.verify(payinServiceClient, times(0)).makePayment(eq(transfer.id))
+
+        and: "Transfer purpose is persisted"
+            verify(verificationClient, times(1)).updateTransferPurpose(argThat({
+                it.transfer.transferId == transfer.id
+                it.transferPurposes[0].code == "P0801"
+            }))
 
         and: "Deposit notification is sent"
             verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
