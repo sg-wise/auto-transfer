@@ -137,13 +137,19 @@ class EventFactory {
                 senderProfileId  : 678d,
                 issueType        : depositIssueType,
                 identifiedBy     : senderIdentificationMethod,
-                bankAccountId    : bankAccountId
+                bankAccountId    : bankAccountId,
+                isAutoRefundable : false
             ])
             return builder
         }
 
         def withCreateApprovedSender(Boolean value) {
             this.event.createSenderAccount = value
+            return this
+        }
+
+        def withIsAutoRefundable(Boolean value) {
+            this.event.isAutoRefundable = value
             return this
         }
 

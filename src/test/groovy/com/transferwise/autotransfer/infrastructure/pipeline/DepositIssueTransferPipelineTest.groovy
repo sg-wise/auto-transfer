@@ -748,6 +748,33 @@ class DepositIssueTransferPipelineTest extends Specification {
 			0 * kafkaNotificationClient.sendNotification(_)
 	}
 
+	def "balance fallback create refund when balance details not found and feature is enabled"() {
+		given:
+			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder
+					.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
+					.withIsAutoRefundable(true)
+					.build()
+			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+			depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> false
+			depositIssueTransferPipeline.featureServiceClient.assignForProfile("balance-check-should-trigger-refund", TEST_PROFILE_ID) >> true
+		when:
+			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+		then:
+			1 * meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackError") >> Mock(Counter)
+			0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
+			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+			1 * kafkaNotificationClient.sendNotification({
+				it.notificationId == "admin-no-payment-refund"
+				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+				it.id
+				it.userId == 1L
+				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+			} as CreateMessageCommand)
+	}
+
     def "balance fallback should not refund if user is deactivated"() {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()

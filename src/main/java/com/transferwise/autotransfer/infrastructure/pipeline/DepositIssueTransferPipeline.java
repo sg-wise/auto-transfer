@@ -128,6 +128,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private static final String VIA_RANDOM_DEPO_REMARK = " via random depo automation";
     private static final String VIA_RANDOM_DEPO_REMARK_SEPA = VIA_RANDOM_DEPO_REMARK + " - sepa";
     private static final String JPY_DEPO_NO_ORDER_TOP_UP = "jpy-depo-no-order-top-up";
+    private static final String BALANCE_CHECK_SHOULD_TRIGGER_REFUND = "balance-check-should-trigger-refund";
 
     private static final String SKIP_EXISTING_BALANCE_CHECK = "skip-existing-balance-check";
 
@@ -248,26 +249,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         try {
             long balanceRecipientId = eligibleBalanceRecipientForAutoTransfer(profile, currency, amount.doubleValue());
             if (isBalanceFallback) {
-                try {
-                    if (!depositAccountClient.hasActiveBalanceDetails(profile.getId(), currency)) {
-                        log.info("No active balance details for profile_id=%d and currency=%s, skipping BALANCE_FALLBACK");
-                        meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip").increment();
-                    } else {
-                        transferId = Optional.of(createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, event.getBankTransactionId(), eventId));
-                        triggerConfirmedLinkCreateEvent(event, transferId.get(), actorId, event.getIssueType());
-                        meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback").increment();
-                    }
-                } catch (Exception e) {
-                    meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackError").increment();
-                    throw e;
-                }
+                transferId = performBalanceFallback(profile, event, currency, amount, balanceRecipientId, eventId, actorId);
             } else if (isBRefMismatch) {
                 throw new BalanceTopupNotPossibleException("forced refund for deposit with BREF");
             } else {
                 PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, balanceRecipientId, eventId, true, null, event.getBankAccountId());
                 transferId = Optional.of(createdTransfer.getId());
                 sendCustomerNotification(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer, profile);
-
                 DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(buildDoubleApprovalRequestForReceiveLink(event, actorId, createdTransfer.getId()), true);
                 triggerLinkCreateEvent(event, createdTransfer.getId(), true, actorId, doubleApprovalResponse, event.getIssueType());
             }
@@ -279,10 +267,31 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                     event.getSenderProfileId(), e.getMessage());
             }
         }
-
-         transferId.filter(tId -> event.getCreateSenderAccount() != null && event.getCreateSenderAccount()).ifPresent(tId -> approvedSenderClient.saveApprovedSender(event.getBankTransactionId(), tId, actorId));
-
+        transferId.filter(tId -> event.getCreateSenderAccount() != null && event.getCreateSenderAccount()).ifPresent(tId -> approvedSenderClient.saveApprovedSender(event.getBankTransactionId(), tId, actorId));
         log.info("[DEPO NO ORDER] message processed: {}", event);
+    }
+
+    private Optional<Long> performBalanceFallback(Profile profile, DepositIssueFoundEvent event, SiteCurrency currency, BigDecimal amount, long balanceRecipientId, UUID eventId, Long actorId) {
+        Optional<Long> transferId = Optional.empty();
+        try {
+            if (!depositAccountClient.hasActiveBalanceDetails(profile.getId(), currency)) {
+                log.info("No active balance details for profile_id={} and currency={}, skipping BALANCE_FALLBACK", profile.getId(), currency);
+                if (featureServiceClient.assignForProfile(BALANCE_CHECK_SHOULD_TRIGGER_REFUND, profile.getId())) {
+                    throw new BalanceTopupNotPossibleException("no active balance details for profile and currency");
+                } else {
+                    log.info("[AUTO-REFUND-FEAT] - #{} - refundable candidate eligibility: {}.", event.getBankTransactionId(), event.getIsAutoRefundable());
+                    meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip").increment();
+                }
+            } else {
+                transferId = Optional.of(createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, event.getBankTransactionId(), eventId));
+                triggerConfirmedLinkCreateEvent(event, transferId.get(), actorId, event.getIssueType());
+                meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback").increment();
+            }
+        } catch (Exception e) {
+            meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackError").increment();
+            throw e;
+        }
+        return transferId;
     }
 
     private Optional<Long> performRefund(Profile profile, DepositIssueFoundEvent event, UUID eventId, Long actorId, String reason) {
