@@ -45,6 +45,7 @@ import com.transferwise.tasks.test.dao.ITestTaskDao
 import com.transferwise.tasks.test.dao.PostgresTestTaskDao
 import com.transferwise.transfer.client.v3.TransferServiceClientV3
 import ee.tw.rate.core.SimpleRateClient
+import ee.tw.ss.transfer.TransferSelfServiceClient
 import groovy.util.logging.Slf4j
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
@@ -187,6 +188,12 @@ class TestConfiguration {
     @Primary
     SelfServiceClient selfServiceClient() {
         return mock(SelfServiceClient.class)
+    }
+
+    @Bean
+    @Primary
+    TransferSelfServiceClient transferSelfServiceClient() {
+        return mock(TransferSelfServiceClient.class)
     }
 
     @Bean("testInrOrchestratorClient")

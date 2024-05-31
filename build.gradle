@@ -199,6 +199,9 @@ dependencies {
     implementation 'com.transferwise:transfer-service-client-v3-starter'
     implementation 'com.transferwise:transfer-service-interface'
 
+    implementation('com.transferwise:self-service-client')
+    implementation('com.transferwise:self-service-interface')
+
     implementation("com.wise.service.capability-hub:capability-hub-client-starter")
 
 	// TW Deps

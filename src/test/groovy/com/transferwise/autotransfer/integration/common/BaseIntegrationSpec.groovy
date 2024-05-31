@@ -47,6 +47,7 @@ import com.transferwise.tasks.test.ITestTasksService
 import com.transferwise.transfer.client.v3.TransferServiceClientV3
 import com.transferwise.transfer.client.v3.operations.StateOperations
 import com.transferwise.transfer.client.v3.operations.TransferOperations
+import ee.tw.ss.transfer.TransferSelfServiceClient
 import groovy.transform.TypeChecked
 import groovy.util.logging.Slf4j
 import org.awaitility.Awaitility
@@ -193,6 +194,9 @@ class BaseIntegrationSpec extends Specification {
     @Autowired
     TransferServiceClientV3 transferServiceClientV3
 
+    @Autowired
+    TransferSelfServiceClient transferSelfServiceClient;
+
     TransferOperations transferOperations;
 
     StateOperations stateOperations;
@@ -265,7 +269,8 @@ class BaseIntegrationSpec extends Specification {
                 balanceLimitService,
                 depositIssueTransferPipeline,
                 excessMoneyTransferService,
-                transferServiceClientV3
+                transferServiceClientV3,
+                transferSelfServiceClient
         )
         rateClient.cleanup()
         autoTransferRepository.deleteAll()
