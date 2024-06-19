@@ -97,6 +97,8 @@ public class JpnType1NewTransferEstimationProcessor implements ISyncTaskProcesso
                 log.error(
                     String.format("[ERROR] Failed to process new transfer estimation task for transfer %d and try count: %d", event.getTransferId(),
                         task.getProcessingTriesCount()), ex);
+                //Marking the task as DONE, since we have a fallback for these cases in RECEIVED event processor.
+                return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
             } else {
                 log.warn(
                     String.format("[WARNING] Failed to process new transfer estimation task for transfer %d and try count: %d", event.getTransferId(),
