@@ -216,7 +216,7 @@ public class JpnType1EstimateValidationProcessor implements IEstimateValidationP
         meterRegistry.counter(JPN_TYPE1_AUTO_REFUNDS_METRIC_NAME_PREFIX + SOURCE_CURRENCY, SOURCE_CURRENCY, transferDto.getSourceCurrency(),
                 TRANSFER_STATE, currentTransferState.name())
             .increment();
-        meterRegistry.counter(JPN_TYPE1_AUTO_REFUNDS_METRIC_NAME_PREFIX + TARGET_CURRENCY, TARGET_CURRENCY, transferDto.getSourceCurrency(),
+        meterRegistry.counter(JPN_TYPE1_AUTO_REFUNDS_METRIC_NAME_PREFIX + TARGET_CURRENCY, TARGET_CURRENCY, transferDto.getTargetCurrency(),
                 TRANSFER_STATE, currentTransferState.name())
             .increment();
     }
