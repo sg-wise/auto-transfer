@@ -7,4 +7,4 @@ COPY --from=builder /app/artifacts/dependencies/ ./
 COPY --from=builder /app/artifacts/spring-boot-loader/ ./
 COPY --from=builder /app/artifacts/tw-dependencies/ ./
 COPY --from=builder /app/artifacts/application/ ./
-ENTRYPOINT ["/app/entrypoint.sh", "-cp" , "/app/artifacts", "org.springframework.boot.loader.JarLauncher"]
+ENTRYPOINT ["/app/entrypoint.sh", "-cp" , "/app/artifacts", "org.springframework.boot.loader.launch.JarLauncher"]
