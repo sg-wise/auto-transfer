@@ -135,6 +135,7 @@ public class RecurringExcessMoneyCheckPipeline {
         ZonedDateTime scheduledTime = ZonedDateTime.now(ClockHolder.getClock());
         UUID taskId = UUID.randomUUID();
         log.info("[RECURRING EXCESS MONEY CHECK] Scheduling {} task with id {} at {} for profile {}", TaskType.EXCESS_MONEY_TRANSFER.name(), taskId, scheduledTime, profileId);
+        Profile profile = profileClient.getProfileById(profileId);
         try {
             ExcessMoneyTransferEvent data = new ExcessMoneyTransferEvent(profileId, profileId, depositCurrency);
             tasksService.addTask(new ITasksService
@@ -147,7 +148,7 @@ public class RecurringExcessMoneyCheckPipeline {
             log.error("[RECURRING EXCESS MONEY CHECK] Failed to schedule refund transfer for profile {} with exception {} ",
                 profileId,
                 exception.getMessage());
-            notifyRefundFailureSlack(profileId, new MoneyValue(rule.getLimitAmount(), rule.getLimitCurrency()));
+            notifyRefundFailureSlack(profileId, new MoneyValue(rule.getLimitAmount(profile), rule.getLimitCurrency()));
             throw exception; // so that the task is retried
         }
     }
@@ -170,7 +171,7 @@ public class RecurringExcessMoneyCheckPipeline {
                 .put("country", triggeredRule.getProfileCountry().countryISO2code())
                 .put("reminderDays", daysToDeadlineFromLastNotification)
                 .put("allowanceAmount", Map.of(
-                    "amount", triggeredRule.getLimitAmount(),
+                    "amount", triggeredRule.getLimitAmount(profile),
                     "currency", triggeredRule.getLimitCurrency().getCode()
                 ))
                 .put("externalAccountSetup", hasExternalAccountSetup)

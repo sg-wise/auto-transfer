@@ -16,6 +16,7 @@ public class CachedRestProfileClient implements ProfileClient {
 		return profileClient.getProfileById(id);
 	}
 
+    @Cacheable(value="duplicate-profiles", unless = "#result.isEmpty()")
     @Override
     public List<Profile> getDuplicatesForProfile(Long profileId) {
         return profileClient.getDuplicatesForProfile(profileId);

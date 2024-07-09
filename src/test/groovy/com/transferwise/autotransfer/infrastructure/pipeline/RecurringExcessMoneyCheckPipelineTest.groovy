@@ -154,8 +154,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             "notification 1 day post deposit"          | Instant.parse("2021-02-19T10:01:00Z") | 1                 | 1            | true                    | 0
             "notification window falls later"          | Instant.parse("2021-01-30T11:01:00Z") | 0                 | 0            | true                    | 0
             "notification window falls before task"    | Instant.parse("2021-02-19T09:59:00Z") | 0                 | 0            | true                    | 0
-
-            "30 days are up, sends slack notification" | Instant.parse("2021-01-20T09:59:59Z") | 0                 | 0            | false                   | 1
+            "30 days are up, sends slack notification" | Instant.parse("2021-01-20T09:59:59Z") | 0                 | 1            | false                   | 1
     }
 
     @Unroll

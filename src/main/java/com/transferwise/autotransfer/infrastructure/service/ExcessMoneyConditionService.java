@@ -80,7 +80,7 @@ public class ExcessMoneyConditionService {
     }
 
     private Predicate<ExcessMoneyRefundRule> isApplicableForProfile(Profile profile) {
-        return (config) ->
+        return config ->
             profile.getAddress() != null
                 && config.getProfileCountry().countryISO3code().equalsIgnoreCase(profile.getAddress().getCountryIso3Code())
                 && config.getProfileTypes().contains(profile.getType())
@@ -131,8 +131,8 @@ public class ExcessMoneyConditionService {
 
     private List<ExcessMoney> getExcessMoneyList(ExcessMoneyRefundRule config, Profile profile, SiteCurrency depositCurrency) {
         if (config.isCheckDuplicatePartnerPersonalProfiles()
-            && profile instanceof PersonalProfile) {
-            List<PersonalProfile> duplicateProfiles = getDuplicateProfiles((PersonalProfile) profile, config);
+            && profile instanceof PersonalProfile personalProfile) {
+            List<PersonalProfile> duplicateProfiles = getDuplicateProfiles(personalProfile, config);
             if (!duplicateProfiles.isEmpty()) {
                 log.info("[EXCESS MONEY] For profile {} found duplicate profiles {}", profile.getId(),
                     duplicateProfiles.stream().map(Profile::getId).map(Object::toString).collect(Collectors.joining(",")));
@@ -148,11 +148,11 @@ public class ExcessMoneyConditionService {
 
                     BigDecimal totalCashBalance = balanceAmount.orElse(BigDecimal.ZERO).add(duplicateProfileBalanceAmount.orElse(BigDecimal.ZERO));
 
-                    if (totalCashBalance.compareTo(config.getLimitAmount()) <= 0) {
+                    if (totalCashBalance.compareTo(config.getLimitAmount(profile)) <= 0) {
                         return List.of();
                     }
 
-                    BigDecimal excessMoney = totalCashBalance.subtract(config.getTargetBalanceAmountAfterExcessRefund());
+                    BigDecimal excessMoney = totalCashBalance.subtract(config.getTargetBalanceAmountAfterExcessRefund(profile));
 
                     BigDecimal excessMoneyInDepositCurrency = excessMoney.multiply(getRate(config.getLimitCurrency(), depositCurrency));
 
@@ -190,11 +190,11 @@ public class ExcessMoneyConditionService {
         MoneyValue totalCashBalanceValue = totalCashBalanceValueOptional.get();
         log.info("[EXCESS MONEY] Total balance for profile={} is={} {}", profile.getId(), totalCashBalanceValue.getValue(), totalCashBalanceValue.getCurrency());
 
-        if (totalCashBalanceValue.getValue().compareTo(config.getLimitAmount()) <= 0) {
+        if (totalCashBalanceValue.getValue().compareTo(config.getLimitAmount(profile)) <= 0) {
             return Optional.empty();
         }
 
-        BigDecimal excessMoney = totalCashBalanceValue.getValue().subtract(config.getTargetBalanceAmountAfterExcessRefund());
+        BigDecimal excessMoney = totalCashBalanceValue.getValue().subtract(config.getTargetBalanceAmountAfterExcessRefund(profile));
         return Optional.of(new ExcessMoney(config, new MoneyValue(excessMoney, config.getLimitCurrency()), profile));
     }
 

@@ -5,11 +5,15 @@ import com.transferwise.autotransfer.config.notification.warning.HoldLimitBreach
 import com.transferwise.autotransfer.config.notification.restricted.McaRestrictedNotificationTemplate;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.profile.interfaces.ProfileType;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.Getter;
 import lombok.NonNull;
+import lombok.extern.slf4j.Slf4j;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -19,6 +23,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+@Slf4j
 @Data
 @Builder
 public class ExcessMoneyRefundRule {
@@ -32,17 +37,18 @@ public class ExcessMoneyRefundRule {
     @NonNull
     private SiteCurrency limitCurrency;
 
-    @NonNull
+    @Getter(AccessLevel.NONE)
     private BigDecimal limitAmount;
 
-    @NonNull
+    @Getter(AccessLevel.NONE)
     // Automatic transfers will be set up such that the balance reduces to this amount
     private BigDecimal targetBalanceAmountAfterExcessRefund;
+
+    private DynamicLimitAmountProvider dynamicLimitAmountProvider;
 
     @NonNull
     private RefundTime refundTime;
 
-    @NonNull
     private boolean checkDuplicatePartnerPersonalProfiles;
 
     // Notification to be sent to customers holding in excess and without an external account
@@ -105,9 +111,14 @@ public class ExcessMoneyRefundRule {
         @Override
         public ExcessMoneyRefundRule build() {
             Preconditions.checkArgument(
-                super.limitAmount.compareTo(super.targetBalanceAmountAfterExcessRefund) >= 0,
-                "targetBalanceAmountAfterExcessRefund should be less than or equal to limitAmount");
+                (super.targetBalanceAmountAfterExcessRefund != null && super.limitAmount != null) ^ super.dynamicLimitAmountProvider != null,
+                "Use limitAmount and targetBalanceAmountAfterExcessRefund together or dynamicLimit");
 
+            if (super.limitAmount != null && super.targetBalanceAmountAfterExcessRefund != null) {
+                Preconditions.checkArgument(
+                    super.limitAmount.compareTo(super.targetBalanceAmountAfterExcessRefund) >= 0,
+                    "targetBalanceAmountAfterExcessRefund should be less than or equal to limitAmount");
+            }
 
             DeactivationConfig deactivationConfig = super.deactivationConfig;
             if (deactivationConfig != null && deactivationConfig.equals(DeactivationConfig.END_OF_BUFFER_PERIOD)) {
@@ -118,5 +129,13 @@ public class ExcessMoneyRefundRule {
             }
             return super.build();
         }
+    }
+
+    public BigDecimal getLimitAmount(Profile profile) {
+        return dynamicLimitAmountProvider != null ? dynamicLimitAmountProvider.getLimitAmount(profile) : this.limitAmount;
+    }
+
+    public BigDecimal getTargetBalanceAmountAfterExcessRefund(Profile profile) {
+        return dynamicLimitAmountProvider != null ? dynamicLimitAmountProvider.getTargetBalanceAmountAfterExcessRefund(profile) : this.targetBalanceAmountAfterExcessRefund;
     }
 }

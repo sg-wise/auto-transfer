@@ -1,28 +1,35 @@
 package com.transferwise.autotransfer.infrastructure.service
 
 import com.transferwise.autotransfer.config.BalancesExcessMoneyConfiguration
-import com.transferwise.common.domain.Country
+import com.transferwise.autotransfer.config.SingaporeDynamicLimitAmountProvider
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.profile.interfaces.Profile
+
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.Mockito.mock
+import static org.mockito.Mockito.when
 
 class ExcessMoneyMockRules {
     def static getDefaultTestRuleForSingapore() {
-        BalancesExcessMoneyConfiguration.getExcessMoneyLimitRules().stream()
-                .filter({ t -> t.profileCountry == Country.SG }).findFirst().get()
+        def singaporeDynamicLimit = mock(SingaporeDynamicLimitAmountProvider)
+        when(singaporeDynamicLimit.getLimitAmount(any(Profile))).thenReturn(BigDecimal.valueOf(5000L))
+        when(singaporeDynamicLimit.getTargetBalanceAmountAfterExcessRefund(any(Profile))).thenReturn(BigDecimal.valueOf(5000L))
+        return BalancesExcessMoneyConfiguration.getSingaporeExcessMoneyRefundRule(singaporeDynamicLimit)
     }
 
     def static getDefaultTestRuleForMalaysia() {
-        BalancesExcessMoneyConfiguration.getExcessMoneyLimitRules().stream()
-                .filter({ t -> t.profileCountry == Country.MY }).findFirst().get()
+        BalancesExcessMoneyConfiguration.getMalaysiaExcessMoneyRefundRule()
     }
 
     def static getDefaultTestRuleForJapan() {
-        BalancesExcessMoneyConfiguration.getExcessMoneyLimitRules().stream()
-                .filter({ t -> t.profileCountry == Country.JP }).findFirst().get()
+        BalancesExcessMoneyConfiguration.getJapanExcessMoneyRefundRule()
     }
 
     def static getDefaultTestRuleGivenCurrency(SiteCurrency siteCurrency) {
-        BalancesExcessMoneyConfiguration.getExcessMoneyLimitRules().stream()
-                .filter({ t -> t.limitCurrency == siteCurrency }).findFirst().get()
+        switch (siteCurrency) {
+            case SiteCurrency.MYR -> getDefaultTestRuleForMalaysia()
+            case SiteCurrency.SGD -> getDefaultTestRuleForSingapore()
+            case SiteCurrency.JPY -> getDefaultTestRuleForJapan()
+        }
     }
-
 }
