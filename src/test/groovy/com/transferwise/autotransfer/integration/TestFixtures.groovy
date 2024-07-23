@@ -62,7 +62,8 @@ class TestFixtures {
                 state: state?.name(),
                 profileId: profileId,
                 attributes: transferAttributes,
-                quoteUuid: quoteId
+                quoteUuid: quoteId,
+                targetRecipientId: 2000L
         )
     }
 

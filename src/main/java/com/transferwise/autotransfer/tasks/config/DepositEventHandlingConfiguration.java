@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
+import com.transferwise.autotransfer.receiveonly.tasks.AutoTransferCreatedEventReplayProcessor;
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
@@ -20,6 +21,8 @@ import org.springframework.context.annotation.Configuration;
 
 import java.time.Duration;
 import java.util.UUID;
+
+import static com.transferwise.autotransfer.tasks.TaskType.REPLAY_AUTO_TRANSFER_CREATED_EVENT;
 
 @Slf4j
 @Configuration
@@ -64,6 +67,11 @@ public class DepositEventHandlingConfiguration {
 				receiveOnlyDepositTaskProcessor,
 				receiveOnlyDepositProcessingRetryPolicy
 			);
+	}
+
+	@Bean
+	public ITaskHandler autoTransferEventReplayHandler(AutoTransferCreatedEventReplayProcessor autoTransferCreatedEventReplayProcessor) {
+		return taskConfigurationHelper.buildTaskHandler(REPLAY_AUTO_TRANSFER_CREATED_EVENT.name(), autoTransferCreatedEventReplayProcessor);
 	}
 
 	private boolean profileHasExcessMoney(Long profileId, SiteCurrency depositCurrency) {

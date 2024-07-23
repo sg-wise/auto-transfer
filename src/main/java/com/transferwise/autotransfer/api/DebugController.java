@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -50,4 +51,19 @@ public class DebugController {
                 new IndiaReceiveOnlyProfileHandler.MissingPaymentRequestPayloadDto(depositChannelReference));
         return ResponseEntity.ok("DONE");
     }
+
+	@PostMapping(path = "/replay-auto-transfer-event", consumes = "application/json")
+	public ResponseEntity<List<UUID>> autoTransferReceiveOnlyDepositEvent(@RequestBody List<Long> transferIds) {
+		var taskIds = transferIds.stream().map(id -> {
+			var task =
+				tasksService.addTask(
+					new ITasksService.AddTaskRequest()
+						.setTaskId(UUID.randomUUID())
+						.setType(TaskType.REPLAY_AUTO_TRANSFER_CREATED_EVENT.name())
+						.setSubType(id.toString())
+				);
+			return task.getTaskId();
+		}).toList();
+		return ResponseEntity.ok(taskIds);
+	}
 }

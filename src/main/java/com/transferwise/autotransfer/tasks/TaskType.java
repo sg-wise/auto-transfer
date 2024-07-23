@@ -25,5 +25,6 @@ public enum TaskType {
     //Adding a regional specific task type to run and
     //validate estimates for Jpn Type 1 transfers.
     //This will be removed once the testing is complete.
-    JPN_TYPE_1_NEW_TRANSFER_ESTIMATION
+    JPN_TYPE_1_NEW_TRANSFER_ESTIMATION,
+    REPLAY_AUTO_TRANSFER_CREATED_EVENT
 }
