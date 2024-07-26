@@ -13,6 +13,7 @@ plugins {
 	id 'com.wise.spring-boot-service.project'
 	id 'com.wise.gradlewise.gha' version "+"
 	id 'com.wise.gradlewise.cerberus' version "+"
+	id 'com.wise.spring-boot-build' version '+'
 }
 
 test {
@@ -160,12 +161,12 @@ dependencies {
 	implementation "com.transferwise:balance-interfaces"
 	implementation 'com.transferwise:profile-interfaces'
 	implementation "com.transferwise.japan-verification-service:japan-verification-client"
-	implementation "com.transferwise:account-details-interface:1.1.17"
+	implementation "com.transferwise.account-details:account-details-interface"
 	implementation "com.transferwise:payin-interfaces"
 	implementation "com.transferwise:ninjas-interfaces"
 	implementation "com.transferwise:transfer-service-interface"
 	implementation "com.transferwise:public-transfer-interface"
-	implementation 'com.transferwise.linking:interfaces'
+	implementation 'com.transferwise.linking:linking-service-interface-interfaces'
 	implementation ("com.transferwise:rate-api-v2") {
 		exclude group: "com.transferwise", module: "kafka-messaging"
 	}
@@ -318,12 +319,15 @@ bootJar {
 			intoLayer("application")
 		}
 		dependencies {
+			intoLayer("layertools") {
+				include "org.springframework.boot:spring-boot-jarmode-layertools:*"
+			}
 			intoLayer("tw-dependencies") {
 				include "com.transferwise*:*:*"
 			}
 			intoLayer("dependencies")
 		}
-		layerOrder = ["dependencies", "spring-boot-loader", "tw-dependencies", "application"]
+		layerOrder = ["layertools", "dependencies", "spring-boot-loader", "tw-dependencies", "application"]
 	}
 }
 

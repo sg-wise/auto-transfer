@@ -177,6 +177,12 @@ jobs:
           path: |
             build/libs/*.jar
           retention-days: 1
+      - name: "Validate artifacts"
+        uses: transferwise/slsa-checks/validate-artifacts@main
+        with:
+          artifactory_api_key: "${{ secrets.ARTIFACTORY_API_KEY }}"
+          artifacts_json: "build/wise-spring-boot-build/non-local-dependencies.json"
+          target_repo: "${{ github.repository }}"
       - name: "Store working directory"
         uses: actions/cache/save@v3
         with:
@@ -347,7 +353,7 @@ jobs:
 # config.githubPages: not defined
 # config.gradleBuildCommand: assemble bootJar testClasses
 # config.gradleProjectDirectories: []
-# config.gradlePublishCommand: 
+# config.gradlePublishCommand:
 # config.gradleTestCommand: not defined
 # config.isIntegrationTestTaskPresent: not defined
 # config.junitXmlReportPaths[0]: {:test (junitXml): build/test-results/test/**/*.xml}
