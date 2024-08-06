@@ -35,7 +35,8 @@ class BalanceHelper {
                 Instant.now().plusMillis(500).truncatedTo(ChronoUnit.MILLIS),
                 visible,
                 primary,
-                1L
+                1L,
+                null
         )
     }
 }
