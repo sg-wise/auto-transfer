@@ -17,7 +17,8 @@ public class SetExternalAccountOrUseAssetsToRestoreMca implements McaRestrictedN
             notificationId,
             Map.of(
                 "holdState", "POST",
-                "withdrawAmount", formatter.twoDecimalPoint(excessMoney.getExcessAmount().getValue())
+                "withdrawAmount", formatter.twoDecimalPoint(excessMoney.getExcessAmount().getValue()),
+                "limitAmount", formatter.twoDecimalPoint(excessMoney.getTriggeredRule().getLimitAmount(excessMoney.getProfile()))
             )
         );
     }

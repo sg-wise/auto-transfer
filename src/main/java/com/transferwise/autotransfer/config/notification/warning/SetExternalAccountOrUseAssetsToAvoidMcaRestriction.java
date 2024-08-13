@@ -17,7 +17,8 @@ public class SetExternalAccountOrUseAssetsToAvoidMcaRestriction implements HoldL
             notificationId,
             Map.of(
                 "holdState", "PRE",
-                "withdrawAmount", formatter.twoDecimalPoint(excessMoney.getExcessAmount().getValue())
+                "withdrawAmount", formatter.twoDecimalPoint(excessMoney.getExcessAmount().getValue()),
+                "limitAmount", formatter.twoDecimalPoint(excessMoney.getTriggeredRule().getLimitAmount(excessMoney.getProfile()))
             )
         );
     }
