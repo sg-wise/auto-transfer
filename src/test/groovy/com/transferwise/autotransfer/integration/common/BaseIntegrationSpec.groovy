@@ -26,8 +26,10 @@ import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPip
 import com.transferwise.autotransfer.infrastructure.service.AutoTransferService
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
+import com.transferwise.autotransfer.persistence.model.ProfileReceiveOnlyAccount
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
+import com.transferwise.autotransfer.persistence.repository.ProfileReceiveOnlyAccountRepository
 import com.transferwise.autotransfer.switchoff.condition.bankaccount.BankAccountMatchesConditionParameters
 import com.transferwise.autotransfer.switchoff.condition.currency.SourceCurrencyMatchesConditionParameters
 import com.transferwise.autotransfer.util.DefaultJsonConverter
@@ -197,6 +199,9 @@ class BaseIntegrationSpec extends Specification {
     @Autowired
     TransferSelfServiceClient transferSelfServiceClient;
 
+    @Autowired
+    ProfileReceiveOnlyAccountRepository profileReceiveOnlyAccountRepository;
+
     TransferOperations transferOperations;
 
     StateOperations stateOperations;
@@ -234,6 +239,7 @@ class BaseIntegrationSpec extends Specification {
         switchOffService.create(createSwitchOffRequest, actor)
         tkmsRegisteredMessagesCollector.clear()
         tkmsSentMessagesCollector.clear()
+        profileReceiveOnlyAccountRepository.deleteAll()
     }
 
     def cleanup() {

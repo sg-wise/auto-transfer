@@ -1,10 +1,12 @@
 package com.transferwise.autotransfer.integration
 
 import com.transferwise.account.interfaces.v2.Account
+import com.transferwise.account.interfaces.v2.AccountDetailsType
 import com.transferwise.autotransfer.client.deactivation.model.DeactivationState
 import com.transferwise.autotransfer.client.deactivation.model.DeactivationUserState
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.factory.AddressFactory
+import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountRequest
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.publictransfer.api.PublicTransferDto
@@ -120,4 +122,9 @@ class TestFixtures {
 	def static aDeactivationUserState(DeactivationState state = DeactivationState.ACTIVE) {
 		DeactivationUserState.builder().state(state).build()
 	}
+
+    def static aReceiveOnlyAccountRequest(String name, SiteCurrency currency, AccountDetailsType accountDetailsType) {
+        return new CreateReceiveOnlyAccountRequest(name,
+            currency.name(), accountDetailsType.name(), Map.of("accountNumber", "1234567890", "bankCode", "1234"))
+    }
 }

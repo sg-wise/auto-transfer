@@ -1,0 +1,94 @@
+package com.transferwise.autotransfer.receiveonly.service;
+
+import com.transferwise.account.interfaces.v2.Account;
+import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
+import com.transferwise.autotransfer.client.profile.ProfileClient;
+import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountRequest;
+import com.transferwise.autotransfer.persistence.model.ProfileReceiveOnlyAccount;
+import com.transferwise.autotransfer.persistence.repository.ProfileReceiveOnlyAccountRepository;
+import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.profile.interfaces.Profile;
+import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Optional;
+
+@Slf4j
+@Service
+@AllArgsConstructor
+public class ReceiveOnlyAccountService {
+
+    private final ProfileReceiveOnlyAccountRepository profileReceiveOnlyAccountRepository;
+    private final AccountDetailsClient accountDetailsClient;
+    private final List<ReceiveOnlyAccountDetailsHandler> receiveOnlyAccountDetailsHandlerList;
+    @Qualifier("cached")
+    private final ProfileClient profileClient;
+
+    public ProfileReceiveOnlyAccount setReceiveOnlyBankAccountForProfile(Long profileId,
+                                                                         CreateReceiveOnlyAccountRequest createReceiveOnlyAccountRequest) {
+
+        SiteCurrency currency = SiteCurrency.valueOf(createReceiveOnlyAccountRequest.getCurrency());
+
+        Profile profile = profileClient.getProfileById(profileId);
+
+        getReceiveOnlyBankAccountMappingForProfile(profile.getId()).ifPresent(profileReceiveOnlyAccount -> {
+            throw new IllegalArgumentException("Active receive only account already exists for profileId: " + profile.getId()
+                + " with currency " + profileReceiveOnlyAccount.getCcy() + " and recipientId: " + profileReceiveOnlyAccount.getRecipientId());
+        });
+
+        ReceiveOnlyAccountDetailsHandler handler = getHandler(currency, createReceiveOnlyAccountRequest.getAccountDetailsType());
+        handler.validateAccountDetails(createReceiveOnlyAccountRequest, profile);
+        Account account = handler.generateAccountDetails(createReceiveOnlyAccountRequest, profile);
+
+        try {
+            account = accountDetailsClient.createAccount(account);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to create account for profileId: " + profile.getId(), e);
+        }
+
+        ProfileReceiveOnlyAccount profileReceiveOnlyAccount = saveProfileAccountDetailsMapping(profile, account, currency);
+        log.info("Created receive only account for profileId: {}, recipientId: {}", profile.getId(), profileReceiveOnlyAccount.getRecipientId());
+
+        // TODO: Change evidence state to Verified for CCY specific Evidence.
+
+        return profileReceiveOnlyAccount;
+    }
+
+    public Optional<ProfileReceiveOnlyAccount> getReceiveOnlyBankAccountMappingForProfile(Long profileId) {
+        return profileReceiveOnlyAccountRepository.findByProfileIdAndActiveIsTrue(profileId);
+    }
+
+    public ProfileReceiveOnlyAccount deactivateReceiveOnlyBankAccountMappingForProfile(Long profileId, Long recipientId) {
+        // TODO: Change evidence state to NO_DATA for CCY specific Evidence.
+
+        return profileReceiveOnlyAccountRepository
+            .findByProfileIdAndRecipientId(profileId, recipientId)
+            .map(profileReceiveOnlyAccount -> {
+                profileReceiveOnlyAccount.setActive(false);
+                return profileReceiveOnlyAccountRepository.save(profileReceiveOnlyAccount);
+            }).orElseThrow(() ->
+                new IllegalArgumentException("No receive only account found for profileId: " + profileId + " and recipientId: " + recipientId)
+            );
+    }
+
+    private ProfileReceiveOnlyAccount saveProfileAccountDetailsMapping(Profile profile, Account account, SiteCurrency currency) {
+        ProfileReceiveOnlyAccount profileReceiveOnlyAccount = ProfileReceiveOnlyAccount.builder()
+            .profileId(profile.getId())
+            .recipientId(account.getId())
+            .active(true)
+            .ccy(currency.name())
+            .build();
+        return profileReceiveOnlyAccountRepository.save(profileReceiveOnlyAccount);
+    }
+
+    private ReceiveOnlyAccountDetailsHandler getHandler(SiteCurrency currency, String accountDetailsType) {
+        return receiveOnlyAccountDetailsHandlerList.stream()
+            .filter(handler -> handler.canHandle(currency, accountDetailsType))
+            .findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("Cannot handle currency: " + currency + " and accountDetailsType: " + accountDetailsType));
+    }
+
+}
