@@ -28,6 +28,7 @@ public class ExcessMoneyStub {
         return new ExcessMoney(
             rule,
             new MoneyValue(BigDecimal.ONE, SiteCurrency.SGD),
+            new MoneyValue(BigDecimal.ONE, SiteCurrency.SGD),
             profile
         );
     }

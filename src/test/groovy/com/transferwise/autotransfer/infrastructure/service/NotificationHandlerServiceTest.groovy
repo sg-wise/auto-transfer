@@ -30,7 +30,8 @@ class NotificationHandlerServiceTest extends Specification {
                 address: new Address("", "", profileCountry.countryISO2code(), "", "", ""),
                 type: ProfileType.PERSONAL
             )
-            def moneyValue = new MoneyValue(BigDecimal.valueOf(9.99), SiteCurrency.SGD)
+            def moneyValueInDepositCurrency = new MoneyValue(BigDecimal.valueOf(7.00), SiteCurrency.USD)
+            def moneyValueInLimitCurrency = new MoneyValue(BigDecimal.valueOf(9.99), SiteCurrency.SGD)
             def rule = ExcessMoneyRefundRule.builder()
                 .profileCountry(profileCountry)
                 .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
@@ -41,7 +42,7 @@ class NotificationHandlerServiceTest extends Specification {
                 .mcaRestrictedNotificationTemplate(mcaRestrictedNotification)
                 .build()
         and:
-            def excessMoney = new ExcessMoney(rule, moneyValue, profile)
+            def excessMoney = new ExcessMoney(rule, moneyValueInDepositCurrency, moneyValueInLimitCurrency, profile)
         when:
             def command = notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney)
         then:
@@ -64,7 +65,8 @@ class NotificationHandlerServiceTest extends Specification {
                 address: new Address("", "", profileCountry.countryISO2code(), "", "", ""),
                 type: ProfileType.PERSONAL
             )
-            def moneyValue = new MoneyValue(BigDecimal.valueOf(9.99), limitCurrency)
+            def moneyValueInDepositCurrency = new MoneyValue(BigDecimal.valueOf(9.99), limitCurrency)
+            def moneyValueInLimitCurrency = new MoneyValue(BigDecimal.valueOf(9.99), limitCurrency)
             def rule = ExcessMoneyRefundRule.builder()
                 .profileCountry(profileCountry)
                 .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
@@ -76,7 +78,7 @@ class NotificationHandlerServiceTest extends Specification {
                 .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
                 .build()
         and:
-            def excessMoney = new ExcessMoney(rule, moneyValue, profile)
+            def excessMoney = new ExcessMoney(rule, moneyValueInDepositCurrency, moneyValueInLimitCurrency, profile)
         when:
             def command = notificationHandlerService.buildNotificationCommandForHoldLimitBreached(excessMoney)
         then:

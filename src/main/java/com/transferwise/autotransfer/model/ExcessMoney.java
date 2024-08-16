@@ -11,5 +11,6 @@ import lombok.Data;
 public class ExcessMoney {
     private ExcessMoneyRefundRule triggeredRule;
     private MoneyValue excessAmount;
+    private MoneyValue excessAmountInLimitCurrency;
     private Profile profile;
 }

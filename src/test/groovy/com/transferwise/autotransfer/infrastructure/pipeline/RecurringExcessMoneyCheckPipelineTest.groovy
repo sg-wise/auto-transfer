@@ -76,7 +76,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             Instant now = Instant.parse("2021-02-20T10:00:00Z")
             ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
             boolean retryExceptionThrown = false
-            def excessMoney = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: profileId]))
+            def excessMoney = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.JPY), ProfileFactory.aProfileWithProperties([id: profileId]))
         and:
             Profile profile = new PersonalProfile(
                 id: profileId,
@@ -124,7 +124,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
                 userProfileId: profileId,
                 recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: profileId])),
+                new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.JPY), ProfileFactory.aProfileWithProperties([id: profileId])),
                 excessMoneyAccountModel,
                 recipientId)
         when:
@@ -167,7 +167,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
                 id: 1L,
                 userId: 2L
             )
-            ExcessMoney excess = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: 1L]))
+            ExcessMoney excess = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.JPY), ProfileFactory.aProfileWithProperties([id: 1L]))
         when:
             pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
             pipeline.notifyCustomer(1L, excess, ZonedDateTime.of(2021, 3, 11, 0, 0, 0, 0, ZoneId.of("Asia/Tokyo")), false)
@@ -195,7 +195,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
             UUID uuid = UUID.randomUUID()
         and:
-            ExcessMoney excessMoney = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: profileId]))
+            ExcessMoney excessMoney = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.JPY), ProfileFactory.aProfileWithProperties([id: profileId]))
             Mono<BalanceLimitExcess> balanceLimitExcess = (hasActiveBalanceLimitExcess ? Mono.just(new BalanceLimitExcess(userProfileId: 1)) : Mono.empty()) as Mono<BalanceLimitExcess>
         when:
             try {

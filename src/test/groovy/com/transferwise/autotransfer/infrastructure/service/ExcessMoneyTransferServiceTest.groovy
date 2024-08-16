@@ -52,6 +52,7 @@ class ExcessMoneyTransferServiceTest extends Specification {
 					depositCurrency) >>
 					List.of(new ExcessMoney(getDefaultTestRuleForSingapore(),
 							new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD),
+                            new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD),
 							ProfileFactory.aProfileWithProperties([id: profileId])))
 			1 * excessMoneyTransferService.asiaGatewayClient
 					.getExcessMoneyAccount(profileId) >> null
@@ -73,12 +74,13 @@ class ExcessMoneyTransferServiceTest extends Specification {
 					userProfileId: 20L,
 					recipientId: 10L)
 			MoneyValue excessAmount = new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)
+            MoneyValue excessAmountInLimitCurrency = new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)
 		when:
 			def result = excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency)
 		then:
 			1 * excessMoneyTransferService.excessMoneyConditionService.getExcessMoneyList(
 					profileId,
-					depositCurrency) >> List.of(new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount, ProfileFactory.aProfileWithProperties([id: profileId])))
+					depositCurrency) >> List.of(new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount, excessAmountInLimitCurrency, ProfileFactory.aProfileWithProperties([id: profileId])))
 			1 * excessMoneyTransferService.asiaGatewayClient
 					.getExcessMoneyAccount(profileId) >> new ExcessMoneyAccountModel(
 					userProfileId: 20L,
@@ -97,12 +99,14 @@ class ExcessMoneyTransferServiceTest extends Specification {
 
 		and:
 			MoneyValue excessAmount1 = new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)
+            MoneyValue excessAmountInLimitCurrency1 = new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD)
 			MoneyValue excessAmount2 = new MoneyValue(BigDecimal.valueOf(100L), SiteCurrency.SGD)
+            MoneyValue excessAmountInLimitCurrency2 = new MoneyValue(BigDecimal.valueOf(100L), SiteCurrency.SGD)
 			excessMoneyTransferService.excessMoneyConditionService.getExcessMoneyList(
 					profileId,
 					depositCurrency) >>
-					List.of(new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount1, ProfileFactory.aProfileWithProperties([id: 100L])),
-							new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount2, ProfileFactory.aProfileWithProperties([id: 200L])))
+					List.of(new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount1, excessAmountInLimitCurrency1, ProfileFactory.aProfileWithProperties([id: 100L])),
+							new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount2, excessAmountInLimitCurrency2, ProfileFactory.aProfileWithProperties([id: 200L])))
 
 		and:
 			ExcessMoneyAccountModel excessMoneyAccountModel1 = new ExcessMoneyAccountModel(

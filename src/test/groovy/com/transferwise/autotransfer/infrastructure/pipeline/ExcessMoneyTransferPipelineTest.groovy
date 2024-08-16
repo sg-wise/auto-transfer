@@ -82,7 +82,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					userProfileId: excessMoneyProfileId,
 					recipientId: recipientId)
 			ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId])),
+					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId])),
 					excessMoneyAccountModel,
 					recipientId)
 			List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(4000), SiteCurrency.EUR),
@@ -138,7 +138,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                     userProfileId: excessMoneyProfileId,
                     recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId, creatorClientId: creatorClientId])),
+                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId, creatorClientId: creatorClientId])),
                     excessMoneyAccountModel,
                     recipientId)
             QuoteClient.QuoteResponse sgdQuote = aQuoteResponse(
@@ -214,7 +214,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					userProfileId: excessMoneyProfileId,
 					recipientId: recipientId)
 			ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId])),
+					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId])),
 					excessMoneyAccountModel,
 					recipientId)
 			QuoteClient.QuoteResponse quote = aQuoteResponse(
@@ -293,7 +293,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					userProfileId: excessMoneyProfileId,
 					recipientId: recipientId)
 			ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId])),
+					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD),  ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId])),
 					excessMoneyAccountModel,
 					recipientId)
 			QuoteClient.QuoteResponse eurQuote = aQuoteResponse(
@@ -372,7 +372,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					userProfileId: excessMoneyProfileId,
 					recipientId: recipientId)
 			ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId])),
+					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD),  ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId])),
 					excessMoneyAccountModel,
 					recipientId)
 			QuoteClient.QuoteResponse eurQuote = aQuoteResponse(
@@ -465,7 +465,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					userProfileId: profileId,
 					recipientId: recipientId)
 			ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId])),
+					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD),  ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId])),
 					excessMoneyAccountModel,
 					recipientId)
 			QuoteClient.QuoteResponse eurQuote = aQuoteResponse(
@@ -540,7 +540,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 					userProfileId: profileId,
 					recipientId: recipientId)
 			ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), otherProfile),
+					new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD), otherProfile),
 					excessMoneyAccountModel,
 					recipientId)
 		when:
@@ -573,7 +573,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                 userProfileId: profileId,
                 recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), profile),
+                new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD), profile),
                 excessMoneyAccountModel,
                 recipientId)
 
@@ -615,7 +615,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                 userProfileId: profileId,
                 recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), profile),
+                new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD), profile),
                 excessMoneyAccountModel,
                 recipientId)
             List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(4000), SiteCurrency.EUR),

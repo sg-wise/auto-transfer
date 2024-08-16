@@ -76,7 +76,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                     userProfileId: depositEvent.getProfileId(),
                     recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: 20L])),
+                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: 20L])),
                     excessMoneyAccountModel,
                     recipientId)
         and:
@@ -97,7 +97,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                     userProfileId: depositEvent.getProfileId(),
                     recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: 20L])),
+                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: 20L])),
                     excessMoneyAccountModel,
                     recipientId)
         and:
@@ -118,7 +118,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                     userProfileId: depositEvent.getProfileId(),
                     recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId()])),
+                    new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId()])),
                     excessMoneyAccountModel,
                     recipientId)
         and:
@@ -141,7 +141,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             excessMoneyCheckPipeline.process(depositEvent, UUID.randomUUID(), 1L, null)
         then:
             1 * excessMoneyCheckPipeline.excessMoneyTransferService.getExcessMoneyTransferList(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >>
-                List.of(new ExcessMoneyTransfer(new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId()])), null, null))
+                List.of(new ExcessMoneyTransfer(new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId()])), null, null))
             1 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) })
             0 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
             1 * excessMoneyCheckPipeline.japanVerificationClient.startBalanceLimitExcessForProfile(depositEvent.getProfileId(), _, _) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
@@ -158,7 +158,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                     userProfileId: depositEvent.getProfileId(),
                     recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId()])),
+                    new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId()])),
                     excessMoneyAccountModel,
                     recipientId)
         and:
@@ -177,7 +177,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             DepositEvent depositEvent = EventFactory.aDepositEvent()
         and:
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId()])),
+                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId()])),
                     null,
                     null)
         and:
@@ -199,7 +199,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             DepositEvent depositEvent = EventFactory.aDepositEvent()
         and:
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId(), creatorClientId: "tigerbrokers-cards"])),
+                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId(), creatorClientId: "tigerbrokers-cards"])),
                     null,
                     null)
         and:
@@ -219,14 +219,14 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             DepositEvent depositEvent = EventFactory.aDepositEvent()
         and:
             ExcessMoneyTransfer excessMoneyTransfer1 = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId()])),
+                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId()])),
                     new ExcessMoneyAccountModel(
                             userProfileId: depositEvent.getProfileId(),
                             recipientId: 10L),
                     10L)
 
             ExcessMoneyTransfer excessMoneyTransfer2 = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId()])),
+                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId()])),
                     new ExcessMoneyAccountModel(
                             userProfileId: 20L,
                             recipientId: 30L),

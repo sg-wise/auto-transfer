@@ -67,7 +67,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
                 userProfileId: excessMoneyProfileId,
                 recipientId: null)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), otherProfile),
+                new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), otherProfile),
                 excessMoneyAccountModel,
                 null)
 
@@ -88,7 +88,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
                 userProfileId: excessMoneyProfileId,
                 recipientId: 10L)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId])),
+                new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId])),
                 excessMoneyAccountModel,
                 10L)
 
@@ -105,6 +105,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             def excessMoneyProfileId = 20L
             def depositCurrency = SiteCurrency.SGD
             MoneyValue excessAmount = new MoneyValue(BigDecimal.valueOf(1000L), SiteCurrency.SGD)
+            MoneyValue excessAmountInLimitCurrency = new MoneyValue(BigDecimal.valueOf(1000L), SiteCurrency.SGD)
             Profile profile = new PersonalProfile(
                 id: excessMoneyProfileId,
                 userId: 2L,
@@ -112,7 +113,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
                     "", "", Country.SG.countryISO2code(), "", "", ""
                 ),
             )
-            def excessMoney = new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount, profile)
+            def excessMoney = new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount, excessAmountInLimitCurrency, profile)
         when:
             missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 1L)
         then:
@@ -133,7 +134,8 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             def profileId = 10L
             def excessMoneyProfileId = 20L
             def depositCurrency = SiteCurrency.SGD
-            MoneyValue excessAmount = new MoneyValue(BigDecimal.valueOf(1000L), currency)
+            MoneyValue excessAmount = new MoneyValue(BigDecimal.valueOf(1000L), depositCurrency)
+            MoneyValue excessAmountInLimitCurrency = new MoneyValue(BigDecimal.valueOf(1000L), currency)
             Profile profile = new PersonalProfile(
                 id: excessMoneyProfileId,
                 userId: 2L
@@ -149,7 +151,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
                 .channel(String.format("#%s-balance-limit-cs-handling", mapCurrencyToCountry.get(currency).name().toLowerCase()))
                 .text(slackMessage)
                 .build()
-            def excessMoney = new ExcessMoney(getDefaultTestRuleGivenCurrency(currency), excessAmount, profile)
+            def excessMoney = new ExcessMoney(getDefaultTestRuleGivenCurrency(currency), excessAmount, excessAmountInLimitCurrency, profile)
         when:
             missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 2L)
         then:
