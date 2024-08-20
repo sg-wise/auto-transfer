@@ -28,7 +28,8 @@ public class DataSourceConfiguration {
 			@Value("${postgres.datasource.password}") String password,
 			@Value("${postgres.datasource.hikari.pool-name}") String poolName,
 			@Value("${postgres.datasource.hikari.maximum-pool-size}") int poolSize,
-			@Value("${postgres.datasource.hikari.connection-timeout}") long connectionTimeout) {
+			@Value("${postgres.datasource.hikari.connection-timeout}") long connectionTimeout,
+			@Value("${postgres.datasource.hikari.minimum-idle}") int mininmumIdle) {
 
 		HikariDataSource hds = new HikariDataSource();
 		hds.setJdbcUrl(url);
@@ -37,6 +38,7 @@ public class DataSourceConfiguration {
 		hds.setPoolName(poolName);
 		hds.setMaximumPoolSize(poolSize);
 		hds.setConnectionTimeout(connectionTimeout);
+		hds.setMinimumIdle(mininmumIdle);
 		return hds;
 	}
 
@@ -46,15 +48,17 @@ public class DataSourceConfiguration {
 			@Value("${postgres.flyway.url}") String url,
 			@Value("${postgres.flyway.username}") String user,
 			@Value("${postgres.flyway.password}") String password,
-			@Value("${postgres.flyway.hikari.pool-name}") String poolName) {
+			@Value("${postgres.flyway.hikari.pool-name}") String poolName,
+            @Value("${postgres.flyway.hikari.maximum-pool-size}") int poolSize,
+            @Value("${postgres.flyway.hikari.minimum-idle}") int mininmumIdle) {
 
 		final HikariDataSource hds = new HikariDataSource();
 		hds.setJdbcUrl(url);
 		hds.setUsername(user);
 		hds.setPassword(password);
 		hds.setPoolName(poolName);
-		hds.setMaximumPoolSize(2); // Keeping it 2 because the new version of Flyway uses 2 active connections for Postgres
-		hds.setMinimumIdle(0);
+		hds.setMaximumPoolSize(poolSize); // Keeping it 2 because the new version of Flyway uses 2 active connections for Postgres
+		hds.setMinimumIdle(mininmumIdle);
 		return hds;
 	}
 
