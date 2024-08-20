@@ -44,7 +44,7 @@ postgres:
     password: ${ENV_DATASOURCE_SERVICE_PASSWORD}
     hikari:
       pool-name: auto_transfer_postgres_pool
-      maximum-pool-size: 10
+      maximum-pool-size: 15
       connection-timeout: 2000
   flyway:
     location: classpath:/db/migrations
