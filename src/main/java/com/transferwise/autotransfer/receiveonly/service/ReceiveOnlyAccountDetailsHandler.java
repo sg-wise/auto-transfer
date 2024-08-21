@@ -20,9 +20,11 @@ public abstract class ReceiveOnlyAccountDetailsHandler {
         account.setLegalEntityType(profile.getType() == ProfileType.BUSINESS ? LegalEntityType.INSTITUTION : LegalEntityType.PERSON);
         account.setOwnedByCustomer(true);
         account.setProfileId(profile.getId());
-
+        account.setCreatorId(profile.getUserId());
+        account.setIsInternal(true);
         account.setType(createReceiveOnlyAccountRequest.getAccountDetailsType());
         account.setDetails(createReceiveOnlyAccountRequest.getDetails());
+        account.setTwAccount(true);
         account.setName(new Name(createReceiveOnlyAccountRequest.getName(), null, null, null, null, null));
         return account;
     }
