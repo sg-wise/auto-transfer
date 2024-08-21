@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.receiveonly.tasks;
 
 import com.google.common.base.Preconditions;
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
@@ -22,14 +21,9 @@ import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
-import com.transferwise.publictransfer.api.TransferStatus;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import com.wise.balance.interfaces.vo.MoneyValue;
 import com.wise.discount.client.DiscountClient;
-import com.wise.discount.client.domain.DiscountType;
-import com.wise.discount.client.domain.discount.AssignmentDetailsDto;
-import com.wise.discount.client.domain.discount.CreateFeeCreditDiscountCriteriaDto;
-import com.wise.discount.client.domain.discount.CreateFeeCreditDto;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,7 +32,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -48,8 +41,6 @@ import java.util.UUID;
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.DEPOSIT_EVENT_CHANNEL;
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.DEPOSIT_EVENT_CHANNEL_REFERENCE;
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.DEPOSIT_EVENT_STEP_ID;
-import static com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor.FEE_CREDITS_FOR_FIRST_TRANSFER;
-import static com.transferwise.autotransfer.util.Features.*;
 
 @Slf4j
 @Component
@@ -66,12 +57,8 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
     private final AutoTransferRepository autoTransferRepository;
     private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
     private final DiscountClient discountClient;
-    private final FeatureServiceClient featureServiceClient;
-    private final List<ReceiveOnlyProfileHandler> receiveOnlyProfileHandlers;
+    private final ReceiveOnlyProfileHandlerProvider receiveOnlyProfileHandlerProvider;
 
-    private static final BigDecimal FEE_CREDIT_FOR_SMALL_TRANSFER_IN_POUNDS = new BigDecimal("2.5");
-    private static final String FEE_CREDIT_NAMESPACE_UUID  = "c642149a-ed5c-4392-b619-93be6d85a690";
-    private static final String FEE_CREDIT_REASON = "Fee credit for first time small amount r.INR transfer";
     private static final String ACTIVE_DISCOUNT_STATUS = "ACTIVE";
 
     @Transactional
@@ -85,18 +72,20 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
             depositEvent.getStepId(), depositEvent.getProfileId(), depositEvent.getTarget().getAmount());
         var profileId = depositEvent.getProfileId();
         var profile = profileClient.getProfileById(profileId);
-        var profileHandler = getApplicableProfileHandler(profile);
+        var profileHandler = receiveOnlyProfileHandlerProvider.getApplicableProfileHandler(profile);
         var payoutRecipient = profileHandler.getPayoutRecipient(profile);
         var payoutCurrency = SiteCurrency.findByCode(payoutRecipient.getCurrency());
-        if (isEligibleForFirstTimeFeeCredit(profile)) {
-            var discountAssignment = discountClient.assign(createFeeCreditRequest(profile)).block();
+
+        profileHandler.getFeeCredit(depositEvent, profile).ifPresent(createFeeCreditDto -> {
+            var discountAssignment = discountClient.assign(createFeeCreditDto).block();
             if (discountAssignment != null && ACTIVE_DISCOUNT_STATUS.equals(discountAssignment.getStatus())) {
                 log.info("[FEE CREDIT] Discount successfully assigned for profileId={}, status={}", profileId, discountAssignment.getStatus());
             } else {
                 log.error("[FEE CREDIT] Discount assignment failed for profileId={}", profileId);
                 throw new IllegalStateException("Discount assignment failed for profileId={}");
             }
-        }
+        });
+
         var quote = createQuote(getDepositAmount(depositEvent), payoutCurrency, profile, payoutRecipient.getId());
         var paymentReference = ReceiveOnlyUtil.sanitizePaymentReference(profileHandler.getPaymentReference(depositEvent));
 
@@ -116,9 +105,7 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 
         profileHandler.postProcessTransfer(depositEvent, transfer);
 
-        // temporarily using feature to control rollout (which will be either enabled or disabled)
-        // this code block will be removed after rollout
-        if (!isReceiveInrPaymentReferenceCollectionEnabled(profile.getId()) && TransferStatus.INCOMING_PAYMENT_WAITING.equals(transfer.getStatus())) {
+        if (profileHandler.shouldFundTransfer(depositEvent, transfer)) {
             payForTransferUsingBalance(transfer.getId());
         }
 
@@ -127,29 +114,6 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 
         meterRegistry.counter("auto_transfer_successfully_created", "type", "receive_only", "target_ccy", transfer.getTargetCurrency()).increment();
         log.info("Processing deposit event with stepId:{} for profile:{} done. Created transfer:{}", depositEvent.getStepId(), depositEvent.getProfileId(), transfer.getId());
-    }
-
-    private boolean isEligibleForFirstTimeFeeCredit(Profile profile) {
-        return !autoTransferRepository.existsAutoTransfersByProfileId(profile.getId()) &&
-            featureServiceClient.isEnabledForProfile(FEE_CREDITS_FOR_FIRST_TRANSFER, profile.getId());
-    }
-
-    private boolean isReceiveInrPaymentReferenceCollectionEnabled(Long profileId) {
-        return featureServiceClient.isEnabledForProfile(RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION, profileId);
-    }
-
-
-    private static CreateFeeCreditDto createFeeCreditRequest(Profile profile) {
-        return new CreateFeeCreditDto(
-            profile.getUserId(),
-            UUID.nameUUIDFromBytes((FEE_CREDIT_NAMESPACE_UUID + profile.getId()).getBytes()).toString(),
-            new CreateFeeCreditDiscountCriteriaDto(FEE_CREDIT_FOR_SMALL_TRANSFER_IN_POUNDS, 0L),
-            DiscountType.FEE_CREDIT.name(),
-            profile.getId(),
-            FEE_CREDIT_REASON,
-            null,
-            new AssignmentDetailsDto()
-        );
     }
 
     private void persistAutoTransferRecord(DepositEvent depositEvent, Long transferId) {
@@ -259,14 +223,5 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
         Preconditions.checkArgument(
             result.filter(r -> r.getStatus() != ResponseStatus.REJECTED).isPresent(),
             "Pay-in rejected for transfer");
-    }
-
-    private ReceiveOnlyProfileHandler getApplicableProfileHandler(Profile profile) {
-        return receiveOnlyProfileHandlers
-            .stream()
-            .filter(handler -> handler.handlesProfile(profile))
-            .findFirst()
-            .orElseThrow(() -> new IllegalArgumentException(
-                "No applicable profile handler found for RECEIVE_ONLY profile:" + profile.getId()));
     }
 }

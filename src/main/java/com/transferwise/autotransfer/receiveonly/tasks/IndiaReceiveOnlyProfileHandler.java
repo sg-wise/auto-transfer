@@ -9,15 +9,18 @@ import com.transferwise.autotransfer.client.inrorchestrator.InrOrchestratorClien
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient;
+import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger;
 import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyComplianceCheckService;
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
+import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.fx.verification.interfaces.model.VerifiableTransferDTO;
 import com.transferwise.fx.verification.interfaces.model.transferpurpose.TransferPurposeDTO;
 import com.transferwise.fx.verification.interfaces.model.transferpurposev2.SaveTransferPurposeCommand;
+import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse;
 import com.transferwise.inrorchestrator.interfaces.response.BaseResponse;
 import com.transferwise.inrorchestrator.interfaces.response.PayoutInfoResponse;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
@@ -26,10 +29,18 @@ import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.publictransfer.api.TransferStatus;
+import com.transferwise.transfer.api.entity.TransferDto;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
+
+import java.math.BigDecimal;
 import java.util.UUID;
+
+import com.wise.discount.client.domain.DiscountType;
+import com.wise.discount.client.domain.discount.AssignmentDetailsDto;
+import com.wise.discount.client.domain.discount.CreateFeeCreditDiscountCriteriaDto;
+import com.wise.discount.client.domain.discount.CreateFeeCreditDto;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -44,6 +55,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRANSFER_PAYMENT_REF;
+import static com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor.FEE_CREDITS_FOR_FIRST_TRANSFER;
 import static com.transferwise.autotransfer.util.Features.*;
 
 @Slf4j
@@ -60,6 +72,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
     private final PayinServiceClient payinServiceClient;
     private final FeatureServiceClient featureServiceClient;
     private final ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService;
+    private final AutoTransferRepository autoTransferRepository;
     private final Set<TransferAttribute> TRANSFER_ATTRIBUTES =
         Set.of(new TransferAttribute(TransferAttributeType.USER_CANCELLATION.name(),
                 TransferAttributeValue.FORBIDDEN.name()),
@@ -68,15 +81,19 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
     private static final String SLACK_MESSAGE = "Empty recipient created for profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d>";
     private static final String SENDER_COUNTRY_HIGH_RISK_ERROR = "Sender country cannot be a high risk fatf country";
+    private static final BigDecimal FEE_CREDIT_FOR_SMALL_TRANSFER_IN_POUNDS = new BigDecimal("2.5");
+    private static final String FEE_CREDIT_NAMESPACE_UUID  = "c642149a-ed5c-4392-b619-93be6d85a690";
+    private static final String FEE_CREDIT_REASON = "Fee credit for first time small amount r.INR transfer";
 
     IndiaReceiveOnlyProfileHandler(AccountDetailsClient accountDetailsClient,
         @Qualifier("cached") InrOrchestratorClientInt inrOrchestratorClient,
         SelfServiceClient selfServiceClient, NotificationService notificationService,
         ReceiveOnlyNotificationHandler notificationHandler,
         InternalVerificationClient verificationClient, PayinServiceClient restPayinServiceClient,
-        FeatureServiceClient featureServiceClient, ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService) {
+        FeatureServiceClient featureServiceClient, ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService,
+        AutoTransferRepository autoTransferRepository, ReceiveOnlyDefaultDepositLimitService depositLimitService) {
 
-        super(accountDetailsClient);
+        super(accountDetailsClient, depositLimitService);
         this.inrOrchestratorClient = inrOrchestratorClient;
         this.accountDetailsClient = accountDetailsClient;
         this.selfServiceClient = selfServiceClient;
@@ -86,6 +103,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
         this.payinServiceClient = restPayinServiceClient;
         this.featureServiceClient = featureServiceClient;
         this.receiveOnlyComplianceCheckService = receiveOnlyComplianceCheckService;
+        this.autoTransferRepository = autoTransferRepository;
     }
 
     @Override
@@ -195,6 +213,55 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
         } catch (Exception ex) {
             log.error("Error post-processing auto-transfer created transfer with id {}", createdTransferId, ex);
         }
+    }
+
+    @Override
+    public Optional<CreateFeeCreditDto> getFeeCredit(DepositEvent depositEvent, Profile profile) {
+        if (!isEligibleForFirstTimeFeeCredit(profile)) {
+            return Optional.empty();
+        }
+
+        return Optional.of(createFeeCreditRequest(profile));
+    }
+
+    @Override
+    public boolean shouldFundTransfer(DepositEvent depositEvent, PublicTransferDto createdTransfer) {
+        // temporarily using feature to control rollout (which will be either enabled or disabled)
+        // this code block will be removed after rollout
+        return !isReceiveInrPaymentReferenceCollectionEnabled(depositEvent.getProfileId()) &&
+            super.shouldFundTransfer(depositEvent, createdTransfer);
+    }
+
+    // NOTE: Fetching target currency limits since the DepositAmount checks are run against the targetValue.
+    @Override
+    public Optional<BorderlessDepositUtil.AmountLimit> getDepositAmountLimits(DepositEvent depositEvent, TransferDto depositTransfer) {
+        AmountLimitResponse amountLimitResponse = null;
+        String targetCurrency = depositTransfer.getTargetCurrency();
+        try {
+            amountLimitResponse = inrOrchestratorClient.getAmountLimits(targetCurrency).orElseThrow();
+        } catch (Exception ex) {
+            log.warn("Exception fetching live amount limits from inr-orchestrator for transfer={}, for currency = {}", depositTransfer.getId(),
+                targetCurrency);
+        }
+        return BorderlessDepositUtil.getAmountConfiguration(amountLimitResponse, targetCurrency);
+    }
+
+    private boolean isEligibleForFirstTimeFeeCredit(Profile profile) {
+        return !autoTransferRepository.existsAutoTransfersByProfileId(profile.getId()) &&
+            featureServiceClient.isEnabledForProfile(FEE_CREDITS_FOR_FIRST_TRANSFER, profile.getId());
+    }
+
+    private static CreateFeeCreditDto createFeeCreditRequest(Profile profile) {
+        return new CreateFeeCreditDto(
+            profile.getUserId(),
+            UUID.nameUUIDFromBytes((FEE_CREDIT_NAMESPACE_UUID + profile.getId()).getBytes()).toString(),
+            new CreateFeeCreditDiscountCriteriaDto(FEE_CREDIT_FOR_SMALL_TRANSFER_IN_POUNDS, 0L),
+            DiscountType.FEE_CREDIT.name(),
+            profile.getId(),
+            FEE_CREDIT_REASON,
+            null,
+            new AssignmentDetailsDto()
+        );
     }
 
     private Optional<Account> getVerifiedBankAccountForProfile(Long profileId) {

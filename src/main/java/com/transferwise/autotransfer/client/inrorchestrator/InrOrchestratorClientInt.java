@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.client.inrorchestrator;
 
+import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse;
 import com.transferwise.inrorchestrator.interfaces.response.PayoutInfoResponse;
 import com.transferwise.inrorchestrator.interfaces.response.VerifiedAccountResponse;
 
@@ -11,4 +12,6 @@ public interface InrOrchestratorClientInt {
     Optional<PayoutInfoResponse> getOpgspPayoutReportingInfoForTransfer(Long profileId, Long payoutTransferId, Long depositTransferId);
 
     Optional<Boolean> linkTransferToPaymentReference(Long transferId, Long depositTransferId);
+
+    Optional<AmountLimitResponse> getAmountLimits(String currency);
 }

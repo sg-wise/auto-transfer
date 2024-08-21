@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.client.inrorchestrator;
 
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
+import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse;
 import com.transferwise.inrorchestrator.interfaces.response.PayoutInfoResponse;
 import com.transferwise.inrorchestrator.interfaces.response.VerifiedAccountResponse;
 import lombok.RequiredArgsConstructor;
@@ -32,5 +33,11 @@ public class CachedInrOrchestratorClient implements InrOrchestratorClientInt {
     @Override
     public Optional<Boolean> linkTransferToPaymentReference(Long transferId, Long depositTransferId) {
         return inrOrchestratorClient.linkTransferToPaymentReference(transferId, depositTransferId).blockOptional();
+    }
+
+    @Override
+    @Cacheable(value = "inr-orchestrator-amount-limits")
+    public Optional<AmountLimitResponse> getAmountLimits(String currency) {
+        return inrOrchestratorClient.getAmountLimits(currency).blockOptional();
     }
 }

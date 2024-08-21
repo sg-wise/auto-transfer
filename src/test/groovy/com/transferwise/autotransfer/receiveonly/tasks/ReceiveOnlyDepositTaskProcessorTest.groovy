@@ -10,7 +10,6 @@ import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyComplianceCh
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.fx.payment.SiteCurrency
-import com.transferwise.inrorchestrator.client.InrOrchestratorClient
 import com.transferwise.tasks.domain.Task
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor
 import io.micrometer.core.instrument.MeterRegistry
@@ -33,11 +32,13 @@ class ReceiveOnlyDepositTaskProcessorTest extends Specification {
     AutoTransferRepository autoTransferRepository = Mock()
     FeatureServiceClient featureServiceClient = Mock()
     NotificationService notificationService = Mock()
-    InrOrchestratorClient inrOrchestratorClient = Mock()
+    ReceiveOnlyProfileHandlerProvider receiveOnlyProfileHandlerProvider = Mock()
+    ReceiveOnlyProfileHandler profileHandler = Mock()
 
     def setup() {
+        receiveOnlyProfileHandlerProvider.getApplicableProfileHandler(_) >> profileHandler
         processor = new ReceiveOnlyDepositTaskProcessor(balanceClient, payoutToLocalAccount, refundBackToSender, receiveOnlyComplianceCheckService,
-            transferClient, meterRegistry, autoTransferRepository, featureServiceClient, notificationService, inrOrchestratorClient)
+            transferClient, meterRegistry, autoTransferRepository, featureServiceClient, notificationService, receiveOnlyProfileHandlerProvider)
     }
 
     def "isTransactional is false"() {
@@ -57,7 +58,7 @@ class ReceiveOnlyDepositTaskProcessorTest extends Specification {
         when:
             def result = processor.processInternal(depositEvent, task)
         then:
-            0 * inrOrchestratorClient.getAmountLimits(_)
+            0 * profileHandler.getDepositAmountLimits(_)
             0 * receiveOnlyComplianceCheckService.notifyForInvalidAmount(_)
             0 * payoutToLocalAccount.execute(_, _, _)
             0 * autoTransferRepository.existsAutoTransfersByProfileId(profileId)
@@ -86,7 +87,7 @@ class ReceiveOnlyDepositTaskProcessorTest extends Specification {
         when:
             def result = processor.processInternal(depositEvent, task)
         then:
-            0 * inrOrchestratorClient.getAmountLimits(_)
+            0 * profileHandler.getDepositAmountLimits(_)
             0 * receiveOnlyComplianceCheckService.notifyForInvalidAmount(_)
             0 * payoutToLocalAccount.execute(_, _, _)
             0 * autoTransferRepository.existsAutoTransfersByProfileId(profileId)

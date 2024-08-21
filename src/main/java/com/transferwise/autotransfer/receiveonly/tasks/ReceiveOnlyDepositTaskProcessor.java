@@ -18,8 +18,6 @@ import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.autotransfer.util.LogUtil;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;
-import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
-import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
 import com.transferwise.transfer.api.entity.TransferAttributeDto;
@@ -28,7 +26,6 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -66,7 +63,7 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
     private final ProcessResult DONE = new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
     private final FeatureServiceClient featureServiceClient;
     private final NotificationService notificationService;
-    private final InrOrchestratorClient inrOrchestratorClient;
+    private final ReceiveOnlyProfileHandlerProvider receiveOnlyProfileHandlerProvider;
 
     @Override
     public ProcessResult process(ITask task) {
@@ -163,7 +160,9 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
             return;
         }
 
-        var amountLimitConfiguration = getAmountLimits(depositTransfer);
+        var profileHandler = receiveOnlyProfileHandlerProvider.getApplicableProfileHandler(depositEvent.getProfileId());
+
+        var amountLimitConfiguration = profileHandler.getDepositAmountLimits(depositEvent, depositTransfer);
         if (amountLimitConfiguration.isEmpty()) {
             log.warn("No configuration exists for deposit transfer currency: {}. Marking task as done", depositTransfer.getTargetCurrency());
             return;
@@ -205,18 +204,5 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 
     private boolean isReceiveInrPaymentReferenceCollectionEnabled(Long profileId) {
         return featureServiceClient.isEnabledForProfile(RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION, profileId);
-    }
-
-    // NOTE: Fetching target currency limits since the DepositAmount checks are run against the targetValue.
-    private Optional<BorderlessDepositUtil.AmountLimit> getAmountLimits(TransferDto depositTransfer) {
-        AmountLimitResponse amountLimitResponse = null;
-        String targetCurrency = depositTransfer.getTargetCurrency();
-        try {
-            amountLimitResponse = inrOrchestratorClient.getAmountLimits(targetCurrency).block();
-        } catch (Exception ex) {
-            log.warn("Exception fetching live amount limits from inr-orchestrator for transfer={}, for currency = {}", depositTransfer.getId(),
-                targetCurrency);
-        }
-        return BorderlessDepositUtil.getAmountConfiguration(amountLimitResponse, targetCurrency);
     }
 }

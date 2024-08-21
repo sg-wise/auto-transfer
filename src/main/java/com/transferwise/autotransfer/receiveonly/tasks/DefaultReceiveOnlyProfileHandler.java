@@ -5,14 +5,17 @@ import com.transferwise.account.interfaces.v2.AccountDetailsType;
 import com.transferwise.account.interfaces.v2.LegalEntityType;
 import com.transferwise.account.interfaces.v2.Name;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
+import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.TransferAttribute;
+import com.transferwise.transfer.api.entity.TransferDto;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -22,12 +25,14 @@ import java.util.Set;
 
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRANSFER_PAYMENT_REF;
 
+@Slf4j
 @Order(Ordered.LOWEST_PRECEDENCE)
 @Component
 @RequiredArgsConstructor
 public class DefaultReceiveOnlyProfileHandler implements ReceiveOnlyProfileHandler {
 
 	private final AccountDetailsClient accountDetailsClient;
+	private final ReceiveOnlyDefaultDepositLimitService depositLimitService;
 
 	private final Set<TransferAttribute> DEFAULT_TRANSFER_ATTRIBUTES =
 			Set.of(new TransferAttribute(TransferAttributeType.USER_CANCELLATION.name(), TransferAttributeValue.FORBIDDEN.name()));
@@ -52,6 +57,21 @@ public class DefaultReceiveOnlyProfileHandler implements ReceiveOnlyProfileHandl
 	@Override
 	public String getPaymentReference(DepositEvent depositEvent) {
 		return AUTO_TRANSFER_PAYMENT_REF;
+	}
+
+	@Override
+	public Optional<BorderlessDepositUtil.AmountLimit> getDepositAmountLimits(DepositEvent depositEvent, TransferDto depositTransfer) {
+		var currency = SiteCurrency.findByCode(depositTransfer.getTargetCurrency().toUpperCase());
+		var min = depositLimitService.getMinAmountLimit(currency);
+		var max = depositLimitService.getMaxAmountLimit(currency);
+
+		if (min.isEmpty() || max.isEmpty()) {
+			return Optional.empty();
+		}
+
+		return Optional.of(
+			new BorderlessDepositUtil.AmountLimit(min.get(), max.get())
+		);
 	}
 
 	protected Account getOrCreateEmptyRecipient(Profile profile, SiteCurrency currency) {
