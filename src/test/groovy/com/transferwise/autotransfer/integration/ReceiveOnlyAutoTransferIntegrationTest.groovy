@@ -13,7 +13,6 @@ import com.transferwise.autotransfer.model.AutoTransferCreatedEvent
 import com.transferwise.autotransfer.persistence.model.AutoTransfer
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger
-import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositRefundProcessor
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
@@ -37,6 +36,7 @@ import com.wise.balance.interfaces.vo.TransactionTypeValue
 import org.springframework.beans.factory.annotation.Autowired
 import reactor.core.publisher.Mono
 import spock.lang.Unroll
+import com.transferwise.autotransfer.receiveonly.tasks.IndiaReceiveOnlyProfileHandler
 
 import java.time.Duration
 import java.time.temporal.ChronoUnit
@@ -146,6 +146,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		given:
 			def depositEvent = EventFactory.aDepositEvent()
 			def profileId = depositEvent.profileId
+			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
 			def withdrawalResponse = aWithdrawalResponse()
             def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
 
@@ -156,11 +157,12 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			persistAutoTransferRecord(depositEvent, 12345L)
 
 		and: "Deposit event is linked to a transfer in refunded state"
+			doReturn(profile).when(profileClient).getProfileById(profileId)
 			doReturn(Optional.of(aTransferDto(999L, RequestStateName.REFUNDED))).when(transferClient).findById(any())
             doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
             doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
-			doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(999L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_TRANSFER_CANCEL)
+			doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(999L, IndiaReceiveOnlyProfileHandler.RECEIVE_INR_TRANSFER_CANCEL)
 			doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
 
 		when: "On Deposit event"
@@ -174,7 +176,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			verify(payinServiceClient, times(0)).makePayment(any())
 
 		and: "Transfer tag is added"
-			verify(ninjasClient, times(1)).addTransferTag(999L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_TRANSFER_CANCEL)
+			verify(ninjasClient, times(1)).addTransferTag(999L, IndiaReceiveOnlyProfileHandler.RECEIVE_INR_TRANSFER_CANCEL)
 
 		and: "Balance withdrawal record is persisted"
 			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
@@ -305,7 +307,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
 			doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
-			doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(1L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
+			doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(1L, IndiaReceiveOnlyProfileHandler.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
 
         and: "fetches notification metadata"
             doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
@@ -327,7 +329,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			verify(payinServiceClient, times(0)).makePayment(any())
 
 		and: "Transfer tag is added"
-			verify(ninjasClient, times(1)).addTransferTag(1L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
+			verify(ninjasClient, times(1)).addTransferTag(1L, IndiaReceiveOnlyProfileHandler.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
 
 		and: "Balance withdrawal record is persisted"
 			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
@@ -388,7 +390,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
             doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
             doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
-            doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(1L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
+            doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(1L, IndiaReceiveOnlyProfileHandler.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
 
         and: "fetches notification metadata"
             doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
@@ -410,7 +412,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             verify(payinServiceClient, times(0)).makePayment(any())
 
         and: "Transfer tag is added"
-            verify(ninjasClient, times(1)).addTransferTag(1L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
+            verify(ninjasClient, times(1)).addTransferTag(1L, IndiaReceiveOnlyProfileHandler.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
 
         and: "Balance withdrawal record is persisted"
             await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
@@ -443,11 +445,13 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 		given:
 			def depositEvent = EventFactory.aDepositEvent()
 			def profileId = depositEvent.profileId
+			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
 
 		and: "profile is RECEIVE_ONLY"
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 
 		and:
+			doReturn(profile).when(profileClient).getProfileById(profileId)
 			doReturn(Optional.of(aTransferDto(1L, RequestStateName.TRANSFERRED, null, profileId, 100.0, SiteCurrency.PKR.name()))).when(transferClient).findById(any())
             doReturn(aWithdrawalResponse()).when(balanceClient).createWithdrawal(any(), any(), any())
 
@@ -569,6 +573,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                 .withSourceAmount(new MoneyValue(BigDecimal.valueOf(100L), currency))
                 .build()
             def profileId = depositEvent.profileId
+            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
             def withdrawalResponse = aWithdrawalResponse()
             def transferAttributes = Set.of(
                 new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
@@ -579,11 +584,12 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 
         and:
+            doReturn(profile).when(profileClient).getProfileById(profileId)
             doReturn(Optional.of(transfer)).when(transferClient).findById(any())
             doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
             doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
             doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
-            doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(1L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_BLACKLISTED_CURRENCY)
+            doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(1L, IndiaReceiveOnlyProfileHandler.RECEIVE_INR_BLACKLISTED_CURRENCY)
 
         when: "On Deposit event"
             testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
@@ -600,7 +606,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             verify(payinServiceClient, times(0)).makePayment(any())
 
         and: "Transfer tag is added"
-            verify(ninjasClient, times(1)).addTransferTag(1L, ReceiveOnlyDepositRefundProcessor.RECEIVE_INR_BLACKLISTED_CURRENCY)
+            verify(ninjasClient, times(1)).addTransferTag(1L, IndiaReceiveOnlyProfileHandler.RECEIVE_INR_BLACKLISTED_CURRENCY)
 
         and: "Balance withdrawal record is persisted"
             await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {

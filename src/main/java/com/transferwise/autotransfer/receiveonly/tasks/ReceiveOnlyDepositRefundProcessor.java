@@ -3,17 +3,13 @@ package com.transferwise.autotransfer.receiveonly.tasks;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.ninjas.NinjasClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
-import com.transferwise.autotransfer.model.notification.AmountInformationPayload;
 import com.transferwise.autotransfer.persistence.model.AutoTransfer;
 import com.transferwise.autotransfer.persistence.model.BalanceDepositWithdrawal;
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository;
-import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;
-import com.transferwise.inrorchestrator.client.InrOrchestratorClient;
-import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse;
 import com.transferwise.transfer.api.entity.TransferDto;
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
@@ -22,7 +18,6 @@ import com.wise.balance.interfaces.vo.MoneyValue;
 import com.wise.balance.interfaces.vo.TransactionStateValue;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,18 +40,11 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
 	private final BalanceClient balanceClient;
 	private final TransferClient transferClient;
     private final NinjasClient ninjasClient;
-    private final InrOrchestratorClient inrOrchestratorClient;
 
     private final AutoTransferRepository autoTransferRepository;
 	private final BalanceDepositWithdrawalRepository balanceDepositWithdrawalRepository;
 	private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
-    private final ReceiveOnlyNotificationHandler receiveOnlyNotificationHandler;
-
-    private static final String RECEIVE_INR_INVALID_DEPOSIT_AMOUNT = "receive-inr-invalid-deposit-amount";
-    private static final String RECEIVE_INR_BLACKLISTED_CURRENCY = "receive-inr-blacklisted-currency";
-    private static final String RECEIVE_INR_TRANSFER_CANCEL = "receive-inr-transfer-cancel";
-    private static final String MINIMUM_AMOUNT_LIMIT_TYPE = "minimum";
-    private static final String MAXIMUM_AMOUNT_LIMIT_TYPE = "maximum";
+    private final ReceiveOnlyProfileHandlerProvider receiveOnlyProfileHandlerProvider;
 
 	@Transactional
 	public void execute(DepositEvent depositEvent, UUID idempotenceId, ProcessingEventType processingEventType) {
@@ -73,11 +61,13 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
                 depositEvent.getStepId(), depositEvent.getProfileId());
             return;
         }
-        getTagName(processingEventType).ifPresent(tagName -> addTransferTag(depositTransfer.get().getId(), tagName));
+
+        var profileHandler = receiveOnlyProfileHandlerProvider.getApplicableProfileHandler(depositEvent.getProfileId());
+        profileHandler.getRefundedDepositTransferTag(depositTransfer.get(), processingEventType).ifPresent(tagName -> {
+            addTransferTag(depositTransfer.get().getId(), tagName);
+        });
 		refundDepositTransfer(depositEvent, depositTransfer.get(), idempotenceId);
-        if (ProcessingEventType.INVALID_DEPOSIT_AMOUNT.equals(processingEventType)) {
-            sendInvalidAmountAutoCancellationNotification(depositEvent, depositTransfer.get());
-        }
+        profileHandler.postRefundTransfer(depositEvent, depositTransfer.get(), processingEventType);
 	}
 
 	private void refundDepositTransfer(DepositEvent depositEvent, TransferDto depositTransfer, UUID idempotenceId) {
@@ -141,49 +131,5 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
         } catch (Exception e) {
             log.info("Error in adding tag: {} on transfer: {}. Failed with error: {}", tagName, transferId, e.getMessage(), e);
         }
-    }
-
-    private Optional<String> getTagName(ProcessingEventType processingEventType) {
-        String tagName = "";
-        if (processingEventType.equals(ProcessingEventType.CANCEL_DEPOSIT)) {
-            tagName = RECEIVE_INR_TRANSFER_CANCEL;
-        } else if (processingEventType.equals(ProcessingEventType.INVALID_DEPOSIT_AMOUNT)) {
-            tagName = RECEIVE_INR_INVALID_DEPOSIT_AMOUNT;
-        }else if (processingEventType.equals(ProcessingEventType.BLACKLISTED_CURRENCY)) {
-            tagName = RECEIVE_INR_BLACKLISTED_CURRENCY;
-        }
-        if (StringUtils.isBlank(tagName)) {
-            log.info("Invalid processing event type: {}. Skipping adding tag", processingEventType);
-            return Optional.empty();
-        }
-        return Optional.of(tagName);
-    }
-
-    private void sendInvalidAmountAutoCancellationNotification(DepositEvent depositEvent, TransferDto depositTransfer) {
-        if (BorderlessDepositUtil.isAllowedForMicroDeposit(depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue())) {
-            // Don't send notifications for micro-deposits
-            return;
-        }
-        AmountLimitResponse amountLimitResponseOptional = null;
-        try {
-            amountLimitResponseOptional = inrOrchestratorClient.getAmountLimits(depositTransfer.getSourceCurrency()).block();
-        } catch (Exception ex) {
-            log.warn("Exception fetching live amount limits from inr-orchestrator for transfer={}", depositTransfer.getId());
-        }
-        var amountLimitConfiguration = BorderlessDepositUtil.getAmountConfiguration(amountLimitResponseOptional, depositTransfer.getTargetCurrency());
-        if (amountLimitConfiguration.isEmpty()) {
-            log.warn("No configuration exists for deposit transfer currency: {}. Marking task as done", depositTransfer.getTargetCurrency());
-            return;
-        }
-
-        var amountLimitType = MINIMUM_AMOUNT_LIMIT_TYPE;
-        var amountLimit = AmountInformationPayload.builder().amount(BigDecimal.valueOf(amountLimitConfiguration.get().getMinAmountLimit()))
-            .currency(depositTransfer.getTargetCurrency()).build();
-        if (depositTransfer.getTargetValue() > amountLimitConfiguration.get().getMaxAmountLimit()) {
-            amountLimitType = MAXIMUM_AMOUNT_LIMIT_TYPE;
-            amountLimit.setAmount(BigDecimal.valueOf(amountLimitConfiguration.get().getMaxAmountLimit()));
-        }
-
-        receiveOnlyNotificationHandler.sendInvalidAmountCancellationNotification(depositEvent, depositTransfer, amountLimitType, amountLimit);
     }
 }

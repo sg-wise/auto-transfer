@@ -13,6 +13,8 @@ import com.wise.discount.client.domain.discount.CreateFeeCreditDto;
 import java.util.Optional;
 import java.util.Set;
 
+import static com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositProcessor.ProcessingEventType;
+
 public interface ReceiveOnlyProfileHandler {
 	boolean handlesProfile(Profile profile);
 	Account getPayoutRecipient(Profile profile);
@@ -26,4 +28,8 @@ public interface ReceiveOnlyProfileHandler {
 		return TransferStatus.INCOMING_PAYMENT_WAITING.equals(createdTransfer.getStatus());
 	}
 	Optional<BorderlessDepositUtil.AmountLimit> getDepositAmountLimits(DepositEvent depositEvent, TransferDto depositTransfer);
+	default Optional<String> getRefundedDepositTransferTag(TransferDto depositTransfer, ProcessingEventType processingEventType) {
+		return Optional.empty();
+	}
+	default void postRefundTransfer(DepositEvent depositEvent, TransferDto depositTransfer, ProcessingEventType processingEventType) {}
 }

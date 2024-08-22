@@ -9,6 +9,7 @@ import com.transferwise.autotransfer.client.inrorchestrator.InrOrchestratorClien
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient;
+import com.transferwise.autotransfer.model.notification.AmountInformationPayload;
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger;
 import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyComplianceCheckService;
@@ -46,6 +47,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.util.Strings;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -55,6 +57,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRANSFER_PAYMENT_REF;
+import static com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositProcessor.ProcessingEventType;
 import static com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor.FEE_CREDITS_FOR_FIRST_TRANSFER;
 import static com.transferwise.autotransfer.util.Features.*;
 
@@ -73,6 +76,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
     private final FeatureServiceClient featureServiceClient;
     private final ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService;
     private final AutoTransferRepository autoTransferRepository;
+    private final ReceiveOnlyNotificationHandler receiveOnlyNotificationHandler;
     private final Set<TransferAttribute> TRANSFER_ATTRIBUTES =
         Set.of(new TransferAttribute(TransferAttributeType.USER_CANCELLATION.name(),
                 TransferAttributeValue.FORBIDDEN.name()),
@@ -84,14 +88,20 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
     private static final BigDecimal FEE_CREDIT_FOR_SMALL_TRANSFER_IN_POUNDS = new BigDecimal("2.5");
     private static final String FEE_CREDIT_NAMESPACE_UUID  = "c642149a-ed5c-4392-b619-93be6d85a690";
     private static final String FEE_CREDIT_REASON = "Fee credit for first time small amount r.INR transfer";
+    private static final String RECEIVE_INR_INVALID_DEPOSIT_AMOUNT = "receive-inr-invalid-deposit-amount";
+    private static final String RECEIVE_INR_BLACKLISTED_CURRENCY = "receive-inr-blacklisted-currency";
+    private static final String RECEIVE_INR_TRANSFER_CANCEL = "receive-inr-transfer-cancel";
+    private static final String MINIMUM_AMOUNT_LIMIT_TYPE = "minimum";
+    private static final String MAXIMUM_AMOUNT_LIMIT_TYPE = "maximum";
 
     IndiaReceiveOnlyProfileHandler(AccountDetailsClient accountDetailsClient,
         @Qualifier("cached") InrOrchestratorClientInt inrOrchestratorClient,
         SelfServiceClient selfServiceClient, NotificationService notificationService,
         ReceiveOnlyNotificationHandler notificationHandler,
         InternalVerificationClient verificationClient, PayinServiceClient restPayinServiceClient,
-        FeatureServiceClient featureServiceClient, ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService,
-        AutoTransferRepository autoTransferRepository, ReceiveOnlyDefaultDepositLimitService depositLimitService) {
+        FeatureServiceClient featureServiceClient, @Lazy ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService,
+        AutoTransferRepository autoTransferRepository, ReceiveOnlyDefaultDepositLimitService depositLimitService,
+        ReceiveOnlyNotificationHandler receiveOnlyNotificationHandler) {
 
         super(accountDetailsClient, depositLimitService);
         this.inrOrchestratorClient = inrOrchestratorClient;
@@ -104,6 +114,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
         this.featureServiceClient = featureServiceClient;
         this.receiveOnlyComplianceCheckService = receiveOnlyComplianceCheckService;
         this.autoTransferRepository = autoTransferRepository;
+        this.receiveOnlyNotificationHandler = receiveOnlyNotificationHandler;
     }
 
     @Override
@@ -246,6 +257,27 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
         return BorderlessDepositUtil.getAmountConfiguration(amountLimitResponse, targetCurrency);
     }
 
+    @Override
+    public Optional<String> getRefundedDepositTransferTag(TransferDto depositTransfer, ReceiveOnlyDepositProcessor.ProcessingEventType processingEventType) {
+        if (processingEventType.equals(ProcessingEventType.CANCEL_DEPOSIT)) {
+            return Optional.of(RECEIVE_INR_TRANSFER_CANCEL);
+        } else if (processingEventType.equals(ProcessingEventType.INVALID_DEPOSIT_AMOUNT)) {
+            return Optional.of(RECEIVE_INR_INVALID_DEPOSIT_AMOUNT);
+        }else if (processingEventType.equals(ProcessingEventType.BLACKLISTED_CURRENCY)) {
+            return Optional.of(RECEIVE_INR_BLACKLISTED_CURRENCY);
+        }
+
+        log.info("Invalid processing event type: {}. Skipping adding tag", processingEventType);
+        return Optional.empty();
+    }
+
+    @Override
+    public void postRefundTransfer(DepositEvent depositEvent, TransferDto depositTransfer, ProcessingEventType processingEventType) {
+        if (ProcessingEventType.INVALID_DEPOSIT_AMOUNT.equals(processingEventType)) {
+            sendInvalidAmountAutoCancellationNotification(depositEvent, depositTransfer);
+        }
+    }
+
     private boolean isEligibleForFirstTimeFeeCredit(Profile profile) {
         return !autoTransferRepository.existsAutoTransfersByProfileId(profile.getId()) &&
             featureServiceClient.isEnabledForProfile(FEE_CREDITS_FOR_FIRST_TRANSFER, profile.getId());
@@ -361,6 +393,34 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
     private boolean isReceiveInrPaymentReferenceCollectionEnabled(Long profileId) {
         return featureServiceClient.isEnabledForProfile(RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION, profileId);
+    }
+
+    private void sendInvalidAmountAutoCancellationNotification(DepositEvent depositEvent, TransferDto depositTransfer) {
+        if (BorderlessDepositUtil.isAllowedForMicroDeposit(depositTransfer.getTargetCurrency(), depositTransfer.getTargetValue())) {
+            // Don't send notifications for micro-deposits
+            return;
+        }
+        AmountLimitResponse amountLimitResponseOptional = null;
+        try {
+            amountLimitResponseOptional = inrOrchestratorClient.getAmountLimits(depositTransfer.getSourceCurrency()).orElseThrow();
+        } catch (Exception ex) {
+            log.warn("Exception fetching live amount limits from inr-orchestrator for transfer={}", depositTransfer.getId());
+        }
+        var amountLimitConfiguration = BorderlessDepositUtil.getAmountConfiguration(amountLimitResponseOptional, depositTransfer.getTargetCurrency());
+        if (amountLimitConfiguration.isEmpty()) {
+            log.warn("No configuration exists for deposit transfer currency: {}. Marking task as done", depositTransfer.getTargetCurrency());
+            return;
+        }
+
+        var amountLimitType = MINIMUM_AMOUNT_LIMIT_TYPE;
+        var amountLimit = AmountInformationPayload.builder().amount(BigDecimal.valueOf(amountLimitConfiguration.get().getMinAmountLimit()))
+            .currency(depositTransfer.getTargetCurrency()).build();
+        if (depositTransfer.getTargetValue() > amountLimitConfiguration.get().getMaxAmountLimit()) {
+            amountLimitType = MAXIMUM_AMOUNT_LIMIT_TYPE;
+            amountLimit.setAmount(BigDecimal.valueOf(amountLimitConfiguration.get().getMaxAmountLimit()));
+        }
+
+        receiveOnlyNotificationHandler.sendInvalidAmountCancellationNotification(depositEvent, depositTransfer, amountLimitType, amountLimit);
     }
 
     @Data

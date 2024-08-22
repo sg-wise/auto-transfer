@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.integration
 
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
 import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
 import com.transferwise.autotransfer.persistence.model.AutoTransfer
 import com.transferwise.autotransfer.persistence.model.BalanceDepositWithdrawal
@@ -46,9 +47,11 @@ class ReceiveOnlyRefundingOnTransferCancellationIntegrationTest extends BaseInte
 			def depositTransferId = TestIdSequenceProvider.nextId
 			def autoTransferId = TestIdSequenceProvider.nextId
 			def profileId = TestIdSequenceProvider.nextId
+			def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
 			def autoTransferAmount = BigDecimal.valueOf(1234.56)
 
 		and: "profile is RECEIVE_ONLY"
+			doReturn(profile).when(profileClient).getProfileById(profileId)
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
