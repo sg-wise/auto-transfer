@@ -19,6 +19,7 @@ import com.transferwise.autotransfer.client.quote.FakeQuoteClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.sepa.SepaClient
 import com.transferwise.autotransfer.client.transfer.FakePublicTransferClient
+import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.factory.AccountFactory
 import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.factory.EventFactory
@@ -39,490 +40,532 @@ import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
+import com.transferwise.publictransfer.api.TransferCreationCommand
 import com.wise.balance.interfaces.response.AccountResponse
 import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.MeterRegistry
+import org.springframework.http.HttpHeaders
+import org.springframework.web.reactive.function.client.WebClientResponseException
 import spock.lang.Specification
 import spock.lang.Unroll
+
+import java.nio.charset.StandardCharsets
 
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.*
 import static com.transferwise.fx.payment.SiteCurrency.*
 
 class DepositIssueTransferPipelineTest extends Specification {
 
-	BalanceClient balanceClient
-	AsyncTransferClient asyncTransferClient
-	AsyncLinkingClient asyncLinkingClient
-	INotificationServiceClient kafkaNotificationClient
-	UserTagsService userTagsService
-	DepositIssueTransferPipeline depositIssueTransferPipeline
-	AsiaGatewayClient asiaGatewayClient
-	ExcessMoneyConditionService excessMoneyConditionService
-	DepositAccountClient depositAccountClient
-	MeterRegistry meterRegistry
-	BssClient bssClient
-	ApprovedSenderClient approvedSenderClient
-	DoubleApprovalService doubleApprovalService
+    BalanceClient balanceClient
+    AsyncTransferClient asyncTransferClient
+    AsyncLinkingClient asyncLinkingClient
+    INotificationServiceClient kafkaNotificationClient
+    UserTagsService userTagsService
+    DepositIssueTransferPipeline depositIssueTransferPipeline
+    AsiaGatewayClient asiaGatewayClient
+    ExcessMoneyConditionService excessMoneyConditionService
+    DepositAccountClient depositAccountClient
+    MeterRegistry meterRegistry
+    BssClient bssClient
+    ApprovedSenderClient approvedSenderClient
+    DoubleApprovalService doubleApprovalService
     FeatureServiceClient featureServiceClient
-	GlobalSwitchOffService globalSwitchOffService
-	DeactivationClient deactivationClient
+    GlobalSwitchOffService globalSwitchOffService
+    DeactivationClient deactivationClient
     CapabilityClient capabilityClient
-	SepaClient sepaClient
+    SepaClient sepaClient
+    ProfileClient profileClient
 
-	def setup() {
-		depositIssueTransferPipeline = new DepositIssueTransferPipeline()
+    def setup() {
+        depositIssueTransferPipeline = new DepositIssueTransferPipeline()
 
-		depositIssueTransferPipeline.quoteClient = new FakeQuoteClient()
-		depositIssueTransferPipeline.profileClient = Mock(ProfileClient)
-		depositIssueTransferPipeline.accountDetailsClient = new FakeAccountDetailsClient()
-		depositIssueTransferPipeline.publicTransferClient = new FakePublicTransferClient()
+        depositIssueTransferPipeline.quoteClient = new FakeQuoteClient()
+        profileClient = Mock(ProfileClient)
+        depositIssueTransferPipeline.profileClient = profileClient
+        depositIssueTransferPipeline.accountDetailsClient = new FakeAccountDetailsClient()
+        depositIssueTransferPipeline.publicTransferClient = new FakePublicTransferClient()
 
-		balanceClient = Mock(BalanceClient.class)
-		depositIssueTransferPipeline.balanceClient = balanceClient
-		userTagsService = Mock(UserTagsService.class)
-		depositIssueTransferPipeline.userTagsService = userTagsService
+        balanceClient = Mock(BalanceClient.class)
+        depositIssueTransferPipeline.balanceClient = balanceClient
+        userTagsService = Mock(UserTagsService.class)
+        depositIssueTransferPipeline.userTagsService = userTagsService
 
-		asyncTransferClient = Mock(AsyncTransferClient.class)
-		depositIssueTransferPipeline.asyncTransferClient = asyncTransferClient
-		asyncLinkingClient = Mock(AsyncLinkingClient.class)
-		depositIssueTransferPipeline.asyncLinkingClient = asyncLinkingClient
-		kafkaNotificationClient = Mock(INotificationServiceClient.class)
-		depositIssueTransferPipeline.kafkaNotificationClient = kafkaNotificationClient
+        asyncTransferClient = Mock(AsyncTransferClient.class)
+        depositIssueTransferPipeline.asyncTransferClient = asyncTransferClient
+        asyncLinkingClient = Mock(AsyncLinkingClient.class)
+        depositIssueTransferPipeline.asyncLinkingClient = asyncLinkingClient
+        kafkaNotificationClient = Mock(INotificationServiceClient.class)
+        depositIssueTransferPipeline.kafkaNotificationClient = kafkaNotificationClient
 
-		asiaGatewayClient = Mock(AsiaGatewayClient)
-		depositIssueTransferPipeline.asiaGatewayClient = asiaGatewayClient
-		excessMoneyConditionService = Mock(ExcessMoneyConditionService)
-		depositIssueTransferPipeline.excessMoneyConditionService = excessMoneyConditionService
-		depositAccountClient = Mock(DepositAccountClient)
-		depositIssueTransferPipeline.depositAccountClient = depositAccountClient
-		meterRegistry = Mock(MeterRegistry)
-		depositIssueTransferPipeline.meterRegistry = meterRegistry
-		bssClient = Mock(BssClient)
-		depositIssueTransferPipeline.bssClient = bssClient
-		approvedSenderClient = Mock(ApprovedSenderClient)
-		depositIssueTransferPipeline.approvedSenderClient = approvedSenderClient
-		doubleApprovalService = Mock(DoubleApprovalService)
-		depositIssueTransferPipeline.doubleApprovalService = doubleApprovalService
+        asiaGatewayClient = Mock(AsiaGatewayClient)
+        depositIssueTransferPipeline.asiaGatewayClient = asiaGatewayClient
+        excessMoneyConditionService = Mock(ExcessMoneyConditionService)
+        depositIssueTransferPipeline.excessMoneyConditionService = excessMoneyConditionService
+        depositAccountClient = Mock(DepositAccountClient)
+        depositIssueTransferPipeline.depositAccountClient = depositAccountClient
+        meterRegistry = Mock(MeterRegistry)
+        depositIssueTransferPipeline.meterRegistry = meterRegistry
+        bssClient = Mock(BssClient)
+        depositIssueTransferPipeline.bssClient = bssClient
+        approvedSenderClient = Mock(ApprovedSenderClient)
+        depositIssueTransferPipeline.approvedSenderClient = approvedSenderClient
+        doubleApprovalService = Mock(DoubleApprovalService)
+        depositIssueTransferPipeline.doubleApprovalService = doubleApprovalService
         featureServiceClient = Mock(FeatureServiceClient)
         depositIssueTransferPipeline.featureServiceClient = featureServiceClient
-		globalSwitchOffService = Mock(GlobalSwitchOffService)
-		depositIssueTransferPipeline.globalSwitchOffService = globalSwitchOffService
-		sepaClient = Mock(SepaClient)
-		depositIssueTransferPipeline.sepaclient = sepaClient
+        globalSwitchOffService = Mock(GlobalSwitchOffService)
+        depositIssueTransferPipeline.globalSwitchOffService = globalSwitchOffService
+        sepaClient = Mock(SepaClient)
+        depositIssueTransferPipeline.sepaclient = sepaClient
 
-		deactivationClient = Mock(DeactivationClient) {
-			getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.ACTIVE).build()
-		}
+        deactivationClient = Mock(DeactivationClient) {
+            getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.ACTIVE).build()
+        }
         depositIssueTransferPipeline.deactivationClient = deactivationClient
         capabilityClient = Mock(CapabilityClient) {
             isCapabilityPermittedDepositToBalance(_) >> true
         }
-		depositIssueTransferPipeline.capabilityClient = capabilityClient
+        depositIssueTransferPipeline.capabilityClient = capabilityClient
 
-		depositIssueTransferPipeline.profileClient.getProfileById(_) >> getPersonalProfile(Country.IN)
-		globalSwitchOffService.isOff(_) >> false
-	}
+        depositIssueTransferPipeline.profileClient.getProfileById(_) >> getPersonalProfile(Country.IN)
+        globalSwitchOffService.isOff(_) >> false
+    }
 
-	private Profile getPersonalProfile(Country country) {
-		return PersonalProfile.builder()
-				.id(TEST_PROFILE_ID)
-				.userId(1L)
-				.address(AddressFactory.anAddress(country))
-				.email("jane.doe@example.com")
-				.firstName("Jane")
-				.lastName("Doe")
-				.build()
-	}
+    private Profile getPersonalProfile(Country country) {
+        return PersonalProfile.builder()
+                .id(TEST_PROFILE_ID)
+                .userId(1L)
+                .address(AddressFactory.anAddress(country))
+                .email("jane.doe@example.com")
+                .firstName("Jane")
+                .lastName("Doe")
+                .build()
+    }
 
-	def "auto refund amount to sender account when no balance account found"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				assert args[1] == false
-				return DoubleApprovalResponse
-						.builder()
-						.required(false)
-						.build()
-			}
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
-		then:
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
-			1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+    def "auto refund amount to sender account when no balance account found"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == false
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(false)
+                        .build()
+            }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+        then:
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-	}
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+    }
 
-	@Unroll
-	def "auto refund amount to sender account when no balance account found and require double approval"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, senderIdentificationMethod).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				DoubleApprovalService.DoubleApprovalRequest request = args[0]
-				assert request.bankTransactionId == depositIssueFoundEvent.bankTransactionId
-				assert request.manual == (depositIssueFoundEvent.identifiedBy == SenderIdentificationMethod.MANUAL)
-				assert request.linkableObjectId == TEST_TRANSFER_ID_11
-				assert request.linkType == LinkType.RECEIVE
-				assert request.reviewerId == currentReviewerId
-				return DoubleApprovalResponse
-					.builder()
-					.required(isDoubleApproval)
-					.remark(remarkPrefix)
-					.build()
-		}
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, currentReviewerId)
-		then:
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, expectedRemarkPrefix, currentReviewerId, confirmLink)
-			1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+    @Unroll
+    def "auto refund amount to sender account when no balance account found and require double approval"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, senderIdentificationMethod).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                DoubleApprovalService.DoubleApprovalRequest request = args[0]
+                assert request.bankTransactionId == depositIssueFoundEvent.bankTransactionId
+                assert request.manual == (depositIssueFoundEvent.identifiedBy == SenderIdentificationMethod.MANUAL)
+                assert request.linkableObjectId == TEST_TRANSFER_ID_11
+                assert request.linkType == LinkType.RECEIVE
+                assert request.reviewerId == currentReviewerId
+                return DoubleApprovalResponse
+                    .builder()
+                    .required(isDoubleApproval)
+                    .remark(remarkPrefix)
+                    .build()
+        }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, currentReviewerId)
+        then:
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, expectedRemarkPrefix, currentReviewerId, confirmLink)
+            1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-		where:
-			isDoubleApproval | remarkPrefix                 | expectedRemarkPrefix                                      | currentReviewerId | senderIdentificationMethod                            | confirmLink
-			true             | "prefix String"              | "prefix String - Deposit no order - refund"               | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL                     | false
-			true             | ""                           | "Double approval required - Deposit no order - refund"    | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL                     | false
-			false            | "prefix String"              | "Deposit no order - refund"                               | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL                     | true
-			false            | ""                           | "Deposit no order - refund via ASA"                       | null              | SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT    | true
-	}
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+        where:
+            isDoubleApproval | remarkPrefix                 | expectedRemarkPrefix                                      | currentReviewerId | senderIdentificationMethod                            | confirmLink
+            true             | "prefix String"              | "prefix String - Deposit no order - refund"               | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL                     | false
+            true             | ""                           | "Double approval required - Deposit no order - refund"    | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL                     | false
+            false            | "prefix String"              | "Deposit no order - refund"                               | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL                     | true
+            false            | ""                           | "Deposit no order - refund via ASA"                       | null              | SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT    | true
+    }
 
-	@Unroll
-	def "auto refund amount to sender account when credit to balance for #currency is not allowed"(SiteCurrency currency) {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			depositIssueFoundEvent.currency = currency
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				assert args[1] == false
-				return DoubleApprovalResponse
-						.builder()
-						.required(false)
-						.build()
-			}
+    @Unroll
+    def "auto refund amount to sender account when credit to balance for #currency is not allowed"(SiteCurrency currency) {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            depositIssueFoundEvent.currency = currency
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == false
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(false)
+                        .build()
+            }
             depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> false
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
-		then:
-			0 * balanceClient.getActiveAccount(_ as Long)
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, currency.name(), depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
-			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-		where:
-			currency << [AED, BDT, CLP, CRC, EGP, HKD, GEL, IDR, ILS, INR, JPY, KES, MXN, LKR, NGN, NPR, MAD, MYR, PEN, PHP, PKR, RUB, THB, UAH, VND, ZAR, CNY, BRL]
-	}
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+        then:
+            0 * balanceClient.getActiveAccount(_ as Long)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, currency.name(), depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+        where:
+            currency << [AED, BDT, CLP, CRC, EGP, HKD, GEL, IDR, ILS, INR, JPY, KES, MXN, LKR, NGN, NPR, MAD, MYR, PEN, PHP, PKR, RUB, THB, UAH, VND, ZAR, CNY, BRL]
+    }
 
-	def "auto refund amount to sender account when credit to balance for JPY above 1M is not allowed"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			depositIssueFoundEvent.currency = JPY
-			depositIssueFoundEvent.amount = 1000001
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				assert args[1] == false
-				return DoubleApprovalResponse
-						.builder()
-						.required(false)
-						.build()
-			}
-			depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
-		then:
-			0 * balanceClient.getActiveAccount(_ as Long)
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, "JPY", depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
-			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-	}
+    def "auto refund amount to sender account when credit to balance for JPY above 1M is not allowed"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            depositIssueFoundEvent.currency = JPY
+            depositIssueFoundEvent.amount = 1000001
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == false
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(false)
+                        .build()
+            }
+            depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+        then:
+            0 * balanceClient.getActiveAccount(_ as Long)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, "JPY", depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+    }
 
-	def "auto credit amount to balance account when balance account found"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, senderIdentificationMethod).build()
-			depositIssueFoundEvent.setAmount(5.0) // the fee in mock quote response is 1.0
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				DoubleApprovalService.DoubleApprovalRequest request = args[0]
-				boolean isBalanceTopUp = args[1]
-				assert request.bankTransactionId == depositIssueFoundEvent.bankTransactionId
-				assert request.manual == (depositIssueFoundEvent.identifiedBy == SenderIdentificationMethod.MANUAL)
-				assert request.linkableObjectId == TEST_TRANSFER_ID_11
-				assert request.linkType == LinkType.RECEIVE
-				assert request.reviewerId == currentReviewerId
-				assert isBalanceTopUp == true
-				return DoubleApprovalResponse
-						.builder()
-						.required(isDoubleApproval)
-						.remark(remarkPrefix)
-						.build()
-			}
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, currentReviewerId)
-		then:
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, expectedRemarkPrefix + depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, currentReviewerId, !isDoubleApproval)
-			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-		where:
-			isDoubleApproval | remarkPrefix    | expectedRemarkPrefix          | currentReviewerId | senderIdentificationMethod
-			true             | "prefix String" | "prefix String - "            | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL
-			true             | null            | "Double approval required - " | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL
-			true             | ""              | "Double approval required - " | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL
-			false            | "prefix String" | ""                            | null              | SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT
-	}
+    def "auto credit amount to balance account when balance account found"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, senderIdentificationMethod).build()
+            depositIssueFoundEvent.setAmount(5.0) // the fee in mock quote response is 1.0
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                DoubleApprovalService.DoubleApprovalRequest request = args[0]
+                boolean isBalanceTopUp = args[1]
+                assert request.bankTransactionId == depositIssueFoundEvent.bankTransactionId
+                assert request.manual == (depositIssueFoundEvent.identifiedBy == SenderIdentificationMethod.MANUAL)
+                assert request.linkableObjectId == TEST_TRANSFER_ID_11
+                assert request.linkType == LinkType.RECEIVE
+                assert request.reviewerId == currentReviewerId
+                assert isBalanceTopUp == true
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(isDoubleApproval)
+                        .remark(remarkPrefix)
+                        .build()
+            }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, currentReviewerId)
+        then:
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, expectedRemarkPrefix + depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, currentReviewerId, !isDoubleApproval)
+            0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+        where:
+            isDoubleApproval | remarkPrefix    | expectedRemarkPrefix          | currentReviewerId | senderIdentificationMethod
+            true             | "prefix String" | "prefix String - "            | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL
+            true             | null            | "Double approval required - " | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL
+            true             | ""              | "Double approval required - " | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL
+            false            | "prefix String" | ""                            | null              | SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT
+    }
 
-	def "auto refund amount to sender account when balance quote fee is higher than 20% of the amount"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			depositIssueFoundEvent.setAmount(4.9) // the fee in mock quote response is 1.0
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				assert args[1] == false
-				return DoubleApprovalResponse
-						.builder()
-						.required(false)
-						.build()
-			}
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
-		then:
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
-			1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-	}
+    def "auto refund amount to sender account when balance quote fee is higher than 20% of the amount"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            depositIssueFoundEvent.setAmount(4.9) // the fee in mock quote response is 1.0
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == false
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(false)
+                        .build()
+            }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+        then:
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+    }
 
-	def "balanceRecipientId is passed to quote when topup and not passed otherwise"() {
-		given:
-			def balanceRecipient = AccountFactory.aAccountResponse()
-			depositIssueTransferPipeline.quoteClient = Mock(QuoteClient)
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(balanceRecipient)
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
-		then:
-			1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(EUR, EUR, _, _, balanceRecipient.recipientId, QuoteClient.QuoteType.REGULAR, QuoteClient.ConfigurationOverrides.noOverrides()) >> { throw new RuntimeException('balance quote failure') }
-			1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(EUR, EUR, _, _, null, QuoteClient.QuoteType.OPS, QuoteClient.ConfigurationOverrides.noOverrides()) >> { throw new RuntimeException('ops quote failure') }
-		    def e = thrown(RuntimeException)
-			e.message == 'ops quote failure'
-	}
+    def "Refund only attempted for non transitive exceptions"(boolean isTransitiveException, WebClientResponseException transferClientException) {
+        given:
+            def profile = getPersonalProfile(Country.GB)
+            profileClient.getProfileById(_ as Long) >> profile
 
-	def "auto refund amount to sender account when balance account found but event is for a batch transfer"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.B_REF_MISMATCH, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).withCreateApprovedSender(createApprovedSender).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				assert args[1] == false
-				return DoubleApprovalResponse
-						.builder()
-						.required(false)
-						.build()
-			}
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
-		then:
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, TEST_REVIEWER_ID, true)
-			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-			asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
+            deactivationClient.getUserState(profile.getId()) >> false
+            capabilityClient.isCapabilityPermittedDepositToBalance(profile) >> true
+            balanceClient.getActiveAccount(profile.getId()) >> Optional.of(AccountFactory.aAccountResponse())
+            featureServiceClient.assignForProfile(DepositIssueTransferPipeline.SKIP_EXISTING_BALANCE_CHECK, profile.getId())
 
-		where:
-			createApprovedSender | asaCalls
-			null                 | 0
-			false                | 0
-			true                 | 1
-	}
+            def publicTransferClient = Mock(PublicTransferClient)
+            depositIssueTransferPipeline.publicTransferClient = publicTransferClient
 
-	def "raise exception when transfer request is manual and no reviewer"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderManual().build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, null)
-		then:
-			thrown RuntimeException
-	}
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(
+                DepositIssueType.DEPOSIT_NO_ORDER,
+                SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT
+            ).build()
+            depositIssueFoundEvent.setAmount(100.0)
+            depositIssueFoundEvent.setIsAutoRefundable(true)
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+        then:
+            def ex = thrown(Exception)
+            def expectedMessage = isTransitiveException ? '504 504 Internal error' : 'An error occurred'
+            ex.getMessage() == expectedMessage
 
-	def "raise exception when transfer request is manual and problem with user tag"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderManual().build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
-			userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> true
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
-		then:
-			thrown RuntimeException
-	}
+            (isTransitiveException ? 1 : 2) * publicTransferClient.createTransfer(_ as TransferCreationCommand, _ as UUID)
+                >> { throw transferClientException }
+                >> { throw new RuntimeException('An error occurred') }
+        where:
+            isTransitiveException   | transferClientException
+            false                   | WebClientResponseException.create(400, 'Bad request', HttpHeaders.EMPTY, new byte[] {}, StandardCharsets.UTF_8)
+            true                    | WebClientResponseException.create(504, '504 Internal error', HttpHeaders.EMPTY, new byte[] {}, StandardCharsets.UTF_8)
+    }
 
-	def "auto refund amount to sender account when balance account found for manual request"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderManual().withCreateApprovedSender(createApprovedSender).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-			userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> false
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				assert args[1] == true
-				return DoubleApprovalResponse
-						.builder()
-						.required(false)
-						.build()
-			}
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
-		then:
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
-			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
+    def "balanceRecipientId is passed to quote when topup and not passed otherwise"() {
+        given:
+            def balanceRecipient = AccountFactory.aAccountResponse()
+            depositIssueTransferPipeline.quoteClient = Mock(QuoteClient)
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(balanceRecipient)
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+        then:
+            1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(EUR, EUR, _, _, balanceRecipient.recipientId, QuoteClient.QuoteType.REGULAR, QuoteClient.ConfigurationOverrides.noOverrides()) >> { throw new RuntimeException('balance quote failure') }
+            1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(EUR, EUR, _, _, null, QuoteClient.QuoteType.OPS, QuoteClient.ConfigurationOverrides.noOverrides()) >> { throw new RuntimeException('ops quote failure') }
+            def e = thrown(RuntimeException)
+            e.message == 'ops quote failure'
+    }
 
-			asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
+    def "auto refund amount to sender account when balance account found but event is for a batch transfer"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.B_REF_MISMATCH, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).withCreateApprovedSender(createApprovedSender).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == false
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(false)
+                        .build()
+            }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+        then:
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, TEST_REVIEWER_ID, true)
+            1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+            asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
 
-		where:
-			createApprovedSender | asaCalls
-			null                 | 0
-			false                | 0
-			true                 | 1
-	}
+        where:
+            createApprovedSender | asaCalls
+            null                 | 0
+            false                | 0
+            true                 | 1
+    }
 
-	def "auto refund amount to sender account when no balance account found and event is for batch"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.B_REF_MISMATCH, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).withCreateApprovedSender(createApprovedSender).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				assert args[1] == false
-				return DoubleApprovalResponse
-						.builder()
-						.required(false)
-						.build()
-			}
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
-		then:
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
-			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-			asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, 1L) >> true
+    def "raise exception when transfer request is manual and no reviewer"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderManual().build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, null)
+        then:
+            thrown RuntimeException
+    }
 
-		where:
-			createApprovedSender | asaCalls
-			null                 | 0
-			false                | 0
-			true                 | 1
-	}
+    def "raise exception when transfer request is manual and problem with user tag"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderManual().build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
+            userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> true
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+        then:
+            thrown RuntimeException
+    }
 
-	def "auto refund works for random deposits"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder
-					.aDepositIssueFoundEvent(DepositIssueType.RANDOM_DEPOSIT, SenderIdentificationMethod.NOT_APPLICABLE)
-					.withCreateApprovedSender(true)
-					.build()
+    def "auto refund amount to sender account when balance account found for manual request"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderManual().withCreateApprovedSender(createApprovedSender).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+            userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> false
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == true
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(false)
+                        .build()
+            }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+        then:
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
+            0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
 
-			sepaClient.isAutomaticReturn(_ as Long) >> true
-			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				assert args[1] == false
-				return DoubleApprovalResponse
-						.builder()
-						.required(false)
-						.build()
-			}
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, null)
-		then:
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK + depositIssueTransferPipeline.VIA_RANDOM_DEPO_REMARK_SEPA, null, true)
-			1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-	}
+            asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
 
-	def "autolink ASA based request with remark"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
-		then:
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK + depositIssueTransferPipeline.VIA_ASA_REMARK, 1L, true)
-	}
+        where:
+            createApprovedSender | asaCalls
+            null                 | 0
+            false                | 0
+            true                 | 1
+    }
 
-	def "only for BRL the targetCcy is USD when bankAccountId is not Pagamentos entity, otherwise source"() {
-		expect:
-			depositIssueTransferPipeline.getTargetCurrency(currency, 1212L) == (currency == SiteCurrency.BRL ? SiteCurrency.USD : currency)
-		where:
-			currency << SiteCurrency.values()
-	}
+    def "auto refund amount to sender account when no balance account found and event is for batch"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.B_REF_MISMATCH, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).withCreateApprovedSender(createApprovedSender).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == false
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(false)
+                        .build()
+            }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+        then:
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+            asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, 1L) >> true
+
+        where:
+            createApprovedSender | asaCalls
+            null                 | 0
+            false                | 0
+            true                 | 1
+    }
+
+    def "auto refund works for random deposits"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder
+                    .aDepositIssueFoundEvent(DepositIssueType.RANDOM_DEPOSIT, SenderIdentificationMethod.NOT_APPLICABLE)
+                    .withCreateApprovedSender(true)
+                    .build()
+
+            sepaClient.isAutomaticReturn(_ as Long) >> true
+            balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == false
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(false)
+                        .build()
+            }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, null)
+        then:
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK + depositIssueTransferPipeline.VIA_RANDOM_DEPO_REMARK_SEPA, null, true)
+            1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+    }
+
+    def "autolink ASA based request with remark"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+        then:
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK + depositIssueTransferPipeline.VIA_ASA_REMARK, 1L, true)
+    }
+
+    def "only for BRL the targetCcy is USD when bankAccountId is not Pagamentos entity, otherwise source"() {
+        expect:
+            depositIssueTransferPipeline.getTargetCurrency(currency, 1212L) == (currency == SiteCurrency.BRL ? SiteCurrency.USD : currency)
+        where:
+            currency << SiteCurrency.values()
+    }
 
     def "targetCcy for BRL is source when bankAccountId is Pagamentos entity"() {
         expect:
@@ -531,254 +574,254 @@ class DepositIssueTransferPipelineTest extends Specification {
             currency << SiteCurrency.values()
     }
 
-	def "forced refund for Singaporean customers with balance but without excess account"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				assert args[1] == false
-				return DoubleApprovalResponse
-						.builder()
-						.required(false)
-						.build()
-			}
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
-		then:
-			1 * excessMoneyConditionService.isApplicable(_ as Profile, Country.SG) >> true
-			1 * asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> null
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
-			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-	}
+    def "forced refund for Singaporean customers with balance but without excess account"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == false
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(false)
+                        .build()
+            }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+        then:
+            1 * excessMoneyConditionService.isApplicable(_ as Profile, Country.SG) >> true
+            1 * asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> null
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+    }
 
-	def "topup for Singaporean customers with balance and excess account"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-			excessMoneyConditionService.isApplicable(_ as Profile, Country.SG) >> true
-			asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> Mock(ExcessMoneyAccountModel)
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				assert args[1] == true
-				return DoubleApprovalResponse
-						.builder()
-						.required(false)
-						.build()
-			}
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
-		then:
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, 1L, true)
-			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-	}
+    def "topup for Singaporean customers with balance and excess account"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+            excessMoneyConditionService.isApplicable(_ as Profile, Country.SG) >> true
+            asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> Mock(ExcessMoneyAccountModel)
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == true
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(false)
+                        .build()
+            }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+        then:
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, 1L, true)
+            0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+    }
 
-	def "topup for JPY customers with balance account is valid for amounts < 1M, profile is japan, and currency is JPY"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			depositIssueFoundEvent.currency = JPY
-			depositIssueFoundEvent.amount = 1000000
-			depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				assert args[1] == true
-				return DoubleApprovalResponse
-						.builder()
-						.required(false)
-						.build()
-			}
-			AccountResponse response = new AccountResponse([
-					id         : 112233L,
-					profileId  : TEST_PROFILE_ID,
-					active     : true,
-					eligible   : true,
-					recipientId: TEST_RECIPIENT_ID,
-					balances   : Arrays.asList(AccountFactory.aBalanceWithBankDetailsValue(JPY))
-			])
+    def "topup for JPY customers with balance account is valid for amounts < 1M, profile is japan, and currency is JPY"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            depositIssueFoundEvent.currency = JPY
+            depositIssueFoundEvent.amount = 1000000
+            depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == true
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(false)
+                        .build()
+            }
+            AccountResponse response = new AccountResponse([
+                    id         : 112233L,
+                    profileId  : TEST_PROFILE_ID,
+                    active     : true,
+                    eligible   : true,
+                    recipientId: TEST_RECIPIENT_ID,
+                    balances   : Arrays.asList(AccountFactory.aBalanceWithBankDetailsValue(JPY))
+            ])
 
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(response)
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
-		then:
-			1 * depositIssueTransferPipeline.profileClient.getProfileById(_) >> getPersonalProfile(Country.JP)
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'JPY', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, 1L, true)
-			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-	}
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(response)
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+        then:
+            1 * depositIssueTransferPipeline.profileClient.getProfileById(_) >> getPersonalProfile(Country.JP)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'JPY', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, 1L, true)
+            0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+    }
 
-	def "topup for JPY customers with balance account should not work if profile address is not in Japan"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			depositIssueFoundEvent.currency = JPY
-			depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				assert args[1] == false
-				return DoubleApprovalResponse
-						.builder()
-						.required(false)
-						.build()
-			}
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
-		then:
-			0 * balanceClient.getActiveAccount(_ as Long)
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, "JPY", depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
-			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-	}
+    def "topup for JPY customers with balance account should not work if profile address is not in Japan"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            depositIssueFoundEvent.currency = JPY
+            depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == false
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(false)
+                        .build()
+            }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+        then:
+            0 * balanceClient.getActiveAccount(_ as Long)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, "JPY", depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+    }
 
-	def "money is added to balance if balance in currency is not present and if feature flag is enabled"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderManual().withCreateApprovedSender(true).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponseWithoutBalances())
-			featureServiceClient.assignForProfile(DepositIssueTransferPipeline.SKIP_EXISTING_BALANCE_CHECK, TEST_PROFILE_ID) >> true
-			userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> false
-			approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				assert args[1] == true
-				return DoubleApprovalResponse
-						.builder()
-						.required(false)
-						.build()
-			}
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
-		then:
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
-			0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-	}
+    def "money is added to balance if balance in currency is not present and if feature flag is enabled"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderManual().withCreateApprovedSender(true).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponseWithoutBalances())
+            featureServiceClient.assignForProfile(DepositIssueTransferPipeline.SKIP_EXISTING_BALANCE_CHECK, TEST_PROFILE_ID) >> true
+            userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> false
+            approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == true
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(false)
+                        .build()
+            }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+        then:
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
+            0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+    }
 
-	def "deposit is refunded if no balance in currency and if feature flag is not enabled"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderManual().withCreateApprovedSender(true).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponseWithoutBalances())
-			featureServiceClient.assignForProfile(DepositIssueTransferPipeline.SKIP_EXISTING_BALANCE_CHECK, TEST_PROFILE_ID) >> false
-			userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> false
-			approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				assert args[1] == false
-				return DoubleApprovalResponse
-						.builder()
-						.required(false)
-						.build()
-			}
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
-		then:
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, TEST_REVIEWER_ID, true)
-			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-	}
+    def "deposit is refunded if no balance in currency and if feature flag is not enabled"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderManual().withCreateApprovedSender(true).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponseWithoutBalances())
+            featureServiceClient.assignForProfile(DepositIssueTransferPipeline.SKIP_EXISTING_BALANCE_CHECK, TEST_PROFILE_ID) >> false
+            userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> false
+            approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == false
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(false)
+                        .build()
+            }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+        then:
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, TEST_REVIEWER_ID, true)
+            1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+    }
 
-	def "balance fallback creates a balance topup"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).withCreateApprovedSender(createApprovedSender).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-			depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> true
-			bssClient.getReference(_ as Long) >> Optional.of("HELLOWORLD")
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
-		then:
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - topup - BALANCE_FALLBACK", TEST_REVIEWER_ID, true)
-			1 * meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback") >> Mock(Counter)
-			0 * kafkaNotificationClient.sendNotification(_)
-			asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
+    def "balance fallback creates a balance topup"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).withCreateApprovedSender(createApprovedSender).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+            depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> true
+            bssClient.getReference(_ as Long) >> Optional.of("HELLOWORLD")
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+        then:
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - topup - BALANCE_FALLBACK", TEST_REVIEWER_ID, true)
+            1 * meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback") >> Mock(Counter)
+            0 * kafkaNotificationClient.sendNotification(_)
+            asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
 
-		where:
-			createApprovedSender | asaCalls
-			null                 | 0
-			false                | 0
-			true                 | 1
-	}
+        where:
+            createApprovedSender | asaCalls
+            null                 | 0
+            false                | 0
+            true                 | 1
+    }
 
-	def "balance fallback does not create a balance topup when balance details not found"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-			depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> false
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
-		then:
-			0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, DepositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
-			1 * meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip") >> Mock(Counter)
-			0 * kafkaNotificationClient.sendNotification(_)
-	}
+    def "balance fallback does not create a balance topup when balance details not found"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+            depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> false
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+        then:
+            0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, DepositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
+            1 * meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip") >> Mock(Counter)
+            0 * kafkaNotificationClient.sendNotification(_)
+    }
 
-	def "balance fallback create refund when balance details not found and feature is enabled"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder
-					.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
-					.withIsAutoRefundable(true)
-					.build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-			depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> false
-			depositIssueTransferPipeline.featureServiceClient.assignForProfile("balance-check-should-trigger-refund", TEST_PROFILE_ID) >> true
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
-		then:
-			1 * meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackError") >> Mock(Counter)
-			0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
-			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == "admin-no-payment-refund"
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-	}
+    def "balance fallback create refund when balance details not found and feature is enabled"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder
+                    .aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
+                    .withIsAutoRefundable(true)
+                    .build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+            depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> false
+            depositIssueTransferPipeline.featureServiceClient.assignForProfile("balance-check-should-trigger-refund", TEST_PROFILE_ID) >> true
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+        then:
+            1 * meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackError") >> Mock(Counter)
+            0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
+            1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == "admin-no-payment-refund"
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+    }
 
     def "balance fallback should not refund if user is deactivated"() {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			depositIssueFoundEvent.setIsAutoRefundable(false)
+            depositIssueFoundEvent.setIsAutoRefundable(false)
             doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
                 assert args[1] == false
                 return DoubleApprovalResponse
@@ -797,91 +840,91 @@ class DepositIssueTransferPipelineTest extends Specification {
             0 * kafkaNotificationClient.sendNotification(_)
     }
 
-	def "balance fallback should refund if user is deactivated and auto refundable eligibility is true"() {
-		given:
-		DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder
-				.aDepositIssueFoundEvent(
-						DepositIssueType.BALANCE_FALLBACK,
-						SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT
-				).build()
-		depositIssueFoundEvent.setIsAutoRefundable(true)
-		doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-			assert args[1] == false
-			return DoubleApprovalResponse
-					.builder()
-					.required(false)
-					.build()
-		}
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
-		then:
-			deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
-			1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
-			0 * excessMoneyConditionService.isApplicable(_)
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - refund - BALANCE_FALLBACK", 1L, true)
-			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-	}
+    def "balance fallback should refund if user is deactivated and auto refundable eligibility is true"() {
+        given:
+        DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder
+                .aDepositIssueFoundEvent(
+                        DepositIssueType.BALANCE_FALLBACK,
+                        SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT
+                ).build()
+        depositIssueFoundEvent.setIsAutoRefundable(true)
+        doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+            assert args[1] == false
+            return DoubleApprovalResponse
+                    .builder()
+                    .required(false)
+                    .build()
+        }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+        then:
+            deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
+            1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
+            0 * excessMoneyConditionService.isApplicable(_)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - refund - BALANCE_FALLBACK", 1L, true)
+            1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+    }
 
     def "silent fail for the 5th retry"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 5L, null)
-		then:
-			0 * excessMoneyConditionService.isApplicable(_ as Profile, _)
-	}
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 5L, null)
+        then:
+            0 * excessMoneyConditionService.isApplicable(_ as Profile, _)
+    }
 
-	def "should skip processing if global switch off"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			globalSwitchOffService.isOff(_) >> false
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 5L, null)
-		then:
-			0 * excessMoneyConditionService.isApplicable(_ as Profile, _)
-			0 * depositIssueTransferPipeline.profileClient.getProfileById(_)
-			0 * kafkaNotificationClient.sendNotification(_)
-	}
+    def "should skip processing if global switch off"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            globalSwitchOffService.isOff(_) >> false
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 5L, null)
+        then:
+            0 * excessMoneyConditionService.isApplicable(_ as Profile, _)
+            0 * depositIssueTransferPipeline.profileClient.getProfileById(_)
+            0 * kafkaNotificationClient.sendNotification(_)
+    }
 
-	def "should refund if user is deactivated"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
-				assert args[1] == false
-				return DoubleApprovalResponse
-						.builder()
-						.required(false)
-						.build()
-			}
-		when:
-			depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
-		then:
-			deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
-			1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
-			0 * excessMoneyConditionService.isApplicable(_)
-			1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
-			1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-			1 * kafkaNotificationClient.sendNotification({
-				it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
-				it.profileId == TestConstantsHelper.TEST_PROFILE_ID
-				it.id
-				it.userId == 1L
-				it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
-				it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
-				it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
-				it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-			} as CreateMessageCommand)
-	}
+    def "should refund if user is deactivated"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            doubleApprovalService.shouldRequireDoubleApproval(_,_) >> { args ->
+                assert args[1] == false
+                return DoubleApprovalResponse
+                        .builder()
+                        .required(false)
+                        .build()
+            }
+        when:
+            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+        then:
+            deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
+            1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
+            0 * excessMoneyConditionService.isApplicable(_)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+            1 * kafkaNotificationClient.sendNotification({
+                it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
+                it.profileId == TestConstantsHelper.TEST_PROFILE_ID
+                it.id
+                it.userId == 1L
+                it.payload.transfer.source.currency == TEST_SOURCE_CURRENCY
+                it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
+                it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
+                it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
+            } as CreateMessageCommand)
+    }
 
     def "should refund if profile has disabled credit to balance capability"() {
         given:
@@ -912,73 +955,73 @@ class DepositIssueTransferPipelineTest extends Specification {
             } as CreateMessageCommand)
     }
 
-	def "should throw error when no balance account found"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
-		when:
-			depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
-		then:
-			thrown BalanceTopupNotPossibleException
-	}
+    def "should throw error when no balance account found"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
+        when:
+            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+        then:
+            thrown BalanceTopupNotPossibleException
+    }
 
-	def "should throw error when profile is deactivated"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-		when:
-			depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
-		then:
-			deactivationClient.getUserState(_ as Long) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
-			1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
-			def e = thrown(BalanceTopupNotPossibleException)
-			e.message == "User #1is not active"
-	}
+    def "should throw error when profile is deactivated"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+        when:
+            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+        then:
+            deactivationClient.getUserState(_ as Long) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
+            1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
+            def e = thrown(BalanceTopupNotPossibleException)
+            e.message == "User #1is not active"
+    }
 
-	def "should throw error when global switch off is turned on"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-		when:
-			depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
-		then:
-			globalSwitchOffService.isOff(_ as AutoTransferSwitchOffContext) >> true
-			def e = thrown(BalanceTopupNotPossibleException)
-			e.message == "Global switch off"
-	}
+    def "should throw error when global switch off is turned on"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+        when:
+            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+        then:
+            globalSwitchOffService.isOff(_ as AutoTransferSwitchOffContext) >> true
+            def e = thrown(BalanceTopupNotPossibleException)
+            e.message == "Global switch off"
+    }
 
-	def "should throw error when Deposit to balance is not permitted"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-		when:
-			depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
-		then:
-			capabilityClient.isCapabilityPermittedDepositToBalance(_ as Profile) >> false
-			def e = thrown(BalanceTopupNotPossibleException)
-			e.message == "Deposit to balance capability is disabled for user #1 and profile #1000"
-	}
+    def "should throw error when Deposit to balance is not permitted"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+        when:
+            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+        then:
+            capabilityClient.isCapabilityPermittedDepositToBalance(_ as Profile) >> false
+            def e = thrown(BalanceTopupNotPossibleException)
+            e.message == "Deposit to balance capability is disabled for user #1 and profile #1000"
+    }
 
-	def "should throw error when excess money condition is applicable"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-		when:
-			depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
-		then:
-			1 * excessMoneyConditionService.isApplicable(_ as Profile, _) >> true
-			asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> null
-			def e = thrown(BalanceTopupNotPossibleException)
-			e.message == "no active balance for this profile and currency"
-	}
+    def "should throw error when excess money condition is applicable"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+        when:
+            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+        then:
+            1 * excessMoneyConditionService.isApplicable(_ as Profile, _) >> true
+            asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> null
+            def e = thrown(BalanceTopupNotPossibleException)
+            e.message == "no active balance for this profile and currency"
+    }
 
-	def "should not throw error when all condition satisfied"() {
-		given:
-			DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-			balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-		when:
-			depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
-		then:
-			noExceptionThrown()
-	}
+    def "should not throw error when all condition satisfied"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+        when:
+            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+        then:
+            noExceptionThrown()
+    }
 }

@@ -1,7 +1,8 @@
 # This is a Gradle generated file for dependency locking.
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
-com.avast.gradle:gradle-docker-compose-plugin:0.14.13=classpath
+com.avast.gradle.docker-compose:com.avast.gradle.docker-compose.gradle.plugin:0.17.7=classpath
+com.avast.gradle:gradle-docker-compose-plugin:0.17.7=classpath
 com.fasterxml.jackson.core:jackson-annotations:2.14.3=classpath
 com.fasterxml.jackson.core:jackson-core:2.14.3=classpath
 com.fasterxml.jackson.core:jackson-databind:2.14.3=classpath
@@ -36,15 +37,15 @@ org.apache.httpcomponents.core5:httpcore5-h2:5.2.4=classpath
 org.apache.httpcomponents.core5:httpcore5:5.2.4=classpath
 org.eclipse.jgit:org.eclipse.jgit:6.9.0.202403050737-r=classpath
 org.slf4j:slf4j-api:1.7.36=classpath
-org.sonarqube:org.sonarqube.gradle.plugin:3.4.0.2513=classpath
+org.sonarqube:org.sonarqube.gradle.plugin:5.1.0.4882=classpath
 org.sonarsource.scanner.api:sonar-scanner-api:2.16.2.588=classpath
-org.sonarsource.scanner.gradle:sonarqube-gradle-plugin:3.4.0.2513=classpath
+org.sonarsource.scanner.gradle:sonarqube-gradle-plugin:5.1.0.4882=classpath
 org.springframework.boot:org.springframework.boot.gradle.plugin:3.2.7=classpath
 org.springframework.boot:spring-boot-buildpack-platform:3.2.7=classpath
 org.springframework.boot:spring-boot-gradle-plugin:3.2.7=classpath
 org.springframework.boot:spring-boot-loader-tools:3.2.7=classpath
-org.springframework:spring-core:6.0.21=classpath
-org.springframework:spring-jcl:6.0.21=classpath
+org.springframework:spring-core:6.1.10=classpath
+org.springframework:spring-jcl:6.1.10=classpath
 org.tomlj:tomlj:1.0.0=classpath
-org.yaml:snakeyaml:1.33=classpath
+org.yaml:snakeyaml:2.2=classpath
 empty=
