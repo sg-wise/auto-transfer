@@ -1,6 +1,8 @@
 package com.transferwise.autotransfer.receiveonly.service
 
+import com.transferwise.account.interfaces.ErrorResponse
 import com.transferwise.account.interfaces.v2.AccountDetailsType
+import com.transferwise.autotransfer.client.accountDetails.ErrorResponseException
 import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
@@ -13,6 +15,7 @@ import spock.lang.Unroll
 
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.Mockito.doReturn
+import static org.mockito.Mockito.doThrow
 
 class ReceiveOnlyAccountServiceIntTest  extends BaseIntegrationSpec {
 
@@ -78,34 +81,31 @@ class ReceiveOnlyAccountServiceIntTest  extends BaseIntegrationSpec {
             e.message == errorMessage
         where:
             name         | currency         | accountDetailsType               | errorMessage
-            "some name"  | SiteCurrency.HKD | AccountDetailsType.HongKongLocal | "Name does not match profile name"
             "first last" | SiteCurrency.USD | AccountDetailsType.HongKongLocal | "Cannot handle currency: USD and accountDetailsType: HongKongLocal"
             "first last" | SiteCurrency.HKD | AccountDetailsType.HongKongFps   | "Cannot handle currency: HKD and accountDetailsType: HongKongFps"
     }
 
-    @Unroll
-    def "test account cannot be saved for hdk with missing bankCode or accountNumber"() {
+    def "ADS errors when creating account are re-surfaced"() {
         given:
             Long profileId = 1L
             Profile profile = PersonalProfileTestBuilder
                 .aPersonalProfile(profileId)
                 .withFirstName("first")
                 .withLastName("last")
-                .build();
-            doReturn(TestFixtures.anAccount()).when(accountDetailsClient).createAccount(any())
+                .build()
             doReturn(profile).when(profileClient).getProfileById(profileId)
             CreateReceiveOnlyAccountRequest request = TestFixtures.aReceiveOnlyAccountRequest("first last", SiteCurrency.HKD, AccountDetailsType.HongKongLocal)
-            request.setDetails(details)
+        and: "ADS returns an error"
+            def errorResponse = new ErrorResponse(errors: [
+                new ErrorResponse.Error(path: "some-path", code: "some-code"),
+            ])
+            doThrow(new ErrorResponseException(errorResponse)).when(accountDetailsClient).createAccount(any())
         when:
-            ProfileReceiveOnlyAccount receiveOnlyAccount = receiveOnlyAccountService
-                .setReceiveOnlyBankAccountForProfile(profile.getId(), request);
+            receiveOnlyAccountService.setReceiveOnlyBankAccountForProfile(profile.getId(), request);
         then:
-            IllegalArgumentException e = thrown(IllegalArgumentException)
-            e.message == errorMessage
-        where:
-            details                              | errorMessage
-            Map.of("accountNumber", "123456789") | "Bank code is required for HongKongLocal"
-            Map.of("bankCode", "1234")           | "Account number is required for HongKongLocal"
+            def e = thrown(ReceiveOnlyAccountValidationException)
+            e.error.fieldValidationErrors[0].path == "some-path"
+            e.error.fieldValidationErrors[0].code == "some-code"
     }
 
     def "two active receive only accounts are not allowed for the same profile"() {

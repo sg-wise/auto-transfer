@@ -1,6 +1,8 @@
 package com.transferwise.autotransfer.api
 
+import com.transferwise.account.interfaces.ErrorResponse
 import com.transferwise.account.interfaces.v2.AccountDetailsType
+import com.transferwise.autotransfer.client.accountDetails.ErrorResponseException
 import com.transferwise.autotransfer.config.security.Roles
 import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
@@ -9,10 +11,13 @@ import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountRequest
 import com.transferwise.autotransfer.persistence.model.ProfileReceiveOnlyAccount
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
+import org.springframework.http.HttpStatus
+import org.springframework.http.HttpStatusCode
 import org.springframework.http.MediaType
 
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.Mockito.doReturn
+import static org.mockito.Mockito.doThrow
 
 class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
 
@@ -34,6 +39,37 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isCreated()
+                .expectBody()
+                .jsonPath('$.account').exists()
+                .jsonPath('$.account.ccy').isEqualTo("HKD")
+                .jsonPath('$.account.profileId').isEqualTo(profileId)
+    }
+
+    def "Receive Only Account for when ADS throws an error"() {
+        given:
+            def profileId = 1L
+            Profile profile = PersonalProfileTestBuilder
+                .aPersonalProfile(profileId)
+                .withFirstName("first")
+                .withLastName("last")
+                .build();
+            CreateReceiveOnlyAccountRequest request = TestFixtures.aReceiveOnlyAccountRequest("first last", SiteCurrency.HKD, AccountDetailsType.HongKongLocal)
+
+            def errorResponse = new ErrorResponse(errors: [new ErrorResponse.Error(path: "some-path", code: "some-code")])
+            doThrow(new ErrorResponseException(errorResponse)).when(accountDetailsClient).createAccount(any())
+
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+        expect:
+            webTestClient.post()
+                .uri("/v1/receive-only/${profileId}/account")
+                .contentType(MediaType.APPLICATION_JSON).bodyValue(request)
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
+                .exchange()
+                .expectStatus().isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY)
+                .expectBody()
+                .jsonPath('$.error').exists()
+                .jsonPath('$.error.fieldValidationErrors[0].path').isEqualTo('some-path')
+                .jsonPath('$.error.fieldValidationErrors[0].code').isEqualTo('some-code')
     }
 
     def "Receive Only Account for non supported currency throw exception "() {
@@ -55,7 +91,8 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
                 .exchange()
                 .expectStatus()
                 .is4xxClientError()
-                .expectBody(String.class)
+                .expectBody()
+                .jsonPath('$.error.message')
                 .isEqualTo("Cannot handle currency: USD and accountDetailsType: HongKongLocal")
     }
 

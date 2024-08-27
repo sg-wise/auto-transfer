@@ -2,7 +2,9 @@ package com.transferwise.autotransfer.receiveonly.service;
 
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
+import com.transferwise.autotransfer.client.accountDetails.ErrorResponseException;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
+import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountError;
 import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountRequest;
 import com.transferwise.autotransfer.persistence.model.ProfileReceiveOnlyAccount;
 import com.transferwise.autotransfer.persistence.repository.ProfileReceiveOnlyAccountRepository;
@@ -27,8 +29,10 @@ public class ReceiveOnlyAccountService {
     @Qualifier("cached")
     private final ProfileClient profileClient;
 
-    public ProfileReceiveOnlyAccount setReceiveOnlyBankAccountForProfile(Long profileId,
-                                                                         CreateReceiveOnlyAccountRequest createReceiveOnlyAccountRequest) {
+    public ProfileReceiveOnlyAccount setReceiveOnlyBankAccountForProfile(
+        Long profileId,
+        CreateReceiveOnlyAccountRequest createReceiveOnlyAccountRequest
+    ) throws ReceiveOnlyAccountValidationException {
 
         SiteCurrency currency = SiteCurrency.valueOf(createReceiveOnlyAccountRequest.getCurrency());
 
@@ -45,6 +49,9 @@ public class ReceiveOnlyAccountService {
 
         try {
             account = accountDetailsClient.createAccount(account);
+        } catch (ErrorResponseException e) {
+            var error = CreateReceiveOnlyAccountError.from(e.getErrorResponse());
+            throw new ReceiveOnlyAccountValidationException(error);
         } catch (Exception e) {
             throw new RuntimeException("Failed to create account for profileId: " + profile.getId(), e);
         }

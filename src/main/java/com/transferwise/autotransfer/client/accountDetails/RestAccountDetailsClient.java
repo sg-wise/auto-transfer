@@ -45,8 +45,7 @@ public class RestAccountDetailsClient implements AccountDetailsClient {
                 .retrieve()
                 .onStatus(HttpStatus.UNPROCESSABLE_ENTITY::equals,
                     clientResponse -> clientResponse.bodyToMono(ErrorResponse.class)
-                        .map(ErrorResponse::getErrors)
-                        .map(list -> new IllegalArgumentException(list.get(0).getCode())))
+                        .map(ErrorResponseException::new))
                 .bodyToMono(Account.class)
                 .blockOptional()
                 .orElse(null)
