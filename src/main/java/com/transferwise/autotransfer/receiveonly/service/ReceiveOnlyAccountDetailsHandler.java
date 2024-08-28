@@ -28,4 +28,8 @@ public abstract class ReceiveOnlyAccountDetailsHandler {
         account.setName(new Name(createReceiveOnlyAccountRequest.getName(), null, null, null, null, null));
         return account;
     }
+
+    public abstract void postCreateAccount(Long profileId, CreateReceiveOnlyAccountRequest createReceiveOnlyAccountRequest);
+
+    public abstract void postDeactivateAccount(Long profileId);
 }

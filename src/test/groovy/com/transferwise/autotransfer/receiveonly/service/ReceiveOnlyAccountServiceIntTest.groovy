@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.receiveonly.service
 
 import com.transferwise.account.interfaces.ErrorResponse
+import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.account.interfaces.v2.AccountDetailsType
 import com.transferwise.autotransfer.client.accountDetails.ErrorResponseException
 import com.transferwise.autotransfer.integration.TestFixtures
@@ -30,7 +31,10 @@ class ReceiveOnlyAccountServiceIntTest  extends BaseIntegrationSpec {
                 .withFirstName("first")
                 .withLastName("last")
                 .build();
-            doReturn(TestFixtures.anAccount()).when(accountDetailsClient).createAccount(any())
+            Account account = TestFixtures.anAccount()
+            account.type = AccountDetailsType.HongKongLocal.name()
+            doReturn(account).when(accountDetailsClient).createAccount(any())
+            doReturn(account).when(accountDetailsClient).getAccount(account.id)
             doReturn(profile).when(profileClient).getProfileById(profileId)
             CreateReceiveOnlyAccountRequest request = TestFixtures.aReceiveOnlyAccountRequest("first last", SiteCurrency.HKD, AccountDetailsType.HongKongLocal)
         when: "account is saved successfully"

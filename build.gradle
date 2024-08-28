@@ -181,6 +181,8 @@ dependencies {
         exclude group: 'io.swagger', module: 'swagger-annotations'
     }
 
+	implementation('com.transferwise:verification-evidence-interfaces')
+
     implementation('com.transferwise:verification-client') {
         exclude group: 'org.codehaus.groovy', module: 'groovy'
     }

@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.api
 
 import com.transferwise.account.interfaces.ErrorResponse
+import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.account.interfaces.v2.AccountDetailsType
 import com.transferwise.autotransfer.client.accountDetails.ErrorResponseException
 import com.transferwise.autotransfer.config.security.Roles
@@ -12,7 +13,6 @@ import com.transferwise.autotransfer.persistence.model.ProfileReceiveOnlyAccount
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
 import org.springframework.http.HttpStatus
-import org.springframework.http.HttpStatusCode
 import org.springframework.http.MediaType
 
 import static org.mockito.ArgumentMatchers.any
@@ -100,7 +100,9 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
         given:
             def profileId = 1L
             def recipientId = 2L
-            ProfileReceiveOnlyAccount account = profileReceiveOnlyAccountRepository.save(ProfileReceiveOnlyAccount.builder()
+            def account = new Account(id: recipientId, type: AccountDetailsType.HongKongLocal.name())
+            doReturn(account).when(accountDetailsClient).getAccount(recipientId)
+            profileReceiveOnlyAccountRepository.save(ProfileReceiveOnlyAccount.builder()
                 .profileId(profileId)
                 .recipientId(recipientId)
                 .ccy("HKD")

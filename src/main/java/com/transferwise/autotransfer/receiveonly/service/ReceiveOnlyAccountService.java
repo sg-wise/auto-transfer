@@ -59,7 +59,7 @@ public class ReceiveOnlyAccountService {
         ProfileReceiveOnlyAccount profileReceiveOnlyAccount = saveProfileAccountDetailsMapping(profile, account, currency);
         log.info("Created receive only account for profileId: {}, recipientId: {}", profile.getId(), profileReceiveOnlyAccount.getRecipientId());
 
-        // TODO: Change evidence state to Verified for CCY specific Evidence.
+        handler.postCreateAccount(profileId, createReceiveOnlyAccountRequest);
 
         return profileReceiveOnlyAccount;
     }
@@ -69,9 +69,7 @@ public class ReceiveOnlyAccountService {
     }
 
     public ProfileReceiveOnlyAccount deactivateReceiveOnlyBankAccountMappingForProfile(Long profileId, Long recipientId) {
-        // TODO: Change evidence state to NO_DATA for CCY specific Evidence.
-
-        return profileReceiveOnlyAccountRepository
+        var response = profileReceiveOnlyAccountRepository
             .findByProfileIdAndRecipientId(profileId, recipientId)
             .map(profileReceiveOnlyAccount -> {
                 profileReceiveOnlyAccount.setActive(false);
@@ -79,6 +77,12 @@ public class ReceiveOnlyAccountService {
             }).orElseThrow(() ->
                 new IllegalArgumentException("No receive only account found for profileId: " + profileId + " and recipientId: " + recipientId)
             );
+
+        var account = accountDetailsClient.getAccount(response.getRecipientId());
+        var handler = getHandler(SiteCurrency.valueOf(response.getCcy()), account.getType());
+        handler.postDeactivateAccount(profileId);
+
+        return response;
     }
 
     private ProfileReceiveOnlyAccount saveProfileAccountDetailsMapping(Profile profile, Account account, SiteCurrency currency) {
