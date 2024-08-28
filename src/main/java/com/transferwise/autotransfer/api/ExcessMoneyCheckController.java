@@ -1,28 +1,33 @@
 package com.transferwise.autotransfer.api;
 
-
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
+import com.transferwise.autotransfer.config.GetMoneyHeld;
 import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
 import com.transferwise.autotransfer.config.security.policy.backoffice.TransferExcessMoneyViewPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayPolicy;
+import com.transferwise.autotransfer.config.security.policy.service.NotificationServicePolicy;
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
+import com.transferwise.autotransfer.model.MoneyHeldLimit;
 import com.transferwise.autotransfer.util.SecurityUtil;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
+import com.wise.balance.interfaces.vo.MoneyValue;
 import com.wise.common.security.RequestContext;
 import com.wise.common.security.annotations.AllOf;
 import com.wise.common.security.annotations.SecurityPolicy;
-import com.wise.common.security.oauth.backoffice.AuthenticatedBackofficeToken;
+import java.util.Optional;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.UUID;
 
 @RestController
 @RequestMapping(path = {"excess-money"})
@@ -32,6 +37,8 @@ public class ExcessMoneyCheckController {
     private ExcessMoneyCheckPipeline excessMoneyCheckPipeline;
     @Autowired
     private ExcessMoneyTransferService excessMoneyTransferService;
+    @Autowired
+    private GetMoneyHeld getMoneyHeld;
 
     @SecurityPolicy(TransferExcessMoneyViewPolicy.class)
     @PostMapping(path = "manual/check/excessmoney", consumes = "application/json")
@@ -62,5 +69,20 @@ public class ExcessMoneyCheckController {
         }
 
         return HttpStatus.OK;
+    }
+
+    @SecurityPolicy(anyOf = {
+        @AllOf(AsiaGatewayPolicy.class),
+        @AllOf(NotificationServicePolicy.class)
+    })
+    @GetMapping(path = "/profiles/{profileId}/money-held")
+    public ResponseEntity<MoneyHeldLimitDto> getHoldLimitForProfile(@PathVariable("profileId") Long profileId, @RequestParam(value = "includeMoneyHeldInCash", required = false, defaultValue = "false") boolean includeMoneyHeldInCash) {
+        Optional<MoneyHeldLimit> moneyHeld = getMoneyHeld.getMoneyHeld(profileId, includeMoneyHeldInCash);
+        if (moneyHeld.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
+        MoneyValue moneyHeldInCash = moneyHeld.get().moneyHeldInCash().isPresent() ? moneyHeld.get().moneyHeldInCash().get() : null;
+        MoneyHeldLimitDto response = new MoneyHeldLimitDto(moneyHeldInCash, moneyHeld.get().limitAmount());
+        return ResponseEntity.ok(response);
     }
 }

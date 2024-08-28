@@ -15,9 +15,6 @@ import com.wise.balance.interfaces.vo.BalanceTypeValue;
 import com.wise.balance.interfaces.vo.InvestmentStateValue;
 import com.wise.balance.interfaces.vo.MoneyValue;
 import ee.tw.rate.core.SimpleRateClient;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Comparator;
@@ -27,6 +24,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -79,7 +78,7 @@ public class ExcessMoneyConditionService {
         }
     }
 
-    private Predicate<ExcessMoneyRefundRule> isApplicableForProfile(Profile profile) {
+    public Predicate<ExcessMoneyRefundRule> isApplicableForProfile(Profile profile) {
         return config ->
             profile.getAddress() != null
                 && config.getProfileCountry().countryISO3code().equalsIgnoreCase(profile.getAddress().getCountryIso3Code())
@@ -199,7 +198,7 @@ public class ExcessMoneyConditionService {
         return Optional.of(new ExcessMoney(config, new MoneyValue(excessMoney, config.getLimitCurrency()), new MoneyValue(excessMoney, config.getLimitCurrency()), profile));
     }
 
-    private Optional<MoneyValue> getTotalCashBalanceValue(Long profileId, SiteCurrency cumulativeCurrency) {
+    public Optional<MoneyValue> getTotalCashBalanceValue(Long profileId, SiteCurrency cumulativeCurrency) {
         BalancesQuery query = BalancesQuery.builder()
             .types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
             .build();

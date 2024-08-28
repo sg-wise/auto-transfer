@@ -21,12 +21,14 @@ import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
+import com.transferwise.autotransfer.config.GetMoneyHeld
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
 import com.transferwise.autotransfer.infrastructure.service.AutoTransferService
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
+
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
-import com.transferwise.autotransfer.persistence.model.ProfileReceiveOnlyAccount
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.persistence.repository.ProfileReceiveOnlyAccountRepository
@@ -191,20 +193,26 @@ class BaseIntegrationSpec extends Specification {
     ExcessMoneyTransferService excessMoneyTransferService
 
     @Autowired
+    ExcessMoneyConditionService excessMoneyConditionService
+
+    @Autowired
+    GetMoneyHeld getMoneyHeld
+
+    @Autowired
     AutoTransferService autoTransferService
 
     @Autowired
     TransferServiceClientV3 transferServiceClientV3
 
     @Autowired
-    TransferSelfServiceClient transferSelfServiceClient;
+    TransferSelfServiceClient transferSelfServiceClient
 
     @Autowired
-    ProfileReceiveOnlyAccountRepository profileReceiveOnlyAccountRepository;
+    ProfileReceiveOnlyAccountRepository profileReceiveOnlyAccountRepository
 
-    TransferOperations transferOperations;
+    TransferOperations transferOperations
 
-    StateOperations stateOperations;
+    StateOperations stateOperations
 
     JsonConverter jsonConverter = DefaultJsonConverter.instance()
 
@@ -217,8 +225,8 @@ class BaseIntegrationSpec extends Specification {
     def setup() {
         transferOperations = mock(TransferOperations.class)
         stateOperations = mock(StateOperations.class)
-        doReturn(transferOperations).when(transferServiceClientV3).transfers();
-        doReturn(stateOperations).when(transferServiceClientV3).states();
+        doReturn(transferOperations).when(transferServiceClientV3).transfers()
+        doReturn(stateOperations).when(transferServiceClientV3).states()
 
         def sourceCurrencyMatches = ConditionData.builder()
                 .type("SOURCE_CURRENCY_MATCHES")

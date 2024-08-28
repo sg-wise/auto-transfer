@@ -50,6 +50,7 @@ public class BalancesExcessMoneyConfiguration {
         );
     }
 
+    @Bean
     public static ExcessMoneyRefundRule getSingaporeExcessMoneyRefundRule(DynamicLimitAmountProvider singaporeDynamicLimitAmountProvider) {
 
         // For Singapore CST cannot cross 5k SGD at EOD for those without increased limits
@@ -66,6 +67,7 @@ public class BalancesExcessMoneyConfiguration {
             .build();
     }
 
+    @Bean
     public static ExcessMoneyRefundRule getMalaysiaExcessMoneyRefundRule() {
         // For Malaysia CST cannot cross 20k RM at any point
         // owner: #south-east-asia-currencies
@@ -82,6 +84,7 @@ public class BalancesExcessMoneyConfiguration {
                 .build();
     }
 
+    @Bean
     public static ExcessMoneyRefundRule getJapanExcessMoneyRefundRule() {
         // For Japan, CST cannot hold more than 1M¥ for more than 30 days
         // owner: #east-asia-currencies
