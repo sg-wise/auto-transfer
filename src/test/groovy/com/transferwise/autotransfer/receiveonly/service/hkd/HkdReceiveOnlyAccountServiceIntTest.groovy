@@ -34,7 +34,7 @@ class HkdReceiveOnlyAccountServiceIntTest extends BaseIntegrationSpec {
 
         and: "Recipient account"
             Long recipientId = RandomUtils.nextLong()
-            Account account = new Account(id: recipientId, type: AccountDetailsType.HongKongLocal.name())
+            Account account = new Account(id: recipientId, type: AccountDetailsType.HongKongLocal.name(), currency: SiteCurrency.HKD.name())
             when(accountDetailsClient.createAccount(any())).thenReturn(account)
             when(accountDetailsClient.getAccount(recipientId)).thenReturn(account)
 

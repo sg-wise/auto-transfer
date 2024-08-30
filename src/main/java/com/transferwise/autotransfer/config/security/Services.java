@@ -8,7 +8,7 @@ public class Services {
     public static final String NOTIFICATION_SERVICE = "notification-service";
     public static final String SELF_SERVICE = "self-service";
     public static final String LINKING = "linking";
-    public static final String MITIGATOR = "mitigator";
+    public static final String MITIGATOR = "mitigator-service";
 
     // for use in tests only
     public static final String FORBIDDEN_SERVICE = "forbidden-service";

@@ -26,6 +26,27 @@ public class ProfileReceiveOnlyAccountController {
 
     private final ReceiveOnlyAccountService receiveOnlyAccountService;
 
+    @PostMapping(path = "account/{accountId}")
+    public ResponseEntity<CreateReceiveOnlyAccountResponse> createReceiveOnlyAccount(@PathVariable Long profileId, @PathVariable Long accountId) {
+        try {
+            var account = receiveOnlyAccountService.setReceiveOnlyBankAccountForProfile(profileId, accountId);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                .body(
+                    CreateReceiveOnlyAccountResponse.builder()
+                        .account(account)
+                        .build()
+                );
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(
+                CreateReceiveOnlyAccountResponse.builder()
+                    .error(CreateReceiveOnlyAccountError.builder()
+                        .message(e.getMessage())
+                        .build())
+                    .build()
+            );
+        }
+    }
+
     @PostMapping(path = "account", consumes = "application/json")
     public ResponseEntity<CreateReceiveOnlyAccountResponse> createReceiveOnlyAccount(@PathVariable("profileId") Long profileId,
                                                    @RequestBody CreateReceiveOnlyAccountRequest request) {

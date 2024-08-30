@@ -11,6 +11,7 @@ import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountRequest
 import com.transferwise.autotransfer.persistence.model.ProfileReceiveOnlyAccount
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
+import org.apache.commons.lang.math.RandomUtils
 import org.springframework.beans.factory.annotation.Autowired
 import spock.lang.Unroll
 
@@ -23,6 +24,53 @@ class ReceiveOnlyAccountServiceIntTest  extends BaseIntegrationSpec {
     @Autowired
     ReceiveOnlyAccountService receiveOnlyAccountService;
 
+    def "test saving an existing account"() {
+        given:
+            Long profileId = RandomUtils.nextLong()
+            Long recipientId = RandomUtils.nextLong()
+            def account = new Account(
+                id: recipientId,
+                profileId: profileId,
+                type: AccountDetailsType.HongKongLocal.name(),
+                currency: SiteCurrency.HKD.name(),
+            )
+            doReturn(account).when(accountDetailsClient).getAccount(account.id)
+        when:
+            def receiveOnlyAccount = receiveOnlyAccountService.setReceiveOnlyBankAccountForProfile(profileId, account.id)
+        then:
+            receiveOnlyAccount.profileId == profileId
+            receiveOnlyAccount.recipientId == account.id
+        when:
+            def receiveOnlyAccountOptional = receiveOnlyAccountService.getReceiveOnlyBankAccountMappingForProfile(profileId)
+        then:
+            receiveOnlyAccountOptional.isPresent()
+            receiveOnlyAccountOptional.get().profileId == profileId
+            receiveOnlyAccountOptional.get().recipientId == account.id
+        when: "saving again should fail"
+            receiveOnlyAccountService.setReceiveOnlyBankAccountForProfile(profileId, account.id)
+        then:
+            IllegalArgumentException e = thrown(IllegalArgumentException)
+            e.message == "Active receive only account already exists for profileId: $profileId with currency HKD and recipientId: $recipientId"
+    }
+
+    def "test saving an existing account belonging to another profile"() {
+        given:
+            Long profileId = RandomUtils.nextLong()
+            Long recipientId = RandomUtils.nextLong()
+            def account = new Account(
+                id: recipientId,
+                profileId: RandomUtils.nextLong(),
+                type: AccountDetailsType.HongKongLocal.name(),
+                currency: SiteCurrency.HKD.name(),
+            )
+            doReturn(account).when(accountDetailsClient).getAccount(account.id)
+        when:
+            receiveOnlyAccountService.setReceiveOnlyBankAccountForProfile(profileId, account.id)
+        then:
+            IllegalArgumentException e = thrown(IllegalArgumentException)
+            e.message == "Account does not belong to profileId: $profileId"
+    }
+
     def "test account can be saved"() {
         given:
             Long profileId = 1L
@@ -33,6 +81,7 @@ class ReceiveOnlyAccountServiceIntTest  extends BaseIntegrationSpec {
                 .build();
             Account account = TestFixtures.anAccount()
             account.type = AccountDetailsType.HongKongLocal.name()
+            account.currency = SiteCurrency.HKD.name()
             doReturn(account).when(accountDetailsClient).createAccount(any())
             doReturn(account).when(accountDetailsClient).getAccount(account.id)
             doReturn(profile).when(profileClient).getProfileById(profileId)
@@ -120,7 +169,9 @@ class ReceiveOnlyAccountServiceIntTest  extends BaseIntegrationSpec {
                 .withFirstName("first")
                 .withLastName("last")
                 .build();
-            doReturn(TestFixtures.anAccount()).when(accountDetailsClient).createAccount(any())
+            def account = TestFixtures.anAccount()
+            account.currency = SiteCurrency.HKD.name()
+            doReturn(account).when(accountDetailsClient).createAccount(any())
             doReturn(profile).when(profileClient).getProfileById(profileId)
             CreateReceiveOnlyAccountRequest request = TestFixtures.aReceiveOnlyAccountRequest("first last", SiteCurrency.HKD, AccountDetailsType.HongKongLocal)
         when: "first attempt is save successfully"

@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @Slf4j
@@ -28,6 +29,24 @@ public class ReceiveOnlyAccountService {
     private final List<ReceiveOnlyAccountDetailsHandler> receiveOnlyAccountDetailsHandlerList;
     @Qualifier("cached")
     private final ProfileClient profileClient;
+
+    public ProfileReceiveOnlyAccount setReceiveOnlyBankAccountForProfile(Long profileId, Long accountId) {
+        getReceiveOnlyBankAccountMappingForProfile(profileId).ifPresent(profileReceiveOnlyAccount -> {
+            throw new IllegalArgumentException("Active receive only account already exists for profileId: " + profileId
+                + " with currency " + profileReceiveOnlyAccount.getCcy() + " and recipientId: " + profileReceiveOnlyAccount.getRecipientId());
+        });
+
+        var account = accountDetailsClient.getAccount(accountId);
+        if (account == null) {
+            throw new IllegalArgumentException("Account not found for accountId: " + accountId);
+        }
+
+        if (!Objects.equals(account.getProfileId(), profileId)) {
+            throw new IllegalArgumentException("Account does not belong to profileId: " + profileId);
+        }
+
+        return saveProfileAccountDetailsMapping(profileId, account);
+    }
 
     public ProfileReceiveOnlyAccount setReceiveOnlyBankAccountForProfile(
         Long profileId,
@@ -56,7 +75,7 @@ public class ReceiveOnlyAccountService {
             throw new RuntimeException("Failed to create account for profileId: " + profile.getId(), e);
         }
 
-        ProfileReceiveOnlyAccount profileReceiveOnlyAccount = saveProfileAccountDetailsMapping(profile, account, currency);
+        ProfileReceiveOnlyAccount profileReceiveOnlyAccount = saveProfileAccountDetailsMapping(profile.getId(), account);
         log.info("Created receive only account for profileId: {}, recipientId: {}", profile.getId(), profileReceiveOnlyAccount.getRecipientId());
 
         handler.postCreateAccount(profileId, createReceiveOnlyAccountRequest);
@@ -85,12 +104,12 @@ public class ReceiveOnlyAccountService {
         return response;
     }
 
-    private ProfileReceiveOnlyAccount saveProfileAccountDetailsMapping(Profile profile, Account account, SiteCurrency currency) {
+    private ProfileReceiveOnlyAccount saveProfileAccountDetailsMapping(Long profileId, Account account) {
         ProfileReceiveOnlyAccount profileReceiveOnlyAccount = ProfileReceiveOnlyAccount.builder()
-            .profileId(profile.getId())
+            .profileId(profileId)
             .recipientId(account.getId())
             .active(true)
-            .ccy(currency.name())
+            .ccy(account.getCurrency())
             .build();
         return profileReceiveOnlyAccountRepository.save(profileReceiveOnlyAccount);
     }

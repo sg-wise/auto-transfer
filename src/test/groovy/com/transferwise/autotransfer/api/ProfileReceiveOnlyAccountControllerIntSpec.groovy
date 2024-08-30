@@ -12,6 +12,7 @@ import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountRequest
 import com.transferwise.autotransfer.persistence.model.ProfileReceiveOnlyAccount
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
+import org.apache.commons.lang.math.RandomUtils
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 
@@ -30,7 +31,9 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
                 .withLastName("last")
                 .build();
             CreateReceiveOnlyAccountRequest request = TestFixtures.aReceiveOnlyAccountRequest("first last", SiteCurrency.HKD, AccountDetailsType.HongKongLocal)
-            doReturn(TestFixtures.anAccount()).when(accountDetailsClient).createAccount(any())
+            def account = TestFixtures.anAccount()
+            account.currency = SiteCurrency.HKD.name()
+            doReturn(account).when(accountDetailsClient).createAccount(any())
             doReturn(profile).when(profileClient).getProfileById(profileId)
         expect:
             webTestClient.post()
@@ -72,7 +75,7 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
                 .jsonPath('$.error.fieldValidationErrors[0].code').isEqualTo('some-code')
     }
 
-    def "Receive Only Account for non supported currency throw exception "() {
+    def "Receive Only Account for non supported currency throw exception"() {
         given:
             def profileId = 1L
             Profile profile = PersonalProfileTestBuilder
@@ -94,6 +97,39 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
                 .expectBody()
                 .jsonPath('$.error.message')
                 .isEqualTo("Cannot handle currency: USD and accountDetailsType: HongKongLocal")
+    }
+
+    def "Receive Only Account saving existing recipient"() {
+        given:
+            def profileId = RandomUtils.nextLong()
+            def recipientId = RandomUtils.nextLong()
+            def account = new Account(id: recipientId, profileId: profileId, type: AccountDetailsType.HongKongLocal.name(), currency: SiteCurrency.HKD.name())
+            doReturn(account).when(accountDetailsClient).getAccount(recipientId)
+        expect:
+            webTestClient.post()
+                .uri("/v1/receive-only/$profileId/account/$recipientId")
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
+                .exchange()
+                .expectStatus()
+                .is2xxSuccessful()
+                .expectBody()
+                .jsonPath('$.account.ccy').isEqualTo("HKD")
+                .jsonPath('$.account.recipientId').isEqualTo(recipientId)
+    }
+
+    def "Receive Only Account saving existing recipient belonging to another profile"() {
+        given:
+            def profileId = RandomUtils.nextLong()
+            def recipientId = RandomUtils.nextLong()
+            def account = new Account(id: recipientId, profileId: RandomUtils.nextLong(), type: AccountDetailsType.HongKongLocal.name(), currency: SiteCurrency.HKD.name())
+            doReturn(account).when(accountDetailsClient).getAccount(recipientId)
+        expect:
+            webTestClient.post()
+                .uri("/v1/receive-only/$profileId/account/$recipientId")
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
+                .exchange()
+                .expectStatus()
+                .is4xxClientError()
     }
 
     def "Receive only account can be deactivated for profile"() {
