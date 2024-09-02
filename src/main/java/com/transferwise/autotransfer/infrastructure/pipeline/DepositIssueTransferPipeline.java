@@ -244,7 +244,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             return;
         }
 
-        Optional<Long> transferId = performBalanceTopUpOrRefund(event, profile, currency, amount, eventId, actorId);
+        Optional<Long> transferId;
+        if (event.getShouldRefundDirectly() != null && event.getShouldRefundDirectly()) {
+            transferId = performRefund(profile, event, eventId, actorId, "shouldRefundDirectly is true in the DepositIssueFound event for transaction #" + event.getBankTransactionId());
+        } else {
+            transferId = performBalanceTopUpOrRefund(event, profile, currency, amount, eventId, actorId);
+        }
+
         if (transferId.isPresent() && Boolean.TRUE.equals(event.getCreateSenderAccount())) {
             approvedSenderClient.saveApprovedSender(event.getBankTransactionId(), transferId.get(), actorId);
         }

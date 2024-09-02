@@ -139,7 +139,8 @@ class EventFactory {
                 issueType        : depositIssueType,
                 identifiedBy     : senderIdentificationMethod,
                 bankAccountId    : bankAccountId,
-                isAutoRefundable : false
+                isAutoRefundable : false,
+                shouldRefundDirectly: false
             ])
             return builder
         }
