@@ -13,6 +13,8 @@ import com.transferwise.profile.interfaces.Profile;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.relational.core.conversion.DbActionExecutionException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -111,7 +113,18 @@ public class ReceiveOnlyAccountService {
             .active(true)
             .ccy(account.getCurrency())
             .build();
-        return profileReceiveOnlyAccountRepository.save(profileReceiveOnlyAccount);
+
+        try {
+            return profileReceiveOnlyAccountRepository.save(profileReceiveOnlyAccount);
+        } catch (DbActionExecutionException ex) {
+            if (!(ex.getCause() instanceof DuplicateKeyException)) {
+                throw ex;
+            }
+
+            var response = profileReceiveOnlyAccountRepository.findByProfileIdAndRecipientId(profileId, account.getId()).orElseThrow();
+            response.setActive(true);
+            return profileReceiveOnlyAccountRepository.save(response);
+        }
     }
 
     private ReceiveOnlyAccountDetailsHandler getHandler(SiteCurrency currency, String accountDetailsType) {

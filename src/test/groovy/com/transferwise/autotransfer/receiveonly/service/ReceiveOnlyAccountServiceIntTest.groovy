@@ -114,6 +114,35 @@ class ReceiveOnlyAccountServiceIntTest  extends BaseIntegrationSpec {
             receiveOnlyAccount == null
     }
 
+    def "test reviving an existing recipient"() {
+        given:
+            Long profileId = 1L
+            Profile profile = PersonalProfileTestBuilder
+                .aPersonalProfile(profileId)
+                .withFirstName("first")
+                .withLastName("last")
+                .build();
+            Account account = TestFixtures.anAccount()
+            account.type = AccountDetailsType.HongKongLocal.name()
+            account.currency = SiteCurrency.HKD.name()
+            doReturn(account).when(accountDetailsClient).createAccount(any())
+            doReturn(account).when(accountDetailsClient).getAccount(account.id)
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+            CreateReceiveOnlyAccountRequest request = TestFixtures.aReceiveOnlyAccountRequest("first last", SiteCurrency.HKD, AccountDetailsType.HongKongLocal)
+        and: "account is saved successfully"
+            receiveOnlyAccountService.setReceiveOnlyBankAccountForProfile(profile.getId(), request)
+        when: "deactivate that account"
+            receiveOnlyAccountService.deactivateReceiveOnlyBankAccountMappingForProfile(profileId, TestFixtures.TEST_RECIPIENT_ID)
+        then: "the profile has no active recipient"
+            receiveOnlyAccountService.getReceiveOnlyBankAccountMappingForProfile(profileId).isEmpty()
+        when: "saving the same account again"
+            def response = receiveOnlyAccountService.setReceiveOnlyBankAccountForProfile(profileId, request)
+        then: "the account is saved successfully"
+            response.recipientId == account.id
+        and:
+            receiveOnlyAccountService.getReceiveOnlyBankAccountMappingForProfile(profileId).isPresent()
+    }
+
     @Unroll
     def "test account cannot be saved"() {
         given:
