@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.api;
 
+import com.transferwise.autotransfer.config.security.policy.backoffice.EastAsiaOpsPolicy;
 import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.MitigatorPolicy;
 import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountError;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping(path = {"/v1/receive-only/{profileId}/"})
 @RequiredArgsConstructor
 @SecurityPolicy(anyOf = {
+    @AllOf(EastAsiaOpsPolicy.class),
     @AllOf(SouthEastAsiaDevPolicy.class),
     @AllOf(MitigatorPolicy.class)
 })
