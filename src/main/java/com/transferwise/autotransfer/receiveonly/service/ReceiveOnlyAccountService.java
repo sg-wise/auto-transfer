@@ -47,7 +47,13 @@ public class ReceiveOnlyAccountService {
             throw new IllegalArgumentException("Account does not belong to profileId: " + profileId);
         }
 
-        return saveProfileAccountDetailsMapping(profileId, account);
+        var handler = getHandler(SiteCurrency.valueOf(account.getCurrency()), account.getType());
+
+        var profileReceiveOnlyAccount = saveProfileAccountDetailsMapping(profileId, account);
+
+        handler.postCreateAccount(profileId);
+
+        return profileReceiveOnlyAccount;
     }
 
     public ProfileReceiveOnlyAccount setReceiveOnlyBankAccountForProfile(
@@ -80,7 +86,7 @@ public class ReceiveOnlyAccountService {
         ProfileReceiveOnlyAccount profileReceiveOnlyAccount = saveProfileAccountDetailsMapping(profile.getId(), account);
         log.info("Created receive only account for profileId: {}, recipientId: {}", profile.getId(), profileReceiveOnlyAccount.getRecipientId());
 
-        handler.postCreateAccount(profileId, createReceiveOnlyAccountRequest);
+        handler.postCreateAccount(profileId);
 
         return profileReceiveOnlyAccount;
     }

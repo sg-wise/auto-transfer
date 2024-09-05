@@ -56,7 +56,7 @@ public class ReceiveOnlyHkdAccountDetailsHandler extends ReceiveOnlyAccountDetai
     }
 
     @Override
-    public void postCreateAccount(Long profileId, CreateReceiveOnlyAccountRequest createReceiveOnlyAccountRequest) {
+    public void postCreateAccount(Long profileId) {
         pieceOfEvidenceStateChangePublisher.publish(
             profileId,
             PieceOfEvidenceType.HONG_KONG_RECEIVE_BANK_ACCOUNT,

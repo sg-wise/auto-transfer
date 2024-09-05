@@ -29,7 +29,7 @@ public abstract class ReceiveOnlyAccountDetailsHandler {
         return account;
     }
 
-    public abstract void postCreateAccount(Long profileId, CreateReceiveOnlyAccountRequest createReceiveOnlyAccountRequest);
+    public abstract void postCreateAccount(Long profileId);
 
     public abstract void postDeactivateAccount(Long profileId);
 }

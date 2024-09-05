@@ -66,6 +66,42 @@ class HkdReceiveOnlyAccountServiceIntTest extends BaseIntegrationSpec {
             }
     }
 
+    def "PieceOfEvidenceStateChange events published when an existing recipient is set"() {
+        given: "Profile"
+            Long profileId = RandomUtils.nextLong()
+            Profile profile = new BusinessProfile(id: profileId, businessName: "My Business")
+            when(profileClient.getProfileById(profileId)).thenReturn(profile)
+
+        and: "Recipient account"
+            Long recipientId = RandomUtils.nextLong()
+            Account account = new Account(id: recipientId, profileId: profileId, type: AccountDetailsType.HongKongLocal.name(), currency: SiteCurrency.HKD.name())
+            when(accountDetailsClient.getAccount(recipientId)).thenReturn(account)
+
+        when: "Creating the bank account mapping"
+            def response = receiveOnlyAccountService.setReceiveOnlyBankAccountForProfile(profileId, recipientId);
+
+        then: "PieceOfEvidenceStateChange event is published for HONG_KONG_RECEIVE_BANK_ACCOUNT"
+            await().until {
+                def events = tkmsSentMessagesCollector.getSentJsonMessages(
+                    PieceOfEvidenceStateChangePublisher.IN_PIECE_OF_EVIDENCE_STATE_CHANGE_TOPIC,
+                    PieceOfEvidenceStateChangeEvent.class
+                )
+                return events.any { it.profileId == profileId && it.type == PieceOfEvidenceType.HONG_KONG_RECEIVE_BANK_ACCOUNT && it.state == PieceOfEvidenceState.VERIFIED }
+            }
+
+        when: "Deactivating the bank account mapping"
+            receiveOnlyAccountService.deactivateReceiveOnlyBankAccountMappingForProfile(profileId, response.getRecipientId())
+
+        then: "PieceOfEvidenceStateChange event is published again"
+            await().until {
+                def events = tkmsSentMessagesCollector.getSentJsonMessages(
+                    PieceOfEvidenceStateChangePublisher.IN_PIECE_OF_EVIDENCE_STATE_CHANGE_TOPIC,
+                    PieceOfEvidenceStateChangeEvent.class
+                )
+                return events.any { it.profileId == profileId && it.type == PieceOfEvidenceType.HONG_KONG_RECEIVE_BANK_ACCOUNT && it.state == PieceOfEvidenceState.NO_DATA }
+            }
+    }
+
     def "name mismatch"() {
         given:
             Long profileId = RandomUtils.nextLong()
