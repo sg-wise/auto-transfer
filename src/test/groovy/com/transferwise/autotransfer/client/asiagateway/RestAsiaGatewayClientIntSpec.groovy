@@ -1,10 +1,8 @@
 package com.transferwise.autotransfer.client.asiagateway
 
 import com.github.tomakehurst.wiremock.WireMockServer
-import com.transferwise.autotransfer.client.accountDetails.RestAccountDetailsClient
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import org.springframework.beans.factory.annotation.Autowired
-import spock.lang.Specification
 
 import static com.github.tomakehurst.wiremock.client.WireMock.get
 import static com.github.tomakehurst.wiremock.client.WireMock.notFound

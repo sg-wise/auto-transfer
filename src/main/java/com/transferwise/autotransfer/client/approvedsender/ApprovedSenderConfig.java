@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.client.approvedsender;
 
-import com.transferwise.bouncer.client.webclient.BouncerAuthHeaderExchangeFilterFunction;
 import com.transferwise.common.servicecomms.ServiceClientUsage;
 import com.transferwise.common.servicecomms.webclient.HttpClientBuilderFactory;
 import com.transferwise.common.servicecomms.webclient.WebClientBuilder;
@@ -28,7 +27,6 @@ public class ApprovedSenderConfig {
 	private static final int DEFAULT_WRITE_TIME_OUT_SECONDS = 5;
 
 	private final WebClientDefaults webClientDefaults;
-	private final BouncerAuthHeaderExchangeFilterFunction bouncerFilter;
 	private final HttpClientBuilderFactory httpClientBuilderFactory;
 
 	@Bean
@@ -44,7 +42,6 @@ public class ApprovedSenderConfig {
 		return WebClientBuilder.create(webClientDefaults, ServiceClientUsage.FOR_INTERNAL_CALLS)
 				.httpClient(httpClient)
 				.baseUrl(properties.getUrl())
-				.filter(bouncerFilter)
 				.build();
 	}
 

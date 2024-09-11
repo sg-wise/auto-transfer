@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
-import com.transferwise.autotransfer.client.accountDetails.FakeAccountDetailsClient
+import com.transferwise.autotransfer.client.accountdetails.FakeAccountDetailsClient
 import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
@@ -10,7 +10,7 @@ import com.transferwise.autotransfer.client.capability.CapabilityClient
 import com.transferwise.autotransfer.client.deactivation.DeactivationClient
 import com.transferwise.autotransfer.client.deactivation.model.DeactivationState
 import com.transferwise.autotransfer.client.deactivation.model.DeactivationUserState
-import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient
+import com.transferwise.autotransfer.client.depositaccount.DepositAccountClient
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.autotransfer.client.helper.TestConstantsHelper
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient

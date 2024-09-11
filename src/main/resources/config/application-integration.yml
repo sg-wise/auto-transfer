@@ -1,4 +1,3 @@
-tw-bouncer-jwt.token-fetcher.mock-token: 'auto-transfer-bouncer-token'
 bank-statement-service.mock-service: true
 
 transferwise.account-details.baseUri: "http://localhost:${wiremock.server.port}/account-details"
@@ -24,9 +23,6 @@ transferwise.deactivation.baseUri: "http://localhost:${wiremock.server.port}/dea
 manual-linker.url: "http://localhost:${wiremock.server.port}/manual-linker"
 transferwise.discount-client.baseUrl: "http://localhost:${wiremock.server.port}"
 transferwise.verification-service.baseUri: "http://localhost:${wiremock.server.port}/verification-service"
-
-ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
-ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101
 
 ENV_DATASOURCE_URL: jdbc:postgresql://localhost:15432/autotransferdb
 ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer

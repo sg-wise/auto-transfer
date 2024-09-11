@@ -1,6 +1,5 @@
-package com.transferwise.autotransfer.client.depositAccount;
+package com.transferwise.autotransfer.client.depositaccount;
 
-import com.transferwise.bouncer.client.webclient.BouncerAuthHeaderExchangeFilterFunction;
 import com.transferwise.common.servicecomms.ServiceClientUsage;
 import com.transferwise.common.servicecomms.webclient.HttpClientBuilderFactory;
 import com.transferwise.common.servicecomms.webclient.WebClientBuilderFactory;
@@ -21,7 +20,6 @@ public class DepositAccountClientConfiguration {
 
     private final WebClientBuilderFactory webClientBuilderFactory;
     private final HttpClientBuilderFactory httpClientBuilderFactory;
-    private final BouncerAuthHeaderExchangeFilterFunction bouncerAuthHeaderExchangeFilterFunction;
 
     @Bean(name = "depositAccountWebClient")
     public WebClient depositAccountWebClient() {
@@ -34,7 +32,6 @@ public class DepositAccountClientConfiguration {
         return webClientBuilderFactory.builder(ServiceClientUsage.FOR_INTERNAL_CALLS, httpClient)
             .httpClient(httpClient)
             .baseUrl(baseUrl)
-            .filter(bouncerAuthHeaderExchangeFilterFunction)
             .build();
     }
 }

@@ -1,13 +1,13 @@
 package com.transferwise.autotransfer.integration.common
 
 import com.github.tomakehurst.wiremock.WireMockServer
-import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient
+import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient
 import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.bss.BssClient
 import com.transferwise.autotransfer.client.deactivation.DeactivationClient
-import com.transferwise.autotransfer.client.depositAccount.DepositAccountClient
+import com.transferwise.autotransfer.client.depositaccount.DepositAccountClient
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.autotransfer.client.identity.IdentityClient
 import com.transferwise.autotransfer.client.ninjas.NinjasClient

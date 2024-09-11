@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.receiveonly.tasks;
 
 import com.transferwise.account.interfaces.v2.Account;
-import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
+import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyAccountService;

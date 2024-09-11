@@ -1,8 +1,3 @@
-tw-bouncer-jwt.token-fetcher.mock-token: 'auto-transfer-bouncer-token'
-
-ENV_BOUNCER_CLIENT_SECRET: 'Kalamaja123'
-ENV_SERVICE_BOUNCER_URL: http://bouncer.envoy.tw.ee:10101
-
 ENV_DATASOURCE_URL: jdbc:postgresql://localhost:15432/autotransferdb
 ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer
 ENV_DATASOURCE_FLYWAY_PASSWORD: password

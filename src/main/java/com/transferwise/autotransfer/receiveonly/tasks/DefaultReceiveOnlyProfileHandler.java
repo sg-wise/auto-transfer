@@ -4,7 +4,7 @@ import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.account.interfaces.v2.AccountDetailsType;
 import com.transferwise.account.interfaces.v2.LegalEntityType;
 import com.transferwise.account.interfaces.v2.Name;
-import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
+import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;

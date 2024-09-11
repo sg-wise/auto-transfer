@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client.accountDetails;
+package com.transferwise.autotransfer.client.accountdetails;
 
 import com.transferwise.account.interfaces.ErrorResponse;
 import lombok.Getter;

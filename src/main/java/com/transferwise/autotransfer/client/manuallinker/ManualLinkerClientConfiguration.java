@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.client.manuallinker;
 
-import com.transferwise.bouncer.client.webclient.BouncerAuthHeaderExchangeFilterFunction;
 import com.transferwise.common.servicecomms.ServiceClientUsage;
 import com.transferwise.common.servicecomms.webclient.HttpClientBuilderFactory;
 import com.transferwise.common.servicecomms.webclient.WebClientBuilder;
@@ -22,7 +21,6 @@ public class ManualLinkerClientConfiguration {
 
     private final WebClientDefaults webClientDefaults;
     private final HttpClientBuilderFactory httpClientBuilderFactory;
-    private final BouncerAuthHeaderExchangeFilterFunction bouncerAuthHeaderExchangeFilterFunction;
 
     @Value("${manual-linker.url:http://manual-linker.envoy.tw.ee:10101}")
     private String manualLinkerBaseUrl;
@@ -36,7 +34,6 @@ public class ManualLinkerClientConfiguration {
         return WebClientBuilder.create(webClientDefaults, ServiceClientUsage.FOR_INTERNAL_CALLS)
             .httpClient(httpClient)
             .baseUrl(manualLinkerBaseUrl)
-            .filter(bouncerAuthHeaderExchangeFilterFunction)
             .build();
     }
 }

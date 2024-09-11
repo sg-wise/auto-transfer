@@ -3,7 +3,7 @@ package com.transferwise.autotransfer.receiveonly.tasks;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.google.common.base.Preconditions;
 import com.transferwise.account.interfaces.v2.Account;
-import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
+import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.inrorchestrator.InrOrchestratorClientInt;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;

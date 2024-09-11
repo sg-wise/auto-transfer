@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.integration
 
-import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient
+import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService

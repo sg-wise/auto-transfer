@@ -1,8 +1,8 @@
 package com.transferwise.autotransfer.receiveonly.service;
 
 import com.transferwise.account.interfaces.v2.Account;
-import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
-import com.transferwise.autotransfer.client.accountDetails.ErrorResponseException;
+import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
+import com.transferwise.autotransfer.client.accountdetails.ErrorResponseException;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountError;
 import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountRequest;

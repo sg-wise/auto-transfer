@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client.depositAccount
+package com.transferwise.autotransfer.client.depositaccount
 
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
@@ -70,7 +70,7 @@ class RestDepositAccountClientIntSpec extends BaseIntegrationSpec {
                                             }
                                          },
                                          "metadata":{
-                                            
+
                                          },
                                          "features":[
                                             {

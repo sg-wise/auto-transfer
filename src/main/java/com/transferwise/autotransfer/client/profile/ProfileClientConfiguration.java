@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.client.profile;
 
-import com.transferwise.bouncer.client.webclient.BouncerAuthHeaderExchangeFilterFunction;
 import com.transferwise.common.servicecomms.ServiceClientUsage;
 import com.transferwise.common.servicecomms.webclient.HttpClientBuilderFactory;
 import com.transferwise.common.servicecomms.webclient.WebClientBuilderFactory;
@@ -22,7 +21,6 @@ public class ProfileClientConfiguration {
 
     private final WebClientBuilderFactory webClientBuilderFactory;
     private final HttpClientBuilderFactory httpClientBuilderFactory;
-    private final BouncerAuthHeaderExchangeFilterFunction bouncerAuthHeaderExchangeFilterFunction;
 
     @Bean(name = "profileWebClient")
     public WebClient profileWebClient() {
@@ -35,7 +33,6 @@ public class ProfileClientConfiguration {
         return webClientBuilderFactory.builder(ServiceClientUsage.FOR_INTERNAL_CALLS, httpClient)
             .httpClient(httpClient)
             .baseUrl(baseUrl)
-            .filter(bouncerAuthHeaderExchangeFilterFunction)
             .build();
     }
 

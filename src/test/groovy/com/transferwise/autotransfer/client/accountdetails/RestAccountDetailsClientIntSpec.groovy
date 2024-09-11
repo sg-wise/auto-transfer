@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client.accountDetails
+package com.transferwise.autotransfer.client.accountdetails
 
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.transferwise.account.interfaces.ErrorResponse

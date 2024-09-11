@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client.depositAccount
+package com.transferwise.autotransfer.client.depositaccount
 
 import com.transferwise.deposit.api.vo.DepositAccount
 import com.transferwise.fx.payment.SiteCurrency

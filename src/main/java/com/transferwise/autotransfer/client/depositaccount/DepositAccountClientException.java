@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.client.depositAccount;
+package com.transferwise.autotransfer.client.depositaccount;
 
 import com.transferwise.autotransfer.client.ClientException;
 

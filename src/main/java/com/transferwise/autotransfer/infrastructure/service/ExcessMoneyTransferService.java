@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.service;
 
 import com.transferwise.account.interfaces.v2.Account;
-import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
+import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
 import com.transferwise.autotransfer.model.ExcessMoney;

@@ -132,9 +132,6 @@ dependencies {
 	implementation "org.springframework.security:spring-security-jwt"
 	implementation "com.wise.common.security:wise-security-spring-starter"
     implementation "com.wise.common.security:wise-security-tasks-starter"
-	implementation "com.transferwise.common:tw-bouncer-jwt-client"
-	implementation "com.transferwise.bouncer:tw-bouncer-client-webclient"
-	runtimeOnly "com.transferwise.bouncer:tw-bouncer-client-webclient-starter"
 	testImplementation 'org.springframework.security:spring-security-test'
     implementation 'org.springdoc:springdoc-openapi-ui'
 

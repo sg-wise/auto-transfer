@@ -1,15 +1,12 @@
 package com.transferwise.autotransfer.client.quote
 
 import com.github.tomakehurst.wiremock.WireMockServer
-import com.transferwise.autotransfer.client.accountDetails.RestAccountDetailsClient
 import com.transferwise.autotransfer.factory.QuoteResponseFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.PersonalProfile
-import com.transferwise.profile.interfaces.Profile
 import com.wise.balance.interfaces.vo.MoneyValue
 import org.springframework.beans.factory.annotation.Autowired
-import spock.lang.Specification
 
 import static com.github.tomakehurst.wiremock.client.WireMock.created
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson

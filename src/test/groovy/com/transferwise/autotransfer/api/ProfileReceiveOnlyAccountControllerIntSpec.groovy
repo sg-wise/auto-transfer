@@ -3,7 +3,7 @@ package com.transferwise.autotransfer.api
 import com.transferwise.account.interfaces.ErrorResponse
 import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.account.interfaces.v2.AccountDetailsType
-import com.transferwise.autotransfer.client.accountDetails.ErrorResponseException
+import com.transferwise.autotransfer.client.accountdetails.ErrorResponseException
 import com.transferwise.autotransfer.config.security.Roles
 import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
