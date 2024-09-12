@@ -39,6 +39,27 @@ class InternalVerificationClientIntSpec extends BaseIntegrationSpec {
             result.isSuccessful()
     }
 
+    def "getCredentialState calls correct endpoint and returns valid response"() {
+        given:
+            def profileId = 111L
+            def credentialType = "business"
+            def jsonResponse = """
+            {
+              "state": "VERIFIED"
+            }
+            """.trim()
+            wireMockServer
+                .stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/api/v2/profiles/${profileId}/credentials/${credentialType}/state"))
+                    .willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonResponse)))
+        when:
+            def response = verificationClient.getCredentialState(profileId, credentialType).block()
+        then:
+            response
+            with(response) {
+                it.state == "VERIFIED"
+            }
+    }
+
     static def saveTransferPurposeCommand() {
         def transfer = VerifiableTransferDTO.builder()
                 .transferId(1L)

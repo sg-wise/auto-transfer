@@ -4,10 +4,14 @@ import static com.transferwise.autotransfer.receiveonly.tasks.Constants.TRANSFER
 import static com.transferwise.autotransfer.util.BorderlessDepositUtil.getTransferIdFromDepositEvent;
 import static com.transferwise.autotransfer.util.Features.*;
 
+import com.transferwise.account.interfaces.v2.Account;
+import com.transferwise.account.interfaces.v2.AccountDetailsType;
+import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.payin.PayinClientException;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
+import com.transferwise.autotransfer.client.verification.InternalVerificationClient;
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository;
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger;
 import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyComplianceCheckService;
@@ -16,7 +20,9 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.autotransfer.util.LogUtil;
+import com.transferwise.autotransfer.util.SystemOptions;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
+import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
@@ -24,8 +30,11 @@ import com.transferwise.transfer.api.entity.TransferAttributeDto;
 import com.transferwise.transfer.api.entity.TransferDto;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
+import com.transferwise.verification.evidence.client.api.EvidenceState;
+import com.transferwise.verification.evidence.client.api.PieceOfEvidenceType;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -64,6 +73,9 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
     private final FeatureServiceClient featureServiceClient;
     private final NotificationService notificationService;
     private final ReceiveOnlyProfileHandlerProvider receiveOnlyProfileHandlerProvider;
+    private final AccountDetailsClient accountDetailsClient;
+    private final InternalVerificationClient verificationClient;
+    private final ISystemOptionService systemOptionService;
 
     @Override
     public ProcessResult process(ITask task) {
@@ -122,8 +134,9 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
             throw e;
         } finally {
             // this code block will be removed after rollout
-            if(!isReceiveInrPaymentReferenceCollectionEnabled(profileId)) {
-                receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(),
+            if (!isReceiveInrPaymentReferenceCollectionEnabled(profileId)) {
+                receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId,
+                    ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(),
                     task.getId(), ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER);
             }
         }
@@ -148,6 +161,13 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 
     private void processDepositEvent(DepositEvent depositEvent, TransferDto depositTransfer, UUID idempotenceId) {
         if (isDepositDueToAutoTransferCancellation(depositTransfer)) {
+            refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT);
+            return;
+        }
+
+        if (systemOptionService.getBooleanValue(SystemOptions.ENABLE_RECEIVE_ONLY_M2E_REFUND_CHECK, false)
+            && isDepositDueToM2EFlow(depositTransfer)
+            && !isBusinessVerified(depositEvent.getProfileId())) {
             refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT);
             return;
         }
@@ -186,6 +206,35 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 
     private boolean isDepositDueToAutoTransferCancellation(TransferDto depositTransfer) {
         return TRANSFER_CANCELLED_STATES.contains(depositTransfer.getState());
+    }
+
+    private boolean isDepositDueToM2EFlow(TransferDto depositTransfer) {
+        if (depositTransfer.getOriginalRecipient() != null) {
+            try {
+                var account = accountDetailsClient.getAccount(depositTransfer.getOriginalRecipient());
+
+                return Optional.ofNullable(account)
+                    .map(Account::getType)
+                    .map(type -> AccountDetailsType.Email.name().equals(type))
+                    .orElse(false);
+            } catch (Exception e) {
+                log.warn("Unable to determine isDepositDueToM2EFlow for originalRecipient={}", depositTransfer.getOriginalRecipient(), e);
+                return false; // return false by default to not affect main flow in case of ADS outage
+            }
+        }
+
+        return false;
+    }
+
+    private boolean isBusinessVerified(Long profileId) {
+        try {
+            var credentialState = verificationClient.getCredentialState(profileId, PieceOfEvidenceType.BUSINESS.getApiName()).blockOptional();
+
+            return credentialState.isPresent() && EvidenceState.VERIFIED.name().equals(credentialState.get().getState());
+        } catch (Exception e) {
+            log.warn("Unable to determine isBusinessVerified for profileId={}", profileId, e);
+            return true; // return true by default to not affect main flow in case of ADS outage
+        }
     }
 
     private boolean isDepositAmountAllowed(TransferDto depositTransfer, Long targetProfileId, BorderlessDepositUtil.AmountLimit amountLimit) {
