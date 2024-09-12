@@ -6,7 +6,7 @@ import static com.transferwise.autotransfer.util.Features.*;
 
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.account.interfaces.v2.AccountDetailsType;
-import com.transferwise.autotransfer.client.accountDetails.AccountDetailsClient;
+import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.payin.PayinClientException;
