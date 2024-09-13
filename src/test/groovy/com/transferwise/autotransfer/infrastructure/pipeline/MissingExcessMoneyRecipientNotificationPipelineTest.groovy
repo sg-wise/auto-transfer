@@ -52,7 +52,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
         when:
             missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 1L)
         then:
-            1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of()
+            1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.empty()
             0 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification(_)
     }
 
@@ -74,7 +74,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
         when:
             missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 1L)
         then:
-            1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of(excessMoneyTransfer)
+            1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
             0 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification(_)
     }
 
@@ -95,7 +95,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
         when:
             missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 1L)
         then:
-            1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of(excessMoneyTransfer)
+            1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
             0 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification(_)
     }
 
@@ -117,8 +117,8 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
         when:
             missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 1L)
         then:
-            1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >>
-                List.of(new ExcessMoneyTransfer(excessMoney, null, null))
+            1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >>
+                Optional.of(new ExcessMoneyTransfer(excessMoney, null, null))
             1 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification({
                 it.notificationId == "sg-hold-excess-money-restriction-alert"
                 it.profileId == excessMoneyProfileId
@@ -155,8 +155,8 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
         when:
             missingExcessMoneyRecipientNotificationPipeline.process(profileId, excessMoneyProfileId, depositCurrency, 2L)
         then:
-            1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >>
-                List.of(new ExcessMoneyTransfer(excessMoney, null, null))
+            1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >>
+                Optional.of(new ExcessMoneyTransfer(excessMoney, null, null))
 
             if (shouldDeactivate) {
                 1 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.mcaDeactivate(excessMoney)

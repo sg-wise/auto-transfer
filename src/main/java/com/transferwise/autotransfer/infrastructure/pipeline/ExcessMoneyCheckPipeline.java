@@ -26,7 +26,6 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
@@ -64,40 +63,39 @@ public class ExcessMoneyCheckPipeline {
 
     public void process(Long profileId, SiteCurrency currency, Instant eventTime, UUID taskId) {
         log.info("[EXCESS MONEY] Starting task {}", taskId);
-        List<ExcessMoneyTransfer> excessMoneyTransfers = excessMoneyTransferService.getExcessMoneyTransferList(profileId, currency);
-        if (excessMoneyTransfers.isEmpty()) {
+        Optional<ExcessMoneyTransfer> maybeExcessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(profileId, currency);
+        if (maybeExcessMoneyTransfer.isEmpty()) {
             log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", profileId);
             return;
         }
-        if (excessMoneyTransfers.size() > 1) {
-            log.info("[EXCESS MONEY] Multiple excess money transfers required for event from profile {}", profileId);
-        }
 
-        ExcessMoneyRefundRule triggeredRule = excessMoneyTransfers.stream().findFirst().get().getExcessMoney().getTriggeredRule();
+        ExcessMoneyRefundRule triggeredRule = maybeExcessMoneyTransfer.get().getExcessMoney().getTriggeredRule();
         if (triggeredRule.getRefundTime().getRefundFrequency() == RefundFrequency.POST_BUFFER_PERIOD) {
             scheduleRecurringExcessMoneyCheck(profileId, currency, eventTime);
             return;
         }
 
-        excessMoneyTransfers.forEach(emt -> {
-            try {
-                if (emt.getRecipientId() == null) {
-                    // this block is reached if there is excess money but no recipient
-                    log.info("[EXCESS MONEY] Missing excess money recipient for profile {}", emt.getExcessMoney().getProfile().getId());
-                    if (isMissingExternalAccountTaskRequired(emt.getExcessMoney())) {
-                        if (isDummyEmailPartnerProfile(emt.getExcessMoney().getProfile())) {
-                            log.warn("[EXCESS MONEY] Missing excess money recipient for partner profile {} with dummy email", emt.getExcessMoney().getProfile().getId());
-                            return;
-                        }
-                        createTaskForMissingExternalAccount(profileId, currency, emt.getExcessMoney().getProfile().getId());
+        ExcessMoneyTransfer excessMoneyTransfer = maybeExcessMoneyTransfer.get();
+        Profile profile = excessMoneyTransfer.getExcessMoney().getProfile();
+
+        try {
+            if (excessMoneyTransfer.getRecipientId() == null) {
+                // this block is reached if there is excess money but no recipient
+                log.info("[EXCESS MONEY] Missing excess money recipient for profile {}", profile.getId());
+                if (isMissingExternalAccountTaskRequired(excessMoneyTransfer.getExcessMoney())) {
+                    if (isDummyEmailPartnerProfile(profile)) {
+                        log.warn("[EXCESS MONEY] Missing excess money recipient for partner profile {} with dummy email", profile.getId());
+                        return;
                     }
-                } else {
-                    scheduleTransfer(profileId, currency, emt.getExcessMoney().getProfile().getId(), triggeredRule.getRefundTime());
+                    createTaskForMissingExternalAccount(profileId, currency, profile.getId());
                 }
-            } catch (Exception e) {
-                log.info("[EXCESS MONEY] Unable to retrieve Excess Money Transfer for profile {}", emt.getExcessMoney().getProfile().getId());
+            } else {
+                scheduleTransfer(profileId, currency, profile.getId(), triggeredRule.getRefundTime());
             }
-        });
+        } catch (Exception e) {
+            log.info("[EXCESS MONEY] Unable to retrieve Excess Money Transfer for profile {}", profile.getId());
+        }
+
     }
 
 

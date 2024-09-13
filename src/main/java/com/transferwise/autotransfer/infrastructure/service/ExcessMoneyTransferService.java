@@ -10,16 +10,16 @@ import com.transferwise.autotransfer.model.ExcessMoneyTransferEvent;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.tasks.ITasksService;
 import com.transferwise.tasks.TaskDataSerializer;
+import com.wise.balance.interfaces.vo.MoneyValue;
+import java.time.ZonedDateTime;
+import java.util.Optional;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-
-import java.time.ZonedDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 
 @Slf4j
 @Service
@@ -39,28 +39,28 @@ public class ExcessMoneyTransferService {
     @Autowired
     private ITasksService tasksService;
 
-    public List<ExcessMoneyTransfer> getExcessMoneyTransferList(Long profileId, SiteCurrency currency) {
+    public Optional<ExcessMoneyTransfer> getExcessMoneyTransfer(Long profileId, SiteCurrency currency) {
 
-        List<ExcessMoney> excessBalances = excessMoneyConditionService.getExcessMoneyList(
+        Optional<ExcessMoney> maybeExcessBalance = excessMoneyConditionService.getExcessMoney(
             profileId,
             currency);
 
-        if (excessBalances.isEmpty()) {
+        if (maybeExcessBalance.isEmpty()) {
             log.info("[EXCESS MONEY] Balance for profile={} is below the threshold", profileId);
-            return List.of();
+            return Optional.empty();
         }
-        List<ExcessMoneyTransfer> excessMoneyTransfers = new ArrayList<>(excessBalances.size());
-        excessBalances.forEach(e -> {
-            log.info("[EXCESS MONEY] Excess money for profile {} is {} {}",
-                e.getProfile().getId(),
-                e.getExcessAmount().getValue().toString(),
-                e.getExcessAmount().getCurrency().getCode());
-            ExcessMoneyAccountModel excessMoneyAccount = asiaGatewayClient.getExcessMoneyAccount(e.getProfile().getId());
+
+        Profile profile = maybeExcessBalance.get().getProfile();
+        MoneyValue excessAmount = maybeExcessBalance.get().getExcessAmount();
+
+        log.info("[EXCESS MONEY] Excess money for profile {} is {} {}",
+            profile.getId(),
+            excessAmount.getValue(),
+            excessAmount.getCurrency());
+            ExcessMoneyAccountModel excessMoneyAccount = asiaGatewayClient.getExcessMoneyAccount(profile.getId());
             Long recipientId = excessMoneyAccount == null ? null : excessMoneyAccount.getRecipientId();
 
-            excessMoneyTransfers.add(new ExcessMoneyTransfer(e, excessMoneyAccount, recipientId));
-        });
-        return excessMoneyTransfers;
+            return Optional.of(new ExcessMoneyTransfer(maybeExcessBalance.get(), excessMoneyAccount, recipientId));
     }
 
     public void scheduleExcessMoneyTransferTask(Long profileId, Long recipientId) {

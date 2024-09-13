@@ -87,12 +87,12 @@ public class ExcessMoneyTransferPipeline {
 	private PayinServiceClient payinServiceClient;
 
 	public void process(Long depositProfileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, UUID uniqueTransferId) {
-		List<ExcessMoneyTransfer> excessMoneyTransfers = excessMoneyTransferService.getExcessMoneyTransferList(depositProfileId, depositCurrency);
-		if (excessMoneyTransfers.isEmpty() || excessMoneyTransfers.stream().noneMatch(emt -> emt.getExcessMoney().getProfile().getId().equals(excessMoneyProfileId))) {
+		Optional<ExcessMoneyTransfer> maybeExcessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(depositProfileId, depositCurrency);
+		if (maybeExcessMoneyTransfer.isEmpty() || !maybeExcessMoneyTransfer.get().getExcessMoney().getProfile().getId().equals(excessMoneyProfileId)) {
 			log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", excessMoneyProfileId);
 			return;
 		}
-		ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransfers.stream().filter(emt -> emt.getExcessMoney().getProfile().getId().equals(excessMoneyProfileId)).findFirst().get();
+		ExcessMoneyTransfer excessMoneyTransfer = maybeExcessMoneyTransfer.get();
 
 		MoneyValue excessAmount = excessMoneyTransfer.getExcessMoney().getExcessAmount();
 		ExcessMoneyAccountModel excessMoneyAccount = excessMoneyTransfer.getExcessMoneyAccount();

@@ -14,11 +14,10 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 @Slf4j
 @Component
@@ -37,12 +36,12 @@ public class MissingExcessMoneyRecipientNotificationPipeline {
 
     public void process(Long profileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, long processingTriesCount) {
         log.info("[MISSING EXCESS MONEY RECIPIENT] Processing notification for profile {} try count {}", excessMoneyProfileId, processingTriesCount);
-        List<ExcessMoneyTransfer> excessMoneyTransfers = excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency);
-        if (excessMoneyTransfers.isEmpty() || excessMoneyTransfers.stream().noneMatch(emt -> emt.getExcessMoney().getProfile().getId().equals(excessMoneyProfileId))) {
+        Optional<ExcessMoneyTransfer> maybeExcessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency);
+        if (maybeExcessMoneyTransfer.isEmpty() || !maybeExcessMoneyTransfer.get().getExcessMoney().getProfile().getId().equals(excessMoneyProfileId)) {
             log.info("[MISSING EXCESS MONEY RECIPIENT] No excess money ready to be transferred for profile {}", excessMoneyProfileId);
             return;
         }
-        ExcessMoneyTransfer excessMoneyTransfer = excessMoneyTransfers.stream().filter(emt -> emt.getExcessMoney().getProfile().getId().equals(excessMoneyProfileId)).findFirst().get();
+        ExcessMoneyTransfer excessMoneyTransfer = maybeExcessMoneyTransfer.get();
         if (excessMoneyTransfer.getRecipientId() == null) {
             log.info("[MISSING EXCESS MONEY RECIPIENT] start handle missingExcessMoneyRecipientException for profile {} " +
                 "and excess money {}", excessMoneyProfileId, excessMoneyTransfer.getExcessMoney().getExcessAmount().getValue());

@@ -46,35 +46,34 @@ public class ExcessMoneyConditionService {
     }
 
     public boolean hasExcessMoney(Long profileId) {
-        return !getExcessMoneyList(profileId).isEmpty();
+        return getExcessMoney(profileId).isPresent();
     }
 
-    public List<ExcessMoney> getExcessMoneyList(Long profileId) {
+    public Optional<ExcessMoney> getExcessMoney(Long profileId) {
         try {
             Profile profile = profileClient.getProfileById(profileId);
             Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);
             return excessMoneyConfigs.stream()
-                .filter(isApplicableForProfile(profile))
-                .findFirst()
-                .map(config -> getExcessMoneyList(config, profile)).orElse(List.of());
+                    .filter(isApplicableForProfile(profile))
+                    .findFirst().flatMap(config -> getExcessMoney(config, profile));
         } catch (Exception ex) {
             log.error("Failed to compute excess money for profile id={} [{}]", profileId, ex.getMessage(), ex);
-            return List.of();
+            return Optional.empty();
         }
     }
 
-    public List<ExcessMoney> getExcessMoneyList(Long profileId, SiteCurrency depositCurrency) {
+    public Optional<ExcessMoney> getExcessMoney(Long profileId, SiteCurrency depositCurrency) {
         try {
             Profile profile = profileClient.getProfileById(profileId);
             Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);
             return excessMoneyConfigs.stream()
-                .filter(isApplicableForProfile(profile))
-                .findFirst()
-                .map(config -> getExcessMoneyList(config, profile, depositCurrency)).orElse(List.of());
+                    .filter(isApplicableForProfile(profile))
+                    .findFirst()
+                    .flatMap(config -> getExcessMoney(config, profile, depositCurrency));
         } catch (Exception ex) {
             // todo: Should likely move this to reliable kafka to tw-task consumer & not swallow this error here
             log.error("Failed to compute excess money for profile id={} [{}]", profileId, ex.getMessage(), ex);
-            return List.of();
+            return Optional.empty();
         }
     }
 
@@ -128,7 +127,7 @@ public class ExcessMoneyConditionService {
           getTotalCashBalanceValue(personalProfile.getId(), config.getLimitCurrency()).map(MoneyValue::getValue));
     }
 
-    private List<ExcessMoney> getExcessMoneyList(ExcessMoneyRefundRule config, Profile profile, SiteCurrency depositCurrency) {
+    private Optional<ExcessMoney> getExcessMoney(ExcessMoneyRefundRule config, Profile profile, SiteCurrency depositCurrency) {
         if (config.isCheckDuplicatePartnerPersonalProfiles()
             && profile instanceof PersonalProfile personalProfile) {
             List<PersonalProfile> duplicateProfiles = getDuplicateProfiles(personalProfile, config);
@@ -148,7 +147,7 @@ public class ExcessMoneyConditionService {
                     BigDecimal totalCashBalance = balanceAmount.orElse(BigDecimal.ZERO).add(duplicateProfileBalanceAmount.orElse(BigDecimal.ZERO));
 
                     if (totalCashBalance.compareTo(config.getLimitAmount(profile)) <= 0) {
-                        return List.of();
+                        return Optional.empty();
                     }
 
                     BigDecimal excessMoney = totalCashBalance.subtract(config.getTargetBalanceAmountAfterExcessRefund(profile));
@@ -164,20 +163,18 @@ public class ExcessMoneyConditionService {
 
         Optional<ExcessMoney> excessMoneyInLimitCurrencyOptional = getExcessMoneyInLimitCurrency(config, profile);
         if (excessMoneyInLimitCurrencyOptional.isEmpty()) {
-            return List.of();
+            return Optional.empty();
         }
 
         BigDecimal excessMoney = excessMoneyInLimitCurrencyOptional.get().getExcessAmount().getValue();
         BigDecimal excessMoneyInDepositCurrency = excessMoney.multiply(getRate(config.getLimitCurrency(), depositCurrency));
 
-        return List.of(new ExcessMoney(config, new MoneyValue(excessMoneyInDepositCurrency, depositCurrency),
+        return Optional.of(new ExcessMoney(config, new MoneyValue(excessMoneyInDepositCurrency, depositCurrency),
             excessMoneyInLimitCurrencyOptional.get().getExcessAmountInLimitCurrency(), profile));
     }
 
-    private List<ExcessMoney> getExcessMoneyList(ExcessMoneyRefundRule config, Profile profile) {
-        Optional<ExcessMoney> excessMoneyInLimitCurrencyOptional = getExcessMoneyInLimitCurrency(config, profile);
-
-        return excessMoneyInLimitCurrencyOptional.map(List::of).orElseGet(List::of);
+    private Optional<ExcessMoney> getExcessMoney(ExcessMoneyRefundRule config, Profile profile) {
+        return getExcessMoneyInLimitCurrency(config, profile);
     }
 
     public Optional<ExcessMoney> getExcessMoneyInLimitCurrency(ExcessMoneyRefundRule config, Profile profile) {

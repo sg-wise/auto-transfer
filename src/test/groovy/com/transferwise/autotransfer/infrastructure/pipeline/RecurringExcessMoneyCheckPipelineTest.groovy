@@ -62,7 +62,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(profileId) >> Mono.empty()
             pipeline.process(profileId, depositCurrency, depositCreationTime, UUID.randomUUID(), 1L)
         then:
-            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of()
+            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.empty()
             0 * pipeline.tasksService.addTask(_)
         and:
             noExceptionThrown()
@@ -89,7 +89,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
                 retryExceptionThrown = true
             }
         then:
-            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> [new ExcessMoneyTransfer(excessMoney, null, null)]
+            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(new ExcessMoneyTransfer(excessMoney, null, null))
             pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(profileId) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
             profileCalls * pipeline.profileClient.getProfileById(profileId) >> profile
             notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
@@ -134,7 +134,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
                 retryExceptionThrown = true
             }
         then:
-            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of(excessMoneyTransfer)
+            1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
             pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(profileId) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
             pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(profileId) >> Mono.empty()
             pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(profileId) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))

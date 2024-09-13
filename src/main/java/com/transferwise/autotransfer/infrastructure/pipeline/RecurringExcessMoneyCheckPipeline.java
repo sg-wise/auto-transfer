@@ -24,12 +24,6 @@ import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
 import com.wise.balance.interfaces.vo.MoneyValue;
 import ee.tw.rate.core.SimpleRateClient;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.stereotype.Component;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -38,10 +32,14 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
@@ -84,23 +82,24 @@ public class RecurringExcessMoneyCheckPipeline {
             profileId,
             processingTriesCount);
         // check if excess money is still there
-        List<ExcessMoneyTransfer> excessMoneyTransfers = excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositTargetCurrency);
-        if (excessMoneyTransfers.isEmpty()) {
+        Optional<ExcessMoneyTransfer> maybeExcessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositTargetCurrency);
+        if (maybeExcessMoneyTransfer.isEmpty()) {
             log.info("[RECURRING EXCESS MONEY CHECK] No excess money ready to be transferred for profile {}", profileId);
             japanVerificationClient.stopBalanceLimitExcessesForProfile(profileId).block();
             return;
         }
-        excessMoneyTransfers.forEach(emt -> {
-            if (emt.getRecipientId() == null) {
-                // this block is reached if there is excess money but no recipient
-                MoneyValue excessAmount = emt.getExcessMoney().getExcessAmount();
-                log.info("[RECURRING EXCESS MONEY CHECK] MissingExcessMoneyRecipientException thrown for profile {} " +
-                    "and excess money {}{}", profileId, excessAmount.getValue(), excessAmount.getCurrency().getCode());
-                processExcessMoney(profileId, depositTargetCurrency, depositCreationTime, taskId, emt.getExcessMoney(), false);
-            } else {
-                processExcessMoney(profileId, depositTargetCurrency, depositCreationTime, taskId, emt.getExcessMoney(), true);
-            }
-        });
+
+        ExcessMoneyTransfer excessMoneyTransfer = maybeExcessMoneyTransfer.get();
+
+        if (excessMoneyTransfer.getRecipientId() == null) {
+            // this block is reached if there is excess money but no recipient
+            MoneyValue excessAmount = excessMoneyTransfer.getExcessMoney().getExcessAmount();
+            log.info("[RECURRING EXCESS MONEY CHECK] MissingExcessMoneyRecipientException thrown for profile {} " +
+                "and excess money {}{}", profileId, excessAmount.getValue(), excessAmount.getCurrency().getCode());
+            processExcessMoney(profileId, depositTargetCurrency, depositCreationTime, taskId, excessMoneyTransfer.getExcessMoney(), false);
+        } else {
+            processExcessMoney(profileId, depositTargetCurrency, depositCreationTime, taskId, excessMoneyTransfer.getExcessMoney(), true);
+        }
     }
 
     public void processExcessMoney(Long profileId, SiteCurrency depositTargetCurrency, Instant depositCreationTime, UUID taskId, ExcessMoney excessMoney, boolean hasExternalAccountSetup) {

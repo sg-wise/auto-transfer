@@ -73,7 +73,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.25)
 
         when:
-            List<ExcessMoney> result = excessMoneyConditionService.getExcessMoneyList(depositorPartnerProfileId, SiteCurrency.EUR)
+            Optional<ExcessMoney> result = excessMoneyConditionService.getExcessMoney(depositorPartnerProfileId, SiteCurrency.EUR)
 
         then:
             1 * profileClient.getProfileById(depositorPartnerProfileId) >> ProfileFactory.aProfileWithProperties([id: depositorPartnerProfileId, country: Country.SG, creatorClientId: "tigerbrokers-cards"])
@@ -84,11 +84,10 @@ class ExcessMoneyConditionServiceTest extends Specification {
                     ProfileFactory.aProfileWithProperties([id: 60L, country: Country.SG, creatorClientId: 'tigerbrokers-cards'])
             )
 
-            result.size() == 1
-            result.get(0).getProfile().getId() == 10L
-            result.get(0).getExcessAmount().getCurrency() == SiteCurrency.EUR
-            result.get(0).getExcessAmount().getValue() == 500
-            result.get(0).getTriggeredRule() != null
+            result.get().getProfile().getId() == 10L
+            result.get().getExcessAmount().getCurrency() == SiteCurrency.EUR
+            result.get().getExcessAmount().getValue() == 500
+            result.get().getTriggeredRule() != null
     }
 
     @Ignore
@@ -120,7 +119,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.25)
 
         when:
-            List<ExcessMoney> result = excessMoneyConditionService.getExcessMoneyList(depositorProfileId, SiteCurrency.EUR)
+            Optional<ExcessMoney> result = excessMoneyConditionService.getExcessMoney(depositorProfileId, SiteCurrency.EUR)
 
         then:
             1 * profileClient.getProfileById(depositorProfileId) >> ProfileFactory.aProfileWithProperties([id: depositorProfileId, country: Country.SG])
@@ -129,11 +128,10 @@ class ExcessMoneyConditionServiceTest extends Specification {
                 ProfileFactory.aProfileWithProperties([id: 30L, country: Country.SG])
             )
 
-            result.size() == 1
-            result.get(0).getProfile().getId() == 10L
-            result.get(0).getExcessAmount().getCurrency() == SiteCurrency.EUR
-            result.get(0).getExcessAmount().getValue() == 1000
-            result.get(0).getTriggeredRule() != null
+            result.get().getProfile().getId() == 10L
+            result.get().getExcessAmount().getCurrency() == SiteCurrency.EUR
+            result.get().getExcessAmount().getValue() == 1000
+            result.get().getTriggeredRule() != null
     }
 
     @Unroll
@@ -148,9 +146,9 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.USD, SiteCurrency.SGD) >> new SimpleRateImpl(2)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
+            def excessMoney = excessMoneyConditionService.getExcessMoney(
                     10L,
-                    SiteCurrency.EUR).get(0)
+                    SiteCurrency.EUR).get()
         then:
             1 * profileClient.getProfileById(10L) >> ProfileFactory.aProfileWithProperties([id: 10L, country: Country.SG])
             1 * balanceClient.getProfileBalances(*_) >> balanceValues
@@ -183,9 +181,9 @@ class ExcessMoneyConditionServiceTest extends Specification {
                 ProfileFactory.aProfileWithProperties([id: 50L, country: Country.SG, creatorClientId: "tigerbrokers-cards"]),
             )
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
+            def excessMoney = excessMoneyConditionService.getExcessMoney(
                 10L,
-                SiteCurrency.EUR).get(0)
+                SiteCurrency.EUR).get()
         then:
             1 * profileClient.getProfileById(10L) >> ProfileFactory.aProfileWithProperties([id: 10L, country: Country.SG])
             1 * balanceClient.getProfileBalances(*_) >> balanceValues
@@ -221,9 +219,9 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
             featureServiceClient.assignForUser(SingaporeDynamicLimitAmountProvider.SPLIT_LIMITS_FEATURE, 50L) >> featureEnabled
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
+            def excessMoney = excessMoneyConditionService.getExcessMoney(
                 50L,
-                SiteCurrency.EUR).get(0)
+                SiteCurrency.EUR).get()
         then:
             1 * profileClient.getProfileById(50L) >> ProfileFactory.aProfileWithProperties([id: 50L, country: Country.SG, creatorClientId: "tigerbrokers-cards"])
             1 * balanceClient.getProfileBalances(*_) >> balanceValues
@@ -240,7 +238,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
         given:
             balanceClient.getProfileBalances(*_) >> []
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoneyList(10L, SiteCurrency.EUR)
+            def excessMoney = excessMoneyConditionService.getExcessMoney(10L, SiteCurrency.EUR)
         then:
             1 * profileClient.getProfileById(10L) >> ProfileFactory.aProfileWithProperties([id: 10L, country: Country.SG])
         and:
@@ -261,7 +259,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.USD, SiteCurrency.SGD) >> new SimpleRateImpl(2)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
+            def excessMoney = excessMoneyConditionService.getExcessMoney(
                     10L,
                     SiteCurrency.EUR)
         then:
@@ -291,9 +289,9 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.SGD) >> new SimpleRateImpl(1)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
+            def excessMoney = excessMoneyConditionService.getExcessMoney(
                     10L,
-                    SiteCurrency.EUR).get(0)
+                    SiteCurrency.EUR).get()
         then:
             1 * profileClient.getProfileById(10L) >> ProfileFactory.aProfileWithProperties([id: 10L, country: Country.SG])
             1 * balanceClient.getProfileBalances(*_) >> balanceValues
@@ -318,7 +316,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.SGD) >> new SimpleRateImpl(1)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
+            def excessMoney = excessMoneyConditionService.getExcessMoney(
                     10L,
                     SiteCurrency.EUR)
         then:
@@ -347,7 +345,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.SGD) >> new SimpleRateImpl(1)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
+            def excessMoney = excessMoneyConditionService.getExcessMoney(
                     10L,
                     SiteCurrency.EUR)
         then:
@@ -362,7 +360,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
         given:
             profileClient.getProfileById(10) >> ProfileFactory.aProfileWithProperties([country:Country.GB])
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
+            def excessMoney = excessMoneyConditionService.getExcessMoney(
                     10L,
                     SiteCurrency.EUR)
         then:
@@ -385,7 +383,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.SGD) >> new SimpleRateImpl(1)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
+            def excessMoney = excessMoneyConditionService.getExcessMoney(
                 10L,
                 SiteCurrency.EUR)
         then:
@@ -406,9 +404,9 @@ class ExcessMoneyConditionServiceTest extends Specification {
             def profileId = 10L
             def profile = ProfileFactory.aProfileWithProperties([country:Country.MY])
         when:
-            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
+            def excessMoney = excessMoneyConditionService.getExcessMoney(
                     profileId,
-                    SiteCurrency.EUR).get(0)
+                    SiteCurrency.EUR).get()
 
         then:
             excessMoney.excessAmount.currency == SiteCurrency.EUR

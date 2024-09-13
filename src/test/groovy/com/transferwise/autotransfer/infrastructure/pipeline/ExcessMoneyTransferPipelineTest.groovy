@@ -56,7 +56,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 		when:
 			excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, UUID.randomUUID())
 		then:
-			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of()
+			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.empty()
 			0 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(_)
 	}
 
@@ -90,7 +90,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 		when:
 			excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
 		then:
-			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of(excessMoneyTransfer)
+			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
 			1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
 					id: 1L,
 					creatorId: 2L,
@@ -160,7 +160,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         when:
             excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
         then:
-            1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of(excessMoneyTransfer)
+            1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
             1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
                     id: 1L,
                     creatorId: 2L,
@@ -229,7 +229,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 		when:
 			excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
 		then:
-			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of(excessMoneyTransfer)
+			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
 			1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
 					id: 1L,
 					creatorId: 2L,
@@ -315,7 +315,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 		when:
 			excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
 		then:
-			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of(excessMoneyTransfer)
+			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
 			1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
 					id: 1L,
 					creatorId: 2L,
@@ -401,7 +401,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 		when:
 			excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
 		then:
-			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of(excessMoneyTransfer)
+			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
 			1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
 					id: 1L,
 					creatorId: 2L,
@@ -486,7 +486,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 		when:
 			excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
 		then:
-			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of(excessMoneyTransfer)
+			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
 			1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
 					id: 1L,
 					creatorId: 2L,
@@ -546,7 +546,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 		when:
 			excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
 		then:
-			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of(excessMoneyTransfer)
+			1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
 			0 * excessMoneyTransferPipeline.notificationService.notify(_)
 			0 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(_)
 			0 * excessMoneyTransferPipeline.profileClient.getProfileById(_)
@@ -577,7 +577,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                 excessMoneyAccountModel,
                 recipientId)
 
-            1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of(excessMoneyTransfer)
+            1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
             1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
                 id: 1L,
                 creatorId: 7L,
@@ -621,7 +621,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(4000), SiteCurrency.EUR),
                                             new MoneyValue(BigDecimal.valueOf(3000), SiteCurrency.USD)]
 
-            excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransferList(profileId, depositCurrency) >> List.of(excessMoneyTransfer)
+            excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
             excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
                 id: 1L,
                 creatorId: 7L,
