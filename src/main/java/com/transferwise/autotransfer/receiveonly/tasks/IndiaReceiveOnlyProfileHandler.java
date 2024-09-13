@@ -90,6 +90,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
     private static final String FEE_CREDIT_REASON = "Fee credit for first time small amount r.INR transfer";
     private static final String RECEIVE_INR_INVALID_DEPOSIT_AMOUNT = "receive-inr-invalid-deposit-amount";
     private static final String RECEIVE_INR_BLACKLISTED_CURRENCY = "receive-inr-blacklisted-currency";
+    private static final String RECEIVE_INR_UNSUPPORTED_DEPOSIT_FLOW = "receive-inr-unsupported-deposit-flow";
     private static final String RECEIVE_INR_TRANSFER_CANCEL = "receive-inr-transfer-cancel";
     private static final String MINIMUM_AMOUNT_LIMIT_TYPE = "minimum";
     private static final String MAXIMUM_AMOUNT_LIMIT_TYPE = "maximum";
@@ -263,8 +264,10 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
             return Optional.of(RECEIVE_INR_TRANSFER_CANCEL);
         } else if (processingEventType.equals(ProcessingEventType.INVALID_DEPOSIT_AMOUNT)) {
             return Optional.of(RECEIVE_INR_INVALID_DEPOSIT_AMOUNT);
-        }else if (processingEventType.equals(ProcessingEventType.BLACKLISTED_CURRENCY)) {
+        } else if (processingEventType.equals(ProcessingEventType.BLACKLISTED_CURRENCY)) {
             return Optional.of(RECEIVE_INR_BLACKLISTED_CURRENCY);
+        } else if (processingEventType == ProcessingEventType.UNSUPPORTED_DEPOSIT_FLOW) {
+            return Optional.of(RECEIVE_INR_UNSUPPORTED_DEPOSIT_FLOW);
         }
 
         log.info("Invalid processing event type: {}. Skipping adding tag", processingEventType);

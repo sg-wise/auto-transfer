@@ -108,7 +108,7 @@ class ReceiveOnlyDepositTaskProcessorTest extends Specification {
         when:
             def result = processor.processInternal(depositEvent, task)
         then:
-            1 * refundBackToSender.execute(depositEvent, _, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT)
+            1 * refundBackToSender.execute(depositEvent, _, ReceiveOnlyDepositProcessor.ProcessingEventType.UNSUPPORTED_DEPOSIT_FLOW)
             1 * receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(profileId, ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), task.getId(), ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER)
             noExceptionThrown()
             result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.DONE

@@ -168,7 +168,7 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
         if (systemOptionService.getBooleanValue(SystemOptions.ENABLE_RECEIVE_ONLY_M2E_REFUND_CHECK, false)
             && isDepositDueToM2EFlow(depositTransfer)
             && !isBusinessVerified(depositEvent.getProfileId())) {
-            refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.CANCEL_DEPOSIT);
+            refundBackToSender.execute(depositEvent, idempotenceId, ReceiveOnlyDepositProcessor.ProcessingEventType.UNSUPPORTED_DEPOSIT_FLOW);
             return;
         }
 

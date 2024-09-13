@@ -51,7 +51,8 @@ public class ReceiveOnlyDepositRefundProcessor implements ReceiveOnlyDepositProc
         Optional<Long> depositTransferId = Optional.empty();
         if (ProcessingEventType.CANCEL_DEPOSIT.equals(processingEventType)) {
             depositTransferId = fetchTransferIdFromRepository(depositEvent);
-        } else if (List.of(ProcessingEventType.INVALID_DEPOSIT_AMOUNT, ProcessingEventType.BLACKLISTED_CURRENCY).contains(processingEventType)) {
+        } else if (List.of(ProcessingEventType.INVALID_DEPOSIT_AMOUNT, ProcessingEventType.BLACKLISTED_CURRENCY,
+            ProcessingEventType.UNSUPPORTED_DEPOSIT_FLOW).contains(processingEventType)) {
             depositTransferId = getTransferIdFromDepositEvent(depositEvent);
         }
 

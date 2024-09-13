@@ -9,7 +9,8 @@ public interface ReceiveOnlyDepositProcessor {
         DEPOSIT,
         CANCEL_DEPOSIT,
         INVALID_DEPOSIT_AMOUNT,
-        BLACKLISTED_CURRENCY
+        BLACKLISTED_CURRENCY,
+        UNSUPPORTED_DEPOSIT_FLOW
     }
 	 void execute(DepositEvent depositEvent, UUID idempotenceId, ProcessingEventType processingEventType);
 }
