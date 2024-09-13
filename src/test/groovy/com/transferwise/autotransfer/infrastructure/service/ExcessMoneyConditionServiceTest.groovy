@@ -137,17 +137,16 @@ class ExcessMoneyConditionServiceTest extends Specification {
     }
 
     @Unroll
-    def "excess money condition service return the excess money for Singapore profiles with an excess of money - feature enabled #featureEnabled"() {
+    def "excess money condition service return the excess money for Singapore profiles with an excess of money"() {
         given:
             def balanceValues = [
-                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(eurBalance), SiteCurrency.EUR, true, true), // 4500 SGD
-                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(usdBalance), SiteCurrency.USD, true, true) // 2000 SGD
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(6000), SiteCurrency.EUR, true, true), // 4500 SGD
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(4000), SiteCurrency.USD, true, true) // 2000 SGD
             ]
 
             rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(3)
             rateClient.getRate(SiteCurrency.USD, SiteCurrency.SGD) >> new SimpleRateImpl(2)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
-            featureServiceClient.assignForProfile(SingaporeDynamicLimitAmountProvider.INCREASE_LIMITS_FEATURE, 10L) >> featureEnabled
         when:
             def excessMoney = excessMoneyConditionService.getExcessMoneyList(
                     10L,
@@ -159,24 +158,30 @@ class ExcessMoneyConditionServiceTest extends Specification {
 
         and:
             excessMoney.excessAmount.currency == SiteCurrency.EUR
-            excessMoney.excessAmount.value == BigDecimal.valueOf(excess) // 1500 SGD over limit * 0.2 = 300 SGD
-
-        where:
-            featureEnabled  | eurBalance    | usdBalance    | excess
-            false           | 1500          | 1000          | 300
-            true            | 6000          | 4000          | 1200
+            excessMoney.excessAmount.value == BigDecimal.valueOf(1200) // 1500 SGD over limit * 0.2 = 300 SGD
     }
 
-    def "excess money condition service return the excess money for Singapore profiles with an excess of money - duplicate WP profiles present"() {
+    def "excess money condition service return the excess money for Singapore profiles with an excess of money - duplicate WP profiles present - split limit feature enabled #featureEnabled"() {
         given:
             def balanceValues = [
-                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1500L), SiteCurrency.EUR, true, true), // 4500 SGD
-                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000L), SiteCurrency.USD, true, true) // 2000 SGD
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(eurBalance), SiteCurrency.EUR, true, true), // 16500 SGD
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(usdBalance), SiteCurrency.USD, true, true) // 2000 SGD
             ]
+            def balanceValues1 = [
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000), SiteCurrency.EUR, true, true), // 4000 SGD
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(0), SiteCurrency.USD, true, true) // 0 SGD
+            ]
+
+            balanceClient.getProfileBalances(10L, BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()) >> balanceValues
+            balanceClient.getProfileBalances(50L, BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()) >> balanceValues1
 
             rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(3)
             rateClient.getRate(SiteCurrency.USD, SiteCurrency.SGD) >> new SimpleRateImpl(2)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
+            featureServiceClient.assignForUser(SingaporeDynamicLimitAmountProvider.SPLIT_LIMITS_FEATURE, 10L) >> featureEnabled
+            profileClient.getDuplicatesForProfile(10L) >> List.of(
+                ProfileFactory.aProfileWithProperties([id: 50L, country: Country.SG, creatorClientId: "tigerbrokers-cards"]),
+            )
         when:
             def excessMoney = excessMoneyConditionService.getExcessMoneyList(
                 10L,
@@ -187,10 +192,48 @@ class ExcessMoneyConditionServiceTest extends Specification {
             2 * profileClient.getDuplicatesForProfile(*_) >> List.of(
                 ProfileFactory.aProfileWithProperties([id: 50L, country: Country.SG, creatorClientId: "tigerbrokers-cards"]),
             )
-
         and:
             excessMoney.excessAmount.currency == SiteCurrency.EUR
-            excessMoney.excessAmount.value == BigDecimal.valueOf(300L) // 1500 SGD over limit * 0.2 = 300 SGD
+            excessMoney.excessAmount.value == BigDecimal.valueOf(excess) // 3500 SGD over limit * 0.2 = 700 EUR
+        where:
+            featureEnabled  | eurBalance    | usdBalance    | excess
+            true            | 5500          | 1000          | 700
+            false           | 1500          | 1000          | 300
+    }
+
+    def "excess money condition service return the excess money for TigerBroker profiles with an excess of money - duplicate WP profiles present - split limit feature enabled #featureEnabled"() {
+        given:
+            def balanceValues = [
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(eurBalance), SiteCurrency.EUR, true, true), // 4500 SGD
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(usdBalance), SiteCurrency.USD, true, true) // 2000 SGD
+            ]
+
+            def balanceValues1 = [
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(4000), SiteCurrency.EUR, true, true), // 12000 SGD
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(0), SiteCurrency.USD, true, true) // 0 SGD
+            ]
+
+            balanceClient.getProfileBalances(50L, BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()) >> balanceValues
+            balanceClient.getProfileBalances(10L, BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()) >> balanceValues1
+
+            rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(3)
+            rateClient.getRate(SiteCurrency.USD, SiteCurrency.SGD) >> new SimpleRateImpl(2)
+            rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
+            featureServiceClient.assignForUser(SingaporeDynamicLimitAmountProvider.SPLIT_LIMITS_FEATURE, 50L) >> featureEnabled
+        when:
+            def excessMoney = excessMoneyConditionService.getExcessMoneyList(
+                50L,
+                SiteCurrency.EUR).get(0)
+        then:
+            1 * profileClient.getProfileById(50L) >> ProfileFactory.aProfileWithProperties([id: 50L, country: Country.SG, creatorClientId: "tigerbrokers-cards"])
+            1 * balanceClient.getProfileBalances(*_) >> balanceValues
+        and:
+            excessMoney.excessAmount.currency == SiteCurrency.EUR
+            excessMoney.excessAmount.value == BigDecimal.valueOf(excess) // 1500 SGD over limit * 0.2 = 300 EUR
+        where:
+            featureEnabled  | eurBalance    | usdBalance    | excess
+            true            | 1500          | 1000          | 300
+            false           | 1500          | 1000          | 300
     }
 
     def "excess money condition service return empty for profiles without a cash balance"() {
@@ -207,7 +250,7 @@ class ExcessMoneyConditionServiceTest extends Specification {
     }
 
     @Unroll
-    def "excess money condition service return empty for Singapore profiles without an excess of money - feature enabled #featureEnabled"() {
+    def "excess money condition service return empty for Singapore profiles without an excess of money"() {
         given:
             def balanceValues = [
                     BalanceHelper.makeBalanceValue(BigDecimal.valueOf(eurBalance), SiteCurrency.EUR, true, true), // 3000 SGD
@@ -217,7 +260,6 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(3)
             rateClient.getRate(SiteCurrency.USD, SiteCurrency.SGD) >> new SimpleRateImpl(2)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
-            featureServiceClient.assignForProfile(SingaporeDynamicLimitAmountProvider.INCREASE_LIMITS_FEATURE, 10L) >> featureEnabled
         when:
             def excessMoney = excessMoneyConditionService.getExcessMoneyList(
                     10L,
@@ -226,7 +268,6 @@ class ExcessMoneyConditionServiceTest extends Specification {
             1 * profileClient.getProfileById(10L) >> ProfileFactory.aProfileWithProperties([id: 10L, country: Country.SG])
             1 * balanceClient.getProfileBalances(*_) >> balanceValues
             1 * profileClient.getDuplicatesForProfile(*_) >> List.of()
-            featureServiceClient.assignForProfile(SingaporeDynamicLimitAmountProvider.INCREASE_LIMITS_FEATURE, 10L) >> featureEnabled
         and:
             excessMoney.isEmpty()
         where:
@@ -236,12 +277,12 @@ class ExcessMoneyConditionServiceTest extends Specification {
     }
 
     @Unroll
-    def "excess money condition service return excess money for Singapore profiles with an excess of money including jars - feature enabled #featureEnabled"() {
+    def "excess money condition service return excess money for Singapore profiles with an excess of money including jars"() {
         given:
             def balanceValues = [
-                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(eurBalance), SiteCurrency.EUR, true, true), // 1500 SGD
-                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(usdBalance), SiteCurrency.USD, true, true), // 2000 SGD
-                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(sgdBalance), SiteCurrency.SGD, true, false), // 3000 SGD
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(2000), SiteCurrency.EUR, true, true), // 1500 SGD
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(4000), SiteCurrency.USD, true, true), // 2000 SGD
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(12000), SiteCurrency.SGD, true, false), // 3000 SGD
                     BalanceHelper.makeBalanceValue(BigDecimal.valueOf(3000), SiteCurrency.SGD, true, false, true), // 3000 SGD
             ]
 
@@ -249,7 +290,6 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.USD, SiteCurrency.SGD) >> new SimpleRateImpl(2)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.SGD) >> new SimpleRateImpl(1)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
-            featureServiceClient.assignForProfile(SingaporeDynamicLimitAmountProvider.INCREASE_LIMITS_FEATURE, 10L) >> featureEnabled
         when:
             def excessMoney = excessMoneyConditionService.getExcessMoneyList(
                     10L,
@@ -260,15 +300,11 @@ class ExcessMoneyConditionServiceTest extends Specification {
             2 * profileClient.getDuplicatesForProfile(*_) >> List.of()
         and:
             excessMoney.excessAmount.currency == SiteCurrency.EUR
-            excessMoney.excessAmount.value == BigDecimal.valueOf(excess) // 6500 SGD - 5000 SGD (limit) = 1500 SGD * 0.2 =
-        where:
-            featureEnabled  | eurBalance    | usdBalance    | sgdBalance    | excess
-            false           | 500           | 1000          | 3000          | 300
-            true            | 2000          | 4000          | 12000         | 1200
+            excessMoney.excessAmount.value == BigDecimal.valueOf(1200) // 6500 SGD - 5000 SGD (limit) = 1500 SGD * 0.2 =
     }
 
     @Unroll
-    def "excess money condition service return null for Singapore profiles with only jars balances under limit - feature enabled #featureEnabled"() {
+    def "excess money condition service return null for Singapore profiles with only jars balances under limit"() {
         given:
             def balanceValues = [
                     BalanceHelper.makeBalanceValue(BigDecimal.valueOf(eurBalance), SiteCurrency.EUR, true, false, true), // 1500 SGD (Jars)
@@ -281,7 +317,6 @@ class ExcessMoneyConditionServiceTest extends Specification {
             rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(3)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.SGD) >> new SimpleRateImpl(1)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
-            featureServiceClient.assignForProfile(SingaporeDynamicLimitAmountProvider.INCREASE_LIMITS_FEATURE, 10L) >> featureEnabled
         when:
             def excessMoney = excessMoneyConditionService.getExcessMoneyList(
                     10L,

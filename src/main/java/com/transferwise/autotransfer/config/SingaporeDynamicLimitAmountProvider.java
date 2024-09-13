@@ -18,14 +18,27 @@ import java.util.stream.Collectors;
 @Component
 public class SingaporeDynamicLimitAmountProvider implements DynamicLimitAmountProvider {
 
-    public static final String INCREASE_LIMITS_FEATURE = "SINGAPORE_INCREASE_LIMITS";
+    public static final String SPLIT_LIMITS_FEATURE = "SINGAPORE_SPLIT_LIMITS";
     private static final String TIGER_BROKERS_CLIENT_ID = "tigerbrokers-cards";
-    private static final BigDecimal LIMIT = BigDecimal.valueOf(5000L);
-    private static final BigDecimal INCREASED_LIMIT = BigDecimal.valueOf(20_000L);
+    private static final BigDecimal OLD_LIMIT = BigDecimal.valueOf(5000L);
+    // Limit for duplicate profile from connected partner
+    private static final BigDecimal EXTERNAL_WP_LIMIT = BigDecimal.valueOf(5000L);
+    // Limit for primary Wise profile with duplicate profile
+    private static final BigDecimal PRIMARY_WP_LIMIT = BigDecimal.valueOf(15_000L);
+    private static final BigDecimal NON_WP_LIMIT = BigDecimal.valueOf(20_000L);
 
     private final ProfileClient profileClient;
 
     private final FeatureServiceClient featureServiceClient;
+
+    private enum SharedProfileType {
+        // Main Wise profile with profile duplicate
+        PRIMARY_WP,
+        // Profile duplicate from connected partner
+        EXTERNAL_WP,
+        // No profile duplicate
+        NON_WP
+    }
 
     public SingaporeDynamicLimitAmountProvider(@Qualifier("cached") ProfileClient profileClient, FeatureServiceClient featureServiceClient) {
         this.profileClient = profileClient;
@@ -34,17 +47,16 @@ public class SingaporeDynamicLimitAmountProvider implements DynamicLimitAmountPr
 
     @Override
     public BigDecimal getLimitAmount(Profile profile) {
-        if (profileOrSharedProfilesBelongToWisePlatform(profile)) {
-            log.info("Limit amount for profile {} with creator {} determined to be {}", profile.getId(), profile.getCreatorClientId(), LIMIT);
-            return LIMIT;
-        }
+        SharedProfileType profileType = profileOrSharedProfilesBelongToWisePlatform(profile);
+        boolean useSplitLimits = featureServiceClient.assignForUser(SPLIT_LIMITS_FEATURE, profile.getUserId());
+        BigDecimal limit = switch (profileType) {
+            case PRIMARY_WP -> useSplitLimits ? PRIMARY_WP_LIMIT : OLD_LIMIT;
+            case EXTERNAL_WP -> useSplitLimits ? EXTERNAL_WP_LIMIT : OLD_LIMIT;
+            case NON_WP -> NON_WP_LIMIT;
+        };
 
-        if (featureServiceClient.assignForProfile(INCREASE_LIMITS_FEATURE, profile.getId())) {
-            log.info("Limit amount for profile {} determined to be {} - feature enabled", profile.getId(), INCREASED_LIMIT);
-            return INCREASED_LIMIT;
-        }
-        log.info("Limit amount for profile {} determined to be {} - feature disabled", profile.getId(), LIMIT);
-        return LIMIT;
+        log.info("Limit amount for profile {} with creator {} determined to be {}", profile.getId(), profile.getCreatorClientId(), limit);
+        return limit;
     }
 
     @Override
@@ -52,9 +64,9 @@ public class SingaporeDynamicLimitAmountProvider implements DynamicLimitAmountPr
         return getLimitAmount(profile);
     }
 
-    private boolean profileOrSharedProfilesBelongToWisePlatform(Profile profile) {
+    private SharedProfileType profileOrSharedProfilesBelongToWisePlatform(Profile profile) {
         if (Objects.equals(profile.getCreatorClientId(), TIGER_BROKERS_CLIENT_ID)) {
-            return true;
+            return SharedProfileType.EXTERNAL_WP;
         }
 
         List<Profile> identifiedDuplicateWisePlatformProfiles = profileClient.getDuplicatesForProfile(profile.getId())
@@ -72,8 +84,8 @@ public class SingaporeDynamicLimitAmountProvider implements DynamicLimitAmountPr
                     .map(String::valueOf)
                     .collect(Collectors.joining(", "))
             );
-            return true;
+            return SharedProfileType.PRIMARY_WP;
         }
-        return false;
+        return SharedProfileType.NON_WP;
     }
 }

@@ -22,6 +22,7 @@ import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.config.GetMoneyHeld
+import com.transferwise.autotransfer.config.SingaporeDynamicLimitAmountProvider
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
 import com.transferwise.autotransfer.infrastructure.service.AutoTransferService
@@ -209,6 +210,9 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     ProfileReceiveOnlyAccountRepository profileReceiveOnlyAccountRepository
+
+    @Autowired
+    SingaporeDynamicLimitAmountProvider singaporeDynamicLimitAmountProvider
 
     TransferOperations transferOperations
 

@@ -37,7 +37,6 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             hkdNonIvestedBalance.setAmount(hkdNonInvestedAmount)
             hkdNonIvestedBalance.setInvestmentState("NOT_INVESTED")
             List<BalanceValue> valueList = List.of(sgdBalance, hkdNonIvestedBalance)
-            doReturn(featureEnabled).when(featureServiceClient).assignForProfile(SingaporeDynamicLimitAmountProvider.INCREASE_LIMITS_FEATURE, profileId)
             doReturn(profile).when(profileClient).getProfileById(profileId)
             doReturn(valueList).when(balanceClient).getProfileBalances(profileId, query)
         when:
@@ -47,11 +46,9 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             moneyHeld.get().limitAmount().getCurrency() == limitCurrency
             moneyHeld.get().moneyHeldInCash().get().getValue() == moneyHeldInCashInLimitCurrency
         where:
-            featureEnabled | investmentState || limitAmount | limitCurrency    | moneyHeldInCashInLimitCurrency
-            true           | "INVESTED"      || 20000       | SiteCurrency.SGD | 21000
-            true           | "NOT_INVESTED"  || 20000       | SiteCurrency.SGD | 46000
-            false          | "INVESTED"      || 5000        | SiteCurrency.SGD | 21000
-            false          | "NOT_INVESTED"  || 5000        | SiteCurrency.SGD | 46000
+            investmentState || limitAmount | limitCurrency    | moneyHeldInCashInLimitCurrency
+            "INVESTED"      || 20000       | SiteCurrency.SGD | 21000
+            "NOT_INVESTED"  || 20000       | SiteCurrency.SGD | 46000
     }
 
     @Unroll
@@ -78,7 +75,6 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             hkdNonIvestedBalance.setAmount(hkdNonInvestedAmount)
             hkdNonIvestedBalance.setInvestmentState("NOT_INVESTED")
             List<BalanceValue> valueList = List.of(sgdBalance, hkdNonIvestedBalance)
-            doReturn(featureEnabled).when(featureServiceClient).assignForProfile(SingaporeDynamicLimitAmountProvider.INCREASE_LIMITS_FEATURE, profileId)
             doReturn(profile).when(profileClient).getProfileById(profileId)
             doReturn(valueList).when(balanceClient).getProfileBalances(profileId, query)
         when:
@@ -88,11 +84,9 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             moneyHeld.get().limitAmount().getCurrency() == limitCurrency
             moneyHeld.get().moneyHeldInCash() == Optional.empty()
         where:
-            featureEnabled | investmentState || limitAmount | limitCurrency
-            true           | "INVESTED"      || 20000       | SiteCurrency.SGD
-            true           | "NOT_INVESTED"  || 20000       | SiteCurrency.SGD
-            false          | "INVESTED"      || 5000        | SiteCurrency.SGD
-            false          | "NOT_INVESTED"  || 5000        | SiteCurrency.SGD
+            investmentState || limitAmount | limitCurrency
+            "INVESTED"      || 20000       | SiteCurrency.SGD
+            "NOT_INVESTED"  || 20000       | SiteCurrency.SGD
     }
 
     def "[getMoneyHeld] returns correctly when no limit is breached"() {
@@ -118,7 +112,6 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             hkdNonIvestedBalance.setAmount(hkdNonInvestedAmount)
             hkdNonIvestedBalance.setInvestmentState("NOT_INVESTED")
             List<BalanceValue> valueList = List.of(sgdInvestedBalance, hkdNonIvestedBalance)
-            doReturn(true).when(featureServiceClient).assignForProfile(SingaporeDynamicLimitAmountProvider.INCREASE_LIMITS_FEATURE, profileId)
             doReturn(profile).when(profileClient).getProfileById(profileId)
             doReturn(valueList).when(balanceClient).getProfileBalances(profileId, query)
         when:
@@ -152,7 +145,6 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             hkdNonIvestedBalance.setAmount(hkdNonInvestedAmount)
             hkdNonIvestedBalance.setInvestmentState("NOT_INVESTED")
             List<BalanceValue> valueList = List.of(sgdInvestedBalance, hkdNonIvestedBalance)
-            doReturn(true).when(featureServiceClient).assignForProfile(SingaporeDynamicLimitAmountProvider.INCREASE_LIMITS_FEATURE, profileId)
             doReturn(profile).when(profileClient).getProfileById(profileId)
             doReturn(valueList).when(balanceClient).getProfileBalances(profileId, query)
         when:

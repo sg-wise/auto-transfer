@@ -58,4 +58,36 @@ class RestFeatureServiceClientIntSpec extends BaseIntegrationSpec {
         where:
             isFeatureEnabled << [true, false]
     }
+
+    @Unroll
+    def "assignForUser calls the correct feature service endpoint"() {
+        given:
+            def featureName = "test-feature-123"
+            def userId = 1L
+            def response = AssignmentDTO.builder().featureName(featureName).enabled(isFeatureEnabled).build()
+        and:
+            wireMockServer
+                .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/api/v2/features/${featureName}/assignments?userId=${userId}"))
+                    .willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonConverter.fromObject(response))))
+        when:
+            def result = featureServiceClient.assignForUser(featureName, userId)
+        then:
+            isFeatureEnabled == result
+        where:
+            isFeatureEnabled << [true, false]
+    }
+
+    def "assignForUser handles not found"() {
+        given:
+            def featureName = "test-feature-123"
+            def userId = 1L
+        and:
+            wireMockServer
+                .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/api/v2/features/${featureName}/assignments?userId=${userId}"))
+                    .willReturn(notFound()))
+        when:
+            def result = featureServiceClient.assignForUser(featureName, userId)
+        then:
+            !result
+    }
 }

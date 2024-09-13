@@ -20,7 +20,7 @@ import reactor.core.publisher.Mono;
 public class RestFeatureServiceClient implements FeatureServiceClient {
 
     private static final String GET_ASSIGNMENT_FOR_PROFILE_ENDPOINT = "/api/v1/features/{featureName}/assignment";
-    private static final String POST_ASSIGNMENT_FOR_PROFILE_ENDPOINT = "/api/v2/features/{featureName}/assignments";
+    private static final String POST_ASSIGNMENT_FOR_FEATURE = "/api/v2/features/{featureName}/assignments";
 
     private static final Duration TIMEOUT = Duration.ofSeconds(6);
     private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
@@ -66,7 +66,7 @@ public class RestFeatureServiceClient implements FeatureServiceClient {
             .toContext()
             .execute(
                 () -> webClient.post()
-                    .uri(POST_ASSIGNMENT_FOR_PROFILE_ENDPOINT, uriBuilder ->
+                    .uri(POST_ASSIGNMENT_FOR_FEATURE, uriBuilder ->
                         uriBuilder
                             .queryParam("profileId", profileId)
                             .build(featureName)
@@ -78,6 +78,33 @@ public class RestFeatureServiceClient implements FeatureServiceClient {
                     .doOnError(err -> log.warn(
                         "An error occurred while getting data from feature service for feature {} and profileId {}",
                         featureName, profileId, err))
+                    .blockOptional()
+                    .map(AssignmentDTO::isEnabled)
+                    .orElse(false)
+            );
+    }
+
+    public boolean assignForUser(String featureName, Long userId) {
+        return serviceCallManager.createServiceCall()
+            .timeout(TIMEOUT)
+            .perTryTimeout(PER_TRY_TIMEOUT)
+            .asIdempotent(true)
+            .endpointName("FeatureClient.assignForUser")
+            .toContext()
+            .execute(
+                () -> webClient.post()
+                    .uri(POST_ASSIGNMENT_FOR_FEATURE, uriBuilder ->
+                        uriBuilder
+                            .queryParam("userId", userId)
+                            .build(featureName)
+                    )
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> Mono.empty())
+                    .bodyToMono(AssignmentDTO.class)
+                    .doOnError(err -> log.warn(
+                        "An error occurred while getting data from feature service for feature {} and userId {}",
+                        featureName, userId, err))
                     .blockOptional()
                     .map(AssignmentDTO::isEnabled)
                     .orElse(false)

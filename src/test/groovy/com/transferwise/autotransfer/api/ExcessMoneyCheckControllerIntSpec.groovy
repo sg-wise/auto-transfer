@@ -97,7 +97,6 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
             hkdNonIvestedBalance.setAmount(hkdNonInvestedAmount)
             hkdNonIvestedBalance.setInvestmentState("NOT_INVESTED")
             List<BalanceValue> valueList = List.of(sgdInvestedBalance, hkdNonIvestedBalance)
-            doReturn(true).when(featureServiceClient).assignForProfile(SingaporeDynamicLimitAmountProvider.INCREASE_LIMITS_FEATURE, profileId)
             doReturn(profile).when(profileClient).getProfileById(profileId)
             doReturn(valueList).when(balanceClient).getProfileBalances(profileId, query)
         expect:
@@ -134,7 +133,6 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
         hkdNonIvestedBalance.setAmount(hkdNonInvestedAmount)
         hkdNonIvestedBalance.setInvestmentState("NOT_INVESTED")
         List<BalanceValue> valueList = List.of(sgdInvestedBalance, hkdNonIvestedBalance)
-        doReturn(true).when(featureServiceClient).assignForProfile(SingaporeDynamicLimitAmountProvider.INCREASE_LIMITS_FEATURE, profileId)
         doReturn(profile).when(profileClient).getProfileById(profileId)
         doReturn(valueList).when(balanceClient).getProfileBalances(profileId, query)
         expect:
@@ -154,7 +152,6 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
             .withCountryIso3Code("SGP")
             .build()
         doReturn(profile).when(profileClient).getProfileById(profileId)
-        doReturn(false).when(featureServiceClient).assignForProfile(SingaporeDynamicLimitAmountProvider.INCREASE_LIMITS_FEATURE, profileId)
         expect:
             webTestClient.get()
                 .uri("/excess-money/profiles/200/money-held?includeMoneyHeldInCash=false")
@@ -162,7 +159,7 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .json("{\"moneyHeldInCash\":null,\"limitAmount\":{\"value\":5000,\"currency\":\"SGD\"}}")
+                .json("{\"moneyHeldInCash\":null,\"limitAmount\":{\"value\":20000,\"currency\":\"SGD\"}}")
     }
 
     def "excess money money-held endpoint returns no content when no limit is applicable"() {
@@ -173,7 +170,6 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
             .withCountryIso3Code("USA")
             .build()
         doReturn(profile).when(profileClient).getProfileById(profileId)
-        doReturn(true).when(featureServiceClient).assignForProfile(SingaporeDynamicLimitAmountProvider.INCREASE_LIMITS_FEATURE, profileId)
         expect:
             webTestClient.get()
                 .uri("/excess-money/profiles/200/money-held?includeMoneyHeld=true")
