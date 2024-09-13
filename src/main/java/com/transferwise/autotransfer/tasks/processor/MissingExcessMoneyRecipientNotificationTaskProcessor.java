@@ -33,9 +33,9 @@ public class MissingExcessMoneyRecipientNotificationTaskProcessor implements ISy
                     event.getTarget().getAmount().getCurrency(), task.getProcessingTriesCount());
             } else {
                 MissingExcessMoneyRecipientNotificationEvent event = jsonConverter.toObject(task.getData(), MissingExcessMoneyRecipientNotificationEvent.class);
-                profileId = event.getDepositProfileId();
-                missingExcessMoneyRecipientNotificationPipeline.process(event.getDepositProfileId(), event.getExcessMoneyProfileId(),
-                    event.getDepositCurrency(),task.getProcessingTriesCount());
+                profileId = event.getEventProfileId();
+                missingExcessMoneyRecipientNotificationPipeline.process(event.getEventProfileId(), event.getExcessMoneyProfileId(),
+                    event.getEventCurrency(),task.getProcessingTriesCount());
             }
             return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
 

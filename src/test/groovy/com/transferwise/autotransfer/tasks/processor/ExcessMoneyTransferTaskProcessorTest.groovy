@@ -36,9 +36,9 @@ class ExcessMoneyTransferTaskProcessorTest extends Specification {
     def "ExcessMoneyTransferTask processes ExcessMoneyTransferEvent"() {
         given:
             def event = ExcessMoneyTransferEvent.builder()
-                    .depositProfileId(10L)
+                    .eventTriggerProfileId(10L)
                     .excessMoneyProfileId(20L)
-                    .depositCurrency(SiteCurrency.SGD)
+                    .eventTriggerCurrency(SiteCurrency.SGD)
                     .build()
             byte[] eventBytes = mapper.writeValueAsBytes(event)
             def task = new Task(type: TaskType.EXCESS_MONEY_TRANSFER,

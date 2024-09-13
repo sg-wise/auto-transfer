@@ -36,9 +36,9 @@ class MissingExcessMoneyRecipientNotificationTaskProcessorTest extends Specifica
     def "MissingExcessMoneyRecipientNotificationTaskProcessor processes MissingExcessMoneyRecipientNotificationEvent"() {
         given:
             def event = MissingExcessMoneyRecipientNotificationEvent.builder()
-                    .depositProfileId(10L)
+                    .eventProfileId(10L)
                     .excessMoneyProfileId(20L)
-                    .depositCurrency(SiteCurrency.SGD)
+                    .eventCurrency(SiteCurrency.SGD)
                     .build()
             byte[] eventBytes = mapper.writeValueAsBytes(event)
             def task = new Task(type: TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION,

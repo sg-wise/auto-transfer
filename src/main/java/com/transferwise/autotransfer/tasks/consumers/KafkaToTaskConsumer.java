@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.tasks;
+package com.transferwise.autotransfer.tasks.consumers;
 
 import com.transferwise.tasks.ITasksService;
 import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;

@@ -47,7 +47,10 @@ public class ExcessMoneyCheckController {
             var reviewerId = SecurityUtil.getActorId(context);
             String caller = context.getCredentials().getPrincipal().toString();
             log.info("ExcessMoneyCheckPipeline triggered via API by {} for profile {}, reviewerId {}", caller, event.getProfileId(), reviewerId);
-            excessMoneyCheckPipeline.process(event, UUID.randomUUID(), 0L, reviewerId);
+            excessMoneyCheckPipeline.process(event.getProfileId(),
+                event.getTarget().getAmount().getCurrency(),
+                event.getCreationTime(),
+                UUID.randomUUID());
             return "SUCCESS";
         } catch (Exception e) {
             log.error("Error while processing ExcessMoneyCheckPipeline", e);

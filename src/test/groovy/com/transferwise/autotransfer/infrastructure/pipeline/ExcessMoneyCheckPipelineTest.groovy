@@ -62,7 +62,10 @@ class ExcessMoneyCheckPipelineTest extends Specification {
         given:
             DepositEvent depositEvent = EventFactory.aDepositEvent()
         when:
-            excessMoneyCheckPipeline.process(depositEvent, UUID.randomUUID(), 1L, null)
+            excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
+                depositEvent.getTarget().getAmount().getCurrency(),
+                depositEvent.getCreationTime(),
+                UUID.randomUUID())
         then:
             1 * excessMoneyCheckPipeline.excessMoneyTransferService.getExcessMoneyTransferList(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> List.of()
             0 * excessMoneyCheckPipeline.tasksService.addTask(_)
@@ -83,7 +86,10 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             excessMoneyCheckPipeline.featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
                     depositEvent.getProfileId()) >> true
         when:
-            excessMoneyCheckPipeline.process(depositEvent, UUID.randomUUID(), 1L, null)
+            excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
+                depositEvent.getTarget().getAmount().getCurrency(),
+                depositEvent.getCreationTime(),
+                UUID.randomUUID())
         then:
             1 * excessMoneyCheckPipeline.excessMoneyTransferService.getExcessMoneyTransferList(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> List.of(excessMoneyTransfer)
             1 * excessMoneyCheckPipeline.tasksService.addTask(_)
@@ -104,7 +110,10 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             excessMoneyCheckPipeline.featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
                     depositEvent.getProfileId()) >> false
         when:
-            excessMoneyCheckPipeline.process(depositEvent, UUID.randomUUID(), 1L, null)
+            excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
+                depositEvent.getTarget().getAmount().getCurrency(),
+                depositEvent.getCreationTime(),
+                UUID.randomUUID())
         then:
             1 * excessMoneyCheckPipeline.excessMoneyTransferService.getExcessMoneyTransferList(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> List.of(excessMoneyTransfer)
             1 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
@@ -124,7 +133,10 @@ class ExcessMoneyCheckPipelineTest extends Specification {
         and:
             excessMoneyCheckPipeline.rateClient.getRate(SiteCurrency.GBP, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
         when:
-            excessMoneyCheckPipeline.process(depositEvent, UUID.randomUUID(), 1L, null)
+            excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
+                depositEvent.getTarget().getAmount().getCurrency(),
+                depositEvent.getCreationTime(),
+                UUID.randomUUID())
         then:
             1 * excessMoneyCheckPipeline.excessMoneyTransferService.getExcessMoneyTransferList(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> List.of(excessMoneyTransfer)
             1 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) })
@@ -138,7 +150,10 @@ class ExcessMoneyCheckPipelineTest extends Specification {
         and:
             excessMoneyCheckPipeline.rateClient.getRate(SiteCurrency.GBP, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
         when:
-            excessMoneyCheckPipeline.process(depositEvent, UUID.randomUUID(), 1L, null)
+            excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
+                depositEvent.getTarget().getAmount().getCurrency(),
+                depositEvent.getCreationTime(),
+                UUID.randomUUID())
         then:
             1 * excessMoneyCheckPipeline.excessMoneyTransferService.getExcessMoneyTransferList(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >>
                 List.of(new ExcessMoneyTransfer(new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId()])), null, null))
@@ -164,7 +179,10 @@ class ExcessMoneyCheckPipelineTest extends Specification {
         and:
             excessMoneyCheckPipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(_) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
         when:
-            excessMoneyCheckPipeline.process(depositEvent, UUID.randomUUID(), 1L, null)
+            excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
+                depositEvent.getTarget().getAmount().getCurrency(),
+                depositEvent.getCreationTime(),
+                UUID.randomUUID())
         then:
             1 * excessMoneyCheckPipeline.excessMoneyTransferService.getExcessMoneyTransferList(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> List.of(excessMoneyTransfer)
             1 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) })
@@ -184,7 +202,10 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             excessMoneyCheckPipeline.featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
                     depositEvent.getProfileId()) >> true
         when:
-            excessMoneyCheckPipeline.process(depositEvent, UUID.randomUUID(), 1L, null)
+            excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
+                depositEvent.getTarget().getAmount().getCurrency(),
+                depositEvent.getCreationTime(),
+                UUID.randomUUID())
         then:
             1 * excessMoneyCheckPipeline.excessMoneyTransferService.getExcessMoneyTransferList(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> List.of(excessMoneyTransfer)
             0 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
@@ -206,7 +227,10 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             excessMoneyCheckPipeline.featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
                     depositEvent.getProfileId()) >> true
         when:
-            excessMoneyCheckPipeline.process(depositEvent, UUID.randomUUID(), 1L, null)
+            excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
+                depositEvent.getTarget().getAmount().getCurrency(),
+                depositEvent.getCreationTime(),
+                UUID.randomUUID())
         then:
             1 * excessMoneyCheckPipeline.excessMoneyTransferService.getExcessMoneyTransferList(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> List.of(excessMoneyTransfer)
             0 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name()) })
@@ -235,7 +259,10 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             excessMoneyCheckPipeline.featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
                     depositEvent.getProfileId()) >> true
         when:
-            excessMoneyCheckPipeline.process(depositEvent, UUID.randomUUID(), 1L, null)
+            excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
+                depositEvent.getTarget().getAmount().getCurrency(),
+                depositEvent.getCreationTime(),
+                UUID.randomUUID())
         then:
             1 * excessMoneyCheckPipeline.excessMoneyTransferService.getExcessMoneyTransferList(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()) >> List.of(excessMoneyTransfer1, excessMoneyTransfer2)
             2 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER.name())})

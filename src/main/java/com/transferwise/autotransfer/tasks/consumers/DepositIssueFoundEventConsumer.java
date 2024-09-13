@@ -1,5 +1,6 @@
-package com.transferwise.autotransfer.tasks;
+package com.transferwise.autotransfer.tasks.consumers;
 
+import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.linking.LinkingServiceMessagingQueue;
 import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;

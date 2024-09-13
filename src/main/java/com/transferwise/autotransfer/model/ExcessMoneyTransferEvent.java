@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class ExcessMoneyTransferEvent {
-    private Long depositProfileId;
+    private Long eventTriggerProfileId;
     private Long excessMoneyProfileId;
-    private SiteCurrency depositCurrency;
+    private SiteCurrency eventTriggerCurrency;
 }

@@ -1,5 +1,6 @@
-package com.transferwise.autotransfer.tasks;
+package com.transferwise.autotransfer.tasks.consumers;
 
+import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.bankdetails.payment.api.event.PaymentStateChangedEvent;
 import com.transferwise.bankdetails.payment.api.event.Topics;
 import com.transferwise.tasks.ITasksService;

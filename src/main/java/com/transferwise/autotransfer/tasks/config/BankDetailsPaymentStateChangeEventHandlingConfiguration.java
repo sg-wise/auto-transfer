@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.tasks.config;
 
-import com.transferwise.autotransfer.tasks.BankDetailsPaymentStateChangeEventConsumer;
+import com.transferwise.autotransfer.tasks.consumers.BankDetailsPaymentStateChangeEventConsumer;
 import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConverter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

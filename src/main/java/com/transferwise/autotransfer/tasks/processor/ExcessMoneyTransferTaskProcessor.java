@@ -31,8 +31,8 @@ public class ExcessMoneyTransferTaskProcessor implements ISyncTaskProcessor {
                     event.getTarget().getAmount().getCurrency(), task.getId());
             } else {
                 ExcessMoneyTransferEvent event = jsonConverter.toObject(task.getData(), ExcessMoneyTransferEvent.class);
-                excessMoneyTransferPipeline.process(event.getDepositProfileId(), event.getExcessMoneyProfileId(),
-                    event.getDepositCurrency(), task.getId());
+                excessMoneyTransferPipeline.process(event.getEventTriggerProfileId(), event.getExcessMoneyProfileId(),
+                    event.getEventTriggerCurrency(), task.getId());
             }
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
         } catch (Exception ex) {

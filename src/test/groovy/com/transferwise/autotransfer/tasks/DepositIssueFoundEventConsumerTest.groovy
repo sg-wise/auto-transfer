@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.tasks
 
-
+import com.transferwise.autotransfer.tasks.consumers.DepositIssueFoundEventConsumer
 import com.transferwise.linking.event.DepositIssueFoundEvent
 import spock.lang.Specification
 
@@ -23,7 +23,7 @@ class DepositIssueFoundEventConsumerTest extends Specification {
             event.setIdentifiedBy(identifiedBy)
             event.setIssueType(issueType)
 
-            DepositIssueFoundEventConsumer consumer = new DepositIssueFoundEventConsumer()
+        DepositIssueFoundEventConsumer consumer = new DepositIssueFoundEventConsumer()
             consumer.isPreconditionSatisfied(event) == result
         where:
             profileId | transactionId | identifiedBy           | issueType        | result

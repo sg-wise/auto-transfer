@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class MissingExcessMoneyRecipientNotificationEvent {
-    private Long depositProfileId;
+    private Long eventProfileId;
     private Long excessMoneyProfileId;
-    private SiteCurrency depositCurrency;
+    private SiteCurrency eventCurrency;
 }
