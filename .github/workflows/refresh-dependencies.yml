@@ -14,10 +14,7 @@ env:
 jobs:
   refresh-deps:
     name: "Refresh Dependencies"
-    runs-on:
-      - self-hosted
-      - production
-      - large
+    runs-on: gha-production-large
     container: docker.tw.ee/actions_java17
 
     steps:
