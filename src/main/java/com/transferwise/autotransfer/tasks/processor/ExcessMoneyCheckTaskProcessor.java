@@ -1,16 +1,13 @@
 package com.transferwise.autotransfer.tasks.processor;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline;
-import com.transferwise.autotransfer.model.MissingExcessMoneyRecipientNotificationEvent;
-import com.transferwise.autotransfer.persistence.model.ExcessMoneyCheckCommand;
+import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
-import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.domain.Task;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
-import java.time.Instant;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -40,9 +37,9 @@ public class ExcessMoneyCheckTaskProcessor implements ISyncTaskProcessor {
             } else {
                 ExcessMoneyCheckCommand excessMoneyCheckCommand = jsonConverter.toObject(task.getData(), ExcessMoneyCheckCommand.class);
                 excessMoneyCheckPipeline.process(
-                    excessMoneyCheckCommand.getProfileId(),
-                    excessMoneyCheckCommand.getExcessMoneyCheckCurrency(),
-                    excessMoneyCheckCommand.getExcessMoneyCheckTime(),
+                    excessMoneyCheckCommand.profileId(),
+                    excessMoneyCheckCommand.excessMoneyCheckCurrency(),
+                    excessMoneyCheckCommand.excessMoneyCheckTime(),
                     task.getId());
             }
 

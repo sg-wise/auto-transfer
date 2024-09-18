@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.tasks.consumers;
 
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
-import com.transferwise.autotransfer.persistence.model.ExcessMoneyCheckCommand;
+import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;

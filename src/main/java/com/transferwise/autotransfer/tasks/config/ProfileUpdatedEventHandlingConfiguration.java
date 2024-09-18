@@ -1,9 +1,11 @@
 package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.autotransfer.tasks.consumers.ProfileUpdatedEventConsumer;
 import com.transferwise.autotransfer.tasks.processor.ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor;
 import com.transferwise.autotransfer.util.SystemOptions;
 import com.transferwise.common.systemoption.domain.ISystemOptionService;
@@ -11,6 +13,7 @@ import com.transferwise.profile.interfaces.ProfileEvent;
 import com.transferwise.profile.interfaces.ProfileUpdatedEvent;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
 import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
+import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConverter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
@@ -32,10 +35,16 @@ public class ProfileUpdatedEventHandlingConfiguration {
 
 	@Qualifier("cached")
 	private final BalanceClient balanceClient;
+    private final FeatureServiceClient featureServiceClient;
 
 	private static final String ADDRESS_COUNTRY_PROPERTY_NAME = "address.country";
 
-	@Bean
+    @Bean
+    public KafkaMessageToTaskConverter<?> profileUpdatedEventExcessMoneyTask() {
+        return new ProfileUpdatedEventConsumer(featureServiceClient).getMessageToTaskConverter();
+    }
+
+    @Bean
 	public IKafkaMessageHandler<String> profileUpdatedEventToTask() {
 		return taskConfigurationHelper.buildKafkaToTwTaskHandler(
 				KafkaTopics.PROFILE_UPDATED,
@@ -79,4 +88,5 @@ public class ProfileUpdatedEventHandlingConfiguration {
 			return true;
 		}
 	}
+
 }

@@ -4,13 +4,16 @@ import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.factory.EventFactory
+import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.factory.QuoteResponseFactory
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand
 import com.transferwise.autotransfer.model.MissingExcessMoneyRecipientNotificationEvent
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.utils.BalanceHelper
+import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.profile.interfaces.PersonalProfile
@@ -19,124 +22,182 @@ import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.balance.interfaces.vo.BalanceTypeValue
 import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
-
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
-import static org.mockito.ArgumentMatchers.*
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.anyLong
+import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
 
 class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
-	def BALANCE_QUERY = BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()
+    def BALANCE_QUERY = BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()
 
-	def "Verify full pipeline for a deposit event"() {
-		given:
-			def depositEvent = EventFactory.aDepositEvent()
-			def profile = aMalaysianProfile(depositEvent.getProfileId())
-			def excessMoneyRefundDetail = aExcessMoneyRefundAccount(depositEvent.profileId)
-			def excessMoneyRefundRecipient = aExcessMoneyRefundRecipient(excessMoneyRefundDetail.recipientId)
+    def "Verify full pipeline for a deposit event"() {
+        given:
+            def depositEvent = EventFactory.aDepositEvent()
+            def profile = aMalaysianProfile(depositEvent.getProfileId())
+            def excessMoneyRefundDetail = aExcessMoneyRefundAccount(depositEvent.profileId)
+            def excessMoneyRefundRecipient = aExcessMoneyRefundRecipient(excessMoneyRefundDetail.recipientId)
+        and:
+            rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
+            rateClient.addRate(SiteCurrency.GBP, SiteCurrency.MYR, 5)
+            doReturn(profile).when(profileClient).getProfileById(eq(depositEvent.getProfileId()))
+            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
+            doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(eq(depositEvent.getProfileId()))
+            doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(depositEvent.getProfileId()), eq(BALANCE_QUERY))
+        and: "having excess recipient details"
+            doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClient).getExcessMoneyAccount(eq(depositEvent.getProfileId()))
+            doReturn(excessMoneyRefundRecipient).when(accountDetailsClient).getAccount(eq(excessMoneyRefundDetail.recipientId))
+        and: "refund quote"
+            doReturn(aQuote(profile.id,
+                new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.GBP),
+                new MoneyValue(BigDecimal.valueOf(4999),
+                    SiteCurrency.MYR), 1.23)
+            ).when(quoteClient).newQuote(
+                eq(depositEvent.source.amount.currency),
+                eq(SiteCurrency.findByCode(excessMoneyRefundRecipient.currency)),
+                eq(new BigDecimal("1000.00")),
+                eq(profile)
+            )
+        and: "best refund quote MYR-to-MYR"
+            doReturn(
+                aQuote(profile.id, new MoneyValue(BigDecimal.valueOf(5000), SiteCurrency.MYR),
+                    new MoneyValue(BigDecimal.valueOf(4999), SiteCurrency.MYR), 1.23)
+            ).when(quoteClient).newQuote(
+                any(), any(), any(), any(), any()
+            )
+        and: "refund transfer is created & funded"
+            doReturn(9999L).when(publicTransferClient).createTransfer(any(), any(), any(), any(), any(), any(), any())
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(9999L))
+        when:
+            testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
 
-		and:
-			rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
-			rateClient.addRate(SiteCurrency.GBP, SiteCurrency.MYR, 5)
-			doReturn(profile).when(profileClient).getProfileById(eq(depositEvent.getProfileId()))
-			doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
-			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(eq(depositEvent.getProfileId()))
-			doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(depositEvent.getProfileId()), eq(BALANCE_QUERY))
-		and: "having excess recipient details"
-			doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClient).getExcessMoneyAccount(eq(depositEvent.getProfileId()))
-			doReturn(excessMoneyRefundRecipient).when(accountDetailsClient).getAccount(eq(excessMoneyRefundDetail.recipientId))
-		and: "refund quote"
-			doReturn(aQuote(profile.id,
-					new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.GBP),
-					new MoneyValue(BigDecimal.valueOf(4999),
-							SiteCurrency.MYR), 1.23)
-			).when(quoteClient).newQuote(
-					eq(depositEvent.source.amount.currency),
-					eq(SiteCurrency.findByCode(excessMoneyRefundRecipient.currency)),
-					eq(new BigDecimal("1000.00")),
-					eq(profile)
-			)
-		and: "best refund quote MYR-to-MYR"
-			doReturn(
-					aQuote(profile.id, new MoneyValue(BigDecimal.valueOf(5000), SiteCurrency.MYR),
-							new MoneyValue(BigDecimal.valueOf(4999), SiteCurrency.MYR), 1.23)
-			).when(quoteClient).newQuote(
-					any(), any(), any(), any(), any()
-			)
-		and: "refund transfer is created & funded"
-			doReturn(9999L).when(publicTransferClient).createTransfer(any(), any(), any(), any(), any(), any(), any())
-			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(9999L))
-		when:
-			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+        and: "f.MYR refunds at EOD, excess money transfer task will be queued"
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_TRANSFER.name(), null, 20)
+        then:
+            noExceptionThrown()
+    }
 
-		and: "f.MYR refunds at EOD, excess money transfer task will be queued"
-			testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_TRANSFER.name(), null, 20)
 
-		then:
-			noExceptionThrown()
-	}
+    def "Verify full pipeline for a profile Updated event with ExcessMoneyCommand"() {
+        given:
+            def profileUpdatedEvent = EventFactory.aProfileUpdatedEvent()
+            def profileId = 1L
+            def oldProfile = ProfileFactory.aProfileWithProperties([country: Country.IN, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
+            def newProfile = ProfileFactory.aProfileWithProperties([country: Country.MY, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
+            profileUpdatedEvent.setOldProfile(oldProfile)
+            profileUpdatedEvent.setNewProfile(newProfile)
+            profileUpdatedEvent.setUpdatedPropertyNames(List.of("address.country"))
+            def excessMoneyRefundDetail = aExcessMoneyRefundAccount(profileId)
+            def excessMoneyRefundRecipient = aExcessMoneyRefundRecipient(excessMoneyRefundDetail.recipientId)
+        and:
+            rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
+            rateClient.addRate(SiteCurrency.GBP, SiteCurrency.MYR, 5)
+            doReturn(newProfile).when(profileClient).getProfileById(eq(profileId))
+            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(profileId))
+            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("profile_updated_event_excess_money_check"), eq(profileId))
+            doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(eq(profileId))
+            doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+        and: "having excess recipient details"
+            doReturn(aExcessMoneyRefundAccount(profileId)).when(asiaGatewayClient).getExcessMoneyAccount(eq(profileId))
+            doReturn(excessMoneyRefundRecipient).when(accountDetailsClient).getAccount(eq(excessMoneyRefundDetail.recipientId))
+        and: "refund quote"
+            doReturn(aQuote(profileId,
+                     new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.GBP),
+            new MoneyValue(BigDecimal.valueOf(4999),
+            SiteCurrency.MYR), 1.23)
+            ).when(quoteClient).newQuote(
+            eq(SiteCurrency.MYR),
+            eq(SiteCurrency.findByCode(excessMoneyRefundRecipient.currency)),
+            eq(new BigDecimal("1000.00")),
+            eq(newProfile)
+            )
+        and: "best refund quote MYR-to-MYR"
+            doReturn(
+                aQuote(profileId, new MoneyValue(BigDecimal.valueOf(5000), SiteCurrency.MYR),
+            new MoneyValue(BigDecimal.valueOf(4999), SiteCurrency.MYR), 1.23)
+            ).when(quoteClient).newQuote(
+                any(), any(), any(), any(), any()
+            )
+        and: "refund transfer is created & funded"
+            doReturn(9999L).when(publicTransferClient).createTransfer(any(), any(), any(), any(), any(), any(), any())
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(9999L))
+        when:
+            testKafkaEventSender.sendEvent(KafkaTopics.PROFILE_UPDATED, profileUpdatedEvent)
 
-	def "Verify missing external account task is setup if refunding account hasn't been set up by CST"() {
-		given:
-			def depositEvent = EventFactory.aDepositEvent()
-		and:
-			rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
-			rateClient.addRate(SiteCurrency.GBP, SiteCurrency.MYR, 1.0)
-			doReturn(aMalaysianProfile(depositEvent.getProfileId())).when(profileClient).getProfileById(eq(depositEvent.getProfileId()))
-			doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
-			doReturn(true).when(featureServiceClient).isEnabledForProfile(eq(ExcessMoneyCheckPipeline.MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), eq(depositEvent.getProfileId()))
-			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(depositEvent.getProfileId())
-			doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(depositEvent.getProfileId()), eq(BALANCE_QUERY))
-		and: "refund recipient has not been created"
-			doReturn(null).when(asiaGatewayClient).getExcessMoneyAccount(anyLong())
-		when:
-			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+        and: "f.MYR refunds at EOD, excess money transfer task will be queued"
+            def excessMoneyCheckPipelineTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 20)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_TRANSFER.name(), null, 20)
+        then:
+            noExceptionThrown()
+            excessMoneyCheckPipelineTask
+            excessMoneyCheckPipelineTask[0].getData() == jsonConverter.fromObjectToBytes(new ExcessMoneyCheckCommand(profileId, SiteCurrency.MYR, newProfile.getUpdatedAt().toInstant(ZoneOffset.UTC)))
+    }
 
-		and: "missing external account task was set up"
-			def tasks = testTaskHelper.waitForTaskToBeEnqueued(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name(), null, 10)
-		then:
-			noExceptionThrown()
-			tasks
-			tasks[0].getData() == jsonConverter.fromObjectToBytes(new MissingExcessMoneyRecipientNotificationEvent(depositEvent.getProfileId(), depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()))
-	}
 
-	def aMalaysianProfile(profileId) {
-		PersonalProfile.builder()
-				.id(profileId)
-				.userId(1L)
-				.address(AddressFactory.aMalaysianAddress())
-				.email("jane.doe@example.com")
-				.firstName("Jane")
-				.lastName("Doe")
-				.build();
-	}
+    def "Verify missing external account task is setup if refunding account hasn't been set up by CST"() {
+        given:
+            def depositEvent = EventFactory.aDepositEvent()
+        and:
+            rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
+            rateClient.addRate(SiteCurrency.GBP, SiteCurrency.MYR, 1.0)
+            doReturn(aMalaysianProfile(depositEvent.getProfileId())).when(profileClient).getProfileById(eq(depositEvent.getProfileId()))
+            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
+            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq(ExcessMoneyCheckPipeline.MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), eq(depositEvent.getProfileId()))
+            doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(depositEvent.getProfileId())
+            doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(depositEvent.getProfileId()), eq(BALANCE_QUERY))
+        and: "refund recipient has not been created"
+            doReturn(null).when(asiaGatewayClient).getExcessMoneyAccount(anyLong())
+        when:
+            testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
 
-	def aExcessBalanceAccountResponse() {
-		AccountResponse.builder()
-				.balances([
-						new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(25000), SiteCurrency.MYR))
-				])
-				.build()
-	}
+        and: "missing external account task was set up"
+            def tasks = testTaskHelper.waitForTaskToBeEnqueued(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name(), null, 10)
+        then:
+            noExceptionThrown()
+            tasks
+            tasks[0].getData() == jsonConverter.fromObjectToBytes(new MissingExcessMoneyRecipientNotificationEvent(depositEvent.getProfileId(), depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()))
+    }
 
-	def balanceValuesListResponse() {
-		[BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000), SiteCurrency.MYR, true, true)]
-	}
+    def aMalaysianProfile(profileId) {
+        PersonalProfile.builder()
+            .id(profileId)
+            .userId(1L)
+            .address(AddressFactory.aMalaysianAddress())
+            .email("jane.doe@example.com")
+            .firstName("Jane")
+            .lastName("Doe")
+            .build()
+    }
 
-	def aExcessMoneyRefundAccount(profileId) {
-		new ExcessMoneyAccountModel(userProfileId: profileId, recipientId: TEST_RECIPIENT_ID)
-	}
+    def aExcessBalanceAccountResponse() {
+        AccountResponse.builder()
+            .balances([
+                new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(25000), SiteCurrency.MYR))
+            ])
+            .build()
+    }
 
-	def aExcessMoneyRefundRecipient(recipientId) {
-		return new Account(id: recipientId, creatorId: 1L, currency: SiteCurrency.MYR.name())
-	}
+    def balanceValuesListResponse() {
+        [BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000), SiteCurrency.MYR, true, true)]
+    }
 
-	def aQuote(profileId, source, target, fee) {
-		QuoteResponseFactory.aQuoteResponse(
-				"quote-1",
-				profileId,
-				source,
-				target,
-				fee
-		)
-	}
+    def aExcessMoneyRefundAccount(profileId) {
+        new ExcessMoneyAccountModel(userProfileId: profileId, recipientId: TEST_RECIPIENT_ID)
+    }
+
+    def aExcessMoneyRefundRecipient(recipientId) {
+        return new Account(id: recipientId, creatorId: 1L, currency: SiteCurrency.MYR.name())
+    }
+
+    def aQuote(profileId, source, target, fee) {
+        QuoteResponseFactory.aQuoteResponse(
+            "quote-1",
+            profileId,
+            source,
+            target,
+            fee
+        )
+    }
 }

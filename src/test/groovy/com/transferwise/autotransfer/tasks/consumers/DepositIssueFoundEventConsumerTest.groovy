@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.tasks
+package com.transferwise.autotransfer.tasks.consumers
 
 import com.transferwise.autotransfer.tasks.consumers.DepositIssueFoundEventConsumer
 import com.transferwise.linking.event.DepositIssueFoundEvent

@@ -5,6 +5,8 @@ import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
+import com.transferwise.profile.interfaces.Profile
+import com.transferwise.profile.interfaces.ProfileUpdatedEvent
 import com.wise.balance.interfaces.event.v2.DepositEvent
 import com.wise.balance.interfaces.event.v2.WithdrawalEvent
 import com.wise.balance.interfaces.vo.*
@@ -13,6 +15,56 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 class EventFactory {
+
+    static class ProfileUpdatedEventBuilder {
+        private ProfileUpdatedEvent event
+
+        static aProfileUpdatedEvent() {
+            def builder = new ProfileUpdatedEventBuilder()
+            builder.event = new ProfileUpdatedEvent(
+                oldProfile : aProfile(),
+                newProfile : aProfile(),
+                updatedPropertyNames : aUpdatedPropertyNames(),
+                actor : null,
+                context : null,
+                updaterClientId : null
+
+            )
+            return builder
+        }
+
+        static Profile aProfile() {
+            return ProfileFactory.aProfileWithProperties()
+        }
+
+        static List<String> aUpdatedPropertyNames() {
+            return List.of()
+        }
+
+        def withOldProfile(Profile oldProfile) {
+            event.oldProfile = oldProfile
+            return this
+        }
+
+        def withNewProfile(Profile newProfile) {
+            event.newProfile = newProfile
+            return this
+        }
+
+        def withUpdatedPropertyNames(List<String> updatedPropertyNames) {
+            event.updatedPropertyNames = updatedPropertyNames
+            return this
+        }
+
+        def ProfileUpdatedEvent build() {
+            return event
+        }
+
+    }
+
+    static ProfileUpdatedEvent aProfileUpdatedEvent() {
+        return ProfileUpdatedEventBuilder.aProfileUpdatedEvent().build()
+    }
 
     static class DepositEventBuilder {
         private DepositEvent event
@@ -68,42 +120,42 @@ class EventFactory {
         }
 
         def withChannelValue(ChannelValue channelValue) {
-            this.event.channel = channelValue
+            event.channel = channelValue
             return this
         }
 
         def withProfileId(Long profileId) {
-            this.event.profileId = profileId
+            event.profileId = profileId
             return this
         }
 
         def withAccountId(Long accountId) {
-            this.event.accountId = accountId
+            event.accountId = accountId
             return this
         }
 
         def withTransactionId(Long transactionId) {
-            this.event.transactionId = transactionId
+            event.transactionId = transactionId
             return this
         }
 
         def withChannelName(String name) {
-            this.event.channel.name = name
+            event.channel.name = name
             return this
         }
 
         def withChannelReferenceId(String channelRef) {
-            this.event.channel.referenceId = channelRef
+            event.channel.referenceId = channelRef
             return this
         }
 
         def withStepId(Long stepId) {
-            this.event.stepId = stepId
+            event.stepId = stepId
             return this
         }
 
         def withSourceAmount(MoneyValue sourceAmount) {
-            this.event.source.amount = sourceAmount
+            event.source.amount = sourceAmount
             return this
         }
 
@@ -146,17 +198,17 @@ class EventFactory {
         }
 
         def withCreateApprovedSender(Boolean value) {
-            this.event.createSenderAccount = value
+            event.createSenderAccount = value
             return this
         }
 
         def withIsAutoRefundable(Boolean value) {
-            this.event.isAutoRefundable = value
+            event.isAutoRefundable = value
             return this
         }
 
         def build() {
-            return this.event
+            return event
         }
     }
 
@@ -217,7 +269,7 @@ class EventFactory {
 
 
         def withProfileId(Long profileId) {
-            this.event.profileId = profileId
+            event.profileId = profileId
             return this
         }
 
