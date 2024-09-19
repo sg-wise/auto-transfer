@@ -3,7 +3,7 @@ package com.transferwise.autotransfer.receiveonly.service
 import com.transferwise.account.interfaces.ErrorResponse
 import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.account.interfaces.v2.AccountDetailsType
-import com.transferwise.autotransfer.client.accountdetails.ErrorResponseException
+import com.transferwise.accountdetails.client.v2.exceptions.AccountDetailsClientV2Exception
 import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
@@ -181,7 +181,7 @@ class ReceiveOnlyAccountServiceIntTest  extends BaseIntegrationSpec {
             def errorResponse = new ErrorResponse(errors: [
                 new ErrorResponse.Error(path: "some-path", code: "some-code"),
             ])
-            doThrow(new ErrorResponseException(errorResponse)).when(accountDetailsClient).createAccount(any())
+            doThrow(new AccountDetailsClientV2Exception(422, "POST", errorResponse)).when(accountDetailsClient).createAccount(any())
         when:
             receiveOnlyAccountService.setReceiveOnlyBankAccountForProfile(profile.getId(), request);
         then:

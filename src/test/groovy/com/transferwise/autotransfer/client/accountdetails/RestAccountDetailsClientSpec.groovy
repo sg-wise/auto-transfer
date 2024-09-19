@@ -1,108 +1,88 @@
 package com.transferwise.autotransfer.client.accountdetails
 
-import com.github.tomakehurst.wiremock.WireMockServer
 import com.transferwise.account.interfaces.ErrorResponse
 import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.account.interfaces.v2.Name
-import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.account.interfaces.v2.default_account.DefaultAccountParams
+import com.transferwise.accountdetails.client.v2.AccountDetailsClientV2
+import com.transferwise.accountdetails.client.v2.exceptions.AccountDetailsClientV2Exception
 import com.transferwise.fx.payment.SiteCurrency
-import org.springframework.beans.factory.annotation.Autowired
+import reactor.core.publisher.Mono
+import spock.lang.Specification
 
-import static com.github.tomakehurst.wiremock.client.WireMock.*
-import static com.google.common.net.HttpHeaders.CONTENT_TYPE
-import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE
+class RestAccountDetailsClientSpec extends Specification {
 
-class RestAccountDetailsClientIntSpec extends BaseIntegrationSpec {
-
-
-    @Autowired
     private RestAccountDetailsClient client
+    private AccountDetailsClientV2 accountDetailsClientV2
 
-    @Autowired
-    private WireMockServer wireMockServer
-
-    private static final WIREMOCK_ENDPOINT_TEST_PREFIX = '/account-details'
-
-    def cleanup() {
-        wireMockServer.resetAll()
+    def setup() {
+        accountDetailsClientV2 = Mock(AccountDetailsClientV2)
+        client = new RestAccountDetailsClient(accountDetailsClientV2)
     }
 
     def "getAccount calls correct endpoint and returns correct response"() {
         given:
             def accountId = 1L
             def account = anAccount(accountId)
-            def jsonResponse = jsonConverter.fromObject(account)
-            wireMockServer
-                    .stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/accounts/${accountId}"))
-                            .willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonResponse)))
         when:
             def response = client.getAccount(accountId)
         then:
             response == account
+            1 * accountDetailsClientV2.fetchByIdForInternalUse(accountId, null) >> Mono.just(account)
     }
 
     def "getAccount for 404 response"() {
         given:
             def accountId = 1L
-            wireMockServer
-                    .stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/accounts/${accountId}"))
-                            .willReturn(notFound()))
         when:
             def response = client.getAccount(accountId)
         then:
             !response
+            1 * accountDetailsClientV2.fetchByIdForInternalUse(accountId, null) >> Mono.empty()
     }
 
     def "create calls correct endpoint and returns correct response"() {
         given:
             def createRequest = aAccount()
-            wireMockServer
-                    .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/accounts"))
-                            .withRequestBody(equalToJson(jsonConverter.fromObject(createRequest)))
-                            .willReturn(created().withHeader(CONTENT_TYPE, APPLICATION_JSON_VALUE).withBody(jsonConverter.fromObject(anAccount(1L)))))
+            def account = anAccount(1L)
         when:
             def response = client.createAccount(createRequest)
         then:
             response.getId() == 1L
+            1 * accountDetailsClientV2.createAccount(createRequest, null) >> Mono.just(account)
     }
 
     def "create throws illegal argument exception with error message if creation fails"() {
         given:
             def createRequest = aAccount()
             def errorResponse = anErrorResponse()
-            wireMockServer
-                    .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/accounts"))
-                            .withRequestBody(equalToJson(jsonConverter.fromObject(createRequest)))
-                            .willReturn(badRequestEntity().withHeader(CONTENT_TYPE, APPLICATION_JSON_VALUE).withBody(jsonConverter.fromObject(errorResponse))))
         when:
             client.createAccount(createRequest)
         then:
-            def ex = thrown(IllegalArgumentException)
-            ex.message == "some.error.code"
+            def ex = thrown(AccountDetailsClientV2Exception)
+            ex.response.errors.get(0).code == "some.error.code"
+            1 * accountDetailsClientV2.createAccount(createRequest, null) >> Mono.error(new AccountDetailsClientV2Exception(422, "createAccount", errorResponse))
     }
 
     def "getDefaultAccount calls correct endpoint and returns correct response"() {
         given:
             def request = aDefaultAccountRequest()
-            wireMockServer
-                    .stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/default-accounts/accounts?userId=1&currency=INR"))
-                            .willReturn(ok().withHeader(CONTENT_TYPE, APPLICATION_JSON_VALUE).withBody(jsonConverter.fromObject(anAccount(1L)))))
+            def account = anAccount(1L)
         when:
             def response = client.getDefaultAccount(request)
         then:
             response.get().getId() == 1L
+            1 * accountDetailsClientV2.fetchByDefaultAccount(request, null) >> Mono.just(account)
     }
 
     def "getDefaultAccount returns null when account is not found"() {
         given:
-        def request = aDefaultAccountRequest()
-            wireMockServer
-                    .stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/default-accounts/accounts?userId=1&currency=INR"))
-                            .willReturn(notFound()))
+            def request = aDefaultAccountRequest()
         when:
             def response = client.getDefaultAccount(request)
         then:
-            !response
+            response.empty
+            1 * accountDetailsClientV2.fetchByDefaultAccount(request, null) >> Mono.empty()
     }
 
     private static anErrorResponse() {
@@ -115,7 +95,7 @@ class RestAccountDetailsClientIntSpec extends BaseIntegrationSpec {
     }
 
     private static aDefaultAccountRequest() {
-        AccountDetailsClient.DefaultAccountRequest.builder().userId(1L).currency(SiteCurrency.INR).build()
+        DefaultAccountParams.builder().userId(1L).currency(SiteCurrency.INR).build()
     }
 
     private static aAccount() {

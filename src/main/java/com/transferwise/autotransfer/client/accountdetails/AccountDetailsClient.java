@@ -1,11 +1,7 @@
 package com.transferwise.autotransfer.client.accountdetails;
 
 import com.transferwise.account.interfaces.v2.Account;
-import com.transferwise.fx.payment.SiteCurrency;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import com.transferwise.account.interfaces.v2.default_account.DefaultAccountParams;
 
 import java.util.Optional;
 
@@ -14,14 +10,5 @@ public interface AccountDetailsClient {
 
 	Account getAccount(long accountId);
 
-	Optional<Account> getDefaultAccount(DefaultAccountRequest defaultAccountRequest);
-
-	@Data
-	@Builder
-	@NoArgsConstructor
-	@AllArgsConstructor
-	class DefaultAccountRequest {
-		private Long userId;
-		private SiteCurrency currency;
-	}
+	Optional<Account> getDefaultAccount(DefaultAccountParams defaultAccountRequest);
 }

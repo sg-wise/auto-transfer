@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.client.accountdetails;
 
 import com.transferwise.account.interfaces.v2.Account;
+import com.transferwise.account.interfaces.v2.default_account.DefaultAccountParams;
 
 import java.util.Optional;
 
@@ -17,7 +18,7 @@ public class FakeAccountDetailsClient implements AccountDetailsClient {
 	}
 
 	@Override
-	public Optional<Account> getDefaultAccount(DefaultAccountRequest defaultAccountRequest) {
+	public Optional<Account> getDefaultAccount(DefaultAccountParams defaultAccountRequest) {
 		return Optional.empty();
 	}
 }

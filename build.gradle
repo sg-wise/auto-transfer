@@ -155,6 +155,7 @@ dependencies {
 	implementation 'com.transferwise:profile-interfaces'
 	implementation "com.transferwise.japan-verification-service:japan-verification-client"
 	implementation "com.transferwise.account-details:account-details-interface"
+    implementation "com.transferwise.account-details:account-details-client-v2-starter"
 	implementation "com.transferwise:payin-interfaces"
 	implementation "com.transferwise:ninjas-interfaces"
 	implementation "com.transferwise:transfer-service-interface"

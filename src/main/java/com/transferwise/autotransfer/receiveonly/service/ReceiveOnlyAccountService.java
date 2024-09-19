@@ -1,8 +1,8 @@
 package com.transferwise.autotransfer.receiveonly.service;
 
 import com.transferwise.account.interfaces.v2.Account;
+import com.transferwise.accountdetails.client.v2.exceptions.AccountDetailsClientV2Exception;
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
-import com.transferwise.autotransfer.client.accountdetails.ErrorResponseException;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountError;
 import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountRequest;
@@ -76,8 +76,8 @@ public class ReceiveOnlyAccountService {
 
         try {
             account = accountDetailsClient.createAccount(account);
-        } catch (ErrorResponseException e) {
-            var error = CreateReceiveOnlyAccountError.from(e.getErrorResponse());
+        } catch (AccountDetailsClientV2Exception ex) {
+            var error = CreateReceiveOnlyAccountError.from(ex.getResponse());
             throw new ReceiveOnlyAccountValidationException(error);
         } catch (Exception e) {
             throw new RuntimeException("Failed to create account for profileId: " + profile.getId(), e);

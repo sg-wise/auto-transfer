@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.api
 import com.transferwise.account.interfaces.ErrorResponse
 import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.account.interfaces.v2.AccountDetailsType
+import com.transferwise.accountdetails.client.v2.exceptions.AccountDetailsClientV2Exception
 import com.transferwise.autotransfer.client.accountdetails.ErrorResponseException
 import com.transferwise.autotransfer.config.security.Roles
 import com.transferwise.autotransfer.integration.TestFixtures
@@ -59,7 +60,7 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
             CreateReceiveOnlyAccountRequest request = TestFixtures.aReceiveOnlyAccountRequest("first last", SiteCurrency.HKD, AccountDetailsType.HongKongLocal)
 
             def errorResponse = new ErrorResponse(errors: [new ErrorResponse.Error(path: "some-path", code: "some-code")])
-            doThrow(new ErrorResponseException(errorResponse)).when(accountDetailsClient).createAccount(any())
+            doThrow(new AccountDetailsClientV2Exception(422, "POST", errorResponse)).when(accountDetailsClient).createAccount(any())
 
             doReturn(profile).when(profileClient).getProfileById(profileId)
         expect:
