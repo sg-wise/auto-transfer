@@ -15,6 +15,7 @@ class SingaporeDynamicLimitAmountProviderTest extends BaseIntegrationSpec {
             def profileId = 200L
             Profile profile = ProfileFactory.aProfileWithProperties([id: profileId, creatorClientId: "tigerbrokers-cards"])
             doReturn(featureEnabled).when(featureServiceClient).assignForUser("SPLIT_LIMITS_FEATURE", 10L)
+            doReturn(false).when(featureServiceClient).isEnabledForProfile(SingaporeDynamicLimitAmountProvider.OPT_OUT_OF_HIGHER_LIMITS_FEATURE, 200L)
         when:
             def limitAmount = singaporeDynamicLimitAmountProvider.getLimitAmount(profile)
         then:
@@ -34,6 +35,7 @@ class SingaporeDynamicLimitAmountProviderTest extends BaseIntegrationSpec {
             Profile duplicateProfile = ProfileFactory.aProfileWithProperties([id: duplicateProfileId, creatorClientId: dupliteProfileCreatorClientId, country: duplicateProfileCountry])
             doReturn(List.of(duplicateProfile)).when(profileClient).getDuplicatesForProfile(profileId)
             doReturn(featureEnabled).when(featureServiceClient).assignForUser("SPLIT_LIMITS_FEATURE", 10L) // feature is not relevant to NON_WP
+            doReturn(false).when(featureServiceClient).isEnabledForProfile(SingaporeDynamicLimitAmountProvider.OPT_OUT_OF_HIGHER_LIMITS_FEATURE, 200L)
         when:
             def limitAmount = singaporeDynamicLimitAmountProvider.getLimitAmount(profile)
         then:
@@ -54,6 +56,7 @@ class SingaporeDynamicLimitAmountProviderTest extends BaseIntegrationSpec {
             Profile duplicateProfile = ProfileFactory.aProfileWithProperties([id: 300L, creatorClientId: "tigerbrokers-cards", country: Country.SG])
             doReturn(List.of(duplicateProfile)).when(profileClient).getDuplicatesForProfile(profileId)
             doReturn(featureEnabled).when(featureServiceClient).assignForUser(SingaporeDynamicLimitAmountProvider.SPLIT_LIMITS_FEATURE, 10L)
+            doReturn(false).when(featureServiceClient).isEnabledForProfile(SingaporeDynamicLimitAmountProvider.OPT_OUT_OF_HIGHER_LIMITS_FEATURE, 200L)
         when:
             def limitAmount = singaporeDynamicLimitAmountProvider.getLimitAmount(profile)
         then:
@@ -65,21 +68,24 @@ class SingaporeDynamicLimitAmountProviderTest extends BaseIntegrationSpec {
 
     }
 
-//
-//    @Unroll
-//    def "getLimitAmount returns the correct limit for different profile types"() {
-//        given:
-//            def profileId = 200L
-//            Profile profile = ProfileFactory.aProfileWithProperties([id: profileId, creatorClientId: creatorClientId])
-//            doReturn(duplicateProfiles).when(profileClient).getDuplicatesForProfile(profileId)
-//            doReturn(featureEnabled).when(featureServiceClient).assignForUser("SPLIT_LIMITS_FEATURE", 300L)
-//        when:
-//            def limitAmount = singaporeDynamicLimitAmountProvider.getLimitAmount(profile)
-//        then:
-//            limitAmount == actualLimitAmount
-//        where:
-//            creaorClientId       | duplicateProfiles | featureEnabled || actualLimitAmount
-//            "tigerbrokers-cards" | null
-//
-//    }
+    @Unroll
+    def "getLimitAmount returns the correct limit when optedOutOfHigherLimit featureEnabled"() {
+        given:
+            def profileId = 200L
+            Profile profile = ProfileFactory.aProfileWithProperties([id: profileId, creatorClientId: "tigerbrokers-cards"])
+            Profile duplicateProfile = ProfileFactory.aProfileWithProperties([id: duplicateProfileId, creatorClientId: dupliteProfileCreatorClientId, country: duplicateProfileCountry])
+            doReturn(List.of(duplicateProfile)).when(profileClient).getDuplicatesForProfile(profileId)
+            doReturn(featureEnabled).when(featureServiceClient).assignForUser(SingaporeDynamicLimitAmountProvider.SPLIT_LIMITS_FEATURE, 10L)
+            doReturn(true).when(featureServiceClient).isEnabledForProfile(SingaporeDynamicLimitAmountProvider.OPT_OUT_OF_HIGHER_LIMITS_FEATURE, 200L)
+        when:
+            def limitAmount = singaporeDynamicLimitAmountProvider.getLimitAmount(profile)
+        then:
+            limitAmount == BigDecimal.valueOf(5_000L)
+        where:
+            featureEnabled | ProfileCreatorClientId | duplicateProfileId | dupliteProfileCreatorClientId | duplicateProfileCountry
+            true           | null                   | 300L               | null                          | Country.SG  // NON_WP
+            true           | null                   | 300L               | "tigerbrokers-cards"          | Country.SG  // PRIMARY_WP
+            true           | "tigerbrokers-cards"   | 300L               | null                          | Country.SG  // EXTERNAL_WP
+    }
+
 }

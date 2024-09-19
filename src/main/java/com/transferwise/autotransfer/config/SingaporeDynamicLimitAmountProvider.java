@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 public class SingaporeDynamicLimitAmountProvider implements DynamicLimitAmountProvider {
 
     public static final String SPLIT_LIMITS_FEATURE = "SINGAPORE_SPLIT_LIMITS";
+    public static final String OPT_OUT_OF_HIGHER_LIMITS_FEATURE = "OPT_OUT_OF_HIGHER_LIMITS_FEATURE";
     private static final String TIGER_BROKERS_CLIENT_ID = "tigerbrokers-cards";
     private static final BigDecimal OLD_LIMIT = BigDecimal.valueOf(5000L);
     // Limit for duplicate profile from connected partner
@@ -47,6 +48,11 @@ public class SingaporeDynamicLimitAmountProvider implements DynamicLimitAmountPr
 
     @Override
     public BigDecimal getLimitAmount(Profile profile) {
+
+        if (featureServiceClient.isEnabledForProfile(OPT_OUT_OF_HIGHER_LIMITS_FEATURE, profile.getId())) {
+            return OLD_LIMIT;
+        }
+
         SharedProfileType profileType = profileOrSharedProfilesBelongToWisePlatform(profile);
         boolean useSplitLimits = featureServiceClient.assignForUser(SPLIT_LIMITS_FEATURE, profile.getUserId());
         BigDecimal limit = switch (profileType) {
