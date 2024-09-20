@@ -8,9 +8,9 @@ import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayP
 import com.transferwise.autotransfer.config.security.policy.service.NotificationServicePolicy;
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
+import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.model.MoneyHeldLimit;
 import com.transferwise.autotransfer.util.SecurityUtil;
-import com.wise.balance.interfaces.event.v2.DepositEvent;
 import com.wise.balance.interfaces.vo.MoneyValue;
 import com.wise.common.security.RequestContext;
 import com.wise.common.security.annotations.AllOf;
@@ -42,14 +42,14 @@ public class ExcessMoneyCheckController {
 
     @SecurityPolicy(TransferExcessMoneyViewPolicy.class)
     @PostMapping(path = "manual/check/excessmoney", consumes = "application/json")
-    public String deposit(@RequestBody DepositEvent event, RequestContext context) {
+    public String triggerExcessMoneyCheck(@RequestBody ExcessMoneyCheckCommand checkCommand, RequestContext context) {
         try {
             var reviewerId = SecurityUtil.getActorId(context);
             String caller = context.getCredentials().getPrincipal().toString();
-            log.info("ExcessMoneyCheckPipeline triggered via API by {} for profile {}, reviewerId {}", caller, event.getProfileId(), reviewerId);
-            excessMoneyCheckPipeline.process(event.getProfileId(),
-                event.getTarget().getAmount().getCurrency(),
-                event.getCreationTime(),
+            log.info("ExcessMoneyCheckPipeline triggered via API by {} for profile {}, reviewerId {}", caller, checkCommand.profileId(), reviewerId);
+            excessMoneyCheckPipeline.process(checkCommand.profileId(),
+                checkCommand.excessMoneyCheckCurrency(),
+                checkCommand.excessMoneyCheckTime(),
                 UUID.randomUUID());
             return "SUCCESS";
         } catch (Exception e) {

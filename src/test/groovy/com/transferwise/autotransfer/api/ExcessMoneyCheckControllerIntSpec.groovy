@@ -1,21 +1,20 @@
 package com.transferwise.autotransfer.api
 
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
-import com.transferwise.autotransfer.config.SingaporeDynamicLimitAmountProvider
 import com.transferwise.autotransfer.config.security.Roles
 import com.transferwise.autotransfer.config.security.Services
-import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
 import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
+import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
 import com.wise.balance.interfaces.query.BalancesQuery
 import com.wise.balance.interfaces.vo.BalanceTypeValue
 import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v4.BalanceValue
+import java.time.Instant
 import static org.mockito.ArgumentMatchers.any
-import static org.mockito.ArgumentMatchers.anyLong
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.never
@@ -24,13 +23,13 @@ import static org.mockito.Mockito.verify
 
 class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
 
-    def "manual excess money check endpoint processes deposit event for actors with correct roles"() {
+    def "manual excess money check endpoint processes excessMoneyCheckCommand for actors with correct roles"() {
         given:
-            def depositEvent = EventFactory.aDepositEvent()
-            doReturn(TestFixtures.aPersonalProfile()).when(profileClient).getProfileById(eq(depositEvent.getProfileId()))
+            def excessMoneyCheckCommand = new ExcessMoneyCheckCommand(10L, SiteCurrency.SGD, Instant.now())
+            doReturn(TestFixtures.aPersonalProfile()).when(profileClient).getProfileById(eq(excessMoneyCheckCommand.profileId()))
         expect:
             webTestClient.post()
-                .uri("/excess-money/manual/check/excessmoney").bodyValue(depositEvent)
+                .uri("/excess-money/manual/check/excessmoney").bodyValue(excessMoneyCheckCommand)
                 .headers(getBackofficeHeaders(Roles.ROLE_TRANSFER_EXCESS_MONEY_VIEW))
                 .exchange()
                 .expectStatus().isOk()
