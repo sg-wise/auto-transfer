@@ -26,10 +26,12 @@ public class ExcessMoneyTransferTaskProcessor implements ISyncTaskProcessor {
         try {
             // temporary support for deposit events
             if (data.contains("stepId")) {
+                log.info("[ExcessMoneyTransferTaskProcessor] processing DepositEvent");
                 DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
                 excessMoneyTransferPipeline.process(event.getProfileId(), event.getProfileId(),
                     event.getTarget().getAmount().getCurrency(), task.getId());
             } else {
+                log.info("[ExcessMoneyTransferTaskProcessor] processing ExcessMoneyTransferEvent");
                 ExcessMoneyTransferEvent event = jsonConverter.toObject(task.getData(), ExcessMoneyTransferEvent.class);
                 excessMoneyTransferPipeline.process(event.getEventTriggerProfileId(), event.getExcessMoneyProfileId(),
                     event.getEventTriggerCurrency(), task.getId());

@@ -44,8 +44,7 @@ public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
             taskRequest.setData(getExcessMoneyCheckCommandByteArray(getExcessMoneyCheckCommandFromDepositEvent(event)))
                 .setTaskId(taskId)
                 .setType(TaskType.EXCESS_MONEY_CHECK.name());
-            // run in shadow mode - change this to true and remove old bean from DepositEventHandlingConfiguration
-            return false;
+            return true;
         } else {
             return false;
         }
@@ -61,7 +60,7 @@ public class DepositEventConsumer extends KafkaToTaskConsumer<DepositEvent> {
     }
 
 
-    private boolean profileHasExcessMoney(Long profileId, SiteCurrency depositCurrency) {
+    boolean profileHasExcessMoney(Long profileId, SiteCurrency depositCurrency) {
         try {
             return !excessMoneyConditionService.getExcessMoney(profileId, depositCurrency).isEmpty();
         } catch (Exception ex) {

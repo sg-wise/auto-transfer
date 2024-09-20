@@ -27,11 +27,13 @@ public class MissingExcessMoneyRecipientNotificationTaskProcessor implements ISy
         // The missingExcessMoneyRecipientNotification task will stop during the max email tries. We will fire off 1 last deactivation event if necessary.
         try {
             if (data.contains("stepId")) {
+                log.info("[MissingExcessMoneyRecipientNotificationTaskProcessor] processing DepositEvent");
                 DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
                 profileId = event.getProfileId();
                 missingExcessMoneyRecipientNotificationPipeline.process(event.getProfileId(), event.getProfileId(),
                     event.getTarget().getAmount().getCurrency(), task.getProcessingTriesCount());
             } else {
+                log.info("[MissingExcessMoneyRecipientNotificationTaskProcessor] processing MissingExcessMoneyRecipientNotificationEvent");
                 MissingExcessMoneyRecipientNotificationEvent event = jsonConverter.toObject(task.getData(), MissingExcessMoneyRecipientNotificationEvent.class);
                 profileId = event.getEventProfileId();
                 missingExcessMoneyRecipientNotificationPipeline.process(event.getEventProfileId(), event.getExcessMoneyProfileId(),

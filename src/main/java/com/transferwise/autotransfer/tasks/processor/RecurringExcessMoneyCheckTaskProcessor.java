@@ -29,11 +29,13 @@ public class RecurringExcessMoneyCheckTaskProcessor implements ISyncTaskProcesso
 		try {
             // temporary support for deposit events
             if (data.contains("stepId")) {
+                log.info("[RecurringExcessMoneyCheckTaskProcessor] processing DepositEvent");
                 DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
                 profileId = event.getProfileId();
                 pipeline.process(event.getProfileId(),
                     event.getTarget().getAmount().getCurrency(), event.getCreationTime(), task.getId(), task.getProcessingTriesCount());
             } else {
+                log.info("[RecurringExcessMoneyCheckTaskProcessor] processing RecurringExcessMoneyEvent");
                 RecurringExcessMoneyEvent event = jsonConverter.toObject(task.getData(), RecurringExcessMoneyEvent.class);
                 profileId = event.getDepositProfileId();
                 pipeline.process(event.getDepositProfileId(),

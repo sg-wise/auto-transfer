@@ -33,7 +33,7 @@ import static org.mockito.Mockito.doReturn
 class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
     def BALANCE_QUERY = BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()
 
-    def "Verify full pipeline for a deposit event"() {
+    def "Verify full pipeline for a deposit event with ExcessMoneyCommand"() {
         given:
             def depositEvent = EventFactory.aDepositEvent()
             def profile = aMalaysianProfile(depositEvent.getProfileId())
@@ -74,9 +74,11 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
 
         and: "f.MYR refunds at EOD, excess money transfer task will be queued"
+            def excessMoneyCheckPipelineTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 20)
             testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_TRANSFER.name(), null, 20)
         then:
             noExceptionThrown()
+            excessMoneyCheckPipelineTask[0].getData() == jsonConverter.fromObjectToBytes(new ExcessMoneyCheckCommand(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), depositEvent.getCreationTime()))
     }
 
 

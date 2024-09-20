@@ -28,6 +28,7 @@ public class ExcessMoneyCheckTaskProcessor implements ISyncTaskProcessor {
 
         try {
             if (data.contains("stepId")) {
+                log.info("[ExcessMoneyCheckTaskProcessor] processing DepositEvent");
                 DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
                 excessMoneyCheckPipeline.process(
                     event.getProfileId(),
@@ -35,6 +36,7 @@ public class ExcessMoneyCheckTaskProcessor implements ISyncTaskProcessor {
                     event.getCreationTime(),
                     task.getId());
             } else {
+                log.info("[ExcessMoneyCheckTaskProcessor] processing ExcessMoneyCheckCommand");
                 ExcessMoneyCheckCommand excessMoneyCheckCommand = jsonConverter.toObject(task.getData(), ExcessMoneyCheckCommand.class);
                 excessMoneyCheckPipeline.process(
                     excessMoneyCheckCommand.profileId(),
@@ -42,7 +44,6 @@ public class ExcessMoneyCheckTaskProcessor implements ISyncTaskProcessor {
                     excessMoneyCheckCommand.excessMoneyCheckTime(),
                     task.getId());
             }
-
 
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
         } catch (Exception ex) {

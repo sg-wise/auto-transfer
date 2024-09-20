@@ -49,23 +49,6 @@ public class DepositEventHandlingConfiguration {
         return new DepositEventConsumer(excessMoneyConditionService).getMessageToTaskConverter();
     }
 
-    @Bean
-    public IKafkaMessageHandler<String> depositEventToExcessMoneyTaskMessageHandler() {
-        return taskConfigurationHelper.buildKafkaToTwTaskHandler(
-            KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC,
-            DepositEvent.class,
-            evt -> {
-                boolean willHandle = profileHasExcessMoney(evt.getProfileId(), evt.getTarget().getAmount().getCurrency());
-                if(willHandle) {
-                    log.info("[depositEventToExcessMoneyTaskMessageHandler] handling deposit event with step id {} for profile {}",
-                        evt.getStepId(), evt.getProfileId());
-                }
-                return willHandle;
-            },
-            TaskType.EXCESS_MONEY_CHECK.name(),
-            evt -> UUID.randomUUID());
-    }
-
 	@Bean
 	public IKafkaMessageHandler<String> depositEventToReceiveOnlyDepositTask() {
 		return taskConfigurationHelper.buildKafkaToTwTaskHandler(
