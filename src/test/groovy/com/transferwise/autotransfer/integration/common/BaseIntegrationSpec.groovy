@@ -30,6 +30,7 @@ import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
+import com.transferwise.autotransfer.infrastructure.service.MCADeactivationLogService
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.persistence.repository.ProfileReceiveOnlyAccountRepository
@@ -55,6 +56,7 @@ import com.transferwise.transfer.client.v3.operations.TransferOperations
 import ee.tw.ss.transfer.TransferSelfServiceClient
 import groovy.transform.TypeChecked
 import groovy.util.logging.Slf4j
+import org.apache.http.auth.AUTH
 import org.awaitility.Awaitility
 import org.junit.Rule
 import org.mockito.Mockito
@@ -213,6 +215,9 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     SingaporeDynamicLimitAmountProvider singaporeDynamicLimitAmountProvider
+
+    @Autowired
+    MCADeactivationLogService mcaDeactivationLogService
 
     TransferOperations transferOperations
 

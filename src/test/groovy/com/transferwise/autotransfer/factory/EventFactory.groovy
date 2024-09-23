@@ -277,4 +277,8 @@ class EventFactory {
             return event
         }
     }
+
+    static WithdrawalEvent aWithdrawalEvent() {
+        return WithdrawalEventBuilder.aWithdrawalEvent().build()
+    }
 }

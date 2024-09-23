@@ -257,6 +257,12 @@ class TestConfiguration {
 
     @Bean
     @Primary
+    MCADeactivationLogService mockMCADeactivationLogService() {
+        return mock(MCADeactivationLogService.class)
+    }
+
+    @Bean
+    @Primary
     BalanceLimitService mockBalanceLimitService(MCADeactivationService mcaDeactivationService,
                                                 NotificationHandlerService notificationHandlerService,
                                                 MCADeactivationLogService mcaDeactivationLogService,
