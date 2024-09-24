@@ -5,6 +5,7 @@ import com.transferwise.autotransfer.config.GetMoneyHeld;
 import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
 import com.transferwise.autotransfer.config.security.policy.backoffice.TransferExcessMoneyViewPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayPolicy;
+import com.transferwise.autotransfer.config.security.policy.service.MmRuleExecutorPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.NotificationServicePolicy;
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
@@ -76,7 +77,8 @@ public class ExcessMoneyCheckController {
 
     @SecurityPolicy(anyOf = {
         @AllOf(AsiaGatewayPolicy.class),
-        @AllOf(NotificationServicePolicy.class)
+        @AllOf(NotificationServicePolicy.class),
+        @AllOf(MmRuleExecutorPolicy.class)
     })
     @GetMapping(path = "/profiles/{profileId}/money-held")
     public ResponseEntity<MoneyHeldLimitDto> getHoldLimitForProfile(@PathVariable("profileId") Long profileId, @RequestParam(value = "includeMoneyHeldInCash", required = false, defaultValue = "false") boolean includeMoneyHeldInCash) {

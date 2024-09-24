@@ -9,6 +9,7 @@ public class Services {
     public static final String SELF_SERVICE = "self-service";
     public static final String LINKING = "linking";
     public static final String MITIGATOR = "mitigator-service";
+    public static final String MM_RULE_EXECUTOR = "mm-rule-executor";
 
     // for use in tests only
     public static final String FORBIDDEN_SERVICE = "forbidden-service";
