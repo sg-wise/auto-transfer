@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.tasks.processor
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.transferwise.autotransfer.factory.EventFactory
+import com.transferwise.autotransfer.tasks.TaskConfigurationHelper
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.utils.TestObjectMapper
 import com.transferwise.tasks.domain.Task
@@ -12,10 +13,13 @@ import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 class BalanceLimitActivationTaskProcessorTest extends Specification {
     private ObjectMapper mapper = TestObjectMapper.instance
     private BalanceLimitActivationTaskProcessor processor
+    TaskConfigurationHelper taskConfigurationHelper
+    BalanceLimitService balanceLimitService
 
     def setup() {
-        processor = new BalanceLimitActivationTaskProcessor()
-        processor.balanceLimitService = Mock(BalanceLimitService)
+        taskConfigurationHelper = Mock(TaskConfigurationHelper)
+        balanceLimitService = Mock(BalanceLimitService)
+        processor = new BalanceLimitActivationTaskProcessor(balanceLimitService, taskConfigurationHelper)
     }
 
     def "process processes BalanceWithdrawal Events"() {
@@ -28,6 +32,7 @@ class BalanceLimitActivationTaskProcessorTest extends Specification {
         when:
             processor.process(task)
         then:
-            1 * processor.balanceLimitService.mcaActivate(profileId)
+            1 * balanceLimitService.mcaActivate(profileId)
+            1 * taskConfigurationHelper.shouldSkipTaskProcessingForWkpMigration(_) >> false
     }
 }

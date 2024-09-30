@@ -53,6 +53,7 @@ import com.transferwise.tasks.test.ITestTasksService
 import com.transferwise.transfer.client.v3.TransferServiceClientV3
 import com.transferwise.transfer.client.v3.operations.StateOperations
 import com.transferwise.transfer.client.v3.operations.TransferOperations
+import com.wise.kafka.processor.test.WkpTestService
 import ee.tw.ss.transfer.TransferSelfServiceClient
 import groovy.transform.TypeChecked
 import groovy.util.logging.Slf4j
@@ -219,6 +220,9 @@ class BaseIntegrationSpec extends Specification {
     @Autowired
     MCADeactivationLogService mcaDeactivationLogService
 
+    @Autowired
+    WkpTestService wkpTestService
+
     TransferOperations transferOperations
 
     StateOperations stateOperations
@@ -297,6 +301,7 @@ class BaseIntegrationSpec extends Specification {
         )
         rateClient.cleanup()
         autoTransferRepository.deleteAll()
+        wkpTestService.clear()
     }
 
     def setClock(int day, int month, int year, int hour, int minute, ZoneId zone) {

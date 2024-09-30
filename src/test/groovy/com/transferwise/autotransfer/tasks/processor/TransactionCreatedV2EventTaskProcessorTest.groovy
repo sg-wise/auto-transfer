@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.tasks.processor
 
+import com.transferwise.autotransfer.tasks.TaskConfigurationHelper
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.tasks.config.TransactionCreatedV2EventHandlingConfiguration
 import com.transferwise.autotransfer.tasks.handler.TransactionCreatedV2EventHandler
@@ -18,9 +19,10 @@ class TransactionCreatedV2EventTaskProcessorTest extends Specification {
     JsonConverter jsonConverter = DefaultJsonConverter.instance()
 
 	TransactionCreatedV2EventHandler handler = Mock(TransactionCreatedV2EventHandler)
+    TaskConfigurationHelper taskConfigurationHelper = Mock(TaskConfigurationHelper)
 
 	def setup() {
-		processor = new TransactionCreatedV2EventTaskProcessor(handler)
+		processor = new TransactionCreatedV2EventTaskProcessor(handler, taskConfigurationHelper)
 	}
 
 	def "isTransactional is false"() {
@@ -36,6 +38,7 @@ class TransactionCreatedV2EventTaskProcessorTest extends Specification {
 		then:
 			result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.DONE
 			1 * handler.handle(event)
+            1 * taskConfigurationHelper.shouldSkipTaskProcessingForWkpMigration(_) >> false
 	}
 
 	def "process results in COMMIT AND RETRY when event is handled with error"() {
@@ -46,6 +49,7 @@ class TransactionCreatedV2EventTaskProcessorTest extends Specification {
 		then:
 			result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.COMMIT_AND_RETRY
 			1 * handler.handle(event) >> { throw new IllegalArgumentException() }
+            1 * taskConfigurationHelper.shouldSkipTaskProcessingForWkpMigration(_) >> false
 	}
 
 	static aTransferCreatedV2Event() {

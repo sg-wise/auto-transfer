@@ -4,6 +4,7 @@ import com.transferwise.autotransfer.config.security.policy.backoffice.GlobalOff
 import com.transferwise.autotransfer.config.security.policy.backoffice.SystemOptionPolicy;
 import com.transferwise.common.systemoption.api.SystemOptionController;
 import com.transferwise.switchoff.controller.SwitchOffController;
+import com.transferwise.switchoff.controller.TeamController;
 import com.wise.common.security.core.WiseSecurityConfig;
 import com.wise.common.security.core.policies.InsecureAllowAnythingPolicy;
 import org.springdoc.webmvc.api.OpenApiWebMvcResource;
@@ -19,5 +20,6 @@ public class ExternalPolicyConfig {
         config.registerPolicyForClass(SwaggerWelcomeWebMvc.class, InsecureAllowAnythingPolicy.class);
         config.registerPolicyForClass(SwaggerConfigResource.class, InsecureAllowAnythingPolicy.class);
         config.registerPolicyForClass(OpenApiWebMvcResource.class, InsecureAllowAnythingPolicy.class);
+        config.registerPolicyForClass(TeamController.class, GlobalOffSwitchPolicy.class);
     }
 }

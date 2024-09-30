@@ -2,18 +2,23 @@ package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
+import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.tasks.consumers.ProfileUpdatedEventConsumer;
 import com.transferwise.autotransfer.tasks.processor.ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor;
 import com.transferwise.autotransfer.util.SystemOptions;
+import com.transferwise.common.domain.Country;
 import com.transferwise.common.systemoption.domain.ISystemOptionService;
+import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.ProfileEvent;
 import com.transferwise.profile.interfaces.ProfileUpdatedEvent;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
 import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
 import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConverter;
+import com.wise.kafka.processor.api.MessageBucket;
+import com.wise.kafka.processor.api.dsl.WkpDsl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
@@ -21,8 +26,12 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -38,10 +47,29 @@ public class ProfileUpdatedEventHandlingConfiguration {
     private final FeatureServiceClient featureServiceClient;
 
 	private static final String ADDRESS_COUNTRY_PROPERTY_NAME = "address.country";
+    private static final List<Country> INTERESTED_ADDRESS_COUNTRY_LIST = List.of(Country.SG, Country.MY, Country.JP);
 
     @Bean
     public KafkaMessageToTaskConverter<?> profileUpdatedEventExcessMoneyTask() {
         return new ProfileUpdatedEventConsumer(featureServiceClient).getMessageToTaskConverter();
+    }
+
+    @Bean
+    public MessageBucket<String, byte[]> profileUpdatedEventExcessMoneyWkpTask(WkpDsl wkpDsl) {
+        var wkpTwTaskParams = WkpTwTaskParams.builder()
+            .taskType(TaskType.EXCESS_MONEY_CHECK.name())
+            .uniqueIdProvider(event -> excessMoneyUniqueIdProvider((ProfileEvent) event))
+            .twTaskDataTransformer(event -> getExcessMoneyCheckCommandFromProfileUpdatedEvent((ProfileEvent) event))
+            .build();
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "profileUpdatedExcessMoney",
+            KafkaTopics.PROFILE_UPDATED,
+            ProfileEvent.class,
+            this::excessMoneyUniqueIdProvider,
+            this::shouldProcessExcessMoneyTask,
+            wkpTwTaskParams
+        );
     }
 
     @Bean
@@ -54,6 +82,23 @@ public class ProfileUpdatedEventHandlingConfiguration {
 				null
 		);
 	}
+
+    @Bean
+    public MessageBucket<String, byte[]> profileUpdatedEventWkpToTask(WkpDsl wkpDsl) {
+        var wkpTwTaskParams = WkpTwTaskParams.builder()
+            .taskType(TaskType.RECEIVE_ONLY_PROFILE_ADDRESS_COUNTRY_UPDATED.name())
+            .uniqueIdProvider(event -> receiveOnlyProfileUpdatedUniqueIdProvider((ProfileEvent) event))
+            .build();
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "receiveOnlyProfileUpdated",
+            KafkaTopics.PROFILE_UPDATED,
+            ProfileEvent.class,
+            this::receiveOnlyProfileUpdatedUniqueIdProvider,
+            this::isInterestedInEvent,
+            wkpTwTaskParams
+        );
+    }
 
 	@Bean
 	public ITaskHandler receiveOnlyProfileAddressCountryUpdatedTaskHandler() {
@@ -89,4 +134,56 @@ public class ProfileUpdatedEventHandlingConfiguration {
 		}
 	}
 
+    private boolean shouldProcessExcessMoneyTask(ProfileEvent profileEvent) {
+        if (!(profileEvent instanceof ProfileUpdatedEvent event)) {
+            return false;
+        }
+        List<String> updatedPropertyNames = event.getUpdatedPropertyNames();
+        Optional<Country> oldAddressCountry = Country.findByIso3Code(event.getOldProfile().getAddress().getCountryIso3Code());
+        Optional<Country> newAddressCountry = Country.findByIso3Code(event.getNewProfile().getAddress().getCountryIso3Code());
+
+        log.info("[ProfileUpdatedEventConsumer] oldAddressCountry {}, newAddressCountry {}, updatedPropertyNames {}",
+            oldAddressCountry, newAddressCountry, updatedPropertyNames);
+        return CollectionUtils.isNotEmpty(updatedPropertyNames) &&
+            updatedPropertyNames.contains(ADDRESS_COUNTRY_PROPERTY_NAME) &&
+            oldAddressCountry.isPresent() && newAddressCountry.isPresent() &&
+            !Objects.equals(oldAddressCountry.get(), newAddressCountry.get()) &&
+            INTERESTED_ADDRESS_COUNTRY_LIST.contains(newAddressCountry.get());
+    }
+
+    private UUID excessMoneyUniqueIdProvider(ProfileEvent event) {
+        // The filter condition would ignore profile created events
+        var updateEvent = (ProfileUpdatedEvent) event;
+        return UUID.nameUUIDFromBytes((
+            "excess-money-" +
+            updateEvent.getAggregateId() + "-"
+                + updateEvent.getNewProfile().getUpdatedAt() + "-"
+                + String.join(",", updateEvent.getUpdatedPropertyNames())
+        ).getBytes());
+    }
+
+    private UUID receiveOnlyProfileUpdatedUniqueIdProvider(ProfileEvent event) {
+        // The filter condition would ignore profile created events
+        var updateEvent = (ProfileUpdatedEvent) event;
+        return UUID.nameUUIDFromBytes((
+            "receive-only-" +
+            updateEvent.getAggregateId() + "-"
+                + updateEvent.getNewProfile().getUpdatedAt() + "-"
+                + String.join(",", updateEvent.getUpdatedPropertyNames())
+        ).getBytes());
+    }
+
+    private Optional<ExcessMoneyCheckCommand> getExcessMoneyCheckCommandFromProfileUpdatedEvent(ProfileEvent event) {
+        var updateEvent = (ProfileUpdatedEvent) event;
+        Long profileId = updateEvent.getOldProfile().getId();
+        Instant eventTime = updateEvent.getNewProfile().getUpdatedAt().toInstant(ZoneOffset.UTC);
+        Optional<Country> newAddressCountry = Country.findByIso3Code(updateEvent.getNewProfile().getAddress().getCountryIso3Code());
+        if (newAddressCountry.isEmpty()) {
+            return Optional.empty();
+        }
+        SiteCurrency eventCurrency = SiteCurrency.findByAlpha3Code(newAddressCountry.get().currencyCode());
+        log.info("[ProfileUpdatedEventConsumer] creating excessMoneyCommand with the following: profileId {}, eventTime {}, eventCurrency {}",
+            profileId, eventTime, eventCurrency);
+        return Optional.of(new ExcessMoneyCheckCommand(profileId, eventCurrency, eventTime));
+    }
 }

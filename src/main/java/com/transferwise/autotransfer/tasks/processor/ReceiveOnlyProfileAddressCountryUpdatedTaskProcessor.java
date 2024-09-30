@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.tasks.processor;
 
+import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.handler.ReceiveOnlyProfileAddressCountryUpdatedHandler;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
@@ -17,9 +18,17 @@ public class ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor implements ISy
 
 	private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 	private final ReceiveOnlyProfileAddressCountryUpdatedHandler handler;
+    private final TaskConfigurationHelper taskConfigurationHelper;
 
 	@Override
 	public ProcessResult process(ITask task) {
+        // Temporary logic to migrate to wkp
+        if (taskConfigurationHelper.shouldSkipTaskProcessingForWkpMigration(task)) {
+            jsonConverter.toObject(task.getData(), ProfileUpdatedEvent.class);
+            log.info("Successfully processed profile updated event with {}. Skip processing and mark task as done", task.getSubType());
+            return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
+        }
+
 		ProfileUpdatedEvent event = jsonConverter.toObject(task.getData(), ProfileUpdatedEvent.class);
 
 		try {

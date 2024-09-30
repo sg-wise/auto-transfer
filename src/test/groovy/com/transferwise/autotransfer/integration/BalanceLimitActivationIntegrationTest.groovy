@@ -4,7 +4,9 @@ import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.tasks.KafkaTopics
+import com.transferwise.autotransfer.tasks.TaskConfigurationHelper
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.wise.balance.interfaces.response.AccountResponse
 import static org.mockito.ArgumentMatchers.eq
@@ -22,9 +24,10 @@ class BalanceLimitActivationIntegrationTest extends BaseIntegrationSpec {
             doReturn(profile).when(profileClient).getProfileById(eq(withdrawalEvent.getProfileId()))
             doReturn(Optional.of(accountResponse)).when(balanceClient).getActiveAccount(eq(withdrawalEvent.getProfileId()))
         when:
-            testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_WITHDRAWAL_EVENT_TOPIC, withdrawalEvent)
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_WITHDRAWAL_EVENT_TOPIC, withdrawalEvent.stepId, withdrawalEvent)
         and:
             testTaskHelper.waitForTaskToBeEnqueued(TaskType.BALANCE_LIMIT_ACTIVATION.name(), null, 20)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.BALANCE_LIMIT_ACTIVATION.name(), WkpTwTaskParams.WKP_SUB_TYPE, 20)
         then:
             noExceptionThrown()
     }
@@ -41,5 +44,3 @@ class BalanceLimitActivationIntegrationTest extends BaseIntegrationSpec {
     }
 
 }
-
-

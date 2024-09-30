@@ -233,6 +233,10 @@ dependencies {
 	implementation "com.transferwise.kafka:tw-tkms-starter"
 	testImplementation "com.transferwise.kafka:tw-tkms-test-starter"
 
+    // wise-kafka-processor
+    implementation "com.wise.kafka:wise-kafka-processor-api"
+    runtimeOnly "com.wise.kafka:wise-kafka-processor-starter"
+
 	implementation "com.transferwise.common:tw-base-utils"
 
 	// curator
@@ -265,6 +269,7 @@ dependencies {
 	testImplementation "com.github.tomakehurst:wiremock-standalone:2.27.2"
     testImplementation "com.transferwise.common:tw-entrypoints"
     testImplementation "com.wise.common.security:wise-security-test-utils"
+    testImplementation "com.wise.kafka:wise-kafka-processor-test-starter"
 
 	// Required for instantiating beans related to spring security
 	implementation 'jakarta.xml.bind:jakarta.xml.bind-api'

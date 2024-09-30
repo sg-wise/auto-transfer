@@ -11,7 +11,10 @@ import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand
 import com.transferwise.autotransfer.model.MissingExcessMoneyRecipientNotificationEvent
 import com.transferwise.autotransfer.tasks.KafkaTopics
+import com.transferwise.autotransfer.tasks.TaskConfigurationHelper
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
+import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.autotransfer.utils.BalanceHelper
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
@@ -26,6 +29,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
 import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.anyBoolean
 import static org.mockito.ArgumentMatchers.anyLong
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
@@ -70,11 +74,13 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
         and: "refund transfer is created & funded"
             doReturn(9999L).when(publicTransferClient).createTransfer(any(), any(), any(), any(), any(), any(), any())
             doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(9999L))
+        and: "wkp migration is enabled"
+            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.MIGRATE_TOPIC_TO_WKP_ENABLED), anyBoolean())
         when:
-            testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
-
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
         and: "f.MYR refunds at EOD, excess money transfer task will be queued"
             def excessMoneyCheckPipelineTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 20)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), WkpTwTaskParams.WKP_SUB_TYPE, 20)
             testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_TRANSFER.name(), null, 20)
         then:
             noExceptionThrown()
@@ -125,11 +131,14 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
         and: "refund transfer is created & funded"
             doReturn(9999L).when(publicTransferClient).createTransfer(any(), any(), any(), any(), any(), any(), any())
             doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(9999L))
+        and: "wkp migration is enabled"
+            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.MIGRATE_TOPIC_TO_WKP_ENABLED), anyBoolean())
         when:
-            testKafkaEventSender.sendEvent(KafkaTopics.PROFILE_UPDATED, profileUpdatedEvent)
+            wkpTestService.sendJsonMessage(KafkaTopics.PROFILE_UPDATED, profileUpdatedEvent.newProfile.id, profileUpdatedEvent)
 
         and: "f.MYR refunds at EOD, excess money transfer task will be queued"
             def excessMoneyCheckPipelineTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 20)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), WkpTwTaskParams.WKP_SUB_TYPE, 20)
             testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_TRANSFER.name(), null, 20)
         then:
             noExceptionThrown()
@@ -152,7 +161,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
         and: "refund recipient has not been created"
             doReturn(null).when(asiaGatewayClient).getExcessMoneyAccount(anyLong())
         when:
-            testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
         and: "missing external account task was set up"
             def tasks = testTaskHelper.waitForTaskToBeEnqueued(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name(), null, 10)

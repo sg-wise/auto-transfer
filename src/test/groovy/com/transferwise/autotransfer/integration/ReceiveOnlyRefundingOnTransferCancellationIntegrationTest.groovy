@@ -76,7 +76,7 @@ class ReceiveOnlyRefundingOnTransferCancellationIntegrationTest extends BaseInte
 		when: "Event is sent corresponding to payout transfer cancellation"
 			def autoTransferCancellationDepositEvent =
 					EventFactory.DepositEventBuilder.aDepositEvent().withProfileId(profileId).withChannelReferenceId(autoTransferId.toString()).build()
-			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, autoTransferCancellationDepositEvent)
+			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, autoTransferCancellationDepositEvent.stepId, autoTransferCancellationDepositEvent)
 
 		and: "Wait for RECEIVE_ONLY_DEPOSIT task completes successfully"
 			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)

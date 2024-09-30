@@ -1,5 +1,24 @@
 bank-statement-service.mock-service: true
 
+wise:
+  kafka-processor:
+    test:
+      topics:
+        - name: balance.transactionStep.v2.deposit
+          partitions: 1
+        - name: ProfileService.profileUpdated
+          partitions: 1
+        - name: BankStatementsService.TransactionReadyToBeLinked
+          partitions: 1
+        - name: TransferService.transferStateChange
+          partitions: 1
+        - name: balance.transactionStep.v2.withdrawal
+          partitions: 1
+        - name: LinkingService.DepositIssueFound
+          partitions: 1
+        - name: bank-details-payment.payment.state.changed
+          partitions: 1
+
 transferwise.account-details.baseUri: "http://localhost:${wiremock.server.port}/account-details"
 transferwise.asia-gateway.baseUri: "http://localhost:${wiremock.server.port}/asia-gateway"
 transferwise.payin.baseUri: "http://localhost:${wiremock.server.port}/payin-service"

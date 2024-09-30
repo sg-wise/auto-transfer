@@ -15,7 +15,9 @@ import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdr
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor
 import com.transferwise.autotransfer.tasks.KafkaTopics
+import com.transferwise.autotransfer.tasks.TaskConfigurationHelper
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
 import com.transferwise.autotransfer.util.DefaultJsonConverter
 import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.common.baseutils.jackson.JsonConverter
@@ -85,11 +87,15 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
             doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
-		when: "On Deposit event"
-			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+        and: "wkp migration is enabled"
+            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.MIGRATE_TOPIC_TO_WKP_ENABLED), anyBoolean())
+        when: "On Deposit event"
+			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
-			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
+            testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 
 		and: "AutoTransferCreated event is sent"
 			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
@@ -166,7 +172,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(withdrawalResponse).when(balanceClient).createWithdrawal(any(), any(), any())
 
 		when: "On Deposit event"
-			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
 			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
@@ -221,7 +227,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(transfer.id)
 
 		when: "On Deposit event"
-			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
 			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
@@ -267,7 +273,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("SKIP_AUTO_TRANSFER_FOR_PROFILE"), eq(depositEvent.getProfileId()))
 
 		when: "On Deposit event"
-			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
 			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
@@ -315,7 +321,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doNothing().when(kafkaNotificationClient).sendNotification(any())
 
 		when: "On Deposit event"
-			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
 			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
@@ -398,7 +404,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doNothing().when(kafkaNotificationClient).sendNotification(any())
 
         when: "On Deposit event"
-            testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
         and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
             testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
@@ -456,7 +462,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(aWithdrawalResponse()).when(balanceClient).createWithdrawal(any(), any(), any())
 
 		when: "On Deposit event"
-			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
 			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
@@ -491,7 +497,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
 
 		when: "On Deposit event"
-			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
 			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
@@ -536,7 +542,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 					.when(balanceClient).getActiveAccount(eq(profileId))
 
 		when: "On Deposit event"
-			testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
 			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
@@ -592,7 +598,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(1L, IndiaReceiveOnlyProfileHandler.RECEIVE_INR_BLACKLISTED_CURRENCY)
 
         when: "On Deposit event"
-            testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
         and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
             testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)

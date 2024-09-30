@@ -57,8 +57,8 @@ postgres:
     baseline-on-migrate: true
     hikari:
       pool-name: auto_transfer_postgres_flyway_pool
-      maximum-pool-size: 2
-      minimum-idle: 2
+      maximum-pool-size: 3
+      minimum-idle: 3
 
 transferwise:
   observability:
@@ -173,3 +173,10 @@ wise:
       enabled: true
     spiffe:
       enabled: true
+  kafka-processor:
+    core:
+      kafka:
+        bootstrap-servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
+      db-type: POSTGRES
+      environment:
+        previous-version: 0.3.0

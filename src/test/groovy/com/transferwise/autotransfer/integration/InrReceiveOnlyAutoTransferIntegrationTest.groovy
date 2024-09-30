@@ -14,7 +14,9 @@ import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigg
 import com.transferwise.autotransfer.receiveonly.tasks.IndiaReceiveOnlyProfileHandler
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor
 import com.transferwise.autotransfer.tasks.KafkaTopics
+import com.transferwise.autotransfer.tasks.TaskConfigurationHelper
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
 import com.transferwise.autotransfer.util.Features
 import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.fx.payment.SiteCurrency
@@ -100,11 +102,15 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doNothing().when(kafkaNotificationClient).sendNotification(any())
         and: "populates the transfer purpose successfully"
             doReturn(Mono.just(saveTransferPurposeResponse)).when(verificationClient).updateTransferPurpose(argThat({ it.transfer.transferId = transfer.id }))
+        and: "wkp migration is enabled"
+            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.MIGRATE_TOPIC_TO_WKP_ENABLED), anyBoolean())
         when: "On Deposit event"
-            testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
         and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
-            testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
+            testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 
         and: "AutoTransferCreated event is sent"
             await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {

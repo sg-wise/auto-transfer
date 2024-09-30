@@ -7,8 +7,11 @@ import com.transferwise.autotransfer.persistence.model.BalanceDepositWithdrawal
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.tasks.KafkaTopics
+import com.transferwise.autotransfer.tasks.TaskConfigurationHelper
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.tasks.config.TransactionCreatedV2EventHandlingConfiguration
+import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
+import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.bankstatements.events.TransactionCreatedV2
 import com.transferwise.common.domain.TransferMethod
 import com.transferwise.fx.payment.SiteCurrency
@@ -24,6 +27,8 @@ import java.time.temporal.ChronoUnit
 
 import static com.transferwise.linking.LinkingServiceMessagingQueue.CREATE_LINKS_COMMAND_V1;
 import static org.awaitility.Awaitility.await
+import static org.mockito.ArgumentMatchers.anyBoolean
+import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
 
 class TransactionCreatedV2EventHandlerIntegrationTest extends BaseIntegrationSpec {
@@ -59,10 +64,14 @@ class TransactionCreatedV2EventHandlerIntegrationTest extends BaseIntegrationSpe
 									.build()
 					)
 			).when(payoutCoordinatorClient).getPayoutInstructionsByFlow(PayoutCoordinatorClient.FlowType.TARGET, depositTransferId)
+        and: "wkp migration is enabled"
+            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.MIGRATE_TOPIC_TO_WKP_ENABLED), anyBoolean())
 		when: "On TransferCreatedV2Event"
-			testKafkaEventSender.sendEvent(KafkaTopics.BSS_TRANSACTION_READY_TO_BE_LINKED, event)
+			wkpTestService.sendJsonMessage(KafkaTopics.BSS_TRANSACTION_READY_TO_BE_LINKED, event.id, event)
 		then: "RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_LINKING task completes successfully"
-			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_LINKING.name(), null, 10)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_LINKING.name(), null, 10)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_LINKING.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
+            testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_LINKING.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 		and: "CreateLinksCommand event is sent"
 			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
 				def messages = tkmsSentMessagesCollector.getSentJsonMessages(CREATE_LINKS_COMMAND_V1, CreateLinksCommand.class)
@@ -113,7 +122,7 @@ class TransactionCreatedV2EventHandlerIntegrationTest extends BaseIntegrationSpe
 					)
 			).when(payoutCoordinatorClient).getPayoutInstructionsByFlow(PayoutCoordinatorClient.FlowType.TARGET, depositTransferId)
 		when: "On TransferCreatedV2Event"
-			testKafkaEventSender.sendEvent(KafkaTopics.BSS_TRANSACTION_READY_TO_BE_LINKED, event)
+			wkpTestService.sendJsonMessage(KafkaTopics.BSS_TRANSACTION_READY_TO_BE_LINKED, event.id, event)
 		then: "RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_LINKING task fails"
 			testTaskHelper.waitForTaskToRetry(TaskType.RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_LINKING.name(), null, 10)
 		and: "CreateLinksCommand event is not sent"

@@ -3,6 +3,8 @@ package com.transferwise.autotransfer.integration
 import com.transferwise.autotransfer.client.ninjas.NinjasClient
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
+import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.bankdetails.payment.api.event.PaymentStateChangedEvent
 import com.transferwise.bankdetails.payment.api.event.Topics
 import com.transferwise.bankdetails.payment.api.vo.Money
@@ -11,11 +13,14 @@ import com.transferwise.fx.payment.SiteCurrency
 
 import java.time.ZonedDateTime
 
+import static org.mockito.ArgumentMatchers.anyBoolean
 import static org.mockito.ArgumentMatchers.anyLong
 import static org.mockito.ArgumentMatchers.anyString
+import static org.mockito.ArgumentMatchers.eq
+import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.when
 
 class BankDetailPaymentRejectedPipelineIntTest extends BaseIntegrationSpec {
 
@@ -31,12 +36,15 @@ class BankDetailPaymentRejectedPipelineIntTest extends BaseIntegrationSpec {
         and:
             when(ninjasClient.addBankTransactionTag(transactionId, reason.toLowerCase()))
                     .thenReturn(Optional.of(NinjasClient.AddBankTransactionTagResponse.builder().success(true).build()))
+        and: "wkp migration is enabled"
+            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.MIGRATE_TOPIC_TO_WKP_ENABLED), anyBoolean())
         when:
-            testKafkaEventSender.sendEvent(Topics.PAYMENT_STATE_CHANGED, event)
+            wkpTestService.sendJsonMessage(Topics.PAYMENT_STATE_CHANGED, event.transferId, event)
         and: "bank details payment reject task enques"
             testTaskHelper.waitForTaskToBeEnqueued(TaskType.BANK_DETAILS_PAYMENT_REJECTED.name(), null, 10)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.BANK_DETAILS_PAYMENT_REJECTED.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
         and: "bank details payment reject task finishes"
-            testTaskHelper.waitForTaskToFinish(TaskType.BANK_DETAILS_PAYMENT_REJECTED.name(), null, 10)
+            testTaskHelper.waitForTaskToFinish(TaskType.BANK_DETAILS_PAYMENT_REJECTED.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
         and: "tag is added to bank transaction"
             verify(ninjasClient).addBankTransactionTag(transactionId, reason.toLowerCase())
         then:
@@ -49,7 +57,7 @@ class BankDetailPaymentRejectedPipelineIntTest extends BaseIntegrationSpec {
             String reason = "ACCOUNT_INACTIVE"
             def event = aEvent(transactionId, "REJECTED", reason)
         when:
-            testKafkaEventSender.sendEvent(Topics.PAYMENT_STATE_CHANGED, event)
+            wkpTestService.sendJsonMessage(Topics.PAYMENT_STATE_CHANGED, event.transferId, event)
         and: "bank details payment reject task enques"
             testTaskHelper.waitForTaskToBeEnqueued(TaskType.BANK_DETAILS_PAYMENT_REJECTED.name(), null, 10)
         and: "bank details payment reject task finishes"
@@ -71,4 +79,3 @@ class BankDetailPaymentRejectedPipelineIntTest extends BaseIntegrationSpec {
         return event;
     }
 }
-

@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.receiveonly.tasks
 
+import com.transferwise.autotransfer.tasks.TaskConfigurationHelper
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.tasks.config.ProfileUpdatedEventHandlingConfiguration
 import com.transferwise.autotransfer.tasks.handler.ReceiveOnlyProfileAddressCountryUpdatedHandler
@@ -19,11 +20,12 @@ class ReceiveOnlyProfileAddressCountryUpdatedTaskProcessorTest extends Specifica
 	ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor processor
 
 	ReceiveOnlyProfileAddressCountryUpdatedHandler handler = Mock()
+    TaskConfigurationHelper taskConfigurationHelper = Mock()
 
     JsonConverter jsonConverter = DefaultJsonConverter.instance()
 
 	def setup() {
-		processor = new ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor(handler)
+		processor = new ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor(handler, taskConfigurationHelper)
 	}
 
 	def "isTransactional is false"() {
@@ -39,6 +41,7 @@ class ReceiveOnlyProfileAddressCountryUpdatedTaskProcessorTest extends Specifica
 		then:
 			result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.DONE
 			1 * handler.handle(event, _)
+            1 * taskConfigurationHelper.shouldSkipTaskProcessingForWkpMigration(_) >> false
 	}
 
 	def "process results in COMMIT AND RETRY when event is handled with error"() {
@@ -49,6 +52,7 @@ class ReceiveOnlyProfileAddressCountryUpdatedTaskProcessorTest extends Specifica
 		then:
 			result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.COMMIT_AND_RETRY
 			1 * handler.handle(event, _) >> { throw new IllegalArgumentException() }
+            1 * taskConfigurationHelper.shouldSkipTaskProcessingForWkpMigration(_) >> false
 	}
 
 	static aProfileUpdatedEvent() {
