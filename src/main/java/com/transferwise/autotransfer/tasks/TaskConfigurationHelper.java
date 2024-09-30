@@ -192,7 +192,7 @@ public class TaskConfigurationHelper {
         Class<M> eventClazz,
         Function<M, UUID> uniqueIdProvider,
         Predicate<M> addTaskPredicate,
-        WkpTwTaskParams taskParams) {
+        WkpTwTaskParams<Object> taskParams) {
         return wkpDsl.messageBucket(mbb -> mbb
             .of(bucketId)
             .forMessagesWithOrderedTimestamps()

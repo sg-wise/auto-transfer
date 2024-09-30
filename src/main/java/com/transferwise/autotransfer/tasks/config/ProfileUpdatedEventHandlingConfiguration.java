@@ -12,6 +12,7 @@ import com.transferwise.autotransfer.util.SystemOptions;
 import com.transferwise.common.domain.Country;
 import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.profile.interfaces.ProfileCreatedEvent;
 import com.transferwise.profile.interfaces.ProfileEvent;
 import com.transferwise.profile.interfaces.ProfileUpdatedEvent;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
@@ -152,25 +153,25 @@ public class ProfileUpdatedEventHandlingConfiguration {
     }
 
     private UUID excessMoneyUniqueIdProvider(ProfileEvent event) {
-        // The filter condition would ignore profile created events
-        var updateEvent = (ProfileUpdatedEvent) event;
-        return UUID.nameUUIDFromBytes((
-            "excess-money-" +
-            updateEvent.getAggregateId() + "-"
-                + updateEvent.getNewProfile().getUpdatedAt() + "-"
-                + String.join(",", updateEvent.getUpdatedPropertyNames())
-        ).getBytes());
+        return profileUpdatedUniqueIdProvider(event, "excess-money-");
     }
 
     private UUID receiveOnlyProfileUpdatedUniqueIdProvider(ProfileEvent event) {
-        // The filter condition would ignore profile created events
-        var updateEvent = (ProfileUpdatedEvent) event;
-        return UUID.nameUUIDFromBytes((
-            "receive-only-" +
-            updateEvent.getAggregateId() + "-"
-                + updateEvent.getNewProfile().getUpdatedAt() + "-"
-                + String.join(",", updateEvent.getUpdatedPropertyNames())
-        ).getBytes());
+        return profileUpdatedUniqueIdProvider(event, "receive-only-");
+    }
+
+    private UUID profileUpdatedUniqueIdProvider(ProfileEvent event, String prefix) {
+        if (event instanceof ProfileUpdatedEvent updateEvent) {
+            return UUID.nameUUIDFromBytes((
+                prefix + updateEvent.getAggregateId() + "-"
+                    + updateEvent.getNewProfile().getUpdatedAt() + "-"
+                    + String.join(",", updateEvent.getUpdatedPropertyNames())
+            ).getBytes());
+        } else if (event instanceof ProfileCreatedEvent createEvent) {
+            return UUID.nameUUIDFromBytes((prefix +
+                createEvent.getProfileEventType() + "-" + createEvent.getProfile().getId()).getBytes());
+        }
+        return UUID.randomUUID();
     }
 
     private Optional<ExcessMoneyCheckCommand> getExcessMoneyCheckCommandFromProfileUpdatedEvent(ProfileEvent event) {

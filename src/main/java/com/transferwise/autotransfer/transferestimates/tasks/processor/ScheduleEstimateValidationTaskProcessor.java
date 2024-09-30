@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.transferestimates.tasks.processor;
 
+import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.transferestimates.dto.EstimateValidationDto;
 import com.transferwise.autotransfer.transferestimates.dto.ScheduleEstimateValidationDto;
@@ -27,9 +28,16 @@ public class ScheduleEstimateValidationTaskProcessor implements ISyncTaskProcess
     private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
     private final TransferEstimationTasksProcessorFactory transferEstimationTasksProcessorFactory;
     private final TasksService tasksService;
+    private final TaskConfigurationHelper taskConfigurationHelper;
 
     @Override
     public ProcessResult process(ITask task) {
+        // Temporary logic to migrate to wkp
+        if (taskConfigurationHelper.shouldSkipTaskProcessingForWkpMigration(task)) {
+            jsonConverter.toObject(task.getData(), TransferStateChangeEvent.class);
+            log.info("Successfully processed transfer state (received) change event with {}. Skip processing and mark task as done", task.getSubType());
+            return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
+        }
         TransferStateChangeEvent event = jsonConverter.toObject(task.getData(), TransferStateChangeEvent.class);
         log.info("[ScheduleEstimatesValidationTaskProcessor] Received event for handling estimate validation: transferId: #{}, transferState: {}",
             event.getTransferId(), event.getNewState());

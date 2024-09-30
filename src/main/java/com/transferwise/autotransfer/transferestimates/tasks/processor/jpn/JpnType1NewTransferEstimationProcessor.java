@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.transferestimates.tasks.processor.jpn;
 
+import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.transferestimates.exception.TransferEstimatesProcessingException;
 import com.transferwise.autotransfer.transferestimates.exception.jpn.JpnType1ProcessingException;
 import com.transferwise.autotransfer.transferestimates.service.EstimatorClientException;
@@ -15,6 +16,7 @@ import com.transferwise.deliveryestimator.historicalestimation.api.response.Hist
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.japan.type1.interfaces.enums.JpnType1TransferStatus;
 import com.transferwise.japan.type1.interfaces.shadow.SaveOrUpdateType1ShadowTransfersRequestDto;
+import com.transferwise.linking.event.DepositIssueFoundEvent;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
@@ -42,9 +44,16 @@ public class JpnType1NewTransferEstimationProcessor implements ISyncTaskProcesso
     private final EstimatorService estimatorService;
     private final QuoteService quoteService;
     private final JpnType1ShadowService jpnType1ShadowService;
+    private final TaskConfigurationHelper taskConfigurationHelper;
 
     @Override
     public ProcessResult process(ITask task) {
+        // Temporary logic to migrate to wkp
+        if (taskConfigurationHelper.shouldSkipTaskProcessingForWkpMigration(task)) {
+            jsonConverter.toObject(task.getData(), TransferStateChangeEvent.class);
+            log.info("Successfully processed transfer state (new) change event with {}. Skip processing and mark task as done", task.getSubType());
+            return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
+        }
         TransferStateChangeEvent event = jsonConverter.toObject(task.getData(), TransferStateChangeEvent.class);
         log.info("Consumed TSCE for type 1 transfer in new state with id: {} and taskID: {} and event time: {}", event.getTransferId(), task.getId()
             .toString(), event.getEventTime());
