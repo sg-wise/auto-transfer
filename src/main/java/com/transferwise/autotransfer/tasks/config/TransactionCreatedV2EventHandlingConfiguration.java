@@ -43,10 +43,6 @@ public class TransactionCreatedV2EventHandlingConfiguration {
 
     @Bean
     public MessageBucket<String, byte[]> transactionCreatedV2EventWkpToTask(WkpDsl wkpDsl) {
-        var wkpTwTaskParams = WkpTwTaskParams.builder()
-            .taskType(TaskType.RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_LINKING.name())
-            .uniqueIdProvider(event -> transactionReadyToBeLinkedUniqueIdProvider((TransactionCreatedV2) event))
-            .build();
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
             wkpDsl,
             "transactionReadyToBeLinked",
@@ -54,7 +50,7 @@ public class TransactionCreatedV2EventHandlingConfiguration {
             TransactionCreatedV2.class,
             this::transactionReadyToBeLinkedUniqueIdProvider,
             this::isInterestedInEvent,
-            wkpTwTaskParams
+            this::transactionReadyToBeLinkedTaskParamsProvider
         );
     }
 
@@ -78,5 +74,13 @@ public class TransactionCreatedV2EventHandlingConfiguration {
 
     private UUID transactionReadyToBeLinkedUniqueIdProvider(TransactionCreatedV2 event) {
         return event.getEventUuid();
+    }
+
+    private WkpTwTaskParams<Object> transactionReadyToBeLinkedTaskParamsProvider(TransactionCreatedV2 event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_LINKING.name())
+            .uniqueId(transactionReadyToBeLinkedUniqueIdProvider(event))
+            .taskPayload(event)
+            .build();
     }
 }

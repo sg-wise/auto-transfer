@@ -44,10 +44,6 @@ public class DepositIssueEventHandlingConfiguration {
 
     @Bean
     public MessageBucket<String, byte[]> depositIssueWkpToTask(WkpDsl wkpDsl) {
-        var wkpTwTaskParams = WkpTwTaskParams.builder()
-            .taskType(TaskType.DEPOSIT_ISSUE.name())
-            .uniqueIdProvider(event -> depositIssueUniqueIdProviderWkp((DepositIssueFoundEvent) event))
-            .build();
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
             wkpDsl,
             "linkingDepositIssueFound",
@@ -55,7 +51,7 @@ public class DepositIssueEventHandlingConfiguration {
             DepositIssueFoundEvent.class,
             this::depositIssueUniqueIdProviderWkp,
             this::isPreconditionSatisfied,
-            wkpTwTaskParams
+            this::depositIssueTaskParamsProvider
         );
     }
 
@@ -78,5 +74,13 @@ public class DepositIssueEventHandlingConfiguration {
     private static boolean isSupportedDepositIssueFlow(DepositIssueFoundEvent event) {
         return SUPPORTED_DEPOSIT_ISSUES.contains(event.getIssueType()) &&
             SUPPORTED_IDENTIFICATION_METHODS.contains(event.getIdentifiedBy());
+    }
+
+    private WkpTwTaskParams<Object> depositIssueTaskParamsProvider(DepositIssueFoundEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.DEPOSIT_ISSUE.name())
+            .uniqueId(depositIssueUniqueIdProviderWkp(event))
+            .taskPayload(event)
+            .build();
     }
 }

@@ -52,11 +52,6 @@ public class DepositEventHandlingConfiguration {
 
     @Bean
     public MessageBucket<String, byte[]> depositEventToExcessMoneyWkpTask(WkpDsl wkpDsl) {
-        var wkpTwTaskParams = WkpTwTaskParams.builder()
-            .taskType(TaskType.EXCESS_MONEY_CHECK.name())
-            .uniqueIdProvider(event -> excessMoneyEventIdProviderWkp((DepositEvent) event))
-            .twTaskDataTransformer(event -> getExcessMoneyCheckCommandFromDepositEvent((DepositEvent) event))
-            .build();
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
             wkpDsl,
             "depositExcessMoney",
@@ -64,7 +59,7 @@ public class DepositEventHandlingConfiguration {
             DepositEvent.class,
             this::excessMoneyEventIdProviderWkp,
             evt -> profileHasExcessMoney(evt.getProfileId(), evt.getTarget().getAmount().getCurrency()),
-            wkpTwTaskParams
+            this::depositEventToExcessMoneyTaskParamProvider
         );
     }
 
@@ -80,18 +75,14 @@ public class DepositEventHandlingConfiguration {
 
     @Bean
     public MessageBucket<String, byte[]> depositEventToReceiveOnlyDepositWkpTask(WkpDsl wkpDsl) {
-        var wkpTwTaskParams = WkpTwTaskParams.builder()
-            .taskType(TaskType.RECEIVE_ONLY_DEPOSIT.name())
-            .uniqueIdProvider(event -> eventIdProviderWkp((DepositEvent) event))
-            .build();
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
             wkpDsl,
             "receiveOnlyBalanceDeposit",
             KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC,
             DepositEvent.class,
-            this::eventIdProviderWkp,
+            this::eventIdProvider,
             evt -> isReceiveOnlyProfile(evt.getProfileId()),
-            wkpTwTaskParams
+            this::depositEventToReceiveOnlyTaskParamProvider
         );
     }
 
@@ -144,5 +135,21 @@ public class DepositEventHandlingConfiguration {
     private ExcessMoneyCheckCommand getExcessMoneyCheckCommandFromDepositEvent(DepositEvent event) {
         SiteCurrency excessMoneyCheckCommandCurrency = event.getTarget().getAmount().getCurrency();
         return new ExcessMoneyCheckCommand(event.getProfileId(), excessMoneyCheckCommandCurrency, event.getCreationTime());
+    }
+
+    private WkpTwTaskParams<Object> depositEventToExcessMoneyTaskParamProvider(DepositEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.EXCESS_MONEY_CHECK.name())
+            .uniqueId(excessMoneyEventIdProviderWkp(event))
+            .taskPayload(getExcessMoneyCheckCommandFromDepositEvent(event))
+            .build();
+    }
+
+    private WkpTwTaskParams<Object> depositEventToReceiveOnlyTaskParamProvider(DepositEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.RECEIVE_ONLY_DEPOSIT.name())
+            .uniqueId(eventIdProviderWkp(event))
+            .taskPayload(event)
+            .build();
     }
 }

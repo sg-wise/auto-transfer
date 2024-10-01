@@ -7,7 +7,6 @@ import com.transferwise.autotransfer.persistence.model.BalanceDepositWithdrawal
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.tasks.KafkaTopics
-import com.transferwise.autotransfer.tasks.TaskConfigurationHelper
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.tasks.config.TransactionCreatedV2EventHandlingConfiguration
 import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
@@ -139,6 +138,7 @@ class TransactionCreatedV2EventHandlerIntegrationTest extends BaseIntegrationSpe
 	static aTransferCreatedV2Event(withdrawalTransactionId) {
 		TransactionCreatedV2.builder()
 				.id(TestIdSequenceProvider.nextId)
+                .eventUuid(UUID.randomUUID())
 				.currency(SiteCurrency.USD.name())
 				.amount(BigDecimal.valueOf(500))
 				.source(TransactionCreatedV2EventHandlingConfiguration.BANK_TRANSACTION_BALANCE_SOURCE)

@@ -30,10 +30,6 @@ public class BankDetailsPaymentStateChangeEventHandlingConfiguration {
 
     @Bean
     public MessageBucket<String, byte[]> bankTransactionIssueEventWkpToTask(WkpDsl wkpDsl) {
-        var wkpTwTaskParams = WkpTwTaskParams.builder()
-            .taskType(TaskType.BANK_DETAILS_PAYMENT_REJECTED.name())
-            .uniqueIdProvider(event -> paymentStateChangedIdProviderWkp((PaymentStateChangedEvent) event))
-            .build();
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
             wkpDsl,
             "bankDetailsPaymentStateChange",
@@ -41,7 +37,7 @@ public class BankDetailsPaymentStateChangeEventHandlingConfiguration {
             PaymentStateChangedEvent.class,
             this::paymentStateChangedIdProviderWkp,
             this::shouldProcessPaymentStateChangeEvent,
-            wkpTwTaskParams
+            this::paymentStateChangedWkpTwTaskParamsProvider
         );
     }
 
@@ -51,5 +47,13 @@ public class BankDetailsPaymentStateChangeEventHandlingConfiguration {
 
     private boolean shouldProcessPaymentStateChangeEvent(PaymentStateChangedEvent event) {
         return PAYMENT_STATE_REJECTED.equalsIgnoreCase(event.getState());
+    }
+
+    private WkpTwTaskParams<Object> paymentStateChangedWkpTwTaskParamsProvider(PaymentStateChangedEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.BANK_DETAILS_PAYMENT_REJECTED.name())
+            .uniqueId(paymentStateChangedIdProviderWkp(event))
+            .taskPayload(event)
+            .build();
     }
 }

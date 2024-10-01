@@ -192,7 +192,7 @@ public class TaskConfigurationHelper {
         Class<M> eventClazz,
         Function<M, UUID> uniqueIdProvider,
         Predicate<M> addTaskPredicate,
-        WkpTwTaskParams<Object> taskParams) {
+        Function<M, WkpTwTaskParams<Object>> taskParams) {
         return wkpDsl.messageBucket(mbb -> mbb
             .of(bucketId)
             .forMessagesWithOrderedTimestamps()
@@ -205,7 +205,10 @@ public class TaskConfigurationHelper {
             ).handler(mhb -> mhb
                 .processor(message -> {
                     var event = deserialize(message, eventClazz, kafkaTopicName);
-                    tasksService.addTask(taskParams.buildTwTaskAddRequest(event));
+                    var wkpTaskParams = taskParams.apply(event);
+                    if (wkpTaskParams != null) {
+                        tasksService.addTask(wkpTaskParams.buildTwTaskAddRequest());
+                    }
                     return new BatchProcessor.ProcessResult().setResultCode(BatchProcessor.ProcessResult.ResultCode.DONE);
                 }).messageFilter(message -> { // Having a message filter we filter before processor gets executed
                     var event = deserialize(message, eventClazz, kafkaTopicName);

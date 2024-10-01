@@ -57,11 +57,6 @@ public class ProfileUpdatedEventHandlingConfiguration {
 
     @Bean
     public MessageBucket<String, byte[]> profileUpdatedEventExcessMoneyWkpTask(WkpDsl wkpDsl) {
-        var wkpTwTaskParams = WkpTwTaskParams.builder()
-            .taskType(TaskType.EXCESS_MONEY_CHECK.name())
-            .uniqueIdProvider(event -> excessMoneyUniqueIdProvider((ProfileEvent) event))
-            .twTaskDataTransformer(event -> getExcessMoneyCheckCommandFromProfileUpdatedEvent((ProfileEvent) event))
-            .build();
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
             wkpDsl,
             "profileUpdatedExcessMoney",
@@ -69,7 +64,7 @@ public class ProfileUpdatedEventHandlingConfiguration {
             ProfileEvent.class,
             this::excessMoneyUniqueIdProvider,
             this::shouldProcessExcessMoneyTask,
-            wkpTwTaskParams
+            this::profileUpdatedExcessMoneyTaskParamProvider
         );
     }
 
@@ -86,10 +81,6 @@ public class ProfileUpdatedEventHandlingConfiguration {
 
     @Bean
     public MessageBucket<String, byte[]> profileUpdatedEventWkpToTask(WkpDsl wkpDsl) {
-        var wkpTwTaskParams = WkpTwTaskParams.builder()
-            .taskType(TaskType.RECEIVE_ONLY_PROFILE_ADDRESS_COUNTRY_UPDATED.name())
-            .uniqueIdProvider(event -> receiveOnlyProfileUpdatedUniqueIdProvider((ProfileEvent) event))
-            .build();
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
             wkpDsl,
             "receiveOnlyProfileUpdated",
@@ -97,7 +88,7 @@ public class ProfileUpdatedEventHandlingConfiguration {
             ProfileEvent.class,
             this::receiveOnlyProfileUpdatedUniqueIdProvider,
             this::isInterestedInEvent,
-            wkpTwTaskParams
+            this::profileUpdatedReceiveOnlyTaskParamProvider
         );
     }
 
@@ -186,5 +177,21 @@ public class ProfileUpdatedEventHandlingConfiguration {
         log.info("[ProfileUpdatedEventConsumer] creating excessMoneyCommand with the following: profileId {}, eventTime {}, eventCurrency {}",
             profileId, eventTime, eventCurrency);
         return Optional.of(new ExcessMoneyCheckCommand(profileId, eventCurrency, eventTime));
+    }
+
+    private WkpTwTaskParams<Object> profileUpdatedExcessMoneyTaskParamProvider(ProfileEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.EXCESS_MONEY_CHECK.name())
+            .uniqueId(excessMoneyUniqueIdProvider(event))
+            .taskPayload(getExcessMoneyCheckCommandFromProfileUpdatedEvent(event))
+            .build();
+    }
+
+    private WkpTwTaskParams<Object> profileUpdatedReceiveOnlyTaskParamProvider(ProfileEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.RECEIVE_ONLY_PROFILE_ADDRESS_COUNTRY_UPDATED.name())
+            .uniqueId(receiveOnlyProfileUpdatedUniqueIdProvider(event))
+            .taskPayload(event)
+            .build();
     }
 }

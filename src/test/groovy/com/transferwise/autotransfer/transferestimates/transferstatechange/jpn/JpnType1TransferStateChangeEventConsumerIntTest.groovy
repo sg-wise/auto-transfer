@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.transferestimates.transferstatechange.jpn
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
 import com.transferwise.autotransfer.transferestimates.service.jpn.JpnType1Service
 import com.transferwise.autotransfer.transferestimates.utils.TransferEstimatesUtils
 import com.transferwise.autotransfer.util.SystemOptions
@@ -19,8 +20,9 @@ class JpnType1TransferStateChangeEventConsumerIntTest extends BaseIntegrationSpe
 
             def event = TransferEstimatesUtils.aTransferStateChangeEventWithLicenseTypeAttribute();
         when:
-            testKafkaEventSender.sendEvent(TRANSFER_STATE_CHANGE, event)
+            wkpTestService.sendJsonMessage(TRANSFER_STATE_CHANGE, event.transferId, event)
         then:
             testTaskHelper.waitForTaskToBeEnqueued(SCHEDULE_ESTIMATE_VALIDATION.name(), null);
+            testTaskHelper.waitForTaskToBeEnqueued(SCHEDULE_ESTIMATE_VALIDATION.name(), WkpTwTaskParams.WKP_SUB_TYPE);
     }
 }

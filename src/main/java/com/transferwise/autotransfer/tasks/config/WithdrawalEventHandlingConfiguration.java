@@ -45,11 +45,6 @@ public class WithdrawalEventHandlingConfiguration {
 
     @Bean
     public MessageBucket<String, byte[]> withdrawalEventTaskToMCAActivateWkpTaskMessageHandler(WkpDsl wkpDsl) {
-        var wkpTwTaskParams = WkpTwTaskParams.builder()
-            .taskType(TaskType.BALANCE_LIMIT_ACTIVATION.name())
-            .uniqueIdProvider(event -> withdrawalEventToMcaActivateIdProvider((WithdrawalEvent) event))
-            .twTaskDataTransformer(event -> getBalanceLimitActivationCommandFromWithdrawalEvent((WithdrawalEvent) event))
-            .build();
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
             wkpDsl,
             "withdrawalEventToMcaActivate",
@@ -57,7 +52,7 @@ public class WithdrawalEventHandlingConfiguration {
             WithdrawalEvent.class,
             this::withdrawalEventToMcaActivateIdProvider,
             evt -> balanceLimitService.shouldMcaActivate(evt.getProfileId()),
-            wkpTwTaskParams
+            this::withdrawalEventToMcaTaskParamProvider
         );
     }
 
@@ -72,5 +67,13 @@ public class WithdrawalEventHandlingConfiguration {
 
     private BalanceLimitActivationCommand getBalanceLimitActivationCommandFromWithdrawalEvent(WithdrawalEvent event) {
         return new BalanceLimitActivationCommand(event.getProfileId());
+    }
+
+    private WkpTwTaskParams<Object> withdrawalEventToMcaTaskParamProvider(WithdrawalEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.BALANCE_LIMIT_ACTIVATION.name())
+            .uniqueId(withdrawalEventToMcaActivateIdProvider(event))
+            .taskPayload(getBalanceLimitActivationCommandFromWithdrawalEvent(event))
+            .build();
     }
 }

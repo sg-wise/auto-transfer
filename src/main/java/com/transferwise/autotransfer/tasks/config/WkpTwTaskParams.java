@@ -11,27 +11,26 @@ import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
-import java.util.function.Function;
 
 @Data
 @Builder
 public class WkpTwTaskParams<M> {
     private String taskType; // mandatory
-    private Function<M, UUID> uniqueIdProvider; // mandatory
-    private Function<M, Object> twTaskDataTransformer; // optional
+    private UUID uniqueId; // mandatory
+    private M taskPayload; // mandatory
     private String taskSubType; // optional
     private Duration delayInMs; // optional
 
     public static final String WKP_SUB_TYPE = "wkp";
     private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 
-    public ITasksService.AddTaskRequest buildTwTaskAddRequest(M event) {
+    public ITasksService.AddTaskRequest buildTwTaskAddRequest() {
         var request = new ITasksService.AddTaskRequest();
         validateParams();
-        request.setTaskId(uniqueIdProvider.apply(event));
+        request.setTaskId(uniqueId);
         request.setType(taskType);
         request.setSubType(taskSubType != null ? WKP_SUB_TYPE + taskSubType : WKP_SUB_TYPE);
-        request.setData(jsonConverter.fromObjectToBytes(twTaskDataTransformer != null ? twTaskDataTransformer.apply(event) : event));
+        request.setData(jsonConverter.fromObjectToBytes(taskPayload));
         if (delayInMs != null) {
             request.setRunAfterTime(ZonedDateTime.now(ClockHolder.getClock())
                 .plus(delayInMs.toMillis(), ChronoUnit.MILLIS));
@@ -43,8 +42,11 @@ public class WkpTwTaskParams<M> {
         if (this.taskType == null) {
             throw new IllegalArgumentException("Task type is required");
         }
-        if (this.uniqueIdProvider == null) {
-            throw new IllegalArgumentException("Unique id provider is required");
+        if (this.uniqueId == null) {
+            throw new IllegalArgumentException("Unique id is required");
+        }
+        if (this.taskPayload == null) {
+            throw new IllegalArgumentException("Task payload is required");
         }
     }
 }
