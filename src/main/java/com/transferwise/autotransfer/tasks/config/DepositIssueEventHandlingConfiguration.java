@@ -2,12 +2,10 @@ package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.autotransfer.tasks.consumers.DepositIssueFoundEventConsumer;
 import com.transferwise.linking.LinkingServiceMessagingQueue;
 import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
-import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConverter;
 import com.wise.kafka.processor.api.MessageBucket;
 import com.wise.kafka.processor.api.dsl.WkpDsl;
 import lombok.RequiredArgsConstructor;
@@ -37,11 +35,6 @@ public class DepositIssueEventHandlingConfiguration {
         VIRTUAL_ESCROW_ACCOUNT, PREF, BREF, APPROVED_SENDER_ACCOUNT, TAX_ID
     );
 
-	@Bean
-	public KafkaMessageToTaskConverter<?> depositIssueToTaskConverter() {
-		return new DepositIssueFoundEventConsumer().getMessageToTaskConverter();
-	}
-
     @Bean
     public MessageBucket<String, byte[]> depositIssueWkpToTask(WkpDsl wkpDsl) {
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
@@ -49,7 +42,6 @@ public class DepositIssueEventHandlingConfiguration {
             "linkingDepositIssueFound",
             LinkingServiceMessagingQueue.DEPOSIT_ISSUE_FOUND,
             DepositIssueFoundEvent.class,
-            this::depositIssueUniqueIdProviderWkp,
             this::isPreconditionSatisfied,
             this::depositIssueTaskParamsProvider
         );

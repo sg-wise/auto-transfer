@@ -6,7 +6,6 @@ import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.autotransfer.tasks.consumers.ProfileUpdatedEventConsumer;
 import com.transferwise.autotransfer.tasks.processor.ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor;
 import com.transferwise.autotransfer.util.SystemOptions;
 import com.transferwise.common.domain.Country;
@@ -16,8 +15,6 @@ import com.transferwise.profile.interfaces.ProfileCreatedEvent;
 import com.transferwise.profile.interfaces.ProfileEvent;
 import com.transferwise.profile.interfaces.ProfileUpdatedEvent;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
-import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
-import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConverter;
 import com.wise.kafka.processor.api.MessageBucket;
 import com.wise.kafka.processor.api.dsl.WkpDsl;
 import lombok.RequiredArgsConstructor;
@@ -51,33 +48,16 @@ public class ProfileUpdatedEventHandlingConfiguration {
     private static final List<Country> INTERESTED_ADDRESS_COUNTRY_LIST = List.of(Country.SG, Country.MY, Country.JP);
 
     @Bean
-    public KafkaMessageToTaskConverter<?> profileUpdatedEventExcessMoneyTask() {
-        return new ProfileUpdatedEventConsumer(featureServiceClient).getMessageToTaskConverter();
-    }
-
-    @Bean
     public MessageBucket<String, byte[]> profileUpdatedEventExcessMoneyWkpTask(WkpDsl wkpDsl) {
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
             wkpDsl,
             "profileUpdatedExcessMoney",
             KafkaTopics.PROFILE_UPDATED,
             ProfileEvent.class,
-            this::excessMoneyUniqueIdProvider,
             this::shouldProcessExcessMoneyTask,
             this::profileUpdatedExcessMoneyTaskParamProvider
         );
     }
-
-    @Bean
-	public IKafkaMessageHandler<String> profileUpdatedEventToTask() {
-		return taskConfigurationHelper.buildKafkaToTwTaskHandler(
-				KafkaTopics.PROFILE_UPDATED,
-				ProfileEvent.class,
-				this::isInterestedInEvent,
-				TaskType.RECEIVE_ONLY_PROFILE_ADDRESS_COUNTRY_UPDATED.name(),
-				null
-		);
-	}
 
     @Bean
     public MessageBucket<String, byte[]> profileUpdatedEventWkpToTask(WkpDsl wkpDsl) {
@@ -86,7 +66,6 @@ public class ProfileUpdatedEventHandlingConfiguration {
             "receiveOnlyProfileUpdated",
             KafkaTopics.PROFILE_UPDATED,
             ProfileEvent.class,
-            this::receiveOnlyProfileUpdatedUniqueIdProvider,
             this::isInterestedInEvent,
             this::profileUpdatedReceiveOnlyTaskParamProvider
         );

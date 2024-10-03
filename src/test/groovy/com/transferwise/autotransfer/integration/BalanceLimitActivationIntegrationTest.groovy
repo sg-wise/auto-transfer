@@ -4,7 +4,6 @@ import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.tasks.KafkaTopics
-import com.transferwise.autotransfer.tasks.TaskConfigurationHelper
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
 import com.transferwise.profile.interfaces.PersonalProfile

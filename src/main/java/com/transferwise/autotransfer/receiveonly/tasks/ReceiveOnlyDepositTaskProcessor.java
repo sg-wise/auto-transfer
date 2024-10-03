@@ -17,7 +17,6 @@ import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigg
 import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyComplianceCheckService;
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
-import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.autotransfer.util.LogUtil;
@@ -77,20 +76,11 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
     private final AccountDetailsClient accountDetailsClient;
     private final InternalVerificationClient verificationClient;
     private final ISystemOptionService systemOptionService;
-    private final TaskConfigurationHelper taskConfigurationHelper;
 
     @Override
     public ProcessResult process(ITask task) {
         var success = false;
         try {
-            // Temporary logic to migrate to wkp
-            if (taskConfigurationHelper.shouldSkipTaskProcessingForWkpMigration(task)) {
-                // There is no producer with task data as DepositEvent in the codebase
-                jsonConverter.toObject(task.getData(), DepositEvent.class);
-                log.info("Successfully processed receive only deposit event with {}. Skip processing and mark task as done", task.getSubType());
-                return DONE;
-            }
-
             var depositEvent = jsonConverter.toObject(task.getData(), DepositEvent.class);
             var result = LogUtil.wrap(
                 "depositStepId", depositEvent.getStepId().toString(),

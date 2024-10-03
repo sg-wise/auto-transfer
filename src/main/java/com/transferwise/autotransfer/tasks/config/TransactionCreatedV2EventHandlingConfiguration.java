@@ -6,7 +6,6 @@ import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.tasks.processor.TransactionCreatedV2EventTaskProcessor;
 import com.transferwise.bankstatements.events.TransactionCreatedV2;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
-import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
 import com.wise.kafka.processor.api.MessageBucket;
 import com.wise.kafka.processor.api.dsl.WkpDsl;
 import lombok.RequiredArgsConstructor;
@@ -30,17 +29,6 @@ public class TransactionCreatedV2EventHandlingConfiguration {
 	public static final String BANK_TRANSACTION_LINKING_OBJECT_TYPE = "PSP_REF";
 	private static final Pattern BANK_TRANSACTION_EXTERNAL_REFERENCE_REGEX = Pattern.compile("^TRANSFER-\\d+$");
 
-	@Bean
-	public IKafkaMessageHandler<String> transactionCreatedV2EventToTask() {
-		return taskConfigurationHelper.buildKafkaToTwTaskHandler(
-				KafkaTopics.BSS_TRANSACTION_READY_TO_BE_LINKED,
-				TransactionCreatedV2.class,
-				this::isInterestedInEvent,
-				TaskType.RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_LINKING.name(),
-				null
-		);
-	}
-
     @Bean
     public MessageBucket<String, byte[]> transactionCreatedV2EventWkpToTask(WkpDsl wkpDsl) {
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
@@ -48,7 +36,6 @@ public class TransactionCreatedV2EventHandlingConfiguration {
             "transactionReadyToBeLinked",
             KafkaTopics.BSS_TRANSACTION_READY_TO_BE_LINKED,
             TransactionCreatedV2.class,
-            this::transactionReadyToBeLinkedUniqueIdProvider,
             this::isInterestedInEvent,
             this::transactionReadyToBeLinkedTaskParamsProvider
         );

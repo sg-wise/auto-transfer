@@ -15,7 +15,6 @@ import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdr
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor
 import com.transferwise.autotransfer.tasks.KafkaTopics
-import com.transferwise.autotransfer.tasks.TaskConfigurationHelper
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
 import com.transferwise.autotransfer.util.DefaultJsonConverter
@@ -87,14 +86,10 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
             doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
-        and: "wkp migration is enabled"
-            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.MIGRATE_TOPIC_TO_WKP_ENABLED), anyBoolean())
         when: "On Deposit event"
 			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
             testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 
 		and: "AutoTransferCreated event is sent"
@@ -175,7 +170,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
-			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 
 		and: "Transfer is not created"
 			verify(publicTransferClient, times(0)).createTransfer(any(), any(UUID.class))
@@ -230,7 +225,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
-			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 
 		and: "AutoTransferCreated event is sent"
 			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
@@ -276,7 +271,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
-			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 
 		and: "Transfer is not created"
 			verify(transferClient, times(0)).findById(any())
@@ -324,19 +319,18 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
-			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 
-        // TODO: Fix after wkp migration is done. Temporarily commenting out as it's flaky
-//		and: "fetches transfer details and performs balance withdrawal"
-//			verify(transferClient, times(2)).findById(any())
-//			verify(balanceClient, times(1)).createWithdrawal(any(), any(), any())
+		and: "fetches transfer details and performs balance withdrawal"
+			verify(transferClient, times(2)).findById(any())
+			verify(balanceClient, times(1)).createWithdrawal(any(), any(), any())
 
-//		and: "Transfer is not created"
-//			verify(publicTransferClient, times(0)).createTransfer(any(), any(UUID.class))
-//			verify(payinServiceClient, times(0)).makePayment(any())
-//
-//		and: "Transfer tag is added"
-//			verify(ninjasClient, times(1)).addTransferTag(1L, IndiaReceiveOnlyProfileHandler.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
+		and: "Transfer is not created"
+			verify(publicTransferClient, times(0)).createTransfer(any(), any(UUID.class))
+			verify(payinServiceClient, times(0)).makePayment(any())
+
+		and: "Transfer tag is added"
+			verify(ninjasClient, times(1)).addTransferTag(1L, IndiaReceiveOnlyProfileHandler.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
 
 		and: "Balance withdrawal record is persisted"
 			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
@@ -408,7 +402,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
         and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
-            testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+            testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 
         and: "fetches transfer details and performs balance withdrawal"
             verify(transferClient, times(2)).findById(any())
@@ -466,7 +460,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
-			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 
 		and: "Transfer is not created"
 			verify(transferClient, times(2)).findById(any())
@@ -501,7 +495,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
-			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 
 		and: "Transfer is not created or funded"
 			verify(publicTransferClient, times(0)).createTransfer(any(), any())
@@ -546,7 +540,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
 		and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
-			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 
 		and: "RECEIVE_ONLY_MICRO_DEPOSIT_COMPLIANCE_CHECK task completes successfully"
 			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_MICRO_DEPOSIT_COMPLIANCE_CHECK.name(), ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), 10)
@@ -602,7 +596,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
         and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
-            testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+            testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 
         and: "fetches transfer details and performs balance withdrawal"
             verify(transferClient, times(2)).findById(any())

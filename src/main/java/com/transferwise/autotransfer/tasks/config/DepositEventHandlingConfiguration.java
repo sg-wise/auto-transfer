@@ -8,13 +8,10 @@ import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskPro
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.autotransfer.tasks.consumers.DepositEventConsumer;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
 import com.transferwise.tasks.handler.interfaces.ITaskRetryPolicy;
-import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
-import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConverter;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import com.wise.kafka.processor.api.MessageBucket;
 import com.wise.kafka.processor.api.dsl.WkpDsl;
@@ -46,31 +43,15 @@ public class DepositEventHandlingConfiguration {
     private final BalanceClient balanceClient;
 
     @Bean
-    public KafkaMessageToTaskConverter<?> depositEventToExcessMoneyTask() {
-        return new DepositEventConsumer(excessMoneyConditionService).getMessageToTaskConverter();
-    }
-
-    @Bean
     public MessageBucket<String, byte[]> depositEventToExcessMoneyWkpTask(WkpDsl wkpDsl) {
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
             wkpDsl,
             "depositExcessMoney",
             KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC,
             DepositEvent.class,
-            this::excessMoneyEventIdProviderWkp,
             evt -> profileHasExcessMoney(evt.getProfileId(), evt.getTarget().getAmount().getCurrency()),
             this::depositEventToExcessMoneyTaskParamProvider
         );
-    }
-
-    @Bean
-    public IKafkaMessageHandler<String> depositEventToReceiveOnlyDepositTask() {
-        return taskConfigurationHelper.buildKafkaToTwTaskHandler(
-            KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC,
-            DepositEvent.class,
-            evt -> isReceiveOnlyProfile(evt.getProfileId()),
-            TaskType.RECEIVE_ONLY_DEPOSIT.name(),
-            this::eventIdProvider);
     }
 
     @Bean
@@ -80,7 +61,6 @@ public class DepositEventHandlingConfiguration {
             "receiveOnlyBalanceDeposit",
             KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC,
             DepositEvent.class,
-            this::eventIdProvider,
             evt -> isReceiveOnlyProfile(evt.getProfileId()),
             this::depositEventToReceiveOnlyTaskParamProvider
         );
@@ -118,10 +98,6 @@ public class DepositEventHandlingConfiguration {
             log.error("Unable to check excess-money for profile {}: {}", profileId, ex.getMessage(), ex);
             return false;
         }
-    }
-
-    private UUID eventIdProvider(DepositEvent event) {
-        return UUID.nameUUIDFromBytes(("receive-only-deposit-" + event.getStepId()).getBytes());
     }
 
     private UUID eventIdProviderWkp(DepositEvent event) {

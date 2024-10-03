@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.receiveonly.tasks;
 
 import com.transferwise.autotransfer.client.transfer.TransferClient;
-import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.tasks.domain.ITask;
@@ -20,18 +19,11 @@ public class ReceiveOnlyDepositBounceBackCancellationProcessor implements ISyncT
 	private final TransferClient transferClient;
 	private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 	private final MeterRegistry meterRegistry;
-    private final TaskConfigurationHelper taskConfigurationHelper;
 
 	@Override
 	public ProcessResult process(ITask task) {
 		var success = false;
 		try {
-            // Temporary logic to migrate to wkp
-            if (taskConfigurationHelper.shouldSkipTaskProcessingForWkpMigration(task)) {
-                jsonConverter.toObject(task.getData(), TransferStateChangeEvent.class);
-                log.info("Successfully processed transfer state (bounce) change event with {}. Skip processing and mark task as done", task.getSubType());
-                return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
-            }
 			var transferStateChangeEvent = jsonConverter.toObject(task.getData(), TransferStateChangeEvent.class);
 			var transferId = transferStateChangeEvent.getTransferId();
 			transferClient.cancelTransfer(transferId);

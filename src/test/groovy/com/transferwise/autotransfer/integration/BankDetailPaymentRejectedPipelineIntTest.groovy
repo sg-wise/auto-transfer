@@ -36,12 +36,9 @@ class BankDetailPaymentRejectedPipelineIntTest extends BaseIntegrationSpec {
         and:
             when(ninjasClient.addBankTransactionTag(transactionId, reason.toLowerCase()))
                     .thenReturn(Optional.of(NinjasClient.AddBankTransactionTagResponse.builder().success(true).build()))
-        and: "wkp migration is enabled"
-            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.MIGRATE_TOPIC_TO_WKP_ENABLED), anyBoolean())
         when:
             wkpTestService.sendJsonMessage(Topics.PAYMENT_STATE_CHANGED, event.transferId, event)
         and: "bank details payment reject task enques"
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.BANK_DETAILS_PAYMENT_REJECTED.name(), null, 10)
             testTaskHelper.waitForTaskToBeEnqueued(TaskType.BANK_DETAILS_PAYMENT_REJECTED.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
         and: "bank details payment reject task finishes"
             testTaskHelper.waitForTaskToFinish(TaskType.BANK_DETAILS_PAYMENT_REJECTED.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
@@ -59,9 +56,9 @@ class BankDetailPaymentRejectedPipelineIntTest extends BaseIntegrationSpec {
         when:
             wkpTestService.sendJsonMessage(Topics.PAYMENT_STATE_CHANGED, event.transferId, event)
         and: "bank details payment reject task enques"
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.BANK_DETAILS_PAYMENT_REJECTED.name(), null, 10)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.BANK_DETAILS_PAYMENT_REJECTED.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
         and: "bank details payment reject task finishes"
-            testTaskHelper.waitForTaskToFinish(TaskType.BANK_DETAILS_PAYMENT_REJECTED.name(), null, 10)
+            testTaskHelper.waitForTaskToFinish(TaskType.BANK_DETAILS_PAYMENT_REJECTED.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
         and: "tag is not added to bank transaction"
             verify(ninjasClient, times(0)).addBankTransactionTag(anyLong(), anyString())
         then:

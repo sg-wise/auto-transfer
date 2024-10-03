@@ -12,7 +12,6 @@ import com.transferwise.autotransfer.persistence.repository.AutoTransferReposito
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger
 import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyComplianceCheckService
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
-import com.transferwise.autotransfer.tasks.TaskConfigurationHelper
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.common.systemoption.domain.ISystemOptionService
@@ -48,13 +47,12 @@ class ReceiveOnlyDepositTaskProcessorTest extends Specification {
     AccountDetailsClient accountDetailsClient = Mock()
     InternalVerificationClient verificationClient = Mock()
     ISystemOptionService systemOptionService = Mock()
-    TaskConfigurationHelper taskConfigurationHelper = Mock()
 
     def setup() {
         receiveOnlyProfileHandlerProvider.getApplicableProfileHandler(_) >> profileHandler
         processor = new ReceiveOnlyDepositTaskProcessor(balanceClient, payoutToLocalAccount, refundBackToSender, receiveOnlyComplianceCheckService,
             transferClient, meterRegistry, autoTransferRepository, featureServiceClient, notificationService, receiveOnlyProfileHandlerProvider,
-            accountDetailsClient, verificationClient, systemOptionService, taskConfigurationHelper)
+            accountDetailsClient, verificationClient, systemOptionService)
     }
 
     def "isTransactional is false"() {

@@ -50,13 +50,9 @@ class ReceiveOnlyProfileAddressCountryUpdatedHandlerIntegrationTest extends Base
             doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
 			doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
-		and: "wkp migration is enabled"
-            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.MIGRATE_TOPIC_TO_WKP_ENABLED), anyBoolean())
         when: "On ProfileUpdatedEvent"
 			wkpTestService.sendJsonMessage(KafkaTopics.PROFILE_UPDATED, event.newProfile.id, event)
 		then: "PROFILE_UPDATED task completes successfully"
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.RECEIVE_ONLY_PROFILE_ADDRESS_COUNTRY_UPDATED.name(), null, 10)
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.RECEIVE_ONLY_PROFILE_ADDRESS_COUNTRY_UPDATED.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
             testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_PROFILE_ADDRESS_COUNTRY_UPDATED.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 	}
 
@@ -83,7 +79,6 @@ class ReceiveOnlyProfileAddressCountryUpdatedHandlerIntegrationTest extends Base
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse(SiteCurrency.USD))).when(balanceClient).getActiveAccount(eq(profileId))
 		when: "On ProfileUpdatedEvent"
 			wkpTestService.sendJsonMessage(KafkaTopics.PROFILE_UPDATED, event.newProfile.id, event)
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.RECEIVE_ONLY_PROFILE_ADDRESS_COUNTRY_UPDATED.name(), null, 2)
             testTaskHelper.waitForTaskToBeEnqueued(TaskType.RECEIVE_ONLY_PROFILE_ADDRESS_COUNTRY_UPDATED.name(), WkpTwTaskParams.WKP_SUB_TYPE, 2)
 		then: "PROFILE_UPDATED task not created"
 			thrown(ConditionTimeoutException.class)

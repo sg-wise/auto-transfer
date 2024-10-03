@@ -5,9 +5,6 @@ import com.transferwise.autotransfer.model.BalanceLimitActivationCommand;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.autotransfer.tasks.consumers.WithdrawalEventConsumer;
-import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
-import com.transferwise.tasks.helpers.kafka.messagetotask.KafkaMessageToTaskConverter;
 import com.wise.balance.interfaces.event.v2.WithdrawalEvent;
 import java.util.UUID;
 
@@ -27,38 +24,15 @@ public class WithdrawalEventHandlingConfiguration {
     private final BalanceLimitService balanceLimitService;
 
     @Bean
-    public IKafkaMessageHandler<String> withdrawalEventTaskToMCAActivateTaskMessageHandler() {
-        return taskConfigurationHelper.buildKafkaToTwTaskHandler(
-            KafkaTopics.BALANCE_WITHDRAWAL_EVENT_TOPIC,
-            WithdrawalEvent.class,
-            evt -> {
-                boolean willHandle = balanceLimitService.shouldMcaActivate(evt.getProfileId());
-                if(willHandle) {
-                    log.info("[withdrawalEventTaskToMCAActivateTaskMessageHandler] handling withdrawal event with step id {} for profile {}",
-                        evt.getStepId(), evt.getProfileId());
-                }
-                return willHandle;
-            },
-            TaskType.BALANCE_LIMIT_ACTIVATION.name(),
-            evt -> UUID.randomUUID());
-    }
-
-    @Bean
     public MessageBucket<String, byte[]> withdrawalEventTaskToMCAActivateWkpTaskMessageHandler(WkpDsl wkpDsl) {
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
             wkpDsl,
             "withdrawalEventToMcaActivate",
             KafkaTopics.BALANCE_WITHDRAWAL_EVENT_TOPIC,
             WithdrawalEvent.class,
-            this::withdrawalEventToMcaActivateIdProvider,
             evt -> balanceLimitService.shouldMcaActivate(evt.getProfileId()),
             this::withdrawalEventToMcaTaskParamProvider
         );
-    }
-
-    @Bean
-    public KafkaMessageToTaskConverter<?> withdrawalEventTaskToMCAActivateTask() {
-        return new WithdrawalEventConsumer(balanceLimitService).getMessageToTaskConverter();
     }
 
     private UUID withdrawalEventToMcaActivateIdProvider(WithdrawalEvent event) {

@@ -6,7 +6,6 @@ import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
-import com.transferwise.tasks.helpers.kafka.messagetotask.IKafkaMessageHandler;
 import com.transferwise.transfer.api.RequestStateName;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
 import com.wise.kafka.processor.api.MessageBucket;
@@ -38,16 +37,6 @@ public class TransferStateChangeEventHandlingConfiguration {
 	private final Predicate<TransferStateChangeEvent> didAutoTransferInitiateWithdrawalForTransfer =
 			event -> didAutoTransferInitiateWithdrawalForTransfer(event.getTransferId());
 
-	@Bean
-	public IKafkaMessageHandler<String> receiveOnlyTransferBounceBackToCancellationTask() {
-		return taskConfigurationHelper.buildKafkaToTwTaskHandler(
-				KafkaTopics.TRANSFER_STATE_CHANGE,
-				TransferStateChangeEvent.class,
-				isBounceBackStateEvent.and(didAutoTransferInitiateWithdrawalForTransfer),
-				TaskType.RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_CANCELLATION.name(),
-				evt -> UUID.nameUUIDFromBytes(("receive-only-deposit-bounceback-" + evt.getEventUuid()).getBytes()));
-	}
-
     @Bean
     public MessageBucket<String, byte[]> receiveOnlyTransferBounceBackWkpToCancellationTask(WkpDsl wkpDsl) {
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
@@ -55,7 +44,6 @@ public class TransferStateChangeEventHandlingConfiguration {
             "receiveOnlyTransferStateChange",
             KafkaTopics.TRANSFER_STATE_CHANGE,
             TransferStateChangeEvent.class,
-            this::receiveOnlyDepositBounceBackUniqueIdProvider,
             isBounceBackStateEvent.and(didAutoTransferInitiateWithdrawalForTransfer),
             this::receiveOnlyDepositBounceTaskParamsProvider
         );
@@ -68,7 +56,6 @@ public class TransferStateChangeEventHandlingConfiguration {
             "jpnType1TransferStateChange",
             KafkaTopics.TRANSFER_STATE_CHANGE,
             TransferStateChangeEvent.class,
-            this::transferStateChangeEstimatesUniqueIdProvider,
             this::handlesTransferStateChangeForEstimates,
             this::transferStateChangeEstimatesTaskParamsProvider
         );

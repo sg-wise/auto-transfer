@@ -37,13 +37,9 @@ class DepositIssuePipelineIntegrationTest extends BaseIntegrationSpec {
 
 			doReturn(TestFixtures.aQuote()).when(quoteClient).newQuoteWithRecipient(any(), any(), any(), any(), any(), any(), any())
 			doReturn(TestFixtures.aTransfer()).when(publicTransferClient).createTransfer(any(), any())
-		and: "wkp migration is enabled"
-            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.MIGRATE_TOPIC_TO_WKP_ENABLED), anyBoolean())
         when:
 			wkpTestService.sendJsonMessage(LinkingServiceMessagingQueue.DEPOSIT_ISSUE_FOUND, event.transferId, event)
 		and: "deposit issue task completes"
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.DEPOSIT_ISSUE.name(), event.getBankTransactionId().toString(), 10)
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.DEPOSIT_ISSUE.name(),  WkpTwTaskParams.WKP_SUB_TYPE, 10)
             testTaskHelper.waitForTaskToFinish(TaskType.DEPOSIT_ISSUE.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 		and: "wait for linking creation event"
 			await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
@@ -69,13 +65,9 @@ class DepositIssuePipelineIntegrationTest extends BaseIntegrationSpec {
 			doReturn(TestFixtures.aQuote()).when(quoteClient).newQuoteWithRecipient(any(), any(), any(), any(), any(), any(), any())
 			doReturn(TestFixtures.aTransfer()).when(publicTransferClient).createTransfer(any(), any())
 			doReturn(TestFixtures.aDeactivationUserState()).when(deactivationClient).getUserState(anyLong())
-        and: "wkp migration is enabled"
-            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.MIGRATE_TOPIC_TO_WKP_ENABLED), anyBoolean())
         when:
 			wkpTestService.sendJsonMessage(LinkingServiceMessagingQueue.DEPOSIT_ISSUE_FOUND, event.transferId, event)
 		and: "deposit issue task completes"
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.DEPOSIT_ISSUE.name(), event.getBankTransactionId().toString(), 10)
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.DEPOSIT_ISSUE.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
             testTaskHelper.waitForTaskToFinish(TaskType.DEPOSIT_ISSUE.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 		and: "wait for linking creation event"
 			await().atMost(Duration.of(30, ChronoUnit.SECONDS)).until {

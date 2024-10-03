@@ -80,7 +80,7 @@ class ReceiveOnlyRefundingOnTransferCancellationIntegrationTest extends BaseInte
 			wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, autoTransferCancellationDepositEvent.stepId, autoTransferCancellationDepositEvent)
 
 		and: "Wait for RECEIVE_ONLY_DEPOSIT task completes successfully"
-			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), null, 10)
+			testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 
 		and: "Balance withdrawal was done with correct params"
 			verify(balanceClient, times(1)).createWithdrawal(eq(profileId), any(UUID.class), argThat({
@@ -117,13 +117,9 @@ class ReceiveOnlyRefundingOnTransferCancellationIntegrationTest extends BaseInte
 								.build()
 				)
 			}
-        and: "wkp migration is enabled"
-            doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.MIGRATE_TOPIC_TO_WKP_ENABLED), anyBoolean())
 		when: "Deposit transfer bounces back"
 			wkpTestService.sendJsonMessage(KafkaTopics.TRANSFER_STATE_CHANGE, transferStateChangeEvent.transferId, transferStateChangeEvent)
 		and: "Wait for RECEIVE_ONLY_DEPOSIT task completes successfully"
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_CANCELLATION.name(), null, 10)
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_CANCELLATION.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
             testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_DEPOSIT_BOUNCE_BACK_CANCELLATION.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
 		and: "Then, deposit transfer is cancelled"
 			verify(transferClient, times(1)).cancelTransfer(eq(depositTransfer.id))
