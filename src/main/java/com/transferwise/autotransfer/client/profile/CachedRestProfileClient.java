@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.client.profile;
 
+import com.transferwise.profile.interfaces.AssociatedUser;
 import com.transferwise.profile.interfaces.Profile;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.Cacheable;
@@ -20,5 +21,11 @@ public class CachedRestProfileClient implements ProfileClient {
     @Override
     public List<Profile> getDuplicatesForProfile(Long profileId) {
         return profileClient.getDuplicatesForProfile(profileId);
+    }
+
+    @Cacheable(value="associated-users", unless = "#result.isEmpty()")
+    @Override
+    public List<AssociatedUser> getAssociatedUsers(Long profileId) {
+        return profileClient.getAssociatedUsers(profileId);
     }
 }

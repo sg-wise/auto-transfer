@@ -4,6 +4,7 @@ import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
@@ -13,6 +14,8 @@ import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.profile.interfaces.AssociatedUser;
+import com.transferwise.profile.interfaces.BusinessProfile;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
@@ -50,12 +53,13 @@ public class ExcessMoneyTransferPipeline {
 	private static final String PAYMENT_REFERENCE = "Excess money";
 	private static final String USD_PAYMENT_REFERENCE = "TW";
 	private static final String BALANCE_PAY_METHOD = "BALANCE";
-
 	private static final String TIGER_BROKERS_CARDS = "tigerbrokers-cards";
 	private static final Set<String> BYPASS_EXCESS_MONEY_ACCOUNT_OWNERSHIP_CHECK_PARTNERS = new HashSet<>(Set.of(TIGER_BROKERS_CARDS));
 	private final Map<String, SiteCurrency> PARTNER_EXCESS_MONEY_TARGET_CURRENCY = Map.ofEntries(
 		Map.entry(TIGER_BROKERS_CARDS, SiteCurrency.SGD)
 	);
+
+    private static final String ASSOCIATED_USER_CHECK_FOR_BUSINESS_PROFILES = "associated_user_check_for_business_profiles";
 
 	@Autowired
 	private ExcessMoneyTransferService excessMoneyTransferService;
@@ -85,6 +89,9 @@ public class ExcessMoneyTransferPipeline {
 
 	@Autowired
 	private PayinServiceClient payinServiceClient;
+
+    @Autowired
+    private FeatureServiceClient featureServiceClient;
 
 	public void process(Long depositProfileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, UUID uniqueTransferId) {
 		Optional<ExcessMoneyTransfer> maybeExcessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(depositProfileId, depositCurrency);
@@ -167,8 +174,7 @@ public class ExcessMoneyTransferPipeline {
 
 		// Verify the ownership
 		Profile profile = profileClient.getProfileById(profileId);
-		if (!BYPASS_EXCESS_MONEY_ACCOUNT_OWNERSHIP_CHECK_PARTNERS.contains(profile.getCreatorClientId()) &&
-			!recipientAccount.getCreatorId().equals(profile.getUserId())) {
+		if (!isExternalAccountOwnedByProfile(profile, recipientAccount)) {
 			log.warn("[EXCESS MONEY] Recipient {} belongs to user {} and not user {}",
 					excessMoneyAccount.getRecipientId(),
 					recipientAccount.getCreatorId(),
@@ -219,6 +225,26 @@ public class ExcessMoneyTransferPipeline {
 				profileId);
 		return transferId;
 	}
+
+    private boolean isExternalAccountOwnedByProfile(Profile profile, Account recipientAccount) {
+        if(BYPASS_EXCESS_MONEY_ACCOUNT_OWNERSHIP_CHECK_PARTNERS.contains(profile.getCreatorClientId())) {
+            return true;
+        }
+
+        if (profile instanceof BusinessProfile businessProfile
+            && featureServiceClient.assignForProfile(ASSOCIATED_USER_CHECK_FOR_BUSINESS_PROFILES, businessProfile.getId())) {
+            List<AssociatedUser> associatedProfiles = profileClient.getAssociatedUsers(businessProfile.getId());
+            log.info("[EXCESS MONEY] Check associated profiles {} to verify ownership for profile {} external account with creator id {}",
+                associatedProfiles.stream().map(AssociatedUser::getId).collect(Collectors.toList()),
+                profile.getId(),
+                recipientAccount.getCreatorId());
+            return associatedProfiles
+                .stream()
+                .anyMatch(associatedUser -> associatedUser.getId() == recipientAccount.getCreatorId());
+        } else {
+            return recipientAccount.getCreatorId().equals(profile.getUserId());
+        }
+    }
 
 	private QuoteClient.PaymentOptionResponse getBalancePaymentOption(QuoteClient.QuoteResponse quoteResponse) {
 		List<QuoteClient.PaymentOptionResponse> paymentOptions = Optional.ofNullable(quoteResponse)

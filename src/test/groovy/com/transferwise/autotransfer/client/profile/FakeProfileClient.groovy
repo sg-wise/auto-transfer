@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.client.profile
 
 import com.transferwise.autotransfer.factory.AddressFactory
+import com.transferwise.profile.interfaces.AssociatedUser
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.profile.interfaces.ProfileType
@@ -44,4 +45,15 @@ class FakeProfileClient implements ProfileClient {
 						.build()
 		)
 	}
+
+    @Override
+    List<AssociatedUser> getAssociatedUsers(Long profileId) {
+        return List.of(
+            AssociatedUser.builder()
+                .id(2L)
+                .email("jane.doe@example.com")
+                .dateCreated(LocalDateTime.now())
+                .build()
+        )
+    }
 }

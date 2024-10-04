@@ -4,6 +4,7 @@ import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.autotransfer.client.accountdetails.RestAccountDetailsClient
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.balance.BalanceClient
+import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.autotransfer.client.payin.RestPayinServiceClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
@@ -15,6 +16,8 @@ import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.utils.SimpleRateImpl
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.profile.interfaces.AssociatedUser
+import com.transferwise.profile.interfaces.BusinessProfile
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.publictransfer.api.TransferAttribute
@@ -24,6 +27,7 @@ import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 import ee.tw.rate.core.SimpleRateClient
+import java.time.LocalDateTime
 import spock.lang.Specification
 
 import java.math.MathContext
@@ -46,7 +50,8 @@ class ExcessMoneyTransferPipelineTest extends Specification {
 		excessMoneyTransferPipeline.profileClient = Mock(ProfileClient)
 		excessMoneyTransferPipeline.publicTransferClient = Mock(RestPublicPublicTransferClient)
 		excessMoneyTransferPipeline.payinServiceClient = Mock(RestPayinServiceClient)
-	}
+        excessMoneyTransferPipeline.featureServiceClient = Mock(FeatureServiceClient)
+    }
 
 	def "excess money transfer pipeline skips profiles without excess money"() {
 		given:
@@ -632,6 +637,59 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             excessMoneyTransferPipeline.quoteClient.newQuote(*_) >> quote
             excessMoneyTransferPipeline.balanceClient.getActiveAccount(excessMoneyProfileId) >> getAccount(excessMoneyProfileId, balanceList)
 
+        when:
+            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
+        then:
+            noExceptionThrown()
+    }
+
+    def "OwnershipException is not thrown when recipient created by one of the associated Users for business profiles"() {
+        given:
+            def profileId = 10L
+            def excessMoneyProfileId = 20L
+            def userId = 2L
+            def depositCurrency = SiteCurrency.USD
+            UUID uniqueTransferId = UUID.randomUUID()
+            Profile profile = new BusinessProfile(
+                id: excessMoneyProfileId,
+                userId: userId
+            )
+            def associatedUser1 = new AssociatedUser(id: userId,
+                email: "dummyemail1@example.com",
+                dateCreated: LocalDateTime.now())
+            def associatedUser2 = new AssociatedUser(id: 7L,
+                email: "dummyemail2@example.com",
+                dateCreated: LocalDateTime.now())
+            QuoteClient.QuoteResponse quote = aQuoteResponse(
+                "quote-1",
+                excessMoneyProfileId,
+                new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR),
+                new MoneyValue(BigDecimal.valueOf(11), SiteCurrency.USD),
+                BigDecimal.ONE
+            )
+            Long recipientId = 10L
+            ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
+                userProfileId: profileId,
+                recipientId: recipientId)
+            ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
+                new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD), profile),
+                excessMoneyAccountModel,
+                recipientId)
+            List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(4000), SiteCurrency.EUR),
+                                            new MoneyValue(BigDecimal.valueOf(3000), SiteCurrency.USD)]
+
+            excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
+            excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
+                id: 1L,
+                creatorId: 7L,
+                country: "US",
+                currency: SiteCurrency.USD
+            )
+            excessMoneyTransferPipeline.profileClient.getProfileById(_) >> profile
+            excessMoneyTransferPipeline.quoteClient.newQuote(*_) >> quote
+            excessMoneyTransferPipeline.balanceClient.getActiveAccount(excessMoneyProfileId) >> getAccount(excessMoneyProfileId, balanceList)
+            excessMoneyTransferPipeline.featureServiceClient.assignForProfile("associated_user_check_for_business_profiles", excessMoneyProfileId) >> true
+            excessMoneyTransferPipeline.profileClient.getAssociatedUsers(_) >> List.of(associatedUser1, associatedUser2)
         when:
             excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
         then:
