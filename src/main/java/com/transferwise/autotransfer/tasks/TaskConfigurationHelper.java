@@ -1,9 +1,7 @@
 package com.transferwise.autotransfer.tasks;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
-import com.transferwise.common.baseutils.ExceptionUtils;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.tasks.ITasksService;
 import com.transferwise.tasks.domain.IBaseTask;
@@ -41,14 +39,10 @@ public class TaskConfigurationHelper {
 
 	private final JsonConverter jsonConverter;
     private final ITasksService tasksService;
-    private final ObjectMapper objectMapper;
 
-	public TaskConfigurationHelper(
-			ITasksService tasksService,
-			ObjectMapper objectMapper) {
+	public TaskConfigurationHelper(ITasksService tasksService) {
 		this.jsonConverter = DefaultJsonConverter.instance();
         this.tasksService = tasksService;
-        this.objectMapper = objectMapper;
 	}
 
 	public final ITaskConcurrencyPolicy defaultTaskConcurrencyPolicy = new SimpleTaskConcurrencyPolicy(4);
@@ -175,7 +169,7 @@ public class TaskConfigurationHelper {
 
     private <T> T deserialize(Message<String, byte[]> message, Class<T> clazz, String topic) {
         try {
-            return ExceptionUtils.doUnchecked(() -> objectMapper.readValue(message.getValue(), clazz));
+            return message.getValueAsObject(clazz);
         } catch (Exception ex) {
             log.error("Error in deserializing message for class: {} and topic: {}", clazz, topic, ex);
             return null; // Avoid creating a poison pill to block all messages in partition and re-process the events if required
