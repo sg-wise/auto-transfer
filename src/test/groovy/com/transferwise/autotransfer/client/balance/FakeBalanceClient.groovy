@@ -4,7 +4,9 @@ package com.transferwise.autotransfer.client.balance
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand
 import com.wise.balance.interfaces.command.UpdateAccountCommand
 import com.wise.balance.interfaces.query.BalancesQuery
+import com.wise.balance.interfaces.query.GetAvailableFundsQuery
 import com.wise.balance.interfaces.response.AccountResponse
+import com.wise.balance.interfaces.response.AvailableFundsResponse
 import com.wise.balance.interfaces.response.EligibilityResponse
 import com.wise.balance.interfaces.response.WithdrawalResponse
 import com.wise.balance.interfaces.vo.v4.BalanceValue
@@ -39,7 +41,12 @@ class FakeBalanceClient implements BalanceClient {
 		return List.of()
 	}
 
-	@Override
+    @Override
+    AvailableFundsResponse getAvailableFunds(Long profileId, GetAvailableFundsQuery query) {
+        return null
+    }
+
+    @Override
 	WithdrawalResponse createWithdrawal(Long profileId, UUID idempotenceUUID, CreateWithdrawalCommand withdrawalCommand) {
 		return null
 	}

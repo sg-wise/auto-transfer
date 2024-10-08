@@ -5,7 +5,10 @@ import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuild
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
 import com.wise.balance.interfaces.query.BalancesQuery
+import com.wise.balance.interfaces.query.GetAvailableFundsQuery
+import com.wise.balance.interfaces.response.AvailableFundsResponse
 import com.wise.balance.interfaces.vo.BalanceTypeValue
+import com.wise.balance.interfaces.vo.InvestmentStateValue
 import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v4.BalanceValue
 import spock.lang.Unroll
@@ -21,10 +24,17 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .aPersonalProfile(profileId)
                 .withCountryIso3Code("SGP")
                 .build()
-            BalancesQuery query = BalancesQuery.builder()
+            SiteCurrency sgd = SiteCurrency.SGD
+            BalancesQuery balancesQuery = BalancesQuery.builder()
                 .types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
                 .build()
-            SiteCurrency sgd = SiteCurrency.SGD
+            GetAvailableFundsQuery availableFundsQuery = GetAvailableFundsQuery.builder()
+                .currency(sgd)
+                .allowOtherCurrencies(true)
+                .ignoreConversionFees(true)
+                .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
+                .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .build()
             MoneyValue sgdAmount = new MoneyValue(BigDecimal.valueOf(25000L), SiteCurrency.SGD)
             BalanceValue sgdBalance = new BalanceValue()
             sgdBalance.setCurrency(sgd)
@@ -37,8 +47,13 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             hkdNonIvestedBalance.setAmount(hkdNonInvestedAmount)
             hkdNonIvestedBalance.setInvestmentState("NOT_INVESTED")
             List<BalanceValue> valueList = List.of(sgdBalance, hkdNonIvestedBalance)
+            MoneyValue investedMoneyValue = new MoneyValue(BigDecimal.valueOf(21000), SiteCurrency.SGD)
+            MoneyValue nonInvestedMoneyValue = new MoneyValue(BigDecimal.valueOf(46000), SiteCurrency.SGD)
+            AvailableFundsResponse availableFunds = investmentState == "INVESTED" ? getAvailableFundsResponse(investedMoneyValue) : getAvailableFundsResponse(nonInvestedMoneyValue)
             doReturn(profile).when(profileClient).getProfileById(profileId)
-            doReturn(valueList).when(balanceClient).getProfileBalances(profileId, query)
+            doReturn(valueList).when(balanceClient).getProfileBalances(profileId, balancesQuery)
+            doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
+            doReturn(useAvailableFunds).when(featureServiceClient).assignForProfile("use_available_funds_endpoint", profileId)
         when:
             def moneyHeld = getMoneyHeld.getMoneyHeld(200L, true)
         then:
@@ -46,9 +61,11 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             moneyHeld.get().limitAmount().getCurrency() == limitCurrency
             moneyHeld.get().moneyHeldInCash().get().getValue() == moneyHeldInCashInLimitCurrency
         where:
-            investmentState || limitAmount | limitCurrency    | moneyHeldInCashInLimitCurrency
-            "INVESTED"      || 20000       | SiteCurrency.SGD | 21000
-            "NOT_INVESTED"  || 20000       | SiteCurrency.SGD | 46000
+            useAvailableFunds | investmentState || limitAmount | limitCurrency    | moneyHeldInCashInLimitCurrency
+            false             | "INVESTED"      || 20000       | SiteCurrency.SGD | 21000
+            false             | "NOT_INVESTED"  || 20000       | SiteCurrency.SGD | 46000
+            true              | "INVESTED"      || 20000       | SiteCurrency.SGD | 21000
+            true              | "NOT_INVESTED"  || 20000       | SiteCurrency.SGD | 46000
     }
 
     @Unroll
@@ -151,5 +168,9 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             def moneyHeld = getMoneyHeld.getMoneyHeld(200L, true)
         then:
             !moneyHeld.isPresent()
+    }
+
+    private static AvailableFundsResponse getAvailableFundsResponse(MoneyValue amount) {
+        return new AvailableFundsResponse(amount, new MoneyValue(BigDecimal.ZERO, SiteCurrency.SGD), amount, List.of())
     }
 }

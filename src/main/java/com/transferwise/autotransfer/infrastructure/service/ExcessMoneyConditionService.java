@@ -11,6 +11,8 @@ import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.PersonalProfile;
 import com.transferwise.profile.interfaces.Profile;
 import com.wise.balance.interfaces.query.BalancesQuery;
+import com.wise.balance.interfaces.query.GetAvailableFundsQuery;
+import com.wise.balance.interfaces.response.AvailableFundsResponse;
 import com.wise.balance.interfaces.vo.BalanceTypeValue;
 import com.wise.balance.interfaces.vo.InvestmentStateValue;
 import com.wise.balance.interfaces.vo.MoneyValue;
@@ -193,6 +195,18 @@ public class ExcessMoneyConditionService {
 
         BigDecimal excessMoney = totalCashBalanceValue.getValue().subtract(config.getTargetBalanceAmountAfterExcessRefund(profile));
         return Optional.of(new ExcessMoney(config, new MoneyValue(excessMoney, config.getLimitCurrency()), new MoneyValue(excessMoney, config.getLimitCurrency()), profile));
+    }
+
+    public MoneyValue getTotalAvailableFundsInCurrency(Long profileId, SiteCurrency currency) {
+        GetAvailableFundsQuery query = GetAvailableFundsQuery.builder()
+            .currency(currency)
+            .allowOtherCurrencies(true)
+            .ignoreConversionFees(true)
+            .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
+            .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+            .build();
+        AvailableFundsResponse availableFunds = balanceClient.getAvailableFunds(profileId, query);
+        return availableFunds.getTotalAmount();
     }
 
     public Optional<MoneyValue> getTotalCashBalanceValue(Long profileId, SiteCurrency cumulativeCurrency) {

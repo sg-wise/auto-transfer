@@ -4,11 +4,14 @@ import com.transferwise.common.servicecomms.ServiceCallManager;
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
 import com.wise.balance.interfaces.command.UpdateAccountCommand;
 import com.wise.balance.interfaces.query.BalancesQuery;
+import com.wise.balance.interfaces.query.GetAvailableFundsQuery;
 import com.wise.balance.interfaces.response.AccountResponse;
+import com.wise.balance.interfaces.response.AvailableFundsResponse;
 import com.wise.balance.interfaces.response.EligibilityResponse;
 import com.wise.balance.interfaces.response.WithdrawalResponse;
 import com.wise.balance.interfaces.vo.AccountTypeValue;
 import com.wise.balance.interfaces.vo.BalanceTypeValue;
+import com.wise.balance.interfaces.vo.InvestmentStateValue;
 import com.wise.balance.interfaces.vo.v4.BalanceValue;
 
 import java.time.Duration;
@@ -37,6 +40,7 @@ public class RestBalanceClient implements BalanceClient {
     private static final String ACCOUNT_FOR_PROFILE_ENDPOINT = "/v2/profiles/{profileId}/account";
     private static final String CREATE_BALANCE_WITHDRAWAL_ENDPOINT = "/v2/profiles/{profileId}/account/withdrawals";
     private static final String GET_BALANCES_FOR_PROFILE_ENDPOINT = "/v4/internal/profiles/{profileId}/balances";
+    private static final String GET_AVAILABLE_FUNDS_FOR_PROFILE_ENDPOINT = "/v2/profiles/{profileId}/account/available-funds";
 
     private static final Duration TIMEOUT = Duration.ofSeconds(6);
     private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
@@ -110,7 +114,6 @@ public class RestBalanceClient implements BalanceClient {
             );
     }
 
-
     @Override
     public List<BalanceValue> getProfileBalances(Long profileId, BalancesQuery query) {
         return serviceCallManager.createServiceCall()
@@ -135,6 +138,36 @@ public class RestBalanceClient implements BalanceClient {
                     .onErrorMap(BalanceClientException::new)
                     .blockOptional()
                     .orElse(Collections.emptyList())
+            );
+    }
+
+    @Override
+    public AvailableFundsResponse getAvailableFunds(Long profileId, GetAvailableFundsQuery query) {
+        return serviceCallManager.createServiceCall()
+            .timeout(TIMEOUT)
+            .perTryTimeout(PER_TRY_TIMEOUT)
+            .asIdempotent(true)
+            .endpointName("getAvailableFunds")
+            .toContext()
+            .execute(
+                () -> webClient.get()
+                    .uri(GET_AVAILABLE_FUNDS_FOR_PROFILE_ENDPOINT, uriBuilder ->
+                        uriBuilder
+                            .queryParam("currency", query.getCurrency().getAlpha3Code())
+                            .queryParam("investmentStates", query.getInvestmentStates().stream().map(InvestmentStateValue::name).collect(Collectors.joining(",")))
+                            .queryParam("allowOtherCurrencies", query.getAllowOtherCurrencies())
+                            .queryParam("ignoreConversionFees", query.getIgnoreConversionFees())
+                            .queryParam("balanceTypes", query.getBalanceTypes().stream().map(BalanceTypeValue::name).collect(Collectors.joining(",")))
+                            .build(profileId)
+                    )
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> Mono.empty())
+                    .bodyToMono(new ParameterizedTypeReference<AvailableFundsResponse>() {
+                    })
+                    .onErrorMap(BalanceClientException::new)
+                    .blockOptional()
+                    .orElse(null)
             );
     }
 

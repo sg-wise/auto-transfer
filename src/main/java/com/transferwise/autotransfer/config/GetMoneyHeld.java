@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.config;
 
 import com.google.common.base.Preconditions;
+import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.autotransfer.api.MoneyHeldLimitDto;
@@ -25,6 +26,9 @@ public class GetMoneyHeld {
     @Qualifier("cached")
     private final ProfileClient profileClient;
     private final Collection<ExcessMoneyRefundRule> excessMoneyConfigs;
+    private final FeatureServiceClient featureServiceClient;
+
+    private static final String USE_AVAILABLE_FUNDS_ENDPOINT = "use_available_funds_endpoint";
 
     public Optional<MoneyHeldLimit> getMoneyHeld(Long profileId, boolean includeMoneyHeld) {
         Optional<MoneyValue> maybeHoldLimit = getHoldLimit(profileId);
@@ -42,6 +46,9 @@ public class GetMoneyHeld {
     }
 
     private Optional<MoneyValue> getMoneyHeldByProfile(Long profileId, SiteCurrency currency) {
+        if (featureServiceClient.assignForProfile(USE_AVAILABLE_FUNDS_ENDPOINT, profileId)) {
+            return Optional.of(excessMoneyConditionService.getTotalAvailableFundsInCurrency(profileId, currency));
+        }
         return excessMoneyConditionService.getTotalCashBalanceValue(profileId, currency);
     }
 

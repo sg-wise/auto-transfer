@@ -3,7 +3,9 @@ package com.transferwise.autotransfer.client.balance;
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
 import com.wise.balance.interfaces.command.UpdateAccountCommand;
 import com.wise.balance.interfaces.query.BalancesQuery;
+import com.wise.balance.interfaces.query.GetAvailableFundsQuery;
 import com.wise.balance.interfaces.response.AccountResponse;
+import com.wise.balance.interfaces.response.AvailableFundsResponse;
 import com.wise.balance.interfaces.response.EligibilityResponse;
 import com.wise.balance.interfaces.response.WithdrawalResponse;
 import com.wise.balance.interfaces.vo.v4.BalanceValue;
@@ -48,6 +50,12 @@ public class CachedRestBalanceClient implements BalanceClient {
     @Cacheable(value = "profileBalances")
     public List<BalanceValue> getProfileBalances(Long profileId, BalancesQuery query) {
         return balanceClient.getProfileBalances(profileId, query);
+    }
+
+    @Override
+    @Cacheable(value = "availableFunds")
+    public AvailableFundsResponse getAvailableFunds(Long profileId, GetAvailableFundsQuery query) {
+        return balanceClient.getAvailableFunds(profileId, query);
     }
 
     @Override

@@ -5,7 +5,9 @@ import com.transferwise.autotransfer.utils.BalanceHelper
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand
 import com.wise.balance.interfaces.query.BalancesQuery
+import com.wise.balance.interfaces.query.GetAvailableFundsQuery
 import com.wise.balance.interfaces.response.AccountResponse
+import com.wise.balance.interfaces.response.AvailableFundsResponse
 import com.wise.balance.interfaces.response.EligibilityResponse
 import com.wise.balance.interfaces.response.WithdrawalResponse
 import com.wise.balance.interfaces.vo.*
@@ -150,5 +152,32 @@ class RestBalanceClientIntSpec extends BaseIntegrationSpec {
         then:
             noExceptionThrown()
             result == expectedResponse
+    }
+
+    def "restBalanceClient calls getAvailableFunds correctly"() {
+        given:
+            def profileId = 1L
+            GetAvailableFundsQuery query = GetAvailableFundsQuery.builder()
+                .currency(SiteCurrency.SGD)
+                .allowOtherCurrencies(true)
+                .ignoreConversionFees(true)
+                .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
+                .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .build()
+
+            AvailableFundsResponse availableFundsResponse = new AvailableFundsResponse(
+                new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD),
+                new MoneyValue(BigDecimal.ZERO, SiteCurrency.SGD),
+                new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD),
+                List.of())
+        and:
+            wireMockServer
+                .stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/profiles/${profileId}/account/available-funds?currency=${query.getCurrency()}&investmentStates=${query.getInvestmentStates().get(0)}&allowOtherCurrencies=${query.getAllowOtherCurrencies()}&ignoreConversionFees=${query.getIgnoreConversionFees()}&balanceTypes=${query.getBalanceTypes().get(0)},${query.getBalanceTypes().get(1)}"))
+                    .willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonConverter.fromObject(availableFundsResponse))))
+        when:
+            def result = balanceClient.getAvailableFunds(profileId, query)
+        then:
+            noExceptionThrown()
+            result == availableFundsResponse
     }
 }
