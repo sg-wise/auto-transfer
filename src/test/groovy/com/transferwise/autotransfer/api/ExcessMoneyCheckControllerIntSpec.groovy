@@ -10,7 +10,10 @@ import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
 import com.wise.balance.interfaces.query.BalancesQuery
+import com.wise.balance.interfaces.query.GetAvailableFundsQuery
+import com.wise.balance.interfaces.response.AvailableFundsResponse
 import com.wise.balance.interfaces.vo.BalanceTypeValue
+import com.wise.balance.interfaces.vo.InvestmentStateValue
 import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v4.BalanceValue
 import java.time.Instant
@@ -84,6 +87,13 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
                 .types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
                 .build()
             SiteCurrency sgd = SiteCurrency.SGD
+            GetAvailableFundsQuery availableFundsQuery = GetAvailableFundsQuery.builder()
+                .currency(sgd)
+                .allowOtherCurrencies(true)
+                .ignoreConversionFees(true)
+                .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
+                .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .build()
             MoneyValue sgdInvestedAmount = new MoneyValue(BigDecimal.valueOf(25000L), SiteCurrency.SGD)
             BalanceValue sgdInvestedBalance = new BalanceValue()
             sgdInvestedBalance.setCurrency(sgd)
@@ -98,6 +108,9 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
             List<BalanceValue> valueList = List.of(sgdInvestedBalance, hkdNonIvestedBalance)
             doReturn(profile).when(profileClient).getProfileById(profileId)
             doReturn(valueList).when(balanceClient).getProfileBalances(profileId, query)
+            AvailableFundsResponse availableFunds = getAvailableFundsResponse(hkdNonInvestedAmount)
+            doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
+            doReturn(false).when(featureServiceClient).assignForProfile("use_available_funds_endpoint", profileId)
         expect:
             // assumes rate is 1:1
             webTestClient.get()
@@ -175,5 +188,9 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
                 .headers(spiffeAuthMocking.headersFor(Services.NOTIFICATION_SERVICE).rest())
                 .exchange()
                 .expectStatus().isNoContent()
+    }
+
+    private static AvailableFundsResponse getAvailableFundsResponse(MoneyValue amount) {
+        return new AvailableFundsResponse(amount, new MoneyValue(BigDecimal.ZERO, SiteCurrency.SGD), amount, List.of())
     }
 }

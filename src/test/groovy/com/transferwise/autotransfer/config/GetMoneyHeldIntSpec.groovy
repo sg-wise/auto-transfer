@@ -76,9 +76,6 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .aPersonalProfile(profileId)
                 .withCountryIso3Code("SGP")
                 .build()
-            BalancesQuery query = BalancesQuery.builder()
-                .types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
-                .build()
             SiteCurrency sgd = SiteCurrency.SGD
             MoneyValue sgdAmount = new MoneyValue(BigDecimal.valueOf(25000L), SiteCurrency.SGD)
             BalanceValue sgdBalance = new BalanceValue()
@@ -91,9 +88,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             hkdNonIvestedBalance.setCurrency(hkd)
             hkdNonIvestedBalance.setAmount(hkdNonInvestedAmount)
             hkdNonIvestedBalance.setInvestmentState("NOT_INVESTED")
-            List<BalanceValue> valueList = List.of(sgdBalance, hkdNonIvestedBalance)
             doReturn(profile).when(profileClient).getProfileById(profileId)
-            doReturn(valueList).when(balanceClient).getProfileBalances(profileId, query)
         when:
             def moneyHeld = getMoneyHeld.getMoneyHeld(200L, false)
         then:
@@ -117,6 +112,13 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
                 .build()
             SiteCurrency sgd = SiteCurrency.SGD
+            GetAvailableFundsQuery availableFundsQuery = GetAvailableFundsQuery.builder()
+                .currency(sgd)
+                .allowOtherCurrencies(true)
+                .ignoreConversionFees(true)
+                .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
+                .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .build()
             MoneyValue sgdInvestedAmount = new MoneyValue(BigDecimal.valueOf(10000L), SiteCurrency.SGD)
             BalanceValue sgdInvestedBalance = new BalanceValue()
             sgdInvestedBalance.setCurrency(sgd)
@@ -131,6 +133,9 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             List<BalanceValue> valueList = List.of(sgdInvestedBalance, hkdNonIvestedBalance)
             doReturn(profile).when(profileClient).getProfileById(profileId)
             doReturn(valueList).when(balanceClient).getProfileBalances(profileId, query)
+            AvailableFundsResponse availableFunds = getAvailableFundsResponse(hkdNonInvestedAmount)
+            doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
+            doReturn(false).when(featureServiceClient).assignForProfile("use_available_funds_endpoint", profileId)
         when:
             def moneyHeld = getMoneyHeld.getMoneyHeld(200L, true)
         then:
