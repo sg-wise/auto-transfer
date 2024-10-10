@@ -141,6 +141,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     public static final Set<Long> BRL_PAGAMENTOS_BANK_ACCOUNT_IDS = new HashSet<>() {{
         add(1487L);
         add(1335L);
+        add(2131L);
     }};
 
     @Autowired
