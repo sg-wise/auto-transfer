@@ -206,7 +206,7 @@ public class ExcessMoneyConditionService {
             .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
             .build();
         AvailableFundsResponse availableFunds = balanceClient.getAvailableFunds(profileId, query);
-        return availableFunds.getTotalAmount();
+        return availableFunds.getAmount();
     }
 
     public Optional<MoneyValue> getTotalCashBalanceValue(Long profileId, SiteCurrency cumulativeCurrency) {

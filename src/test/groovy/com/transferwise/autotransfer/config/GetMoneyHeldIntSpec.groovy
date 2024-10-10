@@ -68,6 +68,32 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             true              | "NOT_INVESTED"  || 20000       | SiteCurrency.SGD | 46000
     }
 
+    def "[getMoneyHeld] returns correct moneyHeldInCash and limit when includeMoneyHeldInCash is true using availableFunds"() {
+        given:
+            def profileId = 200L
+            Profile profile = PersonalProfileTestBuilder
+                .aPersonalProfile(profileId)
+                .withCountryIso3Code("SGP")
+                .build()
+            GetAvailableFundsQuery availableFundsQuery = GetAvailableFundsQuery.builder()
+                .currency(SiteCurrency.SGD)
+                .allowOtherCurrencies(true)
+                .ignoreConversionFees(true)
+                .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
+                .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .build()
+            AvailableFundsResponse availableFunds = availableFundsResponseWithReserveAmount()
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+            doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
+            doReturn(true).when(featureServiceClient).assignForProfile("use_available_funds_endpoint", profileId)
+        when:
+            def moneyHeld = getMoneyHeld.getMoneyHeld(200L, true)
+        then:
+            moneyHeld.get().limitAmount().getValue() == 20000
+            moneyHeld.get().limitAmount().getCurrency() == SiteCurrency.SGD
+            moneyHeld.get().moneyHeldInCash().get().getValue() == availableFunds.amount.value
+    }
+
     @Unroll
     def "[getMoneyHeld] returns correct moneyHeldInCash and limit when includeMoneyHeldInCash is false"() {
         given:
@@ -177,5 +203,9 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
 
     private static AvailableFundsResponse getAvailableFundsResponse(MoneyValue amount) {
         return new AvailableFundsResponse(amount, new MoneyValue(BigDecimal.ZERO, SiteCurrency.SGD), amount, List.of())
+    }
+
+    private static AvailableFundsResponse availableFundsResponseWithReserveAmount() {
+        return new AvailableFundsResponse(new MoneyValue(BigDecimal.valueOf(20), SiteCurrency.SGD), new MoneyValue(BigDecimal.ONE, SiteCurrency.SGD), new MoneyValue(BigDecimal.valueOf(19), SiteCurrency.SGD), List.of())
     }
 }
