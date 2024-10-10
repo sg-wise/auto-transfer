@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.factory
 
 import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
+import com.transferwise.autotransfer.model.DepositIssueParams
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.SenderIdentificationMethod
@@ -209,6 +210,27 @@ class EventFactory {
 
         def build() {
             return event
+        }
+    }
+
+    static class DepositIssueFoundEventParamsFactory {
+
+        static DepositIssueParams create(DepositIssueFoundEvent event, Boolean overrideProblematicTagCheck) {
+            return DepositIssueParams.builder()
+                .eventId(event.getEventId())
+                .bankTransactionId(event.getBankTransactionId())
+                .transferId(event.getTransferId())
+                .currency(event.getCurrency())
+                .amount(event.getAmount())
+                .senderProfileId(event.getSenderProfileId())
+                .issueType(event.getIssueType())
+                .identifiedBy(event.getIdentifiedBy())
+                .createSenderAccount(event.getCreateSenderAccount())
+                .bankAccountId(event.getBankAccountId())
+                .isAutoRefundable(event.getIsAutoRefundable())
+                .shouldRefundDirectly(event.getShouldRefundDirectly())
+                .linkAsLossRefund(overrideProblematicTagCheck)
+                .build()
         }
     }
 

@@ -26,6 +26,7 @@ import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.DoubleApprovalService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService
+import com.transferwise.autotransfer.model.DepositIssueParams
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
@@ -40,10 +41,12 @@ import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
+import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.publictransfer.api.TransferCreationCommand
 import com.wise.balance.interfaces.response.AccountResponse
 import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.MeterRegistry
+import org.apache.commons.lang3.RandomStringUtils
 import org.springframework.http.HttpHeaders
 import org.springframework.web.reactive.function.client.WebClientResponseException
 import spock.lang.Specification
@@ -154,7 +157,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                         .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -190,7 +193,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
         }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, currentReviewerId)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, currentReviewerId)
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, expectedRemarkPrefix, currentReviewerId, confirmLink)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -227,7 +230,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             }
             depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> false
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             0 * balanceClient.getActiveAccount(_ as Long)
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, currency.name(), depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
@@ -260,7 +263,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             }
             depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             0 * balanceClient.getActiveAccount(_ as Long)
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, "JPY", depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
@@ -298,7 +301,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                         .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, currentReviewerId)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, currentReviewerId)
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, expectedRemarkPrefix + depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, currentReviewerId, !isDoubleApproval)
             0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -333,7 +336,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                         .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -369,7 +372,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositIssueFoundEvent.setAmount(100.0)
             depositIssueFoundEvent.setIsAutoRefundable(true)
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             def ex = thrown(Exception)
             def expectedMessage = isTransitiveException ? '504 504 Internal error' : 'An error occurred'
@@ -391,7 +394,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(balanceRecipient)
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(EUR, EUR, _, _, balanceRecipient.recipientId, QuoteClient.QuoteType.REGULAR, QuoteClient.ConfigurationOverrides.noOverrides()) >> { throw new RuntimeException('balance quote failure') }
             1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(EUR, EUR, _, _, null, QuoteClient.QuoteType.OPS, QuoteClient.ConfigurationOverrides.noOverrides()) >> { throw new RuntimeException('ops quote failure') }
@@ -411,7 +414,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                         .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, TEST_REVIEWER_ID, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -439,7 +442,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderManual().build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, null)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, null)
         then:
             thrown RuntimeException
     }
@@ -450,7 +453,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
             userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> true
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
         then:
             thrown RuntimeException
     }
@@ -468,7 +471,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                         .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
             0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -504,7 +507,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                         .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -544,7 +547,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                         .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, null)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, null)
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK + depositIssueTransferPipeline.VIA_RANDOM_DEPO_REMARK_SEPA, null, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -555,7 +558,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK + depositIssueTransferPipeline.VIA_ASA_REMARK, 1L, true)
     }
@@ -586,7 +589,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                         .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             1 * excessMoneyConditionService.isApplicable(_ as Profile, Country.SG) >> true
             1 * asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> null
@@ -618,7 +621,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                         .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, 1L, true)
             0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -658,7 +661,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(response)
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             1 * depositIssueTransferPipeline.profileClient.getProfileById(_) >> getPersonalProfile(Country.JP)
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'JPY', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, 1L, true)
@@ -688,7 +691,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                         .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             0 * balanceClient.getActiveAccount(_ as Long)
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, "JPY", depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
@@ -720,7 +723,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                         .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
             0 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -751,10 +754,37 @@ class DepositIssueTransferPipelineTest extends Specification {
                         .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, TEST_REVIEWER_ID, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent( TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
+    }
+
+    def "create a balance topup with ignoring fees when linked as a loss refund"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder
+                .aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.MANUAL).build()
+            DepositIssueParams params = DepositIssueParams.from(depositIssueFoundEvent)
+            params.setLinkAsLossRefund(true)
+
+            depositIssueTransferPipeline.quoteClient = Mock(QuoteClient)
+
+        when:
+            depositIssueTransferPipeline.process(params, 0L, TEST_REVIEWER_ID)
+        then:
+            1 * balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+            1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(_, _, _, _, _, QuoteClient.QuoteType.OPS, _)
+                >> new QuoteClient.QuoteResponse(
+                id: RandomStringUtils.randomNumeric(10).toLong(),
+                paymentOptions: [
+                    new QuoteClient.PaymentOptionResponse(
+                        payIn: "BANK_TRANSFER",
+                        fee: new QuoteClient.FeeResponse(BigDecimal.ZERO))
+                ])
+            1 * kafkaNotificationClient.sendNotification({ it.notificationId == "admin-depo-no-order-balance" })
+            1 * doubleApprovalService.shouldRequireDoubleApproval(_,true) >> DoubleApprovalResponse.builder().required(false).build()
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR',
+                depositIssueFoundEvent.amount, "Deposit no order - topup", TEST_REVIEWER_ID, true)
     }
 
     def "balance fallback creates a balance topup"() {
@@ -764,7 +794,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> true
             bssClient.getReference(_ as Long) >> Optional.of("HELLOWORLD")
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - topup - BALANCE_FALLBACK", TEST_REVIEWER_ID, true)
             1 * meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback") >> Mock(Counter)
@@ -784,7 +814,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
             depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> false
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
         then:
             0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, DepositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
             1 * meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip") >> Mock(Counter)
@@ -801,7 +831,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> false
             depositIssueTransferPipeline.featureServiceClient.assignForProfile("balance-check-should-trigger-refund", TEST_PROFILE_ID) >> true
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
         then:
             1 * meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackError") >> Mock(Counter)
             0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
@@ -830,7 +860,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
             1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
@@ -856,7 +886,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
         }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
             1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
@@ -879,7 +909,7 @@ class DepositIssueTransferPipelineTest extends Specification {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 5L, null)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 5L, null)
         then:
             0 * excessMoneyConditionService.isApplicable(_ as Profile, _)
     }
@@ -889,7 +919,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             globalSwitchOffService.isOff(_) >> false
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 5L, null)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 5L, null)
         then:
             0 * excessMoneyConditionService.isApplicable(_ as Profile, _)
             0 * depositIssueTransferPipeline.profileClient.getProfileById(_)
@@ -907,7 +937,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                         .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
             1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
@@ -937,7 +967,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             capabilityClient.isCapabilityPermittedDepositToBalance(_) >> false
             0 * excessMoneyConditionService.isApplicable(_)
@@ -960,7 +990,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
         when:
-            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(DepositIssueParams.from(depositIssueFoundEvent))
         then:
             thrown BalanceTopupNotPossibleException
     }
@@ -970,7 +1000,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
         when:
-            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(DepositIssueParams.from(depositIssueFoundEvent))
         then:
             deactivationClient.getUserState(_ as Long) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
             1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
@@ -983,7 +1013,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
         when:
-            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(DepositIssueParams.from(depositIssueFoundEvent))
         then:
             globalSwitchOffService.isOff(_ as AutoTransferSwitchOffContext) >> true
             def e = thrown(BalanceTopupNotPossibleException)
@@ -995,7 +1025,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
         when:
-            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(DepositIssueParams.from(depositIssueFoundEvent))
         then:
             capabilityClient.isCapabilityPermittedDepositToBalance(_ as Profile) >> false
             def e = thrown(BalanceTopupNotPossibleException)
@@ -1007,7 +1037,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
         when:
-            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(DepositIssueParams.from(depositIssueFoundEvent))
         then:
             1 * excessMoneyConditionService.isApplicable(_ as Profile, _) >> true
             asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> null
@@ -1020,7 +1050,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
         when:
-            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(depositIssueFoundEvent)
+            depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(DepositIssueParams.from(depositIssueFoundEvent))
         then:
             noExceptionThrown()
     }
@@ -1038,7 +1068,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(depositIssueFoundEvent, depositIssueFoundEvent.eventId, 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)

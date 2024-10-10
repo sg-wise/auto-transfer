@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.tasks.processor;
 
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline;
+import com.transferwise.autotransfer.model.DepositIssueParams;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.linking.event.DepositIssueFoundEvent;
@@ -21,7 +22,7 @@ public class DepositIssueTaskProcessor implements ISyncTaskProcessor {
     @Override
     public ProcessResult process(ITask task) {
         DepositIssueFoundEvent event = jsonConverter.toObject(task.getData(), DepositIssueFoundEvent.class);
-        depositIssueTransferPipeline.process(event, event.getEventId(), task.getProcessingTriesCount(), null);
+        depositIssueTransferPipeline.process(DepositIssueParams.from(event), task.getProcessingTriesCount(), null);
         return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
     }
 }

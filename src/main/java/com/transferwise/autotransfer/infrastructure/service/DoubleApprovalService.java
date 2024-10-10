@@ -1,12 +1,12 @@
 package com.transferwise.autotransfer.infrastructure.service;
 
 import com.transferwise.autotransfer.client.manuallinker.ManualLinkerClient;
+import com.transferwise.autotransfer.model.DepositIssueParams;
 import com.transferwise.autotransfer.util.SystemOptions;
 import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse;
 import com.transferwise.linking.constant.LinkType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
-import com.transferwise.linking.event.DepositIssueFoundEvent;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -56,10 +56,10 @@ public class DoubleApprovalService {
         return DoubleApprovalResponse.builder().required(true).remark("Forced double approval - system error").build();
     }
 
-    public static DoubleApprovalRequest buildDoubleApprovalRequestForReceiveLink(DepositIssueFoundEvent event, Long reviewerId, Long transferId) {
+    public static DoubleApprovalRequest buildDoubleApprovalRequestForReceiveLink(DepositIssueParams params, Long reviewerId, Long transferId) {
         return DoubleApprovalRequest.builder()
-            .isManual(event.getIdentifiedBy() == SenderIdentificationMethod.MANUAL)
-            .bankTransactionId(event.getBankTransactionId())
+            .isManual(params.getIdentifiedBy() == SenderIdentificationMethod.MANUAL)
+            .bankTransactionId(params.getBankTransactionId())
             .linkableObjectId(transferId)
             .linkType(LinkType.RECEIVE)
             .reviewerId(reviewerId)

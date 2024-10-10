@@ -1,9 +1,9 @@
 package com.transferwise.autotransfer.api
 
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
+import com.transferwise.autotransfer.model.DepositIssueParams
 import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.SenderIdentificationMethod
-import com.transferwise.linking.event.DepositIssueFoundEvent
 import com.wise.common.security.RequestContext
 import com.wise.common.security.spiffe.SpiffeConstants
 import org.springframework.http.HttpStatus
@@ -21,10 +21,11 @@ class DepositIssueControllerTest extends Specification {
 
     def "should throw if setIdentifiedBy is not manual and type is not balance fallback"() {
         given:
-            def depositIssueFoundEvent = new DepositIssueFoundEvent()
-            depositIssueFoundEvent.setIdentifiedBy(SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
+            def eventParams = DepositIssueParams.builder()
+                .identifiedBy(SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
+                .build()
         when:
-            controller.submitDepositIssue(mockRequestContext(), depositIssueFoundEvent)
+            controller.submitDepositIssue(mockRequestContext(), eventParams)
         then:
             def ex = thrown(ResponseStatusException)
             ex.getStatusCode() == HttpStatusCode.valueOf(HttpStatus.BAD_REQUEST.value())
@@ -34,32 +35,35 @@ class DepositIssueControllerTest extends Specification {
 
     def "should not throw if setIdentifiedBy is not manual and type is balance fallback"() {
         given:
-            def depositIssueFoundEvent = new DepositIssueFoundEvent()
-            depositIssueFoundEvent.setIdentifiedBy(SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
-            depositIssueFoundEvent.setIssueType(DepositIssueType.BALANCE_FALLBACK)
+            def eventParams = DepositIssueParams.builder()
+                .identifiedBy(SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT)
+                .issueType(DepositIssueType.BALANCE_FALLBACK)
+                .build()
         when:
-            controller.submitDepositIssue(mockRequestContext(), depositIssueFoundEvent)
+            controller.submitDepositIssue(mockRequestContext(), eventParams)
         then:
             notThrown(ResponseStatusException)
     }
 
     def "should not throw if setIdentifiedBy is manual and type is not balance fallback"() {
         given:
-            def depositIssueFoundEvent = new DepositIssueFoundEvent()
-            depositIssueFoundEvent.setIdentifiedBy(SenderIdentificationMethod.MANUAL)
+            def eventParams = DepositIssueParams.builder()
+                .identifiedBy(SenderIdentificationMethod.MANUAL)
+                .build()
         when:
-            controller.submitDepositIssue(mockRequestContext(), depositIssueFoundEvent)
+            controller.submitDepositIssue(mockRequestContext(), eventParams)
         then:
             notThrown(ResponseStatusException)
     }
 
     def "should not throw if setIdentifiedBy is manual and type is balance fallback"() {
         given:
-            def depositIssueFoundEvent = new DepositIssueFoundEvent()
-            depositIssueFoundEvent.setIdentifiedBy(SenderIdentificationMethod.MANUAL)
-            depositIssueFoundEvent.setIssueType(DepositIssueType.BALANCE_FALLBACK)
+            def eventParams = DepositIssueParams.builder()
+                .identifiedBy(SenderIdentificationMethod.MANUAL)
+                .issueType(DepositIssueType.BALANCE_FALLBACK)
+                .build()
         when:
-            controller.submitDepositIssue(mockRequestContext(), depositIssueFoundEvent)
+            controller.submitDepositIssue(mockRequestContext(), eventParams)
         then:
             notThrown(ResponseStatusException)
     }

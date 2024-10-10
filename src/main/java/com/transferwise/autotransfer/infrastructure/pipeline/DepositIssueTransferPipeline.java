@@ -26,6 +26,7 @@ import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.infrastructure.service.DoubleApprovalService;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService;
+import com.transferwise.autotransfer.model.DepositIssueParams;
 import com.transferwise.autotransfer.model.notification.AmountInformationPayload;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.autotransfer.model.notification.DepositIssueNotificationPayload;
@@ -39,7 +40,6 @@ import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse;
 import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
-import com.transferwise.linking.event.DepositIssueFoundEvent;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.PublicTransferDto;
 import com.transferwise.publictransfer.api.TransferAttribute;
@@ -108,7 +108,7 @@ import static java.util.Optional.of;
 
 @Slf4j
 @Component
-public class DepositIssueTransferPipeline implements AutoTransferPipeline<DepositIssueFoundEvent> {
+public class DepositIssueTransferPipeline implements AutoTransferPipeline<DepositIssueParams> {
 
     private static final List<SiteCurrency> CURRENCIES_WITH_FORCED_REFUND = ImmutableList.of(
             AED, BDT, CLP, CRC, EGP, HKD, GEL, IDR, ILS, INR, KES, MXN, LKR,
@@ -156,9 +156,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     @Autowired
     QuoteClient quoteClient;
-
-    @Autowired
-    NotificationService notificationService;
 
     @Autowired
     PublicTransferClient publicTransferClient;
@@ -212,86 +209,88 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     SepaClient sepaclient;
 
     @Override
-    public void process(DepositIssueFoundEvent event, UUID eventId, long processingTriesCount, Long actorId) {
-        log.info("[DEPO NO ORDER] processing message: {}", event.toString());
+    public void process(DepositIssueParams params, long processingTriesCount, Long actorId) {
+        UUID eventId = params.getEventId();
+        log.info("[DEPO NO ORDER] processing message: {}", params);
 
-        SiteCurrency currency = SiteCurrency.valueOf(event.getCurrency());
-        if (globalSwitchOffService.isOff(new AutoTransferSwitchOffContext(currency, event.getBankAccountId()))) {
+        SiteCurrency currency = SiteCurrency.valueOf(params.getCurrency());
+        if (globalSwitchOffService.isOff(new AutoTransferSwitchOffContext(currency, params.getBankAccountId()))) {
             log.info("[global-switch-off] BankAccountId {} and Currency {} is turned off, skipping processing for transferId: {}; bankTransactionId: {}.",
-                event.getBankAccountId(), event.getCurrency(), event.getTransferId(), event.getBankTransactionId());
+                params.getBankAccountId(), params.getCurrency(), params.getTransferId(), params.getBankTransactionId());
             return;
         }
 
         if (processingTriesCount > 4) {
-            log.info("[DEPO NO ORDER] Task {} for transaction #{} failed 4 times, mark as DONE", event, event.getBankTransactionId());
+            log.info("[DEPO NO ORDER] Task {} for transaction #{} failed 4 times, mark as DONE", params, params.getBankTransactionId());
             return;
         }
 
-        Profile profile = profileClient.getProfileById(event.getSenderProfileId());
-        BigDecimal amount = BigDecimal.valueOf(event.getAmount());
-        boolean manual = event.getIdentifiedBy() == SenderIdentificationMethod.MANUAL;
+        Profile profile = profileClient.getProfileById(params.getSenderProfileId());
+        BigDecimal amount = BigDecimal.valueOf(params.getAmount());
+        boolean manual = params.getIdentifiedBy() == SenderIdentificationMethod.MANUAL;
         if (manual && actorId == null) {
             log.error("[DEPO NO ORDER] This user cannot create transfer");
             throw new RuntimeException("This user cannot create transfer");
         }
 
-        if (manual && userTagsService.hasUserAnyProblematicLossTag(profile.getUserId())) {
+        if (!params.getLinkAsLossRefund() && manual && userTagsService.hasUserAnyProblematicLossTag(profile.getUserId())) {
             throw new RuntimeException("This customer has problematic tags.");
         }
 
-        if (isRandomDeposit(event, actorId)) {
-            refundRandomDeposit(event, eventId, profile);
+        if (isRandomDeposit(params, actorId)) {
+            refundRandomDeposit(params, eventId, profile);
             return;
         }
 
         Optional<Long> transferId;
-        if (event.getShouldRefundDirectly() != null && event.getShouldRefundDirectly()) {
-            transferId = performRefund(profile, event, eventId, actorId, "shouldRefundDirectly is true in the DepositIssueFound event for transaction #" + event.getBankTransactionId());
+        if (params.getShouldRefundDirectly() != null && params.getShouldRefundDirectly()) {
+            transferId = performRefund(profile, params, eventId, actorId, "shouldRefundDirectly is true in the DepositIssueFound params for transaction #" + params.getBankTransactionId());
         } else {
-            transferId = performBalanceTopUpOrRefund(event, profile, currency, amount, eventId, actorId);
+            transferId = performBalanceTopUpOrRefund(params, profile, currency, amount, eventId, actorId);
         }
 
-        if (transferId.isPresent() && Boolean.TRUE.equals(event.getCreateSenderAccount())) {
-            approvedSenderClient.saveApprovedSender(event.getBankTransactionId(), transferId.get(), actorId);
+        if (transferId.isPresent() && Boolean.TRUE.equals(params.getCreateSenderAccount())) {
+            approvedSenderClient.saveApprovedSender(params.getBankTransactionId(), transferId.get(), actorId);
         }
 
-        log.info("[DEPO NO ORDER] message processed: {}", event);
+        log.info("[DEPO NO ORDER] message processed: {}", params);
     }
 
-    private Optional<Long> performBalanceTopUpOrRefund(DepositIssueFoundEvent event, Profile profile, SiteCurrency currency, BigDecimal amount, UUID eventId, Long actorId) {
-        boolean isBRefMismatch = B_REF_MISMATCH.equals(event.getIssueType());
-        boolean isBalanceFallback = BALANCE_FALLBACK.equals(event.getIssueType());
+    private Optional<Long> performBalanceTopUpOrRefund(DepositIssueParams params, Profile profile, SiteCurrency currency, BigDecimal amount, UUID eventId, Long actorId) {
+        boolean isBRefMismatch = B_REF_MISMATCH.equals(params.getIssueType());
+        boolean isBalanceFallback = BALANCE_FALLBACK.equals(params.getIssueType());
 
         try {
             long balanceRecipientId = eligibleBalanceRecipientForAutoTransfer(profile, currency, amount.doubleValue());
             if (isBalanceFallback) {
-                return performBalanceFallback(profile, event, currency, amount, balanceRecipientId, eventId, actorId);
+                return performBalanceFallback(profile, params, currency, amount, balanceRecipientId, eventId, actorId);
             }
 
             if (isBRefMismatch) {
                 throw new BalanceTopupNotPossibleException("forced refund for deposit with BREF");
             }
 
-            PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, balanceRecipientId, eventId, true, event.getBankAccountId());
+            PublicTransferDto createdTransfer = createTransferWithQuote(profile, currency, amount, balanceRecipientId, eventId, true,
+                params.getBankAccountId(), params.getLinkAsLossRefund());
             sendCustomerNotification(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer, profile);
-            DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(buildDoubleApprovalRequestForReceiveLink(event, actorId, createdTransfer.getId()), true);
-            triggerLinkCreateEvent(event, createdTransfer.getId(), true, actorId, doubleApprovalResponse, event.getIssueType());
+            DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(buildDoubleApprovalRequestForReceiveLink(params, actorId, createdTransfer.getId()), true);
+            triggerLinkCreateEvent(params, createdTransfer.getId(), true, actorId, doubleApprovalResponse, params.getIssueType());
 
             return Optional.of(createdTransfer.getId());
 
         } catch (BalanceTopupNotPossibleException e) {
-            if (canRefund(event, isBalanceFallback)) {
-                return performRefund(profile, event, eventId, actorId, e.getMessage());
+            if (canRefund(params, isBalanceFallback)) {
+                return performRefund(profile, params, eventId, actorId, e.getMessage());
             }
 
             log.info("[DEPO NO ORDER] [Balance Fallback] Refund will not be created for deposit {} and profile {}, because {}",
-                event.getBankTransactionId(), event.getSenderProfileId(), e.getMessage());
+                params.getBankTransactionId(), params.getSenderProfileId(), e.getMessage());
 
             return Optional.empty();
         }
     }
 
-    private Optional<Long> performBalanceFallback(Profile profile, DepositIssueFoundEvent event, SiteCurrency currency, BigDecimal amount, long balanceRecipientId, UUID eventId, Long actorId) {
+    private Optional<Long> performBalanceFallback(Profile profile, DepositIssueParams params, SiteCurrency currency, BigDecimal amount, long balanceRecipientId, UUID eventId, Long actorId) {
         try {
             if (!depositAccountClient.hasActiveBalanceDetails(profile.getId(), currency)) {
                 log.info("No active balance details for profile_id={} and currency={}, skipping BALANCE_FALLBACK", profile.getId(), currency);
@@ -299,13 +298,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                     throw new BalanceTopupNotPossibleException("no active balance details for profile and currency");
                 }
 
-                log.info("[AUTO-REFUND-FEAT] - #{} - refundable candidate eligibility: {}.", event.getBankTransactionId(), event.getIsAutoRefundable());
+                log.info("[AUTO-REFUND-FEAT] - #{} - refundable candidate eligibility: {}.", params.getBankTransactionId(), params.getIsAutoRefundable());
                 meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip").increment();
                 return Optional.empty();
             }
 
-            long transferId = createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, event.getBankTransactionId(), eventId);
-            triggerConfirmedLinkCreateEvent(event, transferId, actorId, event.getIssueType());
+            long transferId = createBalanceFallbackTransfer(profile, currency, amount, balanceRecipientId, params.getBankTransactionId(), eventId);
+            triggerConfirmedLinkCreateEvent(params, transferId, actorId, params.getIssueType());
             meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback").increment();
             return Optional.of(transferId);
 
@@ -315,67 +314,65 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
     }
 
-    private Optional<Long> performRefund(Profile profile, DepositIssueFoundEvent event, UUID eventId, Long actorId, String reason) {
-        recordTransactionRefund(event, "DEPO NO ORDER", reason);
-        PublicTransferDto transfer = refundAndGetCancelledTransfer(event, eventId, actorId, profile);
+    private Optional<Long> performRefund(Profile profile, DepositIssueParams params, UUID eventId, Long actorId, String reason) {
+        recordTransactionRefund(params, "DEPO NO ORDER", reason);
+        PublicTransferDto transfer = refundAndGetCancelledTransfer(params, eventId, actorId, profile);
         sendCustomerNotification(ADMIN_NO_PAYMENT_REFUND, transfer, profile);
         return Optional.of(transfer.getId());
     }
 
-    private boolean canRefund(DepositIssueFoundEvent event, boolean isBalanceFallback) {
-        Boolean isAutoRefundable = event.getIsAutoRefundable();
+    private boolean canRefund(DepositIssueParams params, boolean isBalanceFallback) {
+        Boolean isAutoRefundable = params.getIsAutoRefundable();
         return !isBalanceFallback || Boolean.TRUE.equals(isAutoRefundable);
     }
 
-    private void refundRandomDeposit(DepositIssueFoundEvent event, UUID eventId, Profile profile) {
-        recordTransactionRefund(event, RANDOM_DEPOSIT_LOG_PREFIX, RANDOM_DEPOSIT_REFUND_REASON);
-        refundAndGetCancelledTransfer(event, eventId, null, profile);
+    private void refundRandomDeposit(DepositIssueParams params, UUID eventId, Profile profile) {
+        recordTransactionRefund(params, RANDOM_DEPOSIT_LOG_PREFIX, RANDOM_DEPOSIT_REFUND_REASON);
+        refundAndGetCancelledTransfer(params, eventId, null, profile);
     }
 
-    private boolean isRandomDeposit(DepositIssueFoundEvent event, Long actorId) {
-        return RANDOM_DEPOSIT.equals(event.getIssueType()) &&
-            NOT_APPLICABLE.equals(event.getIdentifiedBy()) &&
+    private boolean isRandomDeposit(DepositIssueParams params, Long actorId) {
+        return RANDOM_DEPOSIT.equals(params.getIssueType()) &&
+            NOT_APPLICABLE.equals(params.getIdentifiedBy()) &&
             actorId == null;
     }
 
-    private PublicTransferDto refundAndGetCancelledTransfer(DepositIssueFoundEvent event, UUID eventId, Long actorId, Profile profile) {
-        SiteCurrency currency = SiteCurrency.valueOf(event.getCurrency());
-        BigDecimal amount = BigDecimal.valueOf(event.getAmount());
+    private PublicTransferDto refundAndGetCancelledTransfer(DepositIssueParams params, UUID eventId, Long actorId, Profile profile) {
+        SiteCurrency currency = SiteCurrency.valueOf(params.getCurrency());
+        BigDecimal amount = BigDecimal.valueOf(params.getAmount());
 
-        Account recipient = getOrCreateEmptyRecipient(profile, currency, event.getBankAccountId());
-        PublicTransferDto transfer = createTransferWithQuote(
-            profile, currency, amount, recipient.getId(),
-            eventId, false, event.getBankAccountId()
-        );
+        Account recipient = getOrCreateEmptyRecipient(profile, currency, params.getBankAccountId());
+        PublicTransferDto transfer = createTransferWithQuote(profile, currency, amount, recipient.getId(), eventId, false,
+            params.getBankAccountId(), params.getLinkAsLossRefund());
 
         triggerRefundByCancellingTransfer(transfer.getId());
 
-        DoubleApprovalResponse doubleApproval = runDoubleApprovalCheck(event, actorId, transfer.getId(), false);
-        triggerLinkCreateEvent(event, transfer.getId(), false, actorId, doubleApproval, event.getIssueType());
+        DoubleApprovalResponse doubleApproval = runDoubleApprovalCheck(params, actorId, transfer.getId(), false);
+        triggerLinkCreateEvent(params, transfer.getId(), false, actorId, doubleApproval, params.getIssueType());
 
         return transfer;
     }
 
-    private DoubleApprovalResponse runDoubleApprovalCheck(DepositIssueFoundEvent event, Long actorId, Long transferId, boolean isBalanceTopUp) {
-        DoubleApprovalService.DoubleApprovalRequest request = buildDoubleApprovalRequestForReceiveLink(event, actorId, transferId);
+    private DoubleApprovalResponse runDoubleApprovalCheck(DepositIssueParams params, Long actorId, Long transferId, boolean isBalanceTopUp) {
+        DoubleApprovalService.DoubleApprovalRequest request = buildDoubleApprovalRequestForReceiveLink(params, actorId, transferId);
 
         return doubleApprovalService.shouldRequireDoubleApproval(request, isBalanceTopUp);
     }
 
-    private static void recordTransactionRefund(DepositIssueFoundEvent event, String logPrefix, String reason) {
+    private static void recordTransactionRefund(DepositIssueParams params, String logPrefix, String reason) {
         log.info("[{}] Refund transfer will be created for deposit {} - {} and profile {}, because {}",
-            logPrefix, event.getBankTransactionId(), event.getCurrency(), event.getSenderProfileId(), reason);
+            logPrefix, params.getBankTransactionId(), params.getCurrency(), params.getSenderProfileId(), reason);
     }
 
-    public void eligibleBalanceRecipientForAutoTransfer(DepositIssueFoundEvent event) {
-        SiteCurrency currency = SiteCurrency.valueOf(event.getCurrency());
-        if (globalSwitchOffService.isOff(new AutoTransferSwitchOffContext(currency, event.getBankAccountId()))) {
+    public void eligibleBalanceRecipientForAutoTransfer(DepositIssueParams params) {
+        SiteCurrency currency = SiteCurrency.valueOf(params.getCurrency());
+        if (globalSwitchOffService.isOff(new AutoTransferSwitchOffContext(currency, params.getBankAccountId()))) {
             log.info("[global-switch-off] BankAccountId {} and Currency {} is turned off, skipping processing for transferId: {}; bankTransactionId: {}.",
-                event.getBankAccountId(), event.getCurrency(), event.getTransferId(), event.getBankTransactionId());
+                params.getBankAccountId(), params.getCurrency(), params.getTransferId(), params.getBankTransactionId());
             throw new BalanceTopupNotPossibleException("Global switch off");
         }
-        Profile profile = profileClient.getProfileById(event.getSenderProfileId());
-        BigDecimal amount = BigDecimal.valueOf(event.getAmount());
+        Profile profile = profileClient.getProfileById(params.getSenderProfileId());
+        BigDecimal amount = BigDecimal.valueOf(params.getAmount());
         eligibleBalanceRecipientForAutoTransfer(profile, currency, amount.doubleValue());
     }
 
@@ -401,9 +398,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return sourceCurrency;
     }
 
-    private PublicTransferDto createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup, Long bankAccountId) {
+    private PublicTransferDto createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup, Long bankAccountId, boolean linkAsLossRefund) {
         SiteCurrency targetCurrency = getTargetCurrency(currency, bankAccountId);
-        QuoteType quoteType = (balanceTopup || currency != targetCurrency) ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation
+        QuoteType quoteType = (!linkAsLossRefund && balanceTopup || currency != targetCurrency) ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation
         QuoteClient.QuoteResponse quoteResponse;
         try {
             Long recipientIdForQuote = balanceTopup ? recipientId : null;
@@ -456,11 +453,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         asyncTransferClient.publishCancelInitiatedEvent(transferId, ACTOR);
     }
 
-    private void triggerConfirmedLinkCreateEvent(DepositIssueFoundEvent event, long transferId, Long reviewerId, DepositIssueType depositIssueType) {
-        triggerLinkCreateEvent(event, transferId, true, reviewerId, null, depositIssueType);
+    private void triggerConfirmedLinkCreateEvent(DepositIssueParams params, long transferId, Long reviewerId, DepositIssueType depositIssueType) {
+        triggerLinkCreateEvent(params, transferId, true, reviewerId, null, depositIssueType);
     }
 
-    private void triggerLinkCreateEvent(DepositIssueFoundEvent event, long transferId, boolean isBalanceTopup, Long reviewerId, DoubleApprovalResponse doubleApprovalResponse, DepositIssueType depositIssueType) {
+    private void triggerLinkCreateEvent(DepositIssueParams params, long transferId, boolean isBalanceTopup, Long reviewerId, DoubleApprovalResponse doubleApprovalResponse, DepositIssueType depositIssueType) {
         StringBuilder remarkBuilder = new StringBuilder();
         boolean confirmLink = true;
         if (doubleApprovalResponse != null && doubleApprovalResponse.isRequired()) {
@@ -474,19 +471,19 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             remarkBuilder.append(" - ");
             remarkBuilder.append(depositIssueType.name());
         }
-        if (isRandomDeposit(event, reviewerId)) {
-            buildRandomDepositRemark(event, remarkBuilder);
+        if (isRandomDeposit(params, reviewerId)) {
+            buildRandomDepositRemark(params, remarkBuilder);
         }
 
-        if (event.getIdentifiedBy() == SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT) {
+        if (params.getIdentifiedBy() == SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT) {
             remarkBuilder.append(VIA_ASA_REMARK);
         }
 
-        asyncLinkingClient.publishCreateLinksCommand(transferId, event.getBankTransactionId(), event.getCurrency(), event.getAmount(), remarkBuilder.toString(), reviewerId, confirmLink);
+        asyncLinkingClient.publishCreateLinksCommand(transferId, params.getBankTransactionId(), params.getCurrency(), params.getAmount(), remarkBuilder.toString(), reviewerId, confirmLink);
     }
 
-    private void buildRandomDepositRemark(DepositIssueFoundEvent event, StringBuilder remarkBuilder) {
-        if (EUR.name().equals(event.getCurrency()) && sepaclient.isAutomaticReturn(event.getBankTransactionId())) {
+    private void buildRandomDepositRemark(DepositIssueParams params, StringBuilder remarkBuilder) {
+        if (EUR.name().equals(params.getCurrency()) && sepaclient.isAutomaticReturn(params.getBankTransactionId())) {
             remarkBuilder.append(VIA_RANDOM_DEPO_REMARK_SEPA);
         } else {
             remarkBuilder.append(VIA_RANDOM_DEPO_REMARK);

@@ -4,6 +4,7 @@ import com.transferwise.autotransfer.config.security.policy.backoffice.TransferD
 import com.transferwise.autotransfer.config.security.policy.service.LinkingPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.SelfServicePolicy;
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline;
+import com.transferwise.autotransfer.model.DepositIssueParams;
 import com.transferwise.autotransfer.util.SecurityUtil;
 import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
@@ -34,10 +35,10 @@ public class DepositIssueController {
 			@AllOf(SelfServicePolicy.class)
 	})
 	@PostMapping(path="/", consumes = "application/json")
-	public ResponseEntity<?> submitDepositIssue(RequestContext context, @RequestBody DepositIssueFoundEvent event) {
-        validateParameters(event);
+	public ResponseEntity<?> submitDepositIssue(RequestContext context, @RequestBody DepositIssueParams params) {
+        validateParameters(params);
 		try {
-			pipelineProcessor.process(event, event.getEventId(), 0L, SecurityUtil.getActorId(context));
+			pipelineProcessor.process(params, 0L, SecurityUtil.getActorId(context));
 			return ResponseEntity.ok("Transfer created successfully");
 		} catch (Exception e) {
 			return ResponseEntity.badRequest().body(Map.of("message", e.getLocalizedMessage()));
@@ -51,18 +52,18 @@ public class DepositIssueController {
 	@PostMapping(path="/eligible", consumes = "application/json")
 	public ResponseEntity<?> eligibleToSubmit(@RequestBody DepositIssueFoundEvent event) {
 		try {
-			pipelineProcessor.eligibleBalanceRecipientForAutoTransfer(event);
+			pipelineProcessor.eligibleBalanceRecipientForAutoTransfer(DepositIssueParams.from(event));
 			return ResponseEntity.ok("Profile is eligible for auto transfer with balance");
 		} catch (Exception e) {
 			return ResponseEntity.badRequest().body(Map.of("message", e.getLocalizedMessage()));
 		}
 	}
 
-	private void validateParameters(DepositIssueFoundEvent event) {
-		if (event.getIdentifiedBy() != SenderIdentificationMethod.MANUAL
-            && event.getIssueType() != DepositIssueType.BALANCE_FALLBACK){
+	private void validateParameters(DepositIssueParams params) {
+		if (params.getIdentifiedBy() != SenderIdentificationMethod.MANUAL
+            && params.getIssueType() != DepositIssueType.BALANCE_FALLBACK){
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-					"Type: " + event.getIdentifiedBy() + " is not supported");
+					"Type: " + params.getIdentifiedBy() + " is not supported");
 		}
 	}
 }
