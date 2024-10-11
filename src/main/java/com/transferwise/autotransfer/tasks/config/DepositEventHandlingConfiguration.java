@@ -8,6 +8,7 @@ import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskPro
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
@@ -61,7 +62,7 @@ public class DepositEventHandlingConfiguration {
             "receiveOnlyBalanceDeposit",
             KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC,
             DepositEvent.class,
-            evt -> isReceiveOnlyProfile(evt.getProfileId()),
+            this::shouldProcessDepositEvent,
             this::depositEventToReceiveOnlyTaskParamProvider
         );
     }
@@ -80,6 +81,14 @@ public class DepositEventHandlingConfiguration {
         return taskConfigurationHelper.buildTaskHandler(REPLAY_AUTO_TRANSFER_CREATED_EVENT.name(), autoTransferCreatedEventReplayProcessor);
     }
 
+    private boolean shouldProcessDepositEvent(DepositEvent depositEvent) {
+        try {
+            return BorderlessDepositUtil.getTransferIdFromDepositEvent(depositEvent).isPresent()
+                && isReceiveOnlyProfile(depositEvent.getProfileId());
+        } catch (NumberFormatException ex) {
+            return false;
+        }
+    }
 
     private boolean isReceiveOnlyProfile(Long profileId) {
         try {
