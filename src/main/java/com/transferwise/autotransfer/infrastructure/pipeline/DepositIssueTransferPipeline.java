@@ -112,7 +112,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private static final List<SiteCurrency> CURRENCIES_WITH_FORCED_REFUND = ImmutableList.of(
             AED, BDT, CLP, CRC, EGP, HKD, GEL, IDR, ILS, INR, KES, MXN, LKR,
-            NGN, NPR, MAD, MYR, PEN, PHP, PKR, RUB, THB, UAH, VND, ZAR, CNY, BRL);
+            NGN, NPR, MAD, MYR, PEN, PKR, RUB, THB, UAH, VND, ZAR, CNY, BRL);
 
     private static final String ACTOR = "auto-transfer";
     private static final String RECIPIENT_NAME = "Wise";
