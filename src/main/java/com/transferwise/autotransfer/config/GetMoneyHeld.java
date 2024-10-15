@@ -46,9 +46,9 @@ public class GetMoneyHeld {
     }
 
     private Optional<MoneyValue> getMoneyHeldByProfile(Long profileId, SiteCurrency currency) {
-        MoneyValue availableFundsMoneyHeld = excessMoneyConditionService.getTotalAvailableFundsInCurrency(profileId, currency);
+        Optional<MoneyValue> availableFundsMoneyHeld = excessMoneyConditionService.getTotalAvailableFundsInCurrency(profileId, currency);
         if (featureServiceClient.assignForProfile(USE_AVAILABLE_FUNDS_ENDPOINT, profileId)) {
-            return Optional.of(availableFundsMoneyHeld);
+            return availableFundsMoneyHeld;
         }
         Optional<MoneyValue> totalCashBalanceMoneyHeld = excessMoneyConditionService.getTotalCashBalanceValue(profileId, currency);
         log.info("[GetMoneyHeld] Shadow mode: availableFundsMoneyHeld {} and totalCashBalanceMoneyHeld {} is",

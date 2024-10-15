@@ -94,6 +94,31 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             moneyHeld.get().moneyHeldInCash().get().getValue() == availableFunds.amount.value
     }
 
+    def "[getMoneyHeld] returns correct zero moneyHeldInCash and limit availableFunds returns null"() {
+        given:
+            def profileId = 200L
+            Profile profile = PersonalProfileTestBuilder
+                .aPersonalProfile(profileId)
+                .withCountryIso3Code("SGP")
+                .build()
+            GetAvailableFundsQuery availableFundsQuery = GetAvailableFundsQuery.builder()
+                .currency(SiteCurrency.SGD)
+                .allowOtherCurrencies(true)
+                .ignoreConversionFees(true)
+                .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
+                .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .build()
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+            doReturn(null).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
+            doReturn(true).when(featureServiceClient).assignForProfile("use_available_funds_endpoint", profileId)
+        when:
+            def moneyHeld = getMoneyHeld.getMoneyHeld(200L, true)
+        then:
+            moneyHeld.get().limitAmount().getValue() == 20000
+            moneyHeld.get().limitAmount().getCurrency() == SiteCurrency.SGD
+            moneyHeld.get().moneyHeldInCash().get().getValue() == BigDecimal.ZERO
+    }
+
     @Unroll
     def "[getMoneyHeld] returns correct moneyHeldInCash and limit when includeMoneyHeldInCash is false"() {
         given:

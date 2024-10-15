@@ -180,4 +180,26 @@ class RestBalanceClientIntSpec extends BaseIntegrationSpec {
             noExceptionThrown()
             result == availableFundsResponse
     }
+
+    def "restBalanceClient calls getAvailableFunds when error faced"() {
+        given:
+            def profileId = 1L
+            GetAvailableFundsQuery query = GetAvailableFundsQuery.builder()
+                .currency(SiteCurrency.SGD)
+                .allowOtherCurrencies(true)
+                .ignoreConversionFees(true)
+                .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
+                .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .build()
+
+        and:
+            wireMockServer
+                .stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/profiles/${profileId}/account/available-funds?currency=${query.getCurrency()}&investmentStates=${query.getInvestmentStates().get(0)}&allowOtherCurrencies=${query.getAllowOtherCurrencies()}&ignoreConversionFees=${query.getIgnoreConversionFees()}&balanceTypes=${query.getBalanceTypes().get(0)},${query.getBalanceTypes().get(1)}"))
+                    .willReturn(serverError()))
+        when:
+            def result = balanceClient.getAvailableFunds(profileId, query)
+        then:
+            thrown(BalanceClientException)
+            result == null
+    }
 }

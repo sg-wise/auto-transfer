@@ -197,7 +197,7 @@ public class ExcessMoneyConditionService {
         return Optional.of(new ExcessMoney(config, new MoneyValue(excessMoney, config.getLimitCurrency()), new MoneyValue(excessMoney, config.getLimitCurrency()), profile));
     }
 
-    public MoneyValue getTotalAvailableFundsInCurrency(Long profileId, SiteCurrency currency) {
+    public Optional<MoneyValue> getTotalAvailableFundsInCurrency(Long profileId, SiteCurrency currency) {
         GetAvailableFundsQuery query = GetAvailableFundsQuery.builder()
             .currency(currency)
             .allowOtherCurrencies(true)
@@ -206,7 +206,7 @@ public class ExcessMoneyConditionService {
             .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
             .build();
         AvailableFundsResponse availableFunds = balanceClient.getAvailableFunds(profileId, query);
-        return availableFunds.getAmount();
+        return availableFunds == null ? Optional.empty() : Optional.of(availableFunds.getAmount());
     }
 
     public Optional<MoneyValue> getTotalCashBalanceValue(Long profileId, SiteCurrency cumulativeCurrency) {
