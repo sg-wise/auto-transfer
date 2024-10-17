@@ -22,11 +22,13 @@ import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
+import com.transferwise.autotransfer.config.ExcessMoneyRefundRule
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
 import com.transferwise.autotransfer.infrastructure.service.AutoTransferService
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.MCADeactivationLogService
 import com.transferwise.autotransfer.infrastructure.service.MCADeactivationService
@@ -259,6 +261,22 @@ class TestConfiguration {
     @Primary
     MCADeactivationLogService mockMCADeactivationLogService() {
         return mock(MCADeactivationLogService.class)
+    }
+
+
+    @Bean
+    @Primary
+    ExcessMoneyConditionService mockExcessMoneyConditionService() {
+        var excessMoneyLimitRules = Set.of(
+            ExcessMoneyMockRules.defaultTestRuleForJapan,
+            ExcessMoneyMockRules.defaultTestRuleForMalaysia,
+            ExcessMoneyMockRules.defaultTestRuleForSingapore)
+        return spy(new ExcessMoneyConditionService(profileClient(),
+            balanceClient(),
+            mockRateClient(),
+            featureServiceClient(),
+            excessMoneyLimitRules)
+        )
     }
 
     @Bean

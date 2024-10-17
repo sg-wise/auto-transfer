@@ -43,6 +43,18 @@ public class TestTaskHelper {
         });
     }
 
+    public MutableObject<Boolean> interceptAndBlockTaskType(String type) {
+        MutableObject<Boolean> taskIntercepted = new MutableObject<>(false);
+        this.tasksService.interceptNewTasks((addTaskRequest -> {
+            if (type.equals(addTaskRequest.getType())) {
+                taskIntercepted.setValue(true);
+                return true; // Block the task creation
+            }
+            return false;
+        }));
+        return taskIntercepted;
+    }
+
     public void resetMakingDelayedTasksInstant() {
         tasksService.interceptNewTasks(null);
     }

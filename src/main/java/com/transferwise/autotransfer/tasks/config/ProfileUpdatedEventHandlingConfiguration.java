@@ -2,6 +2,8 @@ package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
+import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
+import com.transferwise.autotransfer.model.BalanceLimitActivationCommand;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
@@ -43,9 +45,11 @@ public class ProfileUpdatedEventHandlingConfiguration {
 	@Qualifier("cached")
 	private final BalanceClient balanceClient;
     private final FeatureServiceClient featureServiceClient;
+    private final BalanceLimitService balanceLimitService;
 
 	private static final String ADDRESS_COUNTRY_PROPERTY_NAME = "address.country";
     private static final List<Country> INTERESTED_ADDRESS_COUNTRY_LIST = List.of(Country.SG, Country.MY, Country.JP);
+    private static final String PROFILE_UPDATED_EVENT_REACTIVATION_CHECK = "profile_updated_event_reactivation_check";
 
     @Bean
     public MessageBucket<String, byte[]> profileUpdatedEventExcessMoneyWkpTask(WkpDsl wkpDsl) {
@@ -58,6 +62,19 @@ public class ProfileUpdatedEventHandlingConfiguration {
             this::profileUpdatedExcessMoneyTaskParamProvider
         );
     }
+
+    @Bean
+    public MessageBucket<String, byte[]> profileUpdatedEventMCAActivationWkpTask(WkpDsl wkpDsl) {
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "profileUpdatedMcaActivation",
+            KafkaTopics.PROFILE_UPDATED,
+            ProfileEvent.class,
+            this::shouldProcessMcaActivationTask,
+            this::profileUpdatedMcaActivationTaskParamProvider
+        );
+    }
+
 
     @Bean
     public MessageBucket<String, byte[]> profileUpdatedEventWkpToTask(WkpDsl wkpDsl) {
@@ -105,25 +122,48 @@ public class ProfileUpdatedEventHandlingConfiguration {
 		}
 	}
 
-    private boolean shouldProcessExcessMoneyTask(ProfileEvent profileEvent) {
-        if (!(profileEvent instanceof ProfileUpdatedEvent event)) {
-            return false;
-        }
+    private boolean isAddressChange(ProfileUpdatedEvent event) {
+
         List<String> updatedPropertyNames = event.getUpdatedPropertyNames();
         Optional<Country> oldAddressCountry = Country.findByIso3Code(event.getOldProfile().getAddress().getCountryIso3Code());
         Optional<Country> newAddressCountry = Country.findByIso3Code(event.getNewProfile().getAddress().getCountryIso3Code());
 
         log.info("[ProfileUpdatedEventConsumer] oldAddressCountry {}, newAddressCountry {}, updatedPropertyNames {}",
             oldAddressCountry, newAddressCountry, updatedPropertyNames);
+
         return CollectionUtils.isNotEmpty(updatedPropertyNames) &&
             updatedPropertyNames.contains(ADDRESS_COUNTRY_PROPERTY_NAME) &&
             oldAddressCountry.isPresent() && newAddressCountry.isPresent() &&
-            !Objects.equals(oldAddressCountry.get(), newAddressCountry.get()) &&
+            !Objects.equals(oldAddressCountry.get(), newAddressCountry.get());
+    }
+
+    private boolean shouldProcessExcessMoneyTask(ProfileEvent profileEvent) {
+        if (!(profileEvent instanceof ProfileUpdatedEvent event)) {
+            return false;
+        }
+
+        Optional<Country> newAddressCountry = Country.findByIso3Code(event.getNewProfile().getAddress().getCountryIso3Code());
+
+        return isAddressChange(event) &&
             INTERESTED_ADDRESS_COUNTRY_LIST.contains(newAddressCountry.get());
+    }
+
+    public boolean shouldProcessMcaActivationTask(ProfileEvent profileEvent) {
+        if (!(profileEvent instanceof ProfileUpdatedEvent event)) {
+            return false;
+        }
+
+        return isAddressChange(event)
+            && balanceLimitService.shouldMcaActivate(event.getOldProfile().getId())
+            && featureServiceClient.assignForProfile(PROFILE_UPDATED_EVENT_REACTIVATION_CHECK, event.getOldProfile().getId());
     }
 
     private UUID excessMoneyUniqueIdProvider(ProfileEvent event) {
         return profileUpdatedUniqueIdProvider(event, "excess-money-");
+    }
+
+    private UUID mcaActivationUniqueIdProvider(ProfileEvent event) {
+        return profileUpdatedUniqueIdProvider(event, "mca-activation-");
     }
 
     private UUID receiveOnlyProfileUpdatedUniqueIdProvider(ProfileEvent event) {
@@ -153,9 +193,24 @@ public class ProfileUpdatedEventHandlingConfiguration {
             return Optional.empty();
         }
         SiteCurrency eventCurrency = SiteCurrency.findByAlpha3Code(newAddressCountry.get().currencyCode());
-        log.info("[ProfileUpdatedEventConsumer] creating excessMoneyCommand with the following: profileId {}, eventTime {}, eventCurrency {}",
+        log.info("[ProfileUpdatedEventHandlingConfiguration] creating excessMoneyCommand with the following: profileId {}, eventTime {}, eventCurrency {}",
             profileId, eventTime, eventCurrency);
         return Optional.of(new ExcessMoneyCheckCommand(profileId, eventCurrency, eventTime));
+    }
+
+    private BalanceLimitActivationCommand getBalanceLimitActivationCommandFromProfileUpdatedEvent(ProfileEvent event) {
+        var updateEvent = (ProfileUpdatedEvent) event;
+        log.info("[ProfileUpdatedEventHandlingConfiguration] creating BalanceLimitActivationCommand with the following: profileId {}",
+            updateEvent.getOldProfile().getId());
+        return new BalanceLimitActivationCommand(updateEvent.getOldProfile().getId());
+    }
+
+    private WkpTwTaskParams<Object> profileUpdatedMcaActivationTaskParamProvider(ProfileEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.BALANCE_LIMIT_ACTIVATION.name())
+            .uniqueId(mcaActivationUniqueIdProvider(event))
+            .taskPayload(getBalanceLimitActivationCommandFromProfileUpdatedEvent(event))
+            .build();
     }
 
     private WkpTwTaskParams<Object> profileUpdatedExcessMoneyTaskParamProvider(ProfileEvent event) {

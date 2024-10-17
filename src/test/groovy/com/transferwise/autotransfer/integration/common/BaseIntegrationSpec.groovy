@@ -297,8 +297,7 @@ class BaseIntegrationSpec extends Specification {
                 depositIssueTransferPipeline,
                 excessMoneyTransferService,
                 transferServiceClientV3,
-                transferSelfServiceClient
-        )
+                transferSelfServiceClient)
         rateClient.cleanup()
         autoTransferRepository.deleteAll()
         wkpTestService.clear()

@@ -28,12 +28,17 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Service;
 
 @Slf4j
 @RequiredArgsConstructor
+@Service
 public class ExcessMoneyConditionService {
 
+    @Qualifier("non-cached")
     private final ProfileClient profileClient;
+    @Qualifier("non-cached")
     private final BalanceClient balanceClient;
     private final SimpleRateClient rateClient;
     private final FeatureServiceClient featureServiceClient;
