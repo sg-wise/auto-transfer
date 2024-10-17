@@ -157,14 +157,6 @@ class RestBalanceClientIntSpec extends BaseIntegrationSpec {
     def "restBalanceClient calls getAvailableFunds correctly"() {
         given:
             def profileId = 1L
-            GetAvailableFundsQuery query = GetAvailableFundsQuery.builder()
-                .currency(SiteCurrency.SGD)
-                .allowOtherCurrencies(true)
-                .ignoreConversionFees(true)
-                .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
-                .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
-                .build()
-
             AvailableFundsResponse availableFundsResponse = new AvailableFundsResponse(
                 new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD),
                 new MoneyValue(BigDecimal.ZERO, SiteCurrency.SGD),
@@ -172,12 +164,43 @@ class RestBalanceClientIntSpec extends BaseIntegrationSpec {
                 List.of())
         and:
             wireMockServer
-                .stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/profiles/${profileId}/account/available-funds?currency=${query.getCurrency()}&investmentStates=${query.getInvestmentStates().get(0)}&allowOtherCurrencies=${query.getAllowOtherCurrencies()}&ignoreConversionFees=${query.getIgnoreConversionFees()}&balanceTypes=${query.getBalanceTypes().get(0)},${query.getBalanceTypes().get(1)}"))
+                .stubFor(get(urlEqualTo(buildGetAvailableFundsUrl(profileId, getAvailableFundsQuery())))
                     .willReturn(okForContentType(APPLICATION_JSON_VALUE, jsonConverter.fromObject(availableFundsResponse))))
         when:
-            def result = balanceClient.getAvailableFunds(profileId, query)
+            def result = balanceClient.getAvailableFunds(profileId, getAvailableFundsQuery())
         then:
             noExceptionThrown()
             result == availableFundsResponse
     }
+
+    def "getAvailableFunds should handle 404s by returing null"() {
+        given:
+            def profileId = 1L
+            int responseCode = 404
+            String responseBody = "{ \"code\": \"account.not.found\" }"
+        and:
+            wireMockServer
+                .stubFor(get(urlEqualTo(buildGetAvailableFundsUrl(profileId, getAvailableFundsQuery())))
+                    .willReturn(aResponse().withStatus(responseCode).withHeader("CONTENT_TYPE", APPLICATION_JSON_VALUE).withBody(responseBody)))
+        when:
+            def result = balanceClient.getAvailableFunds(profileId, getAvailableFundsQuery())
+        then:
+            noExceptionThrown()
+            result == null
+    }
+
+    private static GetAvailableFundsQuery getAvailableFundsQuery() {
+        return GetAvailableFundsQuery.builder()
+            .currency(SiteCurrency.SGD)
+            .allowOtherCurrencies(true)
+            .ignoreConversionFees(true)
+            .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
+            .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+            .build()
+    }
+
+    private static String buildGetAvailableFundsUrl(Long profileId, GetAvailableFundsQuery query) {
+        return "$WIREMOCK_ENDPOINT_TEST_PREFIX/v2/profiles/${profileId}/account/available-funds?currency=${query.getCurrency()}&investmentStates=${query.getInvestmentStates().get(0)}&allowOtherCurrencies=${query.getAllowOtherCurrencies()}&ignoreConversionFees=${query.getIgnoreConversionFees()}&balanceTypes=${query.getBalanceTypes().get(0)},${query.getBalanceTypes().get(1)}"
+    }
+
 }

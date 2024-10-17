@@ -13,14 +13,12 @@ import com.wise.balance.interfaces.vo.AccountTypeValue;
 import com.wise.balance.interfaces.vo.BalanceTypeValue;
 import com.wise.balance.interfaces.vo.InvestmentStateValue;
 import com.wise.balance.interfaces.vo.v4.BalanceValue;
-
 import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
-
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
@@ -29,6 +27,7 @@ import org.springframework.http.MediaType;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
 
 @Component
@@ -162,10 +161,8 @@ public class RestBalanceClient implements BalanceClient {
                     )
                     .accept(MediaType.APPLICATION_JSON)
                     .retrieve()
-                    .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> Mono.empty())
-                    .bodyToMono(new ParameterizedTypeReference<AvailableFundsResponse>() {
-                    })
-                    .onErrorMap(BalanceClientException::new)
+                    .bodyToMono(AvailableFundsResponse.class)
+                    .onErrorResume(t -> t instanceof WebClientResponseException.NotFound, t -> Mono.empty())
                     .blockOptional()
                     .orElse(null)
             );
