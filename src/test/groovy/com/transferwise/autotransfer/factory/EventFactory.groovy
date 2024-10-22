@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.factory
 
 import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
+import com.transferwise.balance.investments.api.event.InvestedBalanceInvestmentStateChangeEvent
 import com.transferwise.autotransfer.model.DepositIssueParams
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.linking.constant.DepositIssueType
@@ -16,6 +17,62 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 class EventFactory {
+
+    static class InvestedBalanceInvestmentStateChangeEventBuilder {
+        private InvestedBalanceInvestmentStateChangeEvent event
+
+        static aInvestedBalanceInvestmentStateChangeEvent() {
+            def builder = new InvestedBalanceInvestmentStateChangeEventBuilder()
+            builder.event = new InvestedBalanceInvestmentStateChangeEvent(
+                balanceId : 1L,
+                newState : "INVESTED",
+                profileId : 10L,
+                changedAt : Instant.now(),
+                configuredInvestmentProductId : "product-id",
+                configuredInvestmentProductType : "product-type"
+
+            )
+            return builder
+        }
+
+        def withBalanceId(long balanceId) {
+            this.event.balanceId = balanceId
+            return this
+        }
+
+        def withNewState(String newState) {
+            this.event.newState = newState
+            return this
+        }
+
+        def withProfileId(Long profileId) {
+            this.event.profileId = profileId
+            return this
+        }
+
+        def withChangedAt(Instant changedAt) {
+            this.event.changedAt = changedAt
+            return this
+        }
+
+        def withConfiguredInvestmentProductId(String productId) {
+            this.event.configuredInvestmentProductId = productId
+            return this
+        }
+
+        def withConfiguredInvestmentProductType(String productType) {
+            this.event.configuredInvestmentProductType = productType
+            return this
+        }
+
+        def InvestedBalanceInvestmentStateChangeEvent build() {
+            return event
+        }
+    }
+
+    static InvestedBalanceInvestmentStateChangeEvent aInvestedBalanceInvestmentStateChangeEvent() {
+        return InvestedBalanceInvestmentStateChangeEventBuilder.aInvestedBalanceInvestmentStateChangeEvent().build()
+    }
 
     static class ProfileUpdatedEventBuilder {
         private ProfileUpdatedEvent event

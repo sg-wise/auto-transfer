@@ -121,4 +121,9 @@ public class TestTaskHelper {
             return null;
         });
     }
+
+    public void resetAndDeleteTasksWithType(String type) {
+        tasksService.resetAndDeleteTasksWithTypes(type);
+    }
+
 }

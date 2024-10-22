@@ -10,4 +10,5 @@ public class KafkaTopics {
     public static final String TRANSFER_STATE_CHANGE = "TransferService.transferStateChange";
     public final String BSS_TRANSACTION_READY_TO_BE_LINKED = "BankStatementsService.TransactionReadyToBeLinked";
     public final String PROFILE_UPDATED = "ProfileService.profileUpdated";
+    public static final String INVESTMENT_STATE_CHANGE = "balance.investments.invested.balance.investment.state.change";
 }

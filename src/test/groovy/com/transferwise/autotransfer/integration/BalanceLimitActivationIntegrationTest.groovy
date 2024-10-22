@@ -31,11 +31,63 @@ class BalanceLimitActivationIntegrationTest extends BaseIntegrationSpec {
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_WITHDRAWAL_EVENT_TOPIC, withdrawalEvent.stepId, withdrawalEvent)
         and:
-            def balanceLimitActivationTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.BALANCE_LIMIT_ACTIVATION.name(), null, 20)
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.BALANCE_LIMIT_ACTIVATION.name(), WkpTwTaskParams.WKP_SUB_TYPE, 20)
+            def balanceLimitActivationTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.BALANCE_LIMIT_ACTIVATION.name(), null, 1)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.BALANCE_LIMIT_ACTIVATION.name(), WkpTwTaskParams.WKP_SUB_TYPE, 1)
         then:
             noExceptionThrown()
             balanceLimitActivationTask[0].getData() == jsonConverter.fromObjectToBytes(new BalanceLimitActivationCommand(withdrawalEvent.getProfileId()))
+    }
+
+    def "Verify full pipeline for a investment state change event"() {
+        given:
+            def event = EventFactory.aInvestedBalanceInvestmentStateChangeEvent()
+            event.setNewState("INVESTED")
+            def profile = aSingaporeanProfile(event.getProfileId())
+            def accountResponse = new AccountResponse.AccountResponseBuilder().profileId(event.getProfileId()).active(false).build()
+        and:
+            doReturn(true).when(mcaDeactivationLogService).latestLogIsDeactivate(eq(event.getProfileId()))
+            doReturn(profile).when(profileClient).getProfileById(eq(event.getProfileId()))
+            doReturn(Optional.of(accountResponse)).when(balanceClient).getActiveAccount(eq(event.getProfileId()))
+            doReturn(true).when(featureServiceClient).assignForProfile(eq("investment_state_change_event_mca_activation_check"), eq(event.getProfileId()))
+            doReturn(true).when(featureServiceClient).assignForProfile(eq("investment_state_change_event_excess_money_check"), eq(event.getProfileId()))
+        when:
+            wkpTestService.sendJsonMessage(KafkaTopics.INVESTMENT_STATE_CHANGE, event.profileId, event)
+        and:
+            def balanceLimitActivationTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.BALANCE_LIMIT_ACTIVATION.name(), null, 1)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.BALANCE_LIMIT_ACTIVATION.name(), WkpTwTaskParams.WKP_SUB_TYPE, 1)
+        then:
+            noExceptionThrown()
+            balanceLimitActivationTask[0].getData() == jsonConverter.fromObjectToBytes(new BalanceLimitActivationCommand(event.getProfileId()))
+    }
+
+    @Unroll
+    def "Verify pipeline not started for not relevant investment state change event"() {
+        given:
+            def event = EventFactory.aInvestedBalanceInvestmentStateChangeEvent()
+            event.setNewState(newState)
+            def profile = aSingaporeanProfile(event.getProfileId())
+            def accountResponse = new AccountResponse.AccountResponseBuilder().profileId(event.getProfileId()).active(false).build()
+        and:
+            doReturn(true).when(mcaDeactivationLogService).latestLogIsDeactivate(eq(event.getProfileId()))
+            doReturn(profile).when(profileClient).getProfileById(eq(event.getProfileId()))
+            doReturn(Optional.of(accountResponse)).when(balanceClient).getActiveAccount(eq(event.getProfileId()))
+            doReturn(isMcaActivationEnabled).when(featureServiceClient).assignForProfile(eq("investment_state_change_event_mca_activation_check"), eq(event.getProfileId()))
+            doReturn(isExcessMoneyCheckEnabled).when(featureServiceClient).assignForProfile(eq("investment_state_change_event_excess_money_check"), eq(event.getProfileId()))
+        when:
+            wkpTestService.sendJsonMessage(KafkaTopics.INVESTMENT_STATE_CHANGE, event.profileId, event)
+            def queue = testTaskHelper.waitForTaskToBeEnqueued(TaskType.BALANCE_LIMIT_ACTIVATION.name(), WkpTwTaskParams.WKP_SUB_TYPE, 1)
+        then:
+            print(queue)
+            thrown(ConditionTimeoutException.class)
+        where:
+            newState       | isMcaActivationEnabled | isExcessMoneyCheckEnabled
+            "NOT_INVESTED" | true                   | true
+            "NOT_INVESTED" | true                   | false
+            "NOT_INVESTED" | false                  | true
+            "NOT_INVESTED" | false                  | false
+            "INVESTED"     | false                  | true
+            "INVESTED"     | false                  | false
+
     }
 
     @Unroll
@@ -58,8 +110,8 @@ class BalanceLimitActivationIntegrationTest extends BaseIntegrationSpec {
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.PROFILE_UPDATED, profileUpdatedEvent.newProfile.id, profileUpdatedEvent)
         and:
-            def balanceLimitActivationTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.BALANCE_LIMIT_ACTIVATION.name(), null, 20)
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.BALANCE_LIMIT_ACTIVATION.name(), WkpTwTaskParams.WKP_SUB_TYPE, 20)
+            def balanceLimitActivationTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.BALANCE_LIMIT_ACTIVATION.name(), null, 1)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.BALANCE_LIMIT_ACTIVATION.name(), WkpTwTaskParams.WKP_SUB_TYPE, 1)
         then:
             noExceptionThrown()
             balanceLimitActivationTask[0].getData() == jsonConverter.fromObjectToBytes(new BalanceLimitActivationCommand(profileUpdatedEvent.getOldProfile().getId()))
@@ -90,9 +142,9 @@ class BalanceLimitActivationIntegrationTest extends BaseIntegrationSpec {
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.PROFILE_UPDATED, profileUpdatedEvent.newProfile.id, profileUpdatedEvent)
         and:
-            def didTaskGetQueued = testTaskHelper.interceptAndBlockTaskType(TaskType.BALANCE_LIMIT_ACTIVATION.name())
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.BALANCE_LIMIT_ACTIVATION.name(), WkpTwTaskParams.WKP_SUB_TYPE, 1)
         then: "BALANCE_LIMIT_ACTIVATION task not created"
-            !didTaskGetQueued.getValue()
+            thrown(ConditionTimeoutException.class)
         where:
             oldCountry | newCountry | isLatestLogDeactivated | hasActiveAccount | hasExcessMoney | description
             Country.SG | Country.SG | true                   | false            | true           | "is not an address change"
@@ -113,4 +165,14 @@ class BalanceLimitActivationIntegrationTest extends BaseIntegrationSpec {
             .build()
     }
 
+    def aSingaporeanProfile(profileId) {
+        PersonalProfile.builder()
+            .id(profileId)
+            .userId(1L)
+            .address(AddressFactory.aSingaporeanAddress())
+            .email("jane.doe@example.com")
+            .firstName("Jane")
+            .lastName("Doe")
+            .build()
+    }
 }

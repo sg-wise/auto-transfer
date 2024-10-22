@@ -25,6 +25,9 @@ import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
+import org.awaitility.core.ConditionTimeoutException
+import spock.lang.Unroll
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.anyLong
@@ -36,19 +39,21 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 
     def "Verify full pipeline for a deposit event with ExcessMoneyCommand"() {
         given:
+            def profileId = 125L
             def depositEvent = EventFactory.aDepositEvent()
-            def profile = aMalaysianProfile(depositEvent.getProfileId())
-            def excessMoneyRefundDetail = aExcessMoneyRefundAccount(depositEvent.profileId)
+            depositEvent.setProfileId(profileId)
+            def profile = aMalaysianProfile(profileId)
+            def excessMoneyRefundDetail = aExcessMoneyRefundAccount(profileId)
             def excessMoneyRefundRecipient = aExcessMoneyRefundRecipient(excessMoneyRefundDetail.recipientId)
         and:
             rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.MYR, 5)
-            doReturn(profile).when(profileClient).getProfileById(eq(depositEvent.getProfileId()))
-            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
+            doReturn(profile).when(profileClient).getProfileById(eq(profileId))
+            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(profileId))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(eq(depositEvent.getProfileId()))
-            doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(depositEvent.getProfileId()), eq(BALANCE_QUERY))
+            doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "having excess recipient details"
-            doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClient).getExcessMoneyAccount(eq(depositEvent.getProfileId()))
+            doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClient).getExcessMoneyAccount(eq(profileId))
             doReturn(excessMoneyRefundRecipient).when(accountDetailsClient).getAccount(eq(excessMoneyRefundDetail.recipientId))
         and: "refund quote"
             doReturn(aQuote(profile.id,
@@ -74,8 +79,8 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
         and: "f.MYR refunds at EOD, excess money transfer task will be queued"
-            def excessMoneyCheckPipelineTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 20)
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), WkpTwTaskParams.WKP_SUB_TYPE, 20)
+            def excessMoneyCheckPipelineTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), WkpTwTaskParams.WKP_SUB_TYPE, 1)
         then:
             noExceptionThrown()
             excessMoneyCheckPipelineTask[0].getData() == jsonConverter.fromObjectToBytes(new ExcessMoneyCheckCommand(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), depositEvent.getCreationTime()))
@@ -106,19 +111,19 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             doReturn(excessMoneyRefundRecipient).when(accountDetailsClient).getAccount(eq(excessMoneyRefundDetail.recipientId))
         and: "refund quote"
             doReturn(aQuote(profileId,
-                     new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.GBP),
-            new MoneyValue(BigDecimal.valueOf(4999),
-            SiteCurrency.MYR), 1.23)
+                new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.GBP),
+                new MoneyValue(BigDecimal.valueOf(4999),
+                    SiteCurrency.MYR), 1.23)
             ).when(quoteClient).newQuote(
-            eq(SiteCurrency.MYR),
-            eq(SiteCurrency.findByCode(excessMoneyRefundRecipient.currency)),
-            eq(new BigDecimal("1000.00")),
-            eq(newProfile)
+                eq(SiteCurrency.MYR),
+                eq(SiteCurrency.findByCode(excessMoneyRefundRecipient.currency)),
+                eq(new BigDecimal("1000.00")),
+                eq(newProfile)
             )
         and: "best refund quote MYR-to-MYR"
             doReturn(
                 aQuote(profileId, new MoneyValue(BigDecimal.valueOf(5000), SiteCurrency.MYR),
-            new MoneyValue(BigDecimal.valueOf(4999), SiteCurrency.MYR), 1.23)
+                    new MoneyValue(BigDecimal.valueOf(4999), SiteCurrency.MYR), 1.23)
             ).when(quoteClient).newQuote(
                 any(), any(), any(), any(), any()
             )
@@ -127,16 +132,91 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(9999L))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.PROFILE_UPDATED, profileUpdatedEvent.newProfile.id, profileUpdatedEvent)
-
         and: "f.MYR refunds at EOD, excess money transfer task will be queued"
-            def excessMoneyCheckPipelineTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 20)
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), WkpTwTaskParams.WKP_SUB_TYPE, 20)
+            def excessMoneyCheckPipelineTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), WkpTwTaskParams.WKP_SUB_TYPE, 1)
         then:
             noExceptionThrown()
             excessMoneyCheckPipelineTask
             excessMoneyCheckPipelineTask[0].getData() == jsonConverter.fromObjectToBytes(new ExcessMoneyCheckCommand(profileId, SiteCurrency.MYR, newProfile.getUpdatedAt().toInstant(ZoneOffset.UTC)))
     }
 
+    def "Verify full pipeline for a investedBalanceInvestmentStateChange event with ExcessMoneyCommand"() {
+        given:
+            def investedBalanceInvestmentStateChangeEvent = EventFactory.aInvestedBalanceInvestmentStateChangeEvent()
+            investedBalanceInvestmentStateChangeEvent.setNewState("NOT_INVESTED")
+            def profileId = 124L
+            investedBalanceInvestmentStateChangeEvent.setProfileId(profileId)
+            def profile = aSingaporeanProfile(profileId)
+            def excessMoneyRefundDetail = aExcessMoneyRefundAccount(profileId)
+            def excessMoneyRefundRecipient = aExcessMoneyRefundRecipient(excessMoneyRefundDetail.recipientId)
+        and:
+            rateClient.addRate(SiteCurrency.SGD, SiteCurrency.SGD, 1.0)
+            rateClient.addRate(SiteCurrency.GBP, SiteCurrency.SGD, 5)
+            doReturn(profile).when(profileClient).getProfileById(eq(profileId))
+            doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(eq(profileId))
+            doReturn(true).when(featureServiceClient).assignForProfile(eq("investment_state_change_event_excess_money_check"), eq(profileId))
+            doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+        and: "having excess recipient details"
+            doReturn(aExcessMoneyRefundAccount(profileId)).when(asiaGatewayClient).getExcessMoneyAccount(eq(profileId))
+            doReturn(excessMoneyRefundRecipient).when(accountDetailsClient).getAccount(eq(excessMoneyRefundDetail.recipientId))
+        and: "refund quote"
+            doReturn(aQuote(profile.id,
+                new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.GBP),
+                new MoneyValue(BigDecimal.valueOf(4999),
+                    SiteCurrency.SGD), 1.23)
+            ).when(quoteClient).newQuote(
+                eq(SiteCurrency.SGD),
+                eq(SiteCurrency.findByCode(excessMoneyRefundRecipient.currency)),
+                eq(new BigDecimal("1000.00")),
+                eq(profile)
+            )
+        and: "best refund quote SGD-to-SGD"
+            doReturn(
+                aQuote(profile.id, new MoneyValue(BigDecimal.valueOf(5000), SiteCurrency.SGD),
+                    new MoneyValue(BigDecimal.valueOf(4999), SiteCurrency.SGD), 1.23)
+            ).when(quoteClient).newQuote(
+                any(), any(), any(), any(), any()
+            )
+        and: "refund transfer is created & funded"
+            doReturn(9999L).when(publicTransferClient).createTransfer(any(), any(), any(), any(), any(), any(), any())
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(9999L))
+        when:
+            wkpTestService.sendJsonMessage(KafkaTopics.INVESTMENT_STATE_CHANGE, profileId, investedBalanceInvestmentStateChangeEvent)
+        and: "f.SGD refunds at EOD, excess money transfer task will be queued"
+            def excessMoneyCheckPipelineTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), WkpTwTaskParams.WKP_SUB_TYPE, 1)
+        then:
+            noExceptionThrown()
+            def excessMoneyCheckCommand = jsonConverter.toObject(excessMoneyCheckPipelineTask[0].getData(), ExcessMoneyCheckCommand.class)
+            excessMoneyCheckCommand.profileId() == profileId
+            excessMoneyCheckCommand.excessMoneyCheckCurrency() == SiteCurrency.SGD
+            excessMoneyCheckCommand.excessMoneyCheckTime() == investedBalanceInvestmentStateChangeEvent.getChangedAt().truncatedTo(ChronoUnit.MILLIS)
+    }
+
+    @Unroll
+    def "Verify full pipeline for investedBalanceInvestmentStateChange is not started for conditions"() {
+        given:
+            def investedBalanceInvestmentStateChangeEvent = EventFactory.aInvestedBalanceInvestmentStateChangeEvent()
+            investedBalanceInvestmentStateChangeEvent.setNewState(newState)
+            def profile = aSingaporeanProfile(investedBalanceInvestmentStateChangeEvent.getProfileId())
+        and:
+            rateClient.addRate(SiteCurrency.SGD, SiteCurrency.SGD, 1.0)
+            rateClient.addRate(SiteCurrency.GBP, SiteCurrency.SGD, 5)
+            doReturn(profile).when(profileClient).getProfileById(eq(investedBalanceInvestmentStateChangeEvent.getProfileId()))
+            doReturn(isFeatureEnabled).when(featureServiceClient).assignForProfile(eq("investment_state_change_event_excess_money_check"), eq(investedBalanceInvestmentStateChangeEvent.getProfileId()))
+            doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(investedBalanceInvestmentStateChangeEvent.getProfileId()), eq(BALANCE_QUERY))
+        when:
+            wkpTestService.sendJsonMessage(KafkaTopics.INVESTMENT_STATE_CHANGE, investedBalanceInvestmentStateChangeEvent.profileId, investedBalanceInvestmentStateChangeEvent)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
+        then: "Excess money check task not queued"
+            thrown(ConditionTimeoutException)
+        where:
+            newState       | isFeatureEnabled
+            "INVESTED"     | true
+            "INVESTED"     | false
+            "NOT_INVESTED" | false
+    }
 
     def "Verify missing external account task is setup if refunding account hasn't been set up by CST"() {
         given:
@@ -155,7 +235,8 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
 
         and: "missing external account task was set up"
-            def tasks = testTaskHelper.waitForTaskToBeEnqueued(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name(), null, 10)
+            def tasks = testTaskHelper.waitForTaskToBeEnqueued(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name(), null, 1)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), WkpTwTaskParams.WKP_SUB_TYPE, 1)
         then:
             noExceptionThrown()
             tasks
@@ -202,4 +283,16 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             fee
         )
     }
+
+    def aSingaporeanProfile(profileId) {
+        PersonalProfile.builder()
+            .id(profileId)
+            .userId(1L)
+            .address(AddressFactory.aSingaporeanAddress())
+            .email("jane.doe@example.com")
+            .firstName("Jane")
+            .lastName("Doe")
+            .build()
+    }
 }
+
