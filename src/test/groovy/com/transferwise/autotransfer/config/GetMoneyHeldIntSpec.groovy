@@ -4,7 +4,6 @@ import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
-import com.wise.balance.interfaces.query.BalancesQuery
 import com.wise.balance.interfaces.query.GetAvailableFundsQuery
 import com.wise.balance.interfaces.response.AvailableFundsResponse
 import com.wise.balance.interfaces.vo.BalanceTypeValue
@@ -25,9 +24,6 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .withCountryIso3Code("SGP")
                 .build()
             SiteCurrency sgd = SiteCurrency.SGD
-            BalancesQuery balancesQuery = BalancesQuery.builder()
-                .types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
-                .build()
             GetAvailableFundsQuery availableFundsQuery = GetAvailableFundsQuery.builder()
                 .currency(sgd)
                 .allowOtherCurrencies(true)
@@ -35,25 +31,11 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
                 .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
                 .build()
-            MoneyValue sgdAmount = new MoneyValue(BigDecimal.valueOf(25000L), SiteCurrency.SGD)
-            BalanceValue sgdBalance = new BalanceValue()
-            sgdBalance.setCurrency(sgd)
-            sgdBalance.setAmount(sgdAmount)
-            sgdBalance.setInvestmentState(investmentState)
-            SiteCurrency hkd = SiteCurrency.HKD
-            MoneyValue hkdNonInvestedAmount = new MoneyValue(BigDecimal.valueOf(21000), SiteCurrency.HKD)
-            BalanceValue hkdNonIvestedBalance = new BalanceValue()
-            hkdNonIvestedBalance.setCurrency(hkd)
-            hkdNonIvestedBalance.setAmount(hkdNonInvestedAmount)
-            hkdNonIvestedBalance.setInvestmentState("NOT_INVESTED")
-            List<BalanceValue> valueList = List.of(sgdBalance, hkdNonIvestedBalance)
             MoneyValue investedMoneyValue = new MoneyValue(BigDecimal.valueOf(21000), SiteCurrency.SGD)
             MoneyValue nonInvestedMoneyValue = new MoneyValue(BigDecimal.valueOf(46000), SiteCurrency.SGD)
             AvailableFundsResponse availableFunds = investmentState == "INVESTED" ? getAvailableFundsResponse(investedMoneyValue) : getAvailableFundsResponse(nonInvestedMoneyValue)
             doReturn(profile).when(profileClient).getProfileById(profileId)
-            doReturn(valueList).when(balanceClient).getProfileBalances(profileId, balancesQuery)
             doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
-            doReturn(useAvailableFunds).when(featureServiceClient).assignForProfile("use_available_funds_endpoint", profileId)
         when:
             def moneyHeld = getMoneyHeld.getMoneyHeld(200L, true)
         then:
@@ -61,11 +43,9 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             moneyHeld.get().limitAmount().getCurrency() == limitCurrency
             moneyHeld.get().moneyHeldInCash().get().getValue() == moneyHeldInCashInLimitCurrency
         where:
-            useAvailableFunds | investmentState || limitAmount | limitCurrency    | moneyHeldInCashInLimitCurrency
-            false             | "INVESTED"      || 20000       | SiteCurrency.SGD | 21000
-            false             | "NOT_INVESTED"  || 20000       | SiteCurrency.SGD | 46000
-            true              | "INVESTED"      || 20000       | SiteCurrency.SGD | 21000
-            true              | "NOT_INVESTED"  || 20000       | SiteCurrency.SGD | 46000
+            investmentState || limitAmount | limitCurrency    | moneyHeldInCashInLimitCurrency
+            "INVESTED"      || 20000       | SiteCurrency.SGD | 21000
+            "NOT_INVESTED"  || 20000       | SiteCurrency.SGD | 46000
     }
 
     def "[getMoneyHeld] returns correct moneyHeldInCash and limit when includeMoneyHeldInCash is true using availableFunds"() {
@@ -85,7 +65,6 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             AvailableFundsResponse availableFunds = availableFundsResponseWithReserveAmount()
             doReturn(profile).when(profileClient).getProfileById(profileId)
             doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
-            doReturn(true).when(featureServiceClient).assignForProfile("use_available_funds_endpoint", profileId)
         when:
             def moneyHeld = getMoneyHeld.getMoneyHeld(200L, true)
         then:
@@ -134,9 +113,6 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .aPersonalProfile(profileId)
                 .withCountryIso3Code("SGP")
                 .build()
-            BalancesQuery query = BalancesQuery.builder()
-                .types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
-                .build()
             SiteCurrency sgd = SiteCurrency.SGD
             GetAvailableFundsQuery availableFundsQuery = GetAvailableFundsQuery.builder()
                 .currency(sgd)
@@ -145,23 +121,10 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
                 .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
                 .build()
-            MoneyValue sgdInvestedAmount = new MoneyValue(BigDecimal.valueOf(10000L), SiteCurrency.SGD)
-            BalanceValue sgdInvestedBalance = new BalanceValue()
-            sgdInvestedBalance.setCurrency(sgd)
-            sgdInvestedBalance.setAmount(sgdInvestedAmount)
-            sgdInvestedBalance.setInvestmentState("INVESTED")
-            SiteCurrency hkd = SiteCurrency.HKD
-            MoneyValue hkdNonInvestedAmount = new MoneyValue(BigDecimal.valueOf(10000), SiteCurrency.HKD)
-            BalanceValue hkdNonIvestedBalance = new BalanceValue()
-            hkdNonIvestedBalance.setCurrency(hkd)
-            hkdNonIvestedBalance.setAmount(hkdNonInvestedAmount)
-            hkdNonIvestedBalance.setInvestmentState("NOT_INVESTED")
-            List<BalanceValue> valueList = List.of(sgdInvestedBalance, hkdNonIvestedBalance)
+            MoneyValue amount = new MoneyValue(BigDecimal.valueOf(10000), SiteCurrency.HKD)
             doReturn(profile).when(profileClient).getProfileById(profileId)
-            doReturn(valueList).when(balanceClient).getProfileBalances(profileId, query)
-            AvailableFundsResponse availableFunds = getAvailableFundsResponse(hkdNonInvestedAmount)
+            AvailableFundsResponse availableFunds = getAvailableFundsResponse(amount)
             doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
-            doReturn(false).when(featureServiceClient).assignForProfile("use_available_funds_endpoint", profileId)
         when:
             def moneyHeld = getMoneyHeld.getMoneyHeld(200L, true)
         then:
@@ -177,24 +140,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .aPersonalProfile(profileId)
                 .withCountryIso3Code("USA")
                 .build()
-            BalancesQuery query = BalancesQuery.builder()
-                .types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
-                .build()
-            SiteCurrency sgd = SiteCurrency.SGD
-            MoneyValue sgdInvestedAmount = new MoneyValue(BigDecimal.valueOf(10000L), SiteCurrency.SGD)
-            BalanceValue sgdInvestedBalance = new BalanceValue()
-            sgdInvestedBalance.setCurrency(sgd)
-            sgdInvestedBalance.setAmount(sgdInvestedAmount)
-            sgdInvestedBalance.setInvestmentState("INVESTED")
-            SiteCurrency hkd = SiteCurrency.HKD
-            MoneyValue hkdNonInvestedAmount = new MoneyValue(BigDecimal.valueOf(250000), SiteCurrency.HKD)
-            BalanceValue hkdNonIvestedBalance = new BalanceValue()
-            hkdNonIvestedBalance.setCurrency(hkd)
-            hkdNonIvestedBalance.setAmount(hkdNonInvestedAmount)
-            hkdNonIvestedBalance.setInvestmentState("NOT_INVESTED")
-            List<BalanceValue> valueList = List.of(sgdInvestedBalance, hkdNonIvestedBalance)
             doReturn(profile).when(profileClient).getProfileById(profileId)
-            doReturn(valueList).when(balanceClient).getProfileBalances(profileId, query)
         when:
             def moneyHeld = getMoneyHeld.getMoneyHeld(200L, true)
         then:

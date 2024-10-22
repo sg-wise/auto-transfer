@@ -26,9 +26,6 @@ public class GetMoneyHeld {
     @Qualifier("cached")
     private final ProfileClient profileClient;
     private final Collection<ExcessMoneyRefundRule> excessMoneyConfigs;
-    private final FeatureServiceClient featureServiceClient;
-
-    private static final String USE_AVAILABLE_FUNDS_ENDPOINT = "use_available_funds_endpoint";
 
     public Optional<MoneyHeldLimit> getMoneyHeld(Long profileId, boolean includeMoneyHeld) {
         Optional<MoneyValue> maybeHoldLimit = getHoldLimit(profileId);
@@ -46,14 +43,7 @@ public class GetMoneyHeld {
     }
 
     private Optional<MoneyValue> getMoneyHeldByProfile(Long profileId, SiteCurrency currency) {
-        Optional<MoneyValue> availableFundsMoneyHeld = excessMoneyConditionService.getTotalAvailableFundsInCurrency(profileId, currency);
-        if (featureServiceClient.assignForProfile(USE_AVAILABLE_FUNDS_ENDPOINT, profileId)) {
-            return availableFundsMoneyHeld;
-        }
-        Optional<MoneyValue> totalCashBalanceMoneyHeld = excessMoneyConditionService.getTotalCashBalanceValue(profileId, currency);
-        log.info("[GetMoneyHeld] Shadow mode: availableFundsMoneyHeld {} and totalCashBalanceMoneyHeld {} is",
-            availableFundsMoneyHeld, totalCashBalanceMoneyHeld);
-        return totalCashBalanceMoneyHeld;
+        return excessMoneyConditionService.getTotalAvailableFundsInCurrency(profileId, currency);
     }
 
     private Optional<MoneyValue> getHoldLimit(Long profileId) {
