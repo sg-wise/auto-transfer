@@ -25,49 +25,93 @@ import reactor.core.publisher.Mono;
 @RequiredArgsConstructor
 public class RestDepositAccountClient implements DepositAccountClient {
 
-  private static final String GET_ACTIVE_BANK_DETAILS_FOR_PROFILE = "/v2/accounts";
-  private static final Duration TIMEOUT = Duration.ofSeconds(6);
-  private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
+    private static final String GET_ACCOUNT_DETAILS_FOR_PROFILE = "/v2/accounts";
+    private static final String REACTIVATE_ACCOUNT_DETAILS = "/v3/profiles/{profileId}/accounts/{accountId}/activate";
+    private static final Duration TIMEOUT = Duration.ofSeconds(6);
+    private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
 
-  @Qualifier("depositAccountWebClient")
-  private final WebClient webClient;
-  private final ServiceCallManager serviceCallManager;
+    @Qualifier("depositAccountWebClient")
+    private final WebClient webClient;
+    private final ServiceCallManager serviceCallManager;
 
-  @Override
-  public List<DepositAccount> getActiveBankDetailsForProfile(Long profileId,
-      SiteCurrency currency) {
-    return serviceCallManager.createServiceCall()
-        .timeout(TIMEOUT)
-        .perTryTimeout(PER_TRY_TIMEOUT)
-        .asIdempotent(true)
-        .endpointName("DepositAccount.getActiveBankDetailsForProfile")
-        .toContext()
-        .execute(
-            () -> webClient.get()
-                .uri(GET_ACTIVE_BANK_DETAILS_FOR_PROFILE, uriBuilder ->
-                    uriBuilder
-                        .queryParam("profileId", profileId)
-                        .queryParam("currency", currency.getCode())
-                        .queryParam("settlementType", AccountSettlementType.BALANCE.name())
-                        .build(profileId)
-                )
-                .accept(MediaType.APPLICATION_JSON)
-                .retrieve()
-                .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> Mono.empty())
-                .bodyToMono(new ParameterizedTypeReference<List<DepositAccount>>() {
-                })
-                .onErrorMap(BalanceClientException::new)
-                .blockOptional()
-                .orElse(Collections.emptyList())
-        );
-  }
+    @Override
+    public List<DepositAccount> getActiveBankDetailsForProfile(Long profileId,
+        SiteCurrency currency) {
+        return serviceCallManager.createServiceCall()
+            .timeout(TIMEOUT)
+            .perTryTimeout(PER_TRY_TIMEOUT)
+            .asIdempotent(true)
+            .endpointName("DepositAccount.getActiveBankDetailsForProfile")
+            .toContext()
+            .execute(
+                () -> webClient.get()
+                    .uri(GET_ACCOUNT_DETAILS_FOR_PROFILE, uriBuilder ->
+                        uriBuilder
+                            .queryParam("profileId", profileId)
+                            .queryParam("currency", currency.getCode())
+                            .queryParam("settlementType", AccountSettlementType.BALANCE.name())
+                            .build(profileId)
+                    )
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> Mono.empty())
+                    .bodyToMono(new ParameterizedTypeReference<List<DepositAccount>>() {
+                    })
+                    .onErrorMap(BalanceClientException::new)
+                    .blockOptional()
+                    .orElse(Collections.emptyList())
+            );
+    }
 
-  @Override
-  @Retryable(value = {
-      Exception.class}, maxAttempts = 3, backoff = @Backoff(delay = 300, multiplier = 10))
-  public boolean hasActiveBalanceDetails(Long profileId, SiteCurrency currency) {
-    return getActiveBankDetailsForProfile(profileId, currency)
-        .stream()
-        .anyMatch(DepositAccount::getActive);
-  }
+    @Override
+    @Retryable(value = {
+        Exception.class}, maxAttempts = 3, backoff = @Backoff(delay = 300, multiplier = 10))
+    public boolean hasActiveBalanceDetails(Long profileId, SiteCurrency currency) {
+        return getActiveBankDetailsForProfile(profileId, currency)
+            .stream()
+            .anyMatch(DepositAccount::getActive);
+    }
+
+    @Override
+    public void activateAccount(Long profileId, Long accountId) {
+        serviceCallManager.createServiceCall()
+            .timeout(TIMEOUT)
+            .perTryTimeout(PER_TRY_TIMEOUT)
+            .asIdempotent(true)
+            .endpointName("DepositAccount.activateAccount")
+            .toContext()
+            .execute(
+                () -> webClient.put().uri(REACTIVATE_ACCOUNT_DETAILS, profileId, accountId)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .bodyToMono(Void.class)
+                    .block()
+            );
+    }
+
+    @Override
+    public List<DepositAccount> getAccounts(long profileId) {
+        return serviceCallManager.createServiceCall()
+            .timeout(TIMEOUT)
+            .perTryTimeout(PER_TRY_TIMEOUT)
+            .asIdempotent(true)
+            .endpointName("DepositAccount.getAccounts")
+            .toContext()
+            .execute(
+                () -> webClient.get()
+                    .uri(GET_ACCOUNT_DETAILS_FOR_PROFILE, uriBuilder ->
+                        uriBuilder
+                            .queryParam("profileId", profileId)
+                            .build(profileId)
+                    )
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> Mono.empty())
+                    .bodyToMono(new ParameterizedTypeReference<List<DepositAccount>>() {
+                    })
+                    .onErrorMap(DepositAccountClientException::new)
+                    .blockOptional()
+                    .orElse(Collections.emptyList())
+            );
+    }
 }

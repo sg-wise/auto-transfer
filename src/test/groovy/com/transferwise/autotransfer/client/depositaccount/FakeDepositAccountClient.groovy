@@ -14,4 +14,14 @@ class FakeDepositAccountClient implements DepositAccountClient {
     boolean hasActiveBalanceDetails(Long profileId, SiteCurrency currency) {
         return true;
     }
+
+    @Override
+    void activateAccount(Long profileId, Long accountId) {
+
+    }
+
+    @Override
+    List<DepositAccount> getAccounts(long profileId) {
+        return [];
+    }
 }
