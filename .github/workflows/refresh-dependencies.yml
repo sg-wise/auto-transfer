@@ -58,7 +58,7 @@ jobs:
       - name: "Send slack"
         uses: slackapi/slack-github-action@v1.24.0
         with:
-          channel-id: 'south_asia_pull_requests'
+          channel-id: 'apac-india-pull-requests'
           slack-message: |
             *[${{ github.event.repository.name }}]*
             *Refresh WJP dependencies PR open*
