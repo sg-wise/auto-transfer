@@ -688,7 +688,6 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             excessMoneyTransferPipeline.profileClient.getProfileById(_) >> profile
             excessMoneyTransferPipeline.quoteClient.newQuote(*_) >> quote
             excessMoneyTransferPipeline.balanceClient.getActiveAccount(excessMoneyProfileId) >> getAccount(excessMoneyProfileId, balanceList)
-            excessMoneyTransferPipeline.featureServiceClient.assignForProfile("associated_user_check_for_business_profiles", excessMoneyProfileId) >> true
             excessMoneyTransferPipeline.profileClient.getAssociatedUsers(_) >> List.of(associatedUser1, associatedUser2)
         when:
             excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)

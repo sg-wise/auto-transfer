@@ -14,8 +14,7 @@ class MCADeactivationServiceSpec extends Specification {
     def setup() {
         mcaDeactivationService = new MCADeactivationService(
             Mock(BalanceClient),
-            Mock(DepositAccountClient),
-            Mock(FeatureServiceClient)
+            Mock(DepositAccountClient)
         )
     }
 
@@ -50,19 +49,13 @@ class MCADeactivationServiceSpec extends Specification {
                 assert arguments[1] instanceof UpdateAccountCommand
                 assert arguments[1].active == true
             }
-            1 * mcaDeactivationService.featureServiceClient.assignForProfile("reactivate_account_details", profileId) >> isFeatureEnabled
-            if (isFeatureEnabled) {
-                1 * mcaDeactivationService.depositAccountClient.getAccounts(profileId) >> getAccountResponse
-            } else {
-                0 * mcaDeactivationService.depositAccountClient.getAccounts(profileId) >> getAccountResponse
-            }
+            1 * mcaDeactivationService.depositAccountClient.getAccounts(profileId) >> getAccountResponse
             numberOfActivations * mcaDeactivationService.depositAccountClient.activateAccount(profileId, 2L)
         where:
-            isActive | isDeprecated | isFeatureEnabled || numberOfActivations
-            true     | true         | true             || 0
-            true     | false        | true             || 0
-            false    | true         | true             || 0
-            false    | false        | false            || 0
-            false    | false        | true             || 1
+            isActive | isDeprecated || numberOfActivations
+            true     | true         || 0
+            true     | false        || 0
+            false    | true         || 0
+            false    | false        || 1
     }
 }

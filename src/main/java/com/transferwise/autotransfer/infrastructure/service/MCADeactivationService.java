@@ -15,12 +15,10 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @AllArgsConstructor
 public class MCADeactivationService {
-    private static final String REACTIVATE_ACCOUNT_DETAILS = "reactivate_account_details";
 
     @Qualifier("non-cached")
     private final BalanceClient balanceClient;
     private final DepositAccountClient depositAccountClient;
-    private final FeatureServiceClient featureServiceClient;
 
     public void deactivate(Long profileId) {
         log.info("[MCADeactivationService] Deactivating {}", profileId);
@@ -28,17 +26,14 @@ public class MCADeactivationService {
     }
 
     public void activate(Long profileId) {
-        log.info("[MCADeactivationService] Activating {}", profileId);
+        log.info("[MCADeactivationService] Activating mca for {}", profileId);
         balanceClient.updateAccount(profileId, new UpdateAccountCommand(true));
-        if (featureServiceClient.assignForProfile(REACTIVATE_ACCOUNT_DETAILS, profileId)) {
-            log.info("[MCADeactivationService] Activating account-details for {}", profileId);
-            depositAccountClient.getAccounts(profileId)
-                .stream()
-                .filter(Predicate.not(DepositAccount::getActive))
-                .filter(Predicate.not(DepositAccount::getDeprecated))
-                .forEach(a -> depositAccountClient.activateAccount(profileId, a.getId()));
-        } else {
-            log.info("[MCADeactivationService] feature-flag to activate account-details switched off for profile {}", profileId);
-        }
+
+        log.info("[MCADeactivationService] Activating account-details for {}", profileId);
+        depositAccountClient.getAccounts(profileId)
+            .stream()
+            .filter(Predicate.not(DepositAccount::getActive))
+            .filter(Predicate.not(DepositAccount::getDeprecated))
+            .forEach(a -> depositAccountClient.activateAccount(profileId, a.getId()));
     }
 }

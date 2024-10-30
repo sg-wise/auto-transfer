@@ -1,10 +1,8 @@
 package com.transferwise.autotransfer.config;
 
 import com.google.common.base.Preconditions;
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
-import com.transferwise.autotransfer.api.MoneyHeldLimitDto;
 import com.transferwise.autotransfer.model.MoneyHeldLimit;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;

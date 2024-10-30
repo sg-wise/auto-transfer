@@ -9,22 +9,15 @@ import static org.mockito.Mockito.doReturn
 
 class SingaporeDynamicLimitAmountProviderTest extends BaseIntegrationSpec {
 
-    @Unroll
     def "getLimitAmount returns the correct limit when profile EXTERNAL_WP profile"() {
         given:
             def profileId = 200L
             Profile profile = ProfileFactory.aProfileWithProperties([id: profileId, creatorClientId: "tigerbrokers-cards"])
-            doReturn(featureEnabled).when(featureServiceClient).assignForUser("SPLIT_LIMITS_FEATURE", 10L)
             doReturn(false).when(featureServiceClient).isEnabledForProfile(SingaporeDynamicLimitAmountProvider.OPT_OUT_OF_HIGHER_LIMITS_FEATURE, 200L)
         when:
             def limitAmount = singaporeDynamicLimitAmountProvider.getLimitAmount(profile)
         then:
-            limitAmount == actualLimitAmount
-        where:
-            featureEnabled || actualLimitAmount
-            true           || BigDecimal.valueOf(5000L) // EXTERNAL_PROFILE_LIMIT
-            false          || BigDecimal.valueOf(5000L) // OLD_LIMIT
-
+            limitAmount == BigDecimal.valueOf(5000L) // EXTERNAL_PROFILE_LIMIT
     }
 
     @Unroll
@@ -34,38 +27,30 @@ class SingaporeDynamicLimitAmountProviderTest extends BaseIntegrationSpec {
             Profile profile = ProfileFactory.aProfileWithProperties([id: profileId])
             Profile duplicateProfile = ProfileFactory.aProfileWithProperties([id: duplicateProfileId, creatorClientId: dupliteProfileCreatorClientId, country: duplicateProfileCountry])
             doReturn(List.of(duplicateProfile)).when(profileClient).getDuplicatesForProfile(profileId)
-            doReturn(featureEnabled).when(featureServiceClient).assignForUser("SPLIT_LIMITS_FEATURE", 10L) // feature is not relevant to NON_WP
             doReturn(false).when(featureServiceClient).isEnabledForProfile(SingaporeDynamicLimitAmountProvider.OPT_OUT_OF_HIGHER_LIMITS_FEATURE, 200L)
         when:
             def limitAmount = singaporeDynamicLimitAmountProvider.getLimitAmount(profile)
         then:
             limitAmount == BigDecimal.valueOf(20_000L)
         where:
-            featureEnabled | duplicateProfileId | dupliteProfileCreatorClientId | duplicateProfileCountry
-            true           | 200L               | "tigerbrokers-cards"          | Country.SG  // profileId is the same
-            true           | 300L               | null                          | Country.SG  // not "tigerbroker"
-            true           | 300L               | "tigerbrokers-cards"          | Country.US  // not Singapore country
+            duplicateProfileId | dupliteProfileCreatorClientId | duplicateProfileCountry
+            200L               | "tigerbrokers-cards"          | Country.SG  // profileId is the same
+            300L               | null                          | Country.SG  // not "tigerbroker"
+            300L               | "tigerbrokers-cards"          | Country.US  // not Singapore country
 
     }
 
-    @Unroll
     def "getLimitAmount returns the correct limit when profile PRIMARY_WP profile"() {
         given:
             def profileId = 200L
             Profile profile = ProfileFactory.aProfileWithProperties([id: profileId])
             Profile duplicateProfile = ProfileFactory.aProfileWithProperties([id: 300L, creatorClientId: "tigerbrokers-cards", country: Country.SG])
             doReturn(List.of(duplicateProfile)).when(profileClient).getDuplicatesForProfile(profileId)
-            doReturn(featureEnabled).when(featureServiceClient).assignForUser(SingaporeDynamicLimitAmountProvider.SPLIT_LIMITS_FEATURE, 10L)
             doReturn(false).when(featureServiceClient).isEnabledForProfile(SingaporeDynamicLimitAmountProvider.OPT_OUT_OF_HIGHER_LIMITS_FEATURE, 200L)
         when:
             def limitAmount = singaporeDynamicLimitAmountProvider.getLimitAmount(profile)
         then:
-            limitAmount == actualLimitAmount
-        where:
-            featureEnabled || actualLimitAmount
-            true           || BigDecimal.valueOf(15_000L)
-            false          || BigDecimal.valueOf(5_000L)
-
+            limitAmount == BigDecimal.valueOf(15_000L)
     }
 
     @Unroll
@@ -75,17 +60,16 @@ class SingaporeDynamicLimitAmountProviderTest extends BaseIntegrationSpec {
             Profile profile = ProfileFactory.aProfileWithProperties([id: profileId, creatorClientId: "tigerbrokers-cards"])
             Profile duplicateProfile = ProfileFactory.aProfileWithProperties([id: duplicateProfileId, creatorClientId: dupliteProfileCreatorClientId, country: duplicateProfileCountry])
             doReturn(List.of(duplicateProfile)).when(profileClient).getDuplicatesForProfile(profileId)
-            doReturn(featureEnabled).when(featureServiceClient).assignForUser(SingaporeDynamicLimitAmountProvider.SPLIT_LIMITS_FEATURE, 10L)
             doReturn(true).when(featureServiceClient).isEnabledForProfile(SingaporeDynamicLimitAmountProvider.OPT_OUT_OF_HIGHER_LIMITS_FEATURE, 200L)
         when:
             def limitAmount = singaporeDynamicLimitAmountProvider.getLimitAmount(profile)
         then:
             limitAmount == BigDecimal.valueOf(5_000L)
         where:
-            featureEnabled | ProfileCreatorClientId | duplicateProfileId | dupliteProfileCreatorClientId | duplicateProfileCountry
-            true           | null                   | 300L               | null                          | Country.SG  // NON_WP
-            true           | null                   | 300L               | "tigerbrokers-cards"          | Country.SG  // PRIMARY_WP
-            true           | "tigerbrokers-cards"   | 300L               | null                          | Country.SG  // EXTERNAL_WP
+            ProfileCreatorClientId | duplicateProfileId | dupliteProfileCreatorClientId | duplicateProfileCountry
+            null                   | 300L               | null                          | Country.SG  // NON_WP
+            null                   | 300L               | "tigerbrokers-cards"          | Country.SG  // PRIMARY_WP
+            "tigerbrokers-cards"   | 300L               | null                          | Country.SG  // EXTERNAL_WP
     }
 
 }

@@ -48,7 +48,6 @@ class BalanceLimitActivationIntegrationTest extends BaseIntegrationSpec {
             doReturn(true).when(mcaDeactivationLogService).latestLogIsDeactivate(eq(event.getProfileId()))
             doReturn(profile).when(profileClient).getProfileById(eq(event.getProfileId()))
             doReturn(Optional.of(accountResponse)).when(balanceClient).getActiveAccount(eq(event.getProfileId()))
-            doReturn(true).when(featureServiceClient).assignForProfile(eq("investment_state_change_event_mca_activation_check"), eq(event.getProfileId()))
             doReturn(true).when(featureServiceClient).assignForProfile(eq("investment_state_change_event_excess_money_check"), eq(event.getProfileId()))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.INVESTMENT_STATE_CHANGE, event.profileId, event)
@@ -71,7 +70,6 @@ class BalanceLimitActivationIntegrationTest extends BaseIntegrationSpec {
             doReturn(true).when(mcaDeactivationLogService).latestLogIsDeactivate(eq(event.getProfileId()))
             doReturn(profile).when(profileClient).getProfileById(eq(event.getProfileId()))
             doReturn(Optional.of(accountResponse)).when(balanceClient).getActiveAccount(eq(event.getProfileId()))
-            doReturn(isMcaActivationEnabled).when(featureServiceClient).assignForProfile(eq("investment_state_change_event_mca_activation_check"), eq(event.getProfileId()))
             doReturn(isExcessMoneyCheckEnabled).when(featureServiceClient).assignForProfile(eq("investment_state_change_event_excess_money_check"), eq(event.getProfileId()))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.INVESTMENT_STATE_CHANGE, event.profileId, event)
@@ -80,14 +78,9 @@ class BalanceLimitActivationIntegrationTest extends BaseIntegrationSpec {
             print(queue)
             thrown(ConditionTimeoutException.class)
         where:
-            newState       | isMcaActivationEnabled | isExcessMoneyCheckEnabled
-            "NOT_INVESTED" | true                   | true
-            "NOT_INVESTED" | true                   | false
-            "NOT_INVESTED" | false                  | true
-            "NOT_INVESTED" | false                  | false
-            "INVESTED"     | false                  | true
-            "INVESTED"     | false                  | false
-
+            newState       | isExcessMoneyCheckEnabled
+            "NOT_INVESTED" | true
+            "NOT_INVESTED" | false
     }
 
     @Unroll

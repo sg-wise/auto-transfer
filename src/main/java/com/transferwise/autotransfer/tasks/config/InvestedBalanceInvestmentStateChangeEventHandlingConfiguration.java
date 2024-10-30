@@ -28,7 +28,6 @@ import org.springframework.context.annotation.Configuration;
 public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
 
     private static final String INVESTMENT_STATE_CHANGE_EVENT_EXCESS_MONEY_CHECK = "investment_state_change_event_excess_money_check";
-    private static final String INVESTMENT_STATE_CHANGE_EVENT_MCA_ACTIVATION_CHECK = "investment_state_change_event_mca_activation_check";
     private static final List<Country> INVESTED_BALANCE_SUPPORTING_COUNTRY = List.of(Country.SG);
     private static final SiteCurrency INVESTED_BALANCE_SUPPORTING_COUNTRY_CURRENCY = SiteCurrency.SGD;
     private static final String NOT_INVESTED = "NOT_INVESTED";
@@ -53,10 +52,9 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
 
     private boolean shouldProcessInvestedStateChangeEvent(InvestedBalanceInvestmentStateChangeEvent event) {
         return profileCountrySupportsAssets(event.getProfileId())
-        && (event.getNewState().equals(INVESTED) && featureServiceClient.assignForProfile(
-            INVESTMENT_STATE_CHANGE_EVENT_MCA_ACTIVATION_CHECK, event.getProfileId())
+        && (event.getNewState().equals(INVESTED))
         || (event.getNewState().equals(NOT_INVESTED) && featureServiceClient.assignForProfile(
-            INVESTMENT_STATE_CHANGE_EVENT_EXCESS_MONEY_CHECK, event.getProfileId())));
+            INVESTMENT_STATE_CHANGE_EVENT_EXCESS_MONEY_CHECK, event.getProfileId()));
     }
 
     private boolean profileCountrySupportsAssets(Long profileId) {

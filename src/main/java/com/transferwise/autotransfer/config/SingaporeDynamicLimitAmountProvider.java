@@ -17,8 +17,6 @@ import java.util.stream.Collectors;
 @Slf4j
 @Component
 public class SingaporeDynamicLimitAmountProvider implements DynamicLimitAmountProvider {
-
-    public static final String SPLIT_LIMITS_FEATURE = "SINGAPORE_SPLIT_LIMITS";
     public static final String OPT_OUT_OF_HIGHER_LIMITS_FEATURE = "OPT_OUT_OF_HIGHER_LIMITS_FEATURE";
     private static final String TIGER_BROKERS_CLIENT_ID = "tigerbrokers-cards";
     private static final BigDecimal OLD_LIMIT = BigDecimal.valueOf(5000L);
@@ -54,10 +52,9 @@ public class SingaporeDynamicLimitAmountProvider implements DynamicLimitAmountPr
         }
 
         SharedProfileType profileType = profileOrSharedProfilesBelongToWisePlatform(profile);
-        boolean useSplitLimits = featureServiceClient.assignForUser(SPLIT_LIMITS_FEATURE, profile.getUserId());
         BigDecimal limit = switch (profileType) {
-            case PRIMARY_WP -> useSplitLimits ? PRIMARY_WP_LIMIT : OLD_LIMIT;
-            case EXTERNAL_WP -> useSplitLimits ? EXTERNAL_WP_LIMIT : OLD_LIMIT;
+            case PRIMARY_WP -> PRIMARY_WP_LIMIT;
+            case EXTERNAL_WP -> EXTERNAL_WP_LIMIT;
             case NON_WP -> NON_WP_LIMIT;
         };
 

@@ -59,8 +59,6 @@ public class ExcessMoneyTransferPipeline {
 		Map.entry(TIGER_BROKERS_CARDS, SiteCurrency.SGD)
 	);
 
-    private static final String ASSOCIATED_USER_CHECK_FOR_BUSINESS_PROFILES = "associated_user_check_for_business_profiles";
-
 	@Autowired
 	private ExcessMoneyTransferService excessMoneyTransferService;
 
@@ -231,8 +229,7 @@ public class ExcessMoneyTransferPipeline {
             return true;
         }
 
-        if (profile instanceof BusinessProfile businessProfile
-            && featureServiceClient.assignForProfile(ASSOCIATED_USER_CHECK_FOR_BUSINESS_PROFILES, businessProfile.getId())) {
+        if (profile instanceof BusinessProfile businessProfile) {
             List<AssociatedUser> associatedProfiles = profileClient.getAssociatedUsers(businessProfile.getId());
             log.info("[EXCESS MONEY] Check associated profiles {} to verify ownership for profile {} external account with creator id {}",
                 associatedProfiles.stream().map(AssociatedUser::getId).collect(Collectors.toList()),
