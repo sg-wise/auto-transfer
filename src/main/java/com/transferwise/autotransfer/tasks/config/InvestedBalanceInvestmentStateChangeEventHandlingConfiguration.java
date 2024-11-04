@@ -51,15 +51,20 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
     }
 
     private boolean shouldProcessInvestedStateChangeEvent(InvestedBalanceInvestmentStateChangeEvent event) {
-        return profileCountrySupportsAssets(event.getProfileId())
-        && (event.getNewState().equals(INVESTED))
-        || (event.getNewState().equals(NOT_INVESTED) && featureServiceClient.assignForProfile(
-            INVESTMENT_STATE_CHANGE_EVENT_EXCESS_MONEY_CHECK, event.getProfileId()));
+        boolean profileCountrySupportsAssets = profileCountrySupportsAssets(event.getProfileId());
+        boolean featureAssignment = featureServiceClient.assignForProfile(
+            INVESTMENT_STATE_CHANGE_EVENT_EXCESS_MONEY_CHECK, event.getProfileId());
+        log.info("[InvestedBalanceInvestmentStateChangeEventHandlingConfiguration] profileCountrySupportsAssets {} and featureAssignment {} for "
+            + "profile {} with newState {}", profileCountrySupportsAssets, featureAssignment, event.getProfileId(), event.getNewState());
+        return profileCountrySupportsAssets
+        && (event.getNewState().equals(INVESTED)
+        || (event.getNewState().equals(NOT_INVESTED) && featureAssignment));
     }
 
     private boolean profileCountrySupportsAssets(Long profileId) {
         Profile profile = profileClient.getProfileById(profileId);
         Optional<Country> profileCountry = Country.findByIso3Code(profile.getAddress().getCountryIso3Code());
+        log.info("[InvestedBalanceInvestmentStateChangeEventHandlingConfiguration] profileCountry is {} for profileId {}", profileCountry, profileId);
         return profileCountry.isPresent() && INVESTED_BALANCE_SUPPORTING_COUNTRY.contains(profileCountry.get());
     }
 
