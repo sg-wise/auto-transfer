@@ -180,3 +180,5 @@ wise:
       db-type: POSTGRES
       environment:
         previous-version: 0.3.0
+      confirmations:
+        - "Duplicates handling is enabled by default from 0.22.0 forward."

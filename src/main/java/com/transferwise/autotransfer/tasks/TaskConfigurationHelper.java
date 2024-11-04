@@ -22,6 +22,7 @@ import com.wise.kafka.processor.api.duplicates.UniqueKey;
 import com.wise.kafka.processor.api.message.Message;
 import com.wise.kafka.processor.api.message.ProcessableMessage;
 import com.wise.kafka.processor.api.message.handling.BatchProcessor;
+import com.wise.kafka.processor.api.message.handling.ErrorHandler;
 import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -80,8 +81,8 @@ public class TaskConfigurationHelper {
                     var event = deserialize(message, eventClazz, kafkaTopicName);
                     return addTaskPredicate.test(event);
                 }).processingPolicy(ppb -> ppb.keyAsLane().keyAsEntity()
-                ).errorHandler(ehb -> ehb
-                    .exponentialBackoff(4, Duration.ofMillis(500), 5, Duration.ofSeconds(40))
+                ).duplicatesHandlingEnabled(false
+                ).errorHandler(ehb -> ehb.exponentialBackoff(4, Duration.ofMillis(500), 5, Duration.ofSeconds(40))
                 ).concurrency(cb -> cb.simple(1))
                 // Optimisation no duplicates handling is needed as that is done by tw-tasks.
                 // No DLT is needed as tw-tasks creation will not fail, and we already use key-as-lane.
@@ -89,16 +90,16 @@ public class TaskConfigurationHelper {
         );
     }
 
-    // For processing using DLT with order
-    public <M> MessageBucket<String, byte[]> buildWkpToProcessorWithDlt(
+    // For sync processing using twTask as failure fallback
+    public <M> MessageBucket<String, byte[]> buildWkpToSyncProcessor(
         WkpDsl wkpDsl,
         String bucketId,
         String kafkaTopicName,
         Class<M> eventClazz,
         Predicate<M> shouldProcessPredicate,
-        Function<ProcessableMessage<String, byte[]>, BatchProcessor.ProcessResult> processor,
-        Function<M, UUID> uniqueIdProvider,
-        String deadLetterTopic) {
+        Function<M, Void> processor,
+        Function<M, WkpTwTaskParams<Object>> taskParams,
+        Function<M, UUID> uniqueIdProvider) {
         return wkpDsl.messageBucket(mbb -> mbb
             .of(bucketId)
             .forMessagesWithOrderedTimestamps()
@@ -107,10 +108,9 @@ public class TaskConfigurationHelper {
                 .mainStream(ms ->
                     ms.of("main")
                         .maximumInProgressWaitTimeOnPartitionRevoke(Duration.ZERO)
-                        .sendProblematicMessagesToDlt(true)
                 )
             ).handler(mhb -> mhb
-                .processor(processor::apply)
+                .processor(message -> processEvent(message, eventClazz, kafkaTopicName, processor))
                 .messageFilter(message -> {
                     // Having a message filter we filter before processor gets executed
                     var event = deserialize(message, eventClazz, kafkaTopicName);
@@ -118,14 +118,21 @@ public class TaskConfigurationHelper {
                 }).processingPolicy(ppb -> ppb.keyAsLane().keyAsEntity()
                     .uniqueKey(message -> UniqueKey.of(bucketId, getUniqueId(uniqueIdProvider, message, eventClazz, kafkaTopicName)))
                 ).errorHandler(ehb -> ehb
-                    // Retry for about a minute and then send to DLT
-                    .exponentialBackoff(4, Duration.ofMillis(500), 5, Duration.ofSeconds(40))
+                    .special((eh, t) -> {
+                        if (eh.getRetriesCount() < 3) {
+                            return ErrorHandler.HandleErrorResult.retry("error");
+                        }
+                        var message = eh.getFirstMessage();
+                        var event = deserialize(message, eventClazz, kafkaTopicName);
+                        var wkpTaskParams = taskParams.apply(event);
+                        if (wkpTaskParams != null) {
+                            tasksService.addTask(wkpTaskParams.buildTwTaskAddRequest());
+                        }
+                        return ErrorHandler.HandleErrorResult.done();
+                    })
+                ).retryPolicy((rp, t) -> Duration.ofSeconds(5 + 30L * rp.getRetriesCount())
                 ).duplicatesHandling(dhb -> dhb.transactional(true)
                 ).concurrency(cb -> cb.simple(1))
-            )
-            .deadLetters(dlsb -> dlsb
-                .standard()
-                .forwarder(dlfb -> dlfb.to(deadLetterTopic))
             )
         );
     }
@@ -174,6 +181,17 @@ public class TaskConfigurationHelper {
             log.error("Error in deserializing message for class: {} and topic: {}", clazz, topic, ex);
             return null; // Avoid creating a poison pill to block all messages in partition and re-process the events if required
         }
+    }
+
+    private <M> BatchProcessor.ProcessResult processEvent(ProcessableMessage<String, byte[]> message, Class<M> eventClazz, String kafkaTopicName, Function<M, Void> processor) {
+        var event = deserialize(message, eventClazz, kafkaTopicName);
+        try {
+            processor.apply(event);
+        } catch (Exception ex) {
+            log.info("Error in processing event for topic: {} and error: {}", kafkaTopicName, ex.getMessage(), ex);
+            throw ex; // re-throw error to trigger retry
+        }
+        return BatchProcessor.ProcessResult.done();
     }
 
     private <M> UUID getUniqueId(Function<M, UUID> uniqueIdProvider, Message<String, byte[]> message,
