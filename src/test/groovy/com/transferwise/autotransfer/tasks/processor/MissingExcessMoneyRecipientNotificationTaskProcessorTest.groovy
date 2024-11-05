@@ -39,13 +39,26 @@ class MissingExcessMoneyRecipientNotificationTaskProcessorTest extends Specifica
                     .eventProfileId(10L)
                     .excessMoneyProfileId(20L)
                     .eventCurrency(SiteCurrency.SGD)
+                    .shouldDeactivateImmediately(true)
                     .build()
             byte[] eventBytes = mapper.writeValueAsBytes(event)
             def task = new Task(type: TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION,
-                    data: eventBytes)
+                    data: eventBytes, processingTriesCount: 1)
         when:
             processor.process(task)
         then:
-            1 * processor.missingExcessMoneyRecipientNotificationPipeline.process(*_)
+            1 * processor.missingExcessMoneyRecipientNotificationPipeline.process(event.getEventProfileId(), event.getExcessMoneyProfileId(), event.getEventCurrency(), 1, true)
+    }
+
+    def "MissingExcessMoneyRecipientNotificationTaskProcessor processes MissingExcessMoneyRecipientNotificationEvent old format"() {
+        given:
+            def event = '{"eventProfileId":10, "excessMoneyProfileId":20, "eventCurrency":"SGD"}'
+            byte[] eventBytes = event.getBytes()
+            def task = new Task(type: TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION,
+                data: eventBytes, processingTriesCount: 1)
+        when:
+            processor.process(task)
+        then:
+            1 * processor.missingExcessMoneyRecipientNotificationPipeline.process(10, 20, SiteCurrency.SGD , 1, false)
     }
 }

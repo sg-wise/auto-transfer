@@ -34,7 +34,8 @@ public class ExcessMoneyCheckTaskProcessor implements ISyncTaskProcessor {
                     event.getProfileId(),
                     event.getTarget().getAmount().getCurrency(),
                     event.getCreationTime(),
-                    task.getId());
+                    task.getId(),
+                    false);
             } else {
                 log.info("[ExcessMoneyCheckTaskProcessor] processing ExcessMoneyCheckCommand");
                 ExcessMoneyCheckCommand excessMoneyCheckCommand = jsonConverter.toObject(task.getData(), ExcessMoneyCheckCommand.class);
@@ -42,7 +43,9 @@ public class ExcessMoneyCheckTaskProcessor implements ISyncTaskProcessor {
                     excessMoneyCheckCommand.profileId(),
                     excessMoneyCheckCommand.excessMoneyCheckCurrency(),
                     excessMoneyCheckCommand.excessMoneyCheckTime(),
-                    task.getId());
+                    task.getId(),
+                    excessMoneyCheckCommand.shouldDeactivateImmediately()
+                    );
             }
 
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);

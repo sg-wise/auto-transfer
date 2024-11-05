@@ -61,7 +61,7 @@ public class ExcessMoneyCheckPipeline {
 
     private static final String MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE = "missing_external_account_email_notification_feature";
 
-    public void process(Long profileId, SiteCurrency currency, Instant eventTime, UUID taskId) {
+    public void process(Long profileId, SiteCurrency currency, Instant eventTime, UUID taskId, Boolean shouldDeactivateImmediately) {
         log.info("[EXCESS MONEY] Starting task {}", taskId);
         Optional<ExcessMoneyTransfer> maybeExcessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(profileId, currency);
         if (maybeExcessMoneyTransfer.isEmpty()) {
@@ -87,7 +87,7 @@ public class ExcessMoneyCheckPipeline {
                         log.warn("[EXCESS MONEY] Missing excess money recipient for partner profile {} with dummy email", profile.getId());
                         return;
                     }
-                    createTaskForMissingExternalAccount(profileId, currency, profile.getId());
+                    createTaskForMissingExternalAccount(profileId, currency, profile.getId(), shouldDeactivateImmediately);
                 }
             } else {
                 scheduleTransfer(profileId, currency, profile.getId(), triggeredRule.getRefundTime());
@@ -107,7 +107,7 @@ public class ExcessMoneyCheckPipeline {
         return excessMoney.getTriggeredRule().getHoldLimitBreachedNotificationTemplate() != null;
     }
 
-    private void createTaskForMissingExternalAccount(Long profileId, SiteCurrency currency, Long excessMoneyProfileId) {
+    private void createTaskForMissingExternalAccount(Long profileId, SiteCurrency currency, Long excessMoneyProfileId, Boolean shouldDeactivateImmediately) {
         UUID taskId = UUID.randomUUID();
 
         log.info("[EXCESS MONEY]  Missing external account notification task {}", taskId);
@@ -115,7 +115,8 @@ public class ExcessMoneyCheckPipeline {
         MissingExcessMoneyRecipientNotificationEvent data = new MissingExcessMoneyRecipientNotificationEvent(
             profileId,
             excessMoneyProfileId,
-            currency);
+            currency,
+            shouldDeactivateImmediately);
 
         ITasksService.AddTaskRequest addTaskRequest = new ITasksService
             .AddTaskRequest()

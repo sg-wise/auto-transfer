@@ -3,18 +3,21 @@ package com.transferwise.autotransfer.infrastructure.service
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
-import com.transferwise.autotransfer.infrastructure.pipeline.DeactivationFailedException
+import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
 import com.transferwise.autotransfer.utils.ExcessMoneyStub
 import com.transferwise.common.domain.Country
+import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Address
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.ProfileType
 import com.wise.balance.interfaces.response.AccountResponse
+import com.wise.balance.interfaces.vo.MoneyValue
 import spock.lang.Specification
 import spock.lang.Unroll
-
+import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForJapan
+import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForSingapore
 import static com.transferwise.autotransfer.persistence.model.MCADeactivationLog.activationStatus.ACTIVATE
 import static com.transferwise.autotransfer.persistence.model.MCADeactivationLog.activationStatus.DEACTIVATE
 import static org.mockito.Mockito.doReturn
@@ -36,7 +39,7 @@ class BalanceLimitServiceSpec extends Specification {
     }
 
     @Unroll
-    def "mcaDeactivate deactivates when it's supposed to #profileCountry-#profileType-Balance ACTIVE-Logs ACTIVE/DEACTIVE"() {
+    def "performDeactivationIfEligible deactivates when it's supposed to #profileCountry-#profileType-Balance ACTIVE-Logs ACTIVE/DEACTIVE"() {
         given:
             def profileId = 5
             def profile = new PersonalProfile(
@@ -54,7 +57,7 @@ class BalanceLimitServiceSpec extends Specification {
             AccountResponse accountResponse = AccountResponse.builder().profileId(profileId).active(true).build()
             1 * balanceLimitService.balanceClient.getActiveAccount(profileId) >> Optional.of(accountResponse)
         when:
-            balanceLimitService.mcaDeactivate(excessMoney)
+            balanceLimitService.performDeactivationIfEligible(excessMoney)
         then:
             1 * balanceLimitService.mcaDeactivationService.deactivate(profileId)
             1 * balanceLimitService.mcaDeactivationLogService.log(profileId, DEACTIVATE)
@@ -69,7 +72,7 @@ class BalanceLimitServiceSpec extends Specification {
     }
 
     @Unroll
-    def "mcaDeactivate does NOT deactivate when it's not supposed to - no exception thrown"() {
+    def "performDeactivationIfEligible does NOT deactivate when it's not supposed to - no exception thrown"() {
         given:
             def profileId = 5
             def profile = new PersonalProfile(
@@ -89,7 +92,7 @@ class BalanceLimitServiceSpec extends Specification {
                 0 * balanceLimitService.balanceClient.getActiveAccount(_)
             }
         when:
-            balanceLimitService.mcaDeactivate(excessMoney)
+            balanceLimitService.performDeactivationIfEligible(excessMoney)
         then:
             0 * balanceLimitService.mcaDeactivationService.deactivate(profileId)
             0 * balanceLimitService.mcaDeactivationLogService.log(profileId, DEACTIVATE)
@@ -174,6 +177,45 @@ class BalanceLimitServiceSpec extends Specification {
             true          | 5L            | Country.SG     | ProfileType.BUSINESS | true             | true                  | false                 | false          | true
             true          | 5L            | Country.MY     | ProfileType.BUSINESS | true             | true                  | false                 | true           | true
             true          | 5L            | Country.GB     | ProfileType.PERSONAL | true             | true                  | false                 | true           | true
-            true          | 5L            | Country.GB     | ProfileType.PERSONAL | true             | true                  | false                 | false           | true
+            true          | 5L            | Country.GB     | ProfileType.PERSONAL | true             | true                  | false                 | false          | true
+    }
+
+
+    def "performDeactivation deactivates profile"() {
+        given:
+            def profileId = 5L
+            def excessMoney = new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: profileId]))
+            def command = CreateMessageCommand.builder().id("1231").notificationId("balance-limit-account-restricted").build()
+        when:
+            balanceLimitService.performDeactivation(excessMoney)
+        then:
+            1 * balanceLimitService.mcaDeactivationLogService.log(profileId, DEACTIVATE)
+            1 * balanceLimitService.mcaDeactivationService.deactivate(profileId)
+            1 * balanceLimitService.notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney) >> command
+            1 * balanceLimitService.notificationClient.sendNotification(command)
+    }
+
+    @Unroll
+    def "profileEligibleForshouldDeactivateImmediately identifies profiles correctly for #description"() {
+        given:
+            def profileId = 5L
+            def triggeredRule = isBufferDeactivationConfig ? getDefaultTestRuleForJapan() : getDefaultTestRuleForSingapore()
+            def excessMoney = hasExcessMoney ? Optional.of(new ExcessMoney(triggeredRule, new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: profileId]))) : Optional.empty()
+            def accountResponse = isBalancePresent ? Optional.of(AccountResponse.builder().profileId(profileId).active(isBalanceActive).build()) : Optional.empty()
+        when:
+            def actualResult = balanceLimitService.profileEligibleForshouldDeactivateImmediately(profileId)
+        then:
+            balanceLimitService.balanceClient.getActiveAccount(profileId) >> accountResponse
+            balanceLimitService.mcaDeactivationLogService.latestLogIsDeactivate(profileId) >> isLatestLogDeactive
+            balanceLimitService.excessMoneyConditionService.getExcessMoney(profileId) >> excessMoney
+            actualResult == expectedResult
+        where:
+            isBalancePresent | isBalanceActive | isLatestLogDeactive | hasExcessMoney | isBufferDeactivationConfig || expectedResult || description
+            true             | false           | true                | true           | false                      || true           || "happy case for immediate deactivation"
+            true             | false           | true                | true           | true                       || false          || "is config that requires buffer before deactivation"
+            true             | false           | true                | false          | false                      || false          || "profile is not in breach currently"
+            true             | false           | false               | true           | false                      || false          || "profile not deactivated by auto-transfer for breach of limit"
+            true             | true            | true                | true           | false                      || false          || "profile not deactivated"
+            false            | true            | true                | true           | false                      || false          || "no balance presnet"
     }
 }

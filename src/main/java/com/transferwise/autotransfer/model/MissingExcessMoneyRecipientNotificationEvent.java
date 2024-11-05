@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.RequiredArgsConstructor;
 
 @Data
 @Builder
@@ -14,4 +15,6 @@ public class MissingExcessMoneyRecipientNotificationEvent {
     private Long eventProfileId;
     private Long excessMoneyProfileId;
     private SiteCurrency eventCurrency;
+    private boolean shouldDeactivateImmediately;
+
 }

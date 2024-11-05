@@ -50,6 +50,7 @@ public class ProfileUpdatedEventHandlingConfiguration {
 	private static final String ADDRESS_COUNTRY_PROPERTY_NAME = "address.country";
     private static final List<Country> INTERESTED_ADDRESS_COUNTRY_LIST = List.of(Country.SG, Country.MY, Country.JP);
     private static final String PROFILE_UPDATED_EVENT_REACTIVATION_CHECK = "profile_updated_event_reactivation_check";
+    private static final String PROFILE_UPDATED_EVENT_IMMEDIATE_DEACTIVATION_TRIGGERED = "profile_updated_event_immediate_deactivation_triggered";
 
     @Bean
     public MessageBucket<String, byte[]> profileUpdatedEventExcessMoneyWkpTask(WkpDsl wkpDsl) {
@@ -195,7 +196,11 @@ public class ProfileUpdatedEventHandlingConfiguration {
         SiteCurrency eventCurrency = SiteCurrency.findByAlpha3Code(newAddressCountry.get().currencyCode());
         log.info("[ProfileUpdatedEventHandlingConfiguration] creating excessMoneyCommand with the following: profileId {}, eventTime {}, eventCurrency {}",
             profileId, eventTime, eventCurrency);
-        return Optional.of(new ExcessMoneyCheckCommand(profileId, eventCurrency, eventTime));
+
+        boolean shouldImmediateDeactivate = featureServiceClient.assignForProfile(PROFILE_UPDATED_EVENT_IMMEDIATE_DEACTIVATION_TRIGGERED, profileId)
+            && balanceLimitService.profileEligibleForshouldDeactivateImmediately(profileId);
+
+        return Optional.of(new ExcessMoneyCheckCommand(profileId, eventCurrency, eventTime, shouldImmediateDeactivate));
     }
 
     private BalanceLimitActivationCommand getBalanceLimitActivationCommandFromProfileUpdatedEvent(ProfileEvent event) {

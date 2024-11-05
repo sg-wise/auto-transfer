@@ -103,7 +103,6 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.MYR, 5)
             doReturn(newProfile).when(profileClient).getProfileById(eq(profileId))
             doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(profileId))
-            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("profile_updated_event_excess_money_check"), eq(profileId))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(eq(profileId))
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "having excess recipient details"
@@ -240,7 +239,45 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
         then:
             noExceptionThrown()
             tasks
-            tasks[0].getData() == jsonConverter.fromObjectToBytes(new MissingExcessMoneyRecipientNotificationEvent(depositEvent.getProfileId(), depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency()))
+            tasks[0].getData() == jsonConverter.fromObjectToBytes(new MissingExcessMoneyRecipientNotificationEvent(depositEvent.getProfileId(), depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), false))
+    }
+
+    @Unroll
+    def "Verify missing external account task is setup with immediate deactivation set to #shouldshouldDeactivateImmediately based on profileEligibleForshouldDeactivateImmediately"() {
+        given:
+            def profileUpdatedEvent = EventFactory.aProfileUpdatedEvent()
+            def profileId = 1L
+            def oldProfile = ProfileFactory.aProfileWithProperties([country: oldCountry, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
+            def newProfile = ProfileFactory.aProfileWithProperties([country: newCountry, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
+            profileUpdatedEvent.setOldProfile(oldProfile)
+            profileUpdatedEvent.setNewProfile(newProfile)
+            profileUpdatedEvent.setUpdatedPropertyNames(List.of("address.country"))
+        and:
+            rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
+            rateClient.addRate(SiteCurrency.GBP, SiteCurrency.MYR, 1.0)
+            doReturn(profileEligibleForshouldDeactivateImmediately).when(balanceLimitService).profileEligibleForshouldDeactivateImmediately(eq(profileId))
+            doReturn(aMalaysianProfile(profileId)).when(profileClient).getProfileById(eq(profileId))
+            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(profileId))
+            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq(ExcessMoneyCheckPipeline.MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), eq(profileId))
+            doReturn(featureEnabled).when(featureServiceClient).assignForProfile(eq("profile_updated_event_immediate_deactivation_triggered"), eq(profileId))
+            doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(profileId)
+            doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+        and: "refund recipient has not been created"
+            doReturn(null).when(asiaGatewayClient).getExcessMoneyAccount(anyLong())
+        when:
+            wkpTestService.sendJsonMessage(KafkaTopics.PROFILE_UPDATED, profileUpdatedEvent.newProfile.id, profileUpdatedEvent)
+
+        and: "missing external account task was set up"
+            def tasks = testTaskHelper.waitForTaskToBeEnqueued(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name(), null, 10)
+        then:
+            noExceptionThrown()
+            tasks
+            tasks[0].getData() == jsonConverter.fromObjectToBytes(new MissingExcessMoneyRecipientNotificationEvent(profileId, profileId, currency, shouldshouldDeactivateImmediately))
+        where:
+            oldCountry | newCountry | currency         | profileEligibleForshouldDeactivateImmediately | featureEnabled | shouldshouldDeactivateImmediately
+            Country.SG | Country.MY | SiteCurrency.MYR | true                                    | true           | true
+            Country.SG | Country.MY | SiteCurrency.MYR | true                                    | false          | false
+            Country.SG | Country.MY | SiteCurrency.MYR | false                                   | true           | false
     }
 
     def aMalaysianProfile(profileId) {
@@ -295,4 +332,3 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             .build()
     }
 }
-

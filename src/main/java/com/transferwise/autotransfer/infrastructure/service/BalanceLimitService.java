@@ -5,6 +5,7 @@ import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.balance.BalanceClientException;
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
+import com.transferwise.autotransfer.config.DeactivationConfig;
 import com.transferwise.autotransfer.infrastructure.pipeline.DeactivationFailedException;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
@@ -52,7 +53,7 @@ public class BalanceLimitService {
      * @param excessMoney profile to be MCA deactivated, combined with the amount in excess and the triggered rule
      */
 
-    public void mcaDeactivate(ExcessMoney excessMoney) {
+    public void performDeactivationIfEligible(ExcessMoney excessMoney) {
         Profile profile = excessMoney.getProfile();
 
         if (!profileEligibleForDeactivation(profile)) {
@@ -68,7 +69,12 @@ public class BalanceLimitService {
         }
 
         log.info("[BalanceLimitService] mcaDeactivating {}", profile.getId());
+        performDeactivation(excessMoney);
+    }
+
+    public void performDeactivation(ExcessMoney excessMoney) {
         try {
+            Profile profile = excessMoney.getProfile();
             mcaDeactivationService.deactivate(profile.getId());
             mcaDeactivationLogService.log(profile.getId(), DEACTIVATE);
 
@@ -132,6 +138,27 @@ public class BalanceLimitService {
         }
 
         return true;
+    }
+
+    /**
+     * MCA immediate deactivation is only done when certain criteria are met
+     * 1. profile has a balance that is already deactivated
+     * 2. the deactivation was done by auto-transfer i.e latest entry in auto-transfer is deactivated
+     * 3. Profile currently does not have excess money
+     * 4. Profile does not have to wait for a buffer period for deactivation
+     * <p>
+     *
+     * @param profileId profileId of the profile we want to mca deactivate
+     */
+    public boolean profileEligibleForshouldDeactivateImmediately(Long profileId) {
+        Optional<AccountResponse> accountResponseOptional = balanceClient.getActiveAccount(profileId);
+
+        if (accountResponseOptional.isEmpty() || accountResponseOptional.get().isActive() || !mcaDeactivationLogService.latestLogIsDeactivate(profileId)) {
+            return false;
+        }
+
+        Optional<ExcessMoney> excessMoney = excessMoneyConditionService.getExcessMoney(profileId);
+        return excessMoney.isPresent() && excessMoney.get().getTriggeredRule().getDeactivationConfig() != DeactivationConfig.END_OF_BUFFER_PERIOD;
     }
 
     private boolean profileEligibleForDeactivation(Profile profile) {

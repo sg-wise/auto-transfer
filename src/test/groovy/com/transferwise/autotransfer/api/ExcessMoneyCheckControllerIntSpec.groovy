@@ -36,7 +36,7 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
                 .headers(getBackofficeHeaders(Roles.ROLE_TRANSFER_EXCESS_MONEY_VIEW))
                 .exchange()
                 .expectStatus().isOk()
-            verify(excessMoneyCheckPipeline, times(1)).process(any(), any(), any(), any())
+            verify(excessMoneyCheckPipeline, times(1)).process(any(), any(), any(), any(), any())
     }
 
     def "excess money transfer endpoint schedules transfer task for actors with correct roles"() {

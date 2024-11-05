@@ -34,7 +34,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline {
     @Autowired
     private NotificationHandlerService notificationHandlerService;
 
-    public void process(Long profileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, long processingTriesCount) {
+    public void process(Long profileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, long processingTriesCount, boolean shouldDeactivateImmediately) {
         log.info("[MISSING EXCESS MONEY RECIPIENT] Processing notification for profile {} try count {}", excessMoneyProfileId, processingTriesCount);
         Optional<ExcessMoneyTransfer> maybeExcessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency);
         if (maybeExcessMoneyTransfer.isEmpty() || !maybeExcessMoneyTransfer.get().getExcessMoney().getProfile().getId().equals(excessMoneyProfileId)) {
@@ -45,21 +45,25 @@ public class MissingExcessMoneyRecipientNotificationPipeline {
         if (excessMoneyTransfer.getRecipientId() == null) {
             log.info("[MISSING EXCESS MONEY RECIPIENT] start handle missingExcessMoneyRecipientException for profile {} " +
                 "and excess money {}", excessMoneyProfileId, excessMoneyTransfer.getExcessMoney().getExcessAmount().getValue());
-            handleMissingExcessMoneyRecipientEvent(excessMoneyProfileId, excessMoneyTransfer.getExcessMoney(), processingTriesCount);
-            if (processingTriesCount < MAX_EMAIL_TRIES) {
+            handleMissingExcessMoneyRecipientEvent(excessMoneyProfileId, excessMoneyTransfer.getExcessMoney(), processingTriesCount, shouldDeactivateImmediately);
+            if (processingTriesCount < MAX_EMAIL_TRIES && !shouldDeactivateImmediately) {
                 log.info("[MISSING EXCESS MONEY RECIPIENT] throwing missingExcessMoneyRecipientException for profile {} for retry", excessMoneyProfileId);
                 throw new MissingExcessMoneyRecipientException(excessMoneyProfileId, excessMoneyTransfer.getExcessMoney());
             }
         }
     }
 
-    private void handleMissingExcessMoneyRecipientEvent(Long profileId, ExcessMoney excessMoney, Long processingTriesCount) {
+    private void handleMissingExcessMoneyRecipientEvent(Long profileId, ExcessMoney excessMoney, Long processingTriesCount, Boolean shouldDeactivateImmediately) {
         Profile profile = excessMoney.getProfile();
 
-        if (shouldDeactivate(processingTriesCount, excessMoney.getTriggeredRule().getDeactivationConfig())) {
+        if (shouldDeactivateImmediately || hasMaxTriesExceededAndDeactivationOnMaxRetry(processingTriesCount, excessMoney.getTriggeredRule().getDeactivationConfig())) {
             boolean deactivationSucceeded = true;
             try {
-                balanceLimitService.mcaDeactivate(excessMoney);
+                if (shouldDeactivateImmediately) {
+                    balanceLimitService.performDeactivation(excessMoney);
+                } else {
+                    balanceLimitService.performDeactivationIfEligible(excessMoney);
+                }
             } catch (DeactivationFailedException deactivationFailedException) {
                 log.error("Deactivation for {} failed due to {}", profileId, deactivationFailedException.getMessage());
                 deactivationSucceeded = false;
@@ -73,7 +77,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline {
         }
     }
 
-    private boolean shouldDeactivate(Long processingTriesCount, DeactivationConfig deactivationConfig) {
+    private boolean hasMaxTriesExceededAndDeactivationOnMaxRetry(Long processingTriesCount, DeactivationConfig deactivationConfig) {
         return processingTriesCount > MAX_EMAIL_TRIES && DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION.equals(deactivationConfig);
     }
 

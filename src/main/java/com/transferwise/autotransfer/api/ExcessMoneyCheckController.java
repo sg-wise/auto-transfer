@@ -51,7 +51,8 @@ public class ExcessMoneyCheckController {
             excessMoneyCheckPipeline.process(checkCommand.profileId(),
                 checkCommand.excessMoneyCheckCurrency(),
                 checkCommand.excessMoneyCheckTime(),
-                UUID.randomUUID());
+                UUID.randomUUID(),
+                checkCommand.shouldDeactivateImmediately());
             return "SUCCESS";
         } catch (Exception e) {
             log.error("Error while processing ExcessMoneyCheckPipeline", e);

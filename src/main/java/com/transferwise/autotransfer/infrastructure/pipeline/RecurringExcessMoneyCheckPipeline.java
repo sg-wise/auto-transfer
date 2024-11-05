@@ -110,7 +110,7 @@ public class RecurringExcessMoneyCheckPipeline {
                 log.info("[RECURRING EXCESS MONEY CHECK] Profile {} doesn't have external account set up. Deactivating account..", profileId);
                 if (rule.getDeactivationConfig() == DeactivationConfig.END_OF_BUFFER_PERIOD) {
                     try {
-                        balanceLimitService.mcaDeactivate(excessMoney);
+                        balanceLimitService.performDeactivationIfEligible(excessMoney);
                     } catch (Exception e) {
                         notifyMissingExternalAccountSlack(profileId, excessMoney.getExcessAmount());
                     }
