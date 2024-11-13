@@ -22,25 +22,15 @@ public class MissingExcessMoneyRecipientNotificationTaskProcessor implements ISy
     public ProcessResult process(ITask iTask) {
 
         Task task = (Task) iTask;
-        String data = new String (task.getData());
         Long profileId = null;
         // The missingExcessMoneyRecipientNotification task will stop during the max email tries. We will fire off 1 last deactivation event if necessary.
         try {
-            if (data.contains("stepId")) {
-                log.info("[MissingExcessMoneyRecipientNotificationTaskProcessor] processing DepositEvent");
-                DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
-                profileId = event.getProfileId();
-                missingExcessMoneyRecipientNotificationPipeline.process(event.getProfileId(), event.getProfileId(),
-                    event.getTarget().getAmount().getCurrency(), task.getProcessingTriesCount(), false);
-            } else {
-                log.info("[MissingExcessMoneyRecipientNotificationTaskProcessor] processing MissingExcessMoneyRecipientNotificationEvent");
-                MissingExcessMoneyRecipientNotificationEvent event = jsonConverter.toObject(task.getData(), MissingExcessMoneyRecipientNotificationEvent.class);
-                profileId = event.getEventProfileId();
-                missingExcessMoneyRecipientNotificationPipeline.process(event.getEventProfileId(), event.getExcessMoneyProfileId(),
-                    event.getEventCurrency(), task.getProcessingTriesCount(), event.isShouldDeactivateImmediately());
-            }
+            log.info("[MissingExcessMoneyRecipientNotificationTaskProcessor] processing MissingExcessMoneyRecipientNotificationEvent");
+            MissingExcessMoneyRecipientNotificationEvent event = jsonConverter.toObject(task.getData(), MissingExcessMoneyRecipientNotificationEvent.class);
+            profileId = event.getEventProfileId();
+            missingExcessMoneyRecipientNotificationPipeline.process(event.getEventProfileId(), event.getExcessMoneyProfileId(),
+                event.getEventCurrency(), task.getProcessingTriesCount(), event.isShouldDeactivateImmediately());
             return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
-
         } catch (MissingExcessMoneyRecipientException missingExcessMoneyRecipientException) {
             log.info("Missing excess money recipient for profile {}. {} notifications sent. Will commit and retry.",
                 profileId, task.getProcessingTriesCount());

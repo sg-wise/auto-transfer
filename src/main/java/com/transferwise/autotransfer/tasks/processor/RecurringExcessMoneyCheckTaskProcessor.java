@@ -24,23 +24,13 @@ public class RecurringExcessMoneyCheckTaskProcessor implements ISyncTaskProcesso
 	@Override
 	public ProcessResult process(ITask iTask) {
 		Task task = (Task) iTask;
-        String data = new String (task.getData());
         Long profileId = null;
 		try {
-            // temporary support for deposit events
-            if (data.contains("stepId")) {
-                log.info("[RecurringExcessMoneyCheckTaskProcessor] processing DepositEvent");
-                DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
-                profileId = event.getProfileId();
-                pipeline.process(event.getProfileId(),
-                    event.getTarget().getAmount().getCurrency(), event.getCreationTime(), task.getId(), task.getProcessingTriesCount());
-            } else {
-                log.info("[RecurringExcessMoneyCheckTaskProcessor] processing RecurringExcessMoneyEvent");
-                RecurringExcessMoneyEvent event = jsonConverter.toObject(task.getData(), RecurringExcessMoneyEvent.class);
-                profileId = event.getDepositProfileId();
-                pipeline.process(event.getDepositProfileId(),
-                    event.getDepositCurrency(), event.getDepositCreationTime(), task.getId(), task.getProcessingTriesCount());
-            }
+            log.info("[RecurringExcessMoneyCheckTaskProcessor] processing RecurringExcessMoneyEvent");
+            RecurringExcessMoneyEvent event = jsonConverter.toObject(task.getData(), RecurringExcessMoneyEvent.class);
+            profileId = event.getDepositProfileId();
+            pipeline.process(event.getDepositProfileId(),
+                event.getDepositCurrency(), event.getDepositCreationTime(), task.getId(), task.getProcessingTriesCount());
 			return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
 		} catch (PipelineTaskScheduledRetryException e1) {
 			log.info(e1.getMessage());

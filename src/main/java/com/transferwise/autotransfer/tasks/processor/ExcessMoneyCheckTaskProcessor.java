@@ -24,30 +24,16 @@ public class ExcessMoneyCheckTaskProcessor implements ISyncTaskProcessor {
     @Override
     public ProcessResult process(ITask iTask) {
         Task task = (Task)iTask;
-        String data = new String (task.getData());
-
         try {
-            if (data.contains("stepId")) {
-                log.info("[ExcessMoneyCheckTaskProcessor] processing DepositEvent");
-                DepositEvent event = jsonConverter.toObject(task.getData(), DepositEvent.class);
-                excessMoneyCheckPipeline.process(
-                    event.getProfileId(),
-                    event.getTarget().getAmount().getCurrency(),
-                    event.getCreationTime(),
-                    task.getId(),
-                    false);
-            } else {
-                log.info("[ExcessMoneyCheckTaskProcessor] processing ExcessMoneyCheckCommand");
-                ExcessMoneyCheckCommand excessMoneyCheckCommand = jsonConverter.toObject(task.getData(), ExcessMoneyCheckCommand.class);
-                excessMoneyCheckPipeline.process(
-                    excessMoneyCheckCommand.profileId(),
-                    excessMoneyCheckCommand.excessMoneyCheckCurrency(),
-                    excessMoneyCheckCommand.excessMoneyCheckTime(),
-                    task.getId(),
-                    excessMoneyCheckCommand.shouldDeactivateImmediately()
-                    );
-            }
-
+            log.info("[ExcessMoneyCheckTaskProcessor] processing ExcessMoneyCheckCommand");
+            ExcessMoneyCheckCommand excessMoneyCheckCommand = jsonConverter.toObject(task.getData(), ExcessMoneyCheckCommand.class);
+            excessMoneyCheckPipeline.process(
+                excessMoneyCheckCommand.profileId(),
+                excessMoneyCheckCommand.excessMoneyCheckCurrency(),
+                excessMoneyCheckCommand.excessMoneyCheckTime(),
+                task.getId(),
+                excessMoneyCheckCommand.shouldDeactivateImmediately()
+                );
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
         } catch (Exception ex) {
             log.error("Error occurred while processing. Will commit and retry. Exception: {}", ex.getMessage(), ex);

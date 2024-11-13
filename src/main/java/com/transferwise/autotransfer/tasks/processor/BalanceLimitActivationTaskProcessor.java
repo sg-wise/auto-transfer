@@ -22,18 +22,11 @@ public class BalanceLimitActivationTaskProcessor implements ISyncTaskProcessor {
 
     @Override
     public ProcessResult process(ITask task) {
-        String data = new String(task.getData());
         try {
-            if (data.contains("stepId")) {
-                WithdrawalEvent event = jsonConverter.toObject(task.getData(), WithdrawalEvent.class);
-                log.info("[BalanceLimitActivationTaskProcessor] processing WithdrawalEvent");
-                balanceLimitService.mcaActivate(event.getProfileId());
-            } else {
-                BalanceLimitActivationCommand balanceLimitActivationCommand = jsonConverter.toObject(task.getData(),
-                    BalanceLimitActivationCommand.class);
-                log.info("[BalanceLimitActivationTaskProcessor] processing BalanceLimitActivationCommand");
-                balanceLimitService.mcaActivate(balanceLimitActivationCommand.profileId());
-            }
+            BalanceLimitActivationCommand balanceLimitActivationCommand = jsonConverter.toObject(task.getData(),
+                BalanceLimitActivationCommand.class);
+            log.info("[BalanceLimitActivationTaskProcessor] processing BalanceLimitActivationCommand");
+            balanceLimitService.mcaActivate(balanceLimitActivationCommand.profileId());
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
         } catch (Exception ex) {
             log.error("Error occurred while processing. Will commit and retry. Exception: {}", ex.getMessage(), ex);
