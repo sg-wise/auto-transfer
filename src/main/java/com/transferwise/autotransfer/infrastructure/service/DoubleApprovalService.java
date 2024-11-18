@@ -5,8 +5,8 @@ import com.transferwise.autotransfer.model.DepositIssueParams;
 import com.transferwise.autotransfer.util.SystemOptions;
 import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse;
-import com.transferwise.linking.constant.LinkType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
+import com.wise.linkstate.interfaces.legacy.LegacyLinkType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -61,7 +61,7 @@ public class DoubleApprovalService {
             .isManual(params.getIdentifiedBy() == SenderIdentificationMethod.MANUAL)
             .bankTransactionId(params.getBankTransactionId())
             .linkableObjectId(transferId)
-            .linkType(LinkType.RECEIVE)
+            .linkType(LegacyLinkType.RECEIVE)
             .reviewerId(reviewerId)
             .build();
     }
@@ -75,7 +75,7 @@ public class DoubleApprovalService {
         private boolean isManual;
         private Long bankTransactionId;
         private Long linkableObjectId;
-        private LinkType linkType;
+        private LegacyLinkType linkType;
         private Long reviewerId;
     }
 }

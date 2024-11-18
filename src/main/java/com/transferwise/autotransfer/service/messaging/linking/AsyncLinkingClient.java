@@ -2,10 +2,10 @@ package com.transferwise.autotransfer.service.messaging.linking;
 
 import com.google.common.collect.Lists;
 import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
-import com.transferwise.linking.constant.ConfidenceDegree;
-import com.transferwise.linking.constant.LinkType;
-import com.transferwise.linking.constant.ProposedBy;
-import com.transferwise.linking.event.CreateLinksCommand;
+import com.wise.linkstate.interfaces.legacy.LegacyConfidenceDegree;
+import com.wise.linkstate.interfaces.legacy.LegacyLinkType;
+import com.wise.linkstate.interfaces.legacy.ProposedBy;
+import com.wise.linkstate.interfaces.legacy.event.CreateLinksCommand;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -27,25 +27,25 @@ public class AsyncLinkingClient {
 	public void publishCreateLinksCommand(Long transferId, Long transactionId, String currency, double amount, String remark, Long reviewerId, boolean confirm) {
 		Long reviewerIdOrDefault = DEFAULT_REVIEWER_ID;
 		ProposedBy proposedBy = ProposedBy.FAST_HASH_SEARCH;
-		ConfidenceDegree nameAndRefConfidence = ConfidenceDegree.GREEN;
+        LegacyConfidenceDegree nameAndRefConfidence = LegacyConfidenceDegree.GREEN;
 		if (reviewerId != null) {
 			proposedBy = ProposedBy.MANUAL;
 			reviewerIdOrDefault = reviewerId;
-			nameAndRefConfidence = ConfidenceDegree.RED; // set name and reference confidence to RED as we don't run confidence checks here.
+			nameAndRefConfidence = LegacyConfidenceDegree.RED; // set name and reference confidence to RED as we don't run confidence checks here.
 		}
         CreateLinksCommand command = CreateLinksCommand.builder()
 				.eventSenderName(EVENT_SENDER_NAME)
-				.linkType(LinkType.RECEIVE)
+				.linkType(LegacyLinkType.RECEIVE)
 				.transactionId(transactionId)
 				.currency(currency)
 				.remarks(remark)
 				.reviewedById(reviewerIdOrDefault)
 				.proposedBy(proposedBy)
 				.proposedById(!confirm ? reviewerIdOrDefault : null) // if link is not confirmed, proposedById is used instead of reviewedById
-				.amountConfidence(ConfidenceDegree.GREEN)
+				.amountConfidence(LegacyConfidenceDegree.GREEN)
 				.referenceConfidence(nameAndRefConfidence)
 				.nameConfidence(nameAndRefConfidence)
-				.dateConfidence(ConfidenceDegree.GREEN)
+				.dateConfidence(LegacyConfidenceDegree.GREEN)
 				.linksTo(Lists.newArrayList(CreateLinksCommand.LinkTo.builder().objectId(transferId).linkedAmount(amount).objectAmount(amount).build()))
 				.requireOpsReview(!confirm)
 				.build();
@@ -56,13 +56,13 @@ public class AsyncLinkingClient {
 	public void publishCreateLinksCommandForPoiBounce(Long poiId, Long bankTransactionId, String currency, double amount) {
 		CreateLinksCommand command = CreateLinksCommand.builder()
 				.eventSenderName(EVENT_SENDER_NAME)
-				.linkType(LinkType.BOUNCE)
+				.linkType(LegacyLinkType.BOUNCE)
 				.transactionId(bankTransactionId)
 				.currency(currency)
 				.remarks("Auto-linked by " + EVENT_SENDER_NAME)
 				.reviewedById(DEFAULT_REVIEWER_ID)
 				.proposedBy(ProposedBy.MANUAL)
-				.amountConfidence(ConfidenceDegree.GREEN)
+				.amountConfidence(LegacyConfidenceDegree.GREEN)
 				.linksTo(Collections.singletonList(CreateLinksCommand.LinkTo.builder()
 						.objectId(poiId)
 						.linkedAmount(amount)

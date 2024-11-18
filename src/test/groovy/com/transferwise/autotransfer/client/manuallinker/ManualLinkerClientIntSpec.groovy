@@ -5,7 +5,7 @@ import com.github.tomakehurst.wiremock.WireMockServer
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.linking.api.dto.ApiResponse
 import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse
-import com.transferwise.linking.constant.LinkType
+import com.wise.linkstate.interfaces.legacy.LegacyLinkType
 import org.springframework.beans.factory.annotation.Autowired
 
 import static com.github.tomakehurst.wiremock.client.WireMock.get
@@ -35,11 +35,11 @@ class ManualLinkerClientIntSpec extends BaseIntegrationSpec {
 					.stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/api/validate/doubleApproval?bankTransactionId=11&linkableObjectId=22&linkType=RECEIVE&reviewerId=1234"))
 							.willReturn(okForContentType(APPLICATION_JSON_VALUE, objectMapper.writeValueAsString(doubleApprovalResponse))))
 		when:
-			def result = manualLinkerClient.checkDoubleApproval(11L, 22L, LinkType.RECEIVE, 1234L).block()
+			def result = manualLinkerClient.checkDoubleApproval(11L, 22L, LegacyLinkType.RECEIVE, 1234L).block()
 		then:
-			result.isSuccessful() == true
+            result.isSuccessful()
 			with(result.getObject()) {
-				assert it.isRequired() == true
+				assert it.isRequired()
 				assert it.getRemark() == "the remark"
 				assert it.getReason() == "something"
 			}

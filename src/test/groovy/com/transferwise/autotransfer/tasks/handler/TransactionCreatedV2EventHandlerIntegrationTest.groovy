@@ -13,10 +13,10 @@ import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
 import com.transferwise.bankstatements.events.TransactionCreatedV2
 import com.transferwise.common.domain.TransferMethod
 import com.transferwise.fx.payment.SiteCurrency
-import com.transferwise.linking.constant.ConfidenceDegree
-import com.transferwise.linking.constant.LinkType
-import com.transferwise.linking.constant.ProposedBy
-import com.transferwise.linking.event.CreateLinksCommand
+import com.wise.linkstate.interfaces.legacy.LegacyConfidenceDegree
+import com.wise.linkstate.interfaces.legacy.LegacyLinkType
+import com.wise.linkstate.interfaces.legacy.ProposedBy
+import com.wise.linkstate.interfaces.legacy.event.CreateLinksCommand
 import org.springframework.beans.factory.annotation.Autowired
 import spock.lang.Unroll
 
@@ -70,13 +70,13 @@ class TransactionCreatedV2EventHandlerIntegrationTest extends BaseIntegrationSpe
 				return messages.size() == 1 &&
 						messages.stream().anyMatch {
 							it.eventSenderName == AsyncLinkingClient.EVENT_SENDER_NAME &&
-									it.linkType == LinkType.BOUNCE &&
+									it.linkType == LegacyLinkType.BOUNCE &&
 									it.transactionId == event.id &&
 									it.currency == event.currency &&
 									it.remarks == "Auto-linked by ${AsyncLinkingClient.EVENT_SENDER_NAME}" &&
 									it.reviewedById == AsyncLinkingClient.DEFAULT_REVIEWER_ID &&
 									it.proposedBy == ProposedBy.MANUAL &&
-									it.amountConfidence == ConfidenceDegree.GREEN &&
+									it.amountConfidence == LegacyConfidenceDegree.GREEN &&
 									it.linksTo[0].objectId == poiId &&
 									it.linksTo[0].linkedAmount == event.getAmount().doubleValue() &&
 									it.linksTo[0].objectAmount == event.getAmount().doubleValue() &&

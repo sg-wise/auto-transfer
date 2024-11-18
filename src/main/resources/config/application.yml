@@ -106,6 +106,7 @@ tw-tkms:
   earliest-visible-messages:
     enabled: true
     look-back-period: 5m
+  defer-message-registration-until-commit: false
 
 tw-curator:
   zookeeper-connect-string: ${ENV_ZOOKEEPER_CONNECT_STRING}

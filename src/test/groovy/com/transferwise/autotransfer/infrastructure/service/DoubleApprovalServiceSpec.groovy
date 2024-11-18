@@ -5,7 +5,7 @@ import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.linking.api.dto.ApiResponse
 import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse
-import com.transferwise.linking.constant.LinkType
+import com.wise.linkstate.interfaces.legacy.LegacyLinkType
 import reactor.core.publisher.Mono
 import spock.lang.Specification
 import spock.lang.Unroll
@@ -33,12 +33,12 @@ class DoubleApprovalServiceSpec extends Specification {
 			def response = service.shouldRequireDoubleApproval(DoubleApprovalService.DoubleApprovalRequest.builder()
 					.isManual(isManual)
 					.linkableObjectId(11L)
-					.linkType(LinkType.RECEIVE)
+					.linkType(LegacyLinkType.RECEIVE)
 					.reviewerId(111L)
 					.bankTransactionId(11L)
 					.build(), isBalanceTopUp)
 		then:
-			response.isRequired() == false
+            !response.isRequired()
 			response.remark == null
 		and:
 			0 * mockManualLinkerClient.checkDoubleApproval(_)
@@ -60,12 +60,12 @@ class DoubleApprovalServiceSpec extends Specification {
 			def response = service.shouldRequireDoubleApproval(DoubleApprovalService.DoubleApprovalRequest.builder()
 					.isManual(true)
 					.linkableObjectId(11L)
-					.linkType(LinkType.RECEIVE)
+					.linkType(LegacyLinkType.RECEIVE)
 					.reviewerId(111L)
 					.bankTransactionId(11L)
 					.build(), isBalanceTopUp)
 		then:
-			response.isRequired() == true
+            response.isRequired()
 			response.remark == "Forced double approval - system error"
 		and:
 			1 * mockManualLinkerClient.checkDoubleApproval(_, _, _, _) >> { ->
@@ -91,7 +91,7 @@ class DoubleApprovalServiceSpec extends Specification {
 					.isManual(true)
 					.bankTransactionId(10L)
 					.linkableObjectId(11L)
-					.linkType(LinkType.RECEIVE)
+					.linkType(LegacyLinkType.RECEIVE)
 					.reviewerId(111L)
 					.build(), true)
 		then:
@@ -102,7 +102,7 @@ class DoubleApprovalServiceSpec extends Specification {
 			1 * mockManualLinkerClient.checkDoubleApproval(_, _, _, _) >> { args ->
 				assert args[0] == 10L
 				assert args[1] == 11L
-				assert args[2] == LinkType.RECEIVE
+				assert args[2] == LegacyLinkType.RECEIVE
 				assert args[3] == 111L
 
 				return Mono.just(new ApiResponse(DoubleApprovalResponse.builder()

@@ -133,7 +133,7 @@ dependencies {
 	implementation "com.wise.common.security:wise-security-spring-starter"
     implementation "com.wise.common.security:wise-security-tasks-starter"
 	testImplementation 'org.springframework.security:spring-security-test'
-    implementation 'org.springdoc:springdoc-openapi-ui'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui'
 
     // DB
 	implementation("org.springframework.boot:spring-boot-starter-jdbc") {

@@ -3,7 +3,7 @@ package com.transferwise.autotransfer.client.manuallinker;
 import com.transferwise.common.servicecomms.ServiceCallManager;
 import com.transferwise.linking.api.dto.ApiResponse;
 import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse;
-import com.transferwise.linking.constant.LinkType;
+import com.wise.linkstate.interfaces.legacy.LegacyLinkType;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
@@ -27,7 +27,7 @@ public class ManualLinkerClient {
         this.serviceCallManager = serviceCallManager;
     }
 
-    public Mono<ApiResponse<DoubleApprovalResponse>> checkDoubleApproval(Long bankTransactionId, Long linkableObjectId, LinkType linkType, Long ReviewerId) {
+    public Mono<ApiResponse<DoubleApprovalResponse>> checkDoubleApproval(Long bankTransactionId, Long linkableObjectId, LegacyLinkType linkType, Long ReviewerId) {
         return serviceCallManager.createServiceCall()
             .endpointName("getLinksForBankTransaction")
             .toContext()

@@ -5,12 +5,11 @@ import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransfe
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
-import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.linking.LinkingServiceMessagingQueue
 import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.SenderIdentificationMethod
-import com.transferwise.linking.event.CreateLinksCommand
+import com.wise.linkstate.interfaces.legacy.event.CreateLinksCommand
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.context.SecurityContextHolder
 

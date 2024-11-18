@@ -36,14 +36,13 @@ import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse
 import com.transferwise.linking.constant.DepositIssueType
-import com.transferwise.linking.constant.LinkType
 import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.transferwise.linking.event.DepositIssueFoundEvent
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
-import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.publictransfer.api.TransferCreationCommand
 import com.wise.balance.interfaces.response.AccountResponse
+import com.wise.linkstate.interfaces.legacy.LegacyLinkType
 import io.micrometer.core.instrument.Counter
 import io.micrometer.core.instrument.MeterRegistry
 import org.apache.commons.lang3.RandomStringUtils
@@ -184,7 +183,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                 assert request.bankTransactionId == depositIssueFoundEvent.bankTransactionId
                 assert request.manual == (depositIssueFoundEvent.identifiedBy == SenderIdentificationMethod.MANUAL)
                 assert request.linkableObjectId == TEST_TRANSFER_ID_11
-                assert request.linkType == LinkType.RECEIVE
+                assert request.linkType == LegacyLinkType.RECEIVE
                 assert request.reviewerId == currentReviewerId
                 return DoubleApprovalResponse
                     .builder()
@@ -291,9 +290,9 @@ class DepositIssueTransferPipelineTest extends Specification {
                 assert request.bankTransactionId == depositIssueFoundEvent.bankTransactionId
                 assert request.manual == (depositIssueFoundEvent.identifiedBy == SenderIdentificationMethod.MANUAL)
                 assert request.linkableObjectId == TEST_TRANSFER_ID_11
-                assert request.linkType == LinkType.RECEIVE
+                assert request.linkType == LegacyLinkType.RECEIVE
                 assert request.reviewerId == currentReviewerId
-                assert isBalanceTopUp == true
+                assert isBalanceTopUp
                 return DoubleApprovalResponse
                         .builder()
                         .required(isDoubleApproval)
