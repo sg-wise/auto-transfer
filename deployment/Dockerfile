@@ -1,10 +1,10 @@
-FROM tw-base-java.arti.tw.ee/tw-base-java:17.0 as builder
+FROM tw-base-java.arti.tw.ee/tw-base-java:21.0 as builder
 COPY build/libs/auto-transfer*.jar ./service.jar
-RUN java -Djarmode=layertools -jar service.jar extract
+RUN java -Djarmode=tools -jar service.jar extract --layers --launcher
 
-FROM tw-base-java.arti.tw.ee/tw-base-java:17.0
-COPY --from=builder /app/artifacts/dependencies/ ./
-COPY --from=builder /app/artifacts/spring-boot-loader/ ./
-COPY --from=builder /app/artifacts/tw-dependencies/ ./
-COPY --from=builder /app/artifacts/application/ ./
+FROM tw-base-java.arti.tw.ee/tw-base-java:21.0
+COPY --from=builder /app/artifacts/service/dependencies/ ./
+COPY --from=builder /app/artifacts/service/spring-boot-loader/ ./
+COPY --from=builder /app/artifacts/service/tw-dependencies/ ./
+COPY --from=builder /app/artifacts/service/application/ ./
 ENTRYPOINT ["/app/entrypoint.sh", "-cp" , "/app/artifacts", "org.springframework.boot.loader.launch.JarLauncher"]

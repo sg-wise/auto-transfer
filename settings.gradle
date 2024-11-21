@@ -22,7 +22,7 @@ plugins {
 }
 
 wiseSpringBootService {
-	bootPlatformArtifact = 'wise-boot-3.2-dependencies'
+	bootPlatformArtifact = 'wise-boot-3.3-dependencies'
 }
 
 rootProject.name = 'auto-transfer'

@@ -1,3 +1,5 @@
+import org.apache.commons.lang3.SystemUtils
+
 plugins {
 	id 'java'
 	id 'groovy'
@@ -26,7 +28,10 @@ jacocoTestReport {
 
 workflow {
 	configService {
-		autogeneration = false
+        buildAndTestJobConfig {
+            container = "ci-images-release.arti.tw.ee/actions_java21:latest" // Bump java version here and run ./gradlew gGW to update GHA
+            containerSize = "large"
+        }
 		gradlePublishCommand = ""
 		dockerServices = [
 				standardDockerServices.postgres {
@@ -82,14 +87,18 @@ workflow {
 				ENV_DATASOURCE_FLYWAY_PASSWORD: "password",
 				GRADLE_OPTS: "-Djava.security.egd=file:/dev/./urandom -XX:+ExplicitGCInvokesConcurrent -XX:ReservedCodeCacheSize=1g -Dorg.gradle.daemon.idletimeout=900000 -Dorg.gradle.console=plain -Dorg.gradle.vfs.watch=false -Duser.country=GB -Duser.language=en-GB -Duser.timezone=Etc/UTC -Dfile.encoding=UTF-8"
 		]
-		buildAndTestJobConfig.container = "ci-images-release.arti.tw.ee/actions_java17:latest" // Bump java version here and run ./gradlew gGW to update GHA
-		buildAndTestJobConfig.containerSize = "large"
 	}
 }
 
 if (!runningInCi()) {
 	apply plugin: 'docker-compose'
 	dockerCompose {
+        //:composeBuild task is failing locally after upgrading to Java 21. This is workaround for Mac.
+        if (SystemUtils.IS_OS_MAC) {
+            executable = '/usr/local/bin/docker-compose'
+            dockerExecutable = '/usr/local/bin/docker'
+        }
+
 		dockerComposeWorkingDirectory = rootProject.file("docker")
 		useComposeFiles = ["docker-compose.yml"]
 		projectName = "auto-transfer"
@@ -146,6 +155,7 @@ dependencies {
 	implementation "com.zaxxer:HikariCP"
 	implementation "org.flywaydb:flyway-core"
 	implementation "org.postgresql:postgresql"
+    implementation "org.flywaydb:flyway-database-postgresql"
 
 	// TW Services
 	implementation "com.transferwise:deposit-account-api"
@@ -321,7 +331,7 @@ bootJar {
 		}
 		dependencies {
 			intoLayer("layertools") {
-				include "org.springframework.boot:spring-boot-jarmode-layertools:*"
+				include "org.springframework.boot:spring-boot-jarmode-tools:*"
 			}
 			intoLayer("tw-dependencies") {
 				include "com.transferwise*:*:*"
@@ -342,8 +352,8 @@ bootRun  {
 allprojects {
 	group = 'com.transferwise'
 
-	sourceCompatibility = JavaVersion.VERSION_17
-	targetCompatibility = JavaVersion.VERSION_17
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
 
 	configurations {
 		all {
