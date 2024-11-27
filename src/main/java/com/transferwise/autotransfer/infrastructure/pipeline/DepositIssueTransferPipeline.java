@@ -262,7 +262,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         boolean isBalanceFallback = BALANCE_FALLBACK.equals(params.getIssueType());
 
         try {
-            long balanceRecipientId = eligibleBalanceRecipientForAutoTransfer(profile, currency, amount.doubleValue());
+            long balanceRecipientId = eligibleBalanceRecipientForAutoTransfer(params, profile, currency, amount.doubleValue());
             if (isBalanceFallback) {
                 return performBalanceFallback(profile, params, currency, amount, balanceRecipientId, eventId, actorId);
             }
@@ -374,12 +374,12 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
         Profile profile = profileClient.getProfileById(params.getSenderProfileId());
         BigDecimal amount = BigDecimal.valueOf(params.getAmount());
-        eligibleBalanceRecipientForAutoTransfer(profile, currency, amount.doubleValue());
+        eligibleBalanceRecipientForAutoTransfer(params, profile, currency, amount.doubleValue());
     }
 
-    private long eligibleBalanceRecipientForAutoTransfer(Profile profile, SiteCurrency currency, Double amount) {
+    private long eligibleBalanceRecipientForAutoTransfer(DepositIssueParams params, Profile profile, SiteCurrency currency, Double amount) {
 
-        if (isUserDeactivated(deactivationClient.getUserState(profile.getUserId()))) {
+        if (!params.getLinkAsLossRefund() && isUserDeactivated(deactivationClient.getUserState(profile.getUserId()))) {
             meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive").increment();
             throw new BalanceTopupNotPossibleException("User #" + profile.getUserId() + "is not active");
         }

@@ -761,6 +761,7 @@ class DepositIssueTransferPipelineTest extends Specification {
 
     def "create a balance topup with ignoring fees when linked as a loss refund"() {
         given:
+            deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder
                 .aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.MANUAL).build()
             DepositIssueParams params = DepositIssueParams.from(depositIssueFoundEvent)
