@@ -94,7 +94,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
             doReturn(profile).when(profileClient).getProfileById(depositIssueEvent.getSenderProfileId())
             doReturn(problematicTags).when(ninjasClient).getUserTags(profile.getUserId())
             doReturn(deactivationUserState).when(deactivationClient).getUserState(profile.getUserId())
-            doReturn(recipient).when(accountDetailsClient).createAccount(any())
+            doReturn(recipient).when(accountDetailsClient).createEmptyAccount(any())
             doReturn(quote).when(quoteClient).newQuoteWithRecipient(any(), any(), any(), eq(profile), any(), any(), any())
             doReturn(publicTransferDto).when(publicTransferClient).createTransfer(any(), any())
         expect:

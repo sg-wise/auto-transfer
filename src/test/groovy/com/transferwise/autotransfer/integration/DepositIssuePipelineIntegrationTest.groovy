@@ -32,7 +32,7 @@ class DepositIssuePipelineIntegrationTest extends BaseIntegrationSpec {
 			initializeSecurityContext()
 		and:
 			doReturn(TestFixtures.aPersonalProfile()).when(profileClient).getProfileById(eq(event.getSenderProfileId()))
-			doReturn(TestFixtures.anAccount()).when(accountDetailsClient).createAccount(any())
+			doReturn(TestFixtures.anAccount()).when(accountDetailsClient).createEmptyAccount(any())
 
 			doReturn(TestFixtures.aQuote()).when(quoteClient).newQuoteWithRecipient(any(), any(), any(), any(), any(), any(), any())
 			doReturn(TestFixtures.aTransfer()).when(publicTransferClient).createTransfer(any(), any())

@@ -6,6 +6,7 @@ import com.transferwise.account.interfaces.v2.AccountDetailsType;
 import com.transferwise.account.interfaces.v2.Address;
 import com.transferwise.account.interfaces.v2.LegalEntityType;
 import com.transferwise.account.interfaces.v2.Name;
+import com.transferwise.account.interfaces.v2.parameters.EmptyAccount;
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient;
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
@@ -562,30 +563,14 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     }
 
     private Account getOrCreateEmptyRecipient(Profile profile, SiteCurrency currency, Long bankAccountId) {
-        Account recipient = new Account();
-        Name name = new Name();
-        name.setFullName(RECIPIENT_NAME + " " + currency.getCode());
-        recipient.setType(AccountDetailsType.Empty.name());
-        recipient.setName(name);
-        recipient.setAddress(convertToRecipientAddress(profile.getAddress()));
-        recipient.setProfileId(profile.getId());
-        recipient.setCreatorId(profile.getUserId());
-        recipient.setLegalEntityType(LegalEntityType.INSTITUTION);
-        recipient.setCountry(profile.getAddress().getCountryIso2Code());
-        recipient.setCurrency(getTargetCurrency(currency, bankAccountId).getCode());
-        recipient.setActive(true);
-        log.info("[DEPO NO ORDER] Creating recipient: {}", recipient.getName().getFullName());
-        return accountDetailsClient.createAccount(recipient);
-    }
+        EmptyAccount emptyAccount = new EmptyAccount();
+        emptyAccount.setUserId(profile.getUserId());
+        emptyAccount.setProfileId(profile.getId());
+        emptyAccount.setName(RECIPIENT_NAME + " " + currency.getCode());
+        emptyAccount.setCurrency(getTargetCurrency(currency, bankAccountId).getCode());
 
-    private Address convertToRecipientAddress(com.transferwise.profile.interfaces.Address profileAddress) {
-        var address = new Address();
-        address.setCountry(profileAddress.getCountryIso2Code());
-        address.setFirstLine(profileAddress.getAddressFirstLine());
-        address.setPostCode(profileAddress.getPostCode());
-        address.setCity(profileAddress.getCity());
-        address.setState(profileAddress.getStateCode());
-        return address;
+        log.info("[DEPO NO ORDER] Creating empty recipient: {}", emptyAccount.getName());
+        return accountDetailsClient.createEmptyAccount(emptyAccount);
     }
 
     private void sendCustomerNotification(String notificationId, PublicTransferDto transfer, Profile profile) {

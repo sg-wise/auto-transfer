@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.client.accountdetails;
 
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.account.interfaces.v2.default_account.DefaultAccountParams;
+import com.transferwise.account.interfaces.v2.parameters.EmptyAccount;
 import com.transferwise.accountdetails.client.v2.AccountDetailsClientV2;
 
 import java.util.Optional;
@@ -20,6 +21,12 @@ public class RestAccountDetailsClient implements AccountDetailsClient {
     public Account createAccount(Account account) {
         log.info("Creating {} recipient for profile {}", account.getType(), account.getProfileId());
         return accountDetailsClient.createAccount(account, null).block();
+    }
+
+    @Override
+    public Account createEmptyAccount(EmptyAccount account) {
+        log.info("Creating empty recipient for profile {}", account.getProfileId());
+        return accountDetailsClient.createEmptyAccount(account).block();
     }
 
     @Override
