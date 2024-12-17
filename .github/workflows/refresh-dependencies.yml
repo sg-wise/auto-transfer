@@ -15,7 +15,7 @@ jobs:
   refresh-deps:
     name: "Refresh Dependencies"
     runs-on: gha-production-large
-    container: docker.tw.ee/actions_java17
+    container: ci-images-release.arti.tw.ee/actions_java17
 
     steps:
       - name: Import GPG key
