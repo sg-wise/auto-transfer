@@ -37,6 +37,8 @@ jobs:
           git config user.email "tw-actions@transferwise.com"
       - name: "Run resolve_dependencies.sh"
         run: ./resolve_dependencies.sh --refresh-dependencies
+        env:
+          CI: false
       - name: "Create PR"
         id: cpr
         uses: peter-evans/create-pull-request@v5
