@@ -7,6 +7,7 @@ import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
 import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand
+import com.transferwise.autotransfer.utils.SimpleRateImpl
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
 import com.wise.balance.interfaces.query.BalancesQuery
@@ -16,6 +17,8 @@ import com.wise.balance.interfaces.vo.BalanceTypeValue
 import com.wise.balance.interfaces.vo.InvestmentStateValue
 import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v4.BalanceValue
+import org.apache.kafka.common.metrics.stats.SimpleRate
+
 import java.time.Instant
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.eq
@@ -154,6 +157,107 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
                 .headers(spiffeAuthMocking.headersFor(Services.NOTIFICATION_SERVICE).rest())
                 .exchange()
                 .expectStatus().isNoContent()
+    }
+
+    def "excess money deposit-limit endpoint returns deposit limit correctly"() {
+        def profileId = 200L
+        Profile profile = PersonalProfileTestBuilder
+            .aPersonalProfile(profileId)
+            .withCountryIso2Code("SG")
+            .withCountryIso3Code("sgp")
+            .build()
+
+        SiteCurrency sgd = SiteCurrency.SGD
+        GetAvailableFundsQuery availableFundsQuery = GetAvailableFundsQuery.builder()
+            .currency(sgd)
+            .allowOtherCurrencies(true)
+            .ignoreConversionFees(true)
+            .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
+            .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+            .build()
+
+        MoneyValue sgdAmount = new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD)
+        BalanceValue sgdBalance = new BalanceValue()
+        sgdBalance.setCurrency(SiteCurrency.SGD)
+        sgdBalance.setAmount(sgdAmount)
+        sgdBalance.setInvestmentState("NOT_INVESTED")
+        AvailableFundsResponse availableFunds = getAvailableFundsResponse(sgdAmount)
+
+        List<BalanceValue> valueList = List.of(sgdBalance)
+
+        doReturn(profile).when(profileClient).getProfileById(profileId)
+        doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
+
+        expect:
+            webTestClient.get()
+                .uri("/excess-money/profiles/200/deposit-limit")
+                .headers(spiffeAuthMocking.headersFor(Services.API_PARTNER_ORCHESTRATOR).rest())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .json("{\"remainingContributionAmount\":{\"value\":19000,\"currency\":\"SGD\"},\"limitAmount\":{\"value\":20000,\"currency\":\"SGD\"}}")
+    }
+
+    def "excess money deposit-limit endpoint returns deposit limit in correct currency"() {
+        def profileId = 200L
+        Profile profile = PersonalProfileTestBuilder
+            .aPersonalProfile(profileId)
+            .withCountryIso2Code("SG")
+            .withCountryIso3Code("sgp")
+            .build()
+
+        SiteCurrency usd = SiteCurrency.USD
+        GetAvailableFundsQuery availableFundsQuery = GetAvailableFundsQuery.builder()
+            .currency(usd)
+            .allowOtherCurrencies(true)
+            .ignoreConversionFees(true)
+            .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
+            .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+            .build()
+
+        MoneyValue sgdAmount = new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD)
+        AvailableFundsResponse availableFunds = getAvailableFundsResponse(sgdAmount)
+
+        rateClient.addRate(SiteCurrency.USD, SiteCurrency.SGD, 10)
+        rateClient.addRate(SiteCurrency.SGD, SiteCurrency.USD, 0.1)
+
+        doReturn(profile).when(profileClient).getProfileById(profileId)
+        doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
+
+        expect:
+            webTestClient.get()
+                .uri("/excess-money/profiles/200/deposit-limit?currency=USD")
+                .headers(spiffeAuthMocking.headersFor(Services.API_PARTNER_ORCHESTRATOR).rest())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .json("{\"remainingContributionAmount\":{\"value\":1000,\"currency\":\"USD\"},\"limitAmount\":{\"value\":20000,\"currency\":\"SGD\"}}")
+    }
+
+    def "excess money deposit-limit endpoint returns empty response when limit is not applicable"() {
+        def profileId = 200L
+        Profile profile = PersonalProfileTestBuilder
+            .aPersonalProfile(profileId)
+            .withCountryIso2Code("US")
+            .withCountryIso3Code("USA")
+            .build()
+        doReturn(profile).when(profileClient).getProfileById(profileId)
+        expect:
+            // assumes rate is 1:1
+            webTestClient.get()
+                .uri("/excess-money/profiles/200/deposit-limit")
+                .headers(spiffeAuthMocking.headersFor(Services.API_PARTNER_ORCHESTRATOR).rest())
+                .exchange()
+                .expectStatus().isNoContent()
+    }
+
+    def "excess money deposit limit endpoint rejects incoming request from un-authorised service"() {
+        expect:
+            webTestClient.get()
+                .uri("/excess-money/profiles/200/deposit-limit")
+                .headers(spiffeAuthMocking.headersFor(Services.SELF_SERVICE).rest())
+                .exchange()
+                .expectStatus().isForbidden()
     }
 
     private static AvailableFundsResponse getAvailableFundsResponse(MoneyValue amount) {

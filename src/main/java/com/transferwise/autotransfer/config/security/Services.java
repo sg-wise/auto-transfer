@@ -10,6 +10,7 @@ public class Services {
     public static final String LINKING = "linking";
     public static final String MITIGATOR = "mitigator-service";
     public static final String MM_RULE_EXECUTOR = "mm-rule-executor";
+    public static final String API_PARTNER_ORCHESTRATOR = "api-partner-orchestrator";
 
     // for use in tests only
     public static final String FORBIDDEN_SERVICE = "forbidden-service";

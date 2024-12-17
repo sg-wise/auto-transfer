@@ -4,14 +4,17 @@ import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
 import com.transferwise.autotransfer.config.GetMoneyHeld;
 import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
 import com.transferwise.autotransfer.config.security.policy.backoffice.TransferExcessMoneyViewPolicy;
+import com.transferwise.autotransfer.config.security.policy.service.ApiPartnerOrchestratorPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.MmRuleExecutorPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.NotificationServicePolicy;
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
+import com.transferwise.autotransfer.model.DepositLimit;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.model.MoneyHeldLimit;
 import com.transferwise.autotransfer.util.SecurityUtil;
+import com.transferwise.fx.payment.SiteCurrency;
 import com.wise.balance.interfaces.vo.MoneyValue;
 import com.wise.common.security.RequestContext;
 import com.wise.common.security.annotations.AllOf;
@@ -89,6 +92,23 @@ public class ExcessMoneyCheckController {
         }
         MoneyValue moneyHeldInCash = moneyHeld.get().moneyHeldInCash().isPresent() ? moneyHeld.get().moneyHeldInCash().get() : null;
         MoneyHeldLimitDto response = new MoneyHeldLimitDto(moneyHeldInCash, moneyHeld.get().limitAmount());
+        return ResponseEntity.ok(response);
+    }
+
+    @SecurityPolicy(anyOf = {
+        @AllOf(ApiPartnerOrchestratorPolicy.class)
+    })
+    @GetMapping(path = "/profiles/{profileId}/deposit-limit")
+    public ResponseEntity<DepositLimitDto> getDepositLimitForProfile(@PathVariable("profileId") Long profileId,
+                                                                     @RequestParam(value = "currency", required = false) SiteCurrency currency) {
+
+        Optional<DepositLimit> depositLimit = getMoneyHeld.getRemainingMoney(profileId, currency);
+
+        if (depositLimit.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
+        MoneyValue remainingContribution = depositLimit.get().remainingContribution();
+        DepositLimitDto response = new DepositLimitDto(remainingContribution, depositLimit.get().limitAmount());
         return ResponseEntity.ok(response);
     }
 }

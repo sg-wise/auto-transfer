@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.config;
 import com.google.common.base.Preconditions;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
+import com.transferwise.autotransfer.model.DepositLimit;
 import com.transferwise.autotransfer.model.MoneyHeldLimit;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
@@ -26,6 +27,7 @@ public class GetMoneyHeld {
     private final Collection<ExcessMoneyRefundRule> excessMoneyConfigs;
 
     public Optional<MoneyHeldLimit> getMoneyHeld(Long profileId, boolean includeMoneyHeld) {
+        // Get hold limit
         Optional<MoneyValue> maybeHoldLimit = getHoldLimit(profileId);
         if (maybeHoldLimit.isEmpty()) {
             return Optional.empty();
@@ -38,6 +40,37 @@ public class GetMoneyHeld {
         MoneyValue moneyHeld = maybeTotalCashBalanceInLimitCurrency.orElseGet(
             () -> new MoneyValue(BigDecimal.ZERO, holdLimit.getCurrency()));
         return Optional.of(new MoneyHeldLimit(Optional.of(moneyHeld), holdLimit));
+    }
+
+    public Optional<DepositLimit> getRemainingMoney(Long profileId, SiteCurrency currency) {
+        Optional<MoneyValue> maybeHoldLimit = getHoldLimit(profileId);
+        if (maybeHoldLimit.isEmpty()) {
+            return Optional.empty();
+        }
+        MoneyValue holdLimit = maybeHoldLimit.get();
+
+        SiteCurrency ccy = currency == null ? holdLimit.getCurrency() : currency;
+
+        Optional<MoneyValue> maybeTotalCashBalance = getMoneyHeldByProfile(profileId, ccy);
+
+        MoneyValue moneyHeld = maybeTotalCashBalance.orElseGet(
+            () -> new MoneyValue(BigDecimal.ZERO, holdLimit.getCurrency()));
+        return Optional.of(new DepositLimit(getRemainingContributionAmountInTotalCashBalanceCcy(moneyHeld, holdLimit), holdLimit));
+    }
+
+    private MoneyValue getRemainingContributionAmountInTotalCashBalanceCcy(MoneyValue totalCashBalance, MoneyValue holdLimit) {
+        if (holdLimit.getCurrency().equals(totalCashBalance.getCurrency())) {
+            BigDecimal remainingAmount = holdLimit.getValue().subtract(totalCashBalance.getValue()).max(BigDecimal.ZERO);
+            return new MoneyValue(remainingAmount, totalCashBalance.getCurrency());
+        }
+
+        BigDecimal totalCashBalanceInLimitCcy = totalCashBalance.getValue().multiply(excessMoneyConditionService.getRate(totalCashBalance.getCurrency(), holdLimit.getCurrency()));
+
+        return
+            new MoneyValue(holdLimit.getValue()
+                .subtract(totalCashBalanceInLimitCcy.max(BigDecimal.ZERO))
+                .multiply(excessMoneyConditionService.getRate(holdLimit.getCurrency(), totalCashBalance.getCurrency()))
+                    ,totalCashBalance.getCurrency());
     }
 
     private Optional<MoneyValue> getMoneyHeldByProfile(Long profileId, SiteCurrency currency) {

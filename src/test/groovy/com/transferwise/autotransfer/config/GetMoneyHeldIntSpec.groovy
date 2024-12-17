@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.config
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
+import com.transferwise.autotransfer.utils.SimpleRateImpl
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
 import com.wise.balance.interfaces.query.GetAvailableFundsQuery
@@ -153,5 +154,96 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
 
     private static AvailableFundsResponse availableFundsResponseWithReserveAmount() {
         return new AvailableFundsResponse(new MoneyValue(BigDecimal.valueOf(20), SiteCurrency.SGD), new MoneyValue(BigDecimal.ONE, SiteCurrency.SGD), new MoneyValue(BigDecimal.valueOf(19), SiteCurrency.SGD), List.of())
+    }
+
+    def "[getMoneyHeld] returns correct remaining money limit and deposit limit"() {
+        given:
+            def profileId = 200L
+            Profile profile = PersonalProfileTestBuilder
+                .aPersonalProfile(profileId)
+                .withCountryIso3Code("SGP")
+                .build()
+            SiteCurrency sgd = SiteCurrency.SGD
+            GetAvailableFundsQuery  query = GetAvailableFundsQuery.builder()
+                .currency(sgd)
+                .allowOtherCurrencies(true)
+                .ignoreConversionFees(true)
+                .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
+                .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .build()
+            MoneyValue sgdAmount = new MoneyValue(BigDecimal.valueOf(5000), sgd)
+            AvailableFundsResponse availableFunds = getAvailableFundsResponse(sgdAmount)
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+            doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, query)
+        when:
+            def depositLimit = getMoneyHeld.getRemainingMoney(200L, null)
+        then:
+            depositLimit.isPresent()
+            depositLimit.get().limitAmount().value == 20000
+            depositLimit.get().limitAmount().currency == SiteCurrency.SGD
+            depositLimit.get().remainingContribution().value == 15000
+            depositLimit.get().remainingContribution().currency == SiteCurrency.SGD
+    }
+
+    def "[getMoneyHeld] returns correct remaining money limit and deposit limit in specified currency"() {
+        given:
+            def profileId = 200L
+            Profile profile = PersonalProfileTestBuilder
+                .aPersonalProfile(profileId)
+                .withCountryIso3Code("SGP")
+                .build()
+            SiteCurrency usd = SiteCurrency.USD
+            GetAvailableFundsQuery  query = GetAvailableFundsQuery.builder()
+                .currency(usd)
+                .allowOtherCurrencies(true)
+                .ignoreConversionFees(true)
+                .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
+                .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .build()
+            MoneyValue usdAmount = new MoneyValue(BigDecimal.valueOf(1000), usd)
+
+            rateClient.addRate(SiteCurrency.USD, SiteCurrency.SGD, 5)
+            rateClient.addRate(SiteCurrency.SGD, SiteCurrency.USD, 0.2)
+            AvailableFundsResponse availableFunds = getAvailableFundsResponse(usdAmount)
+
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+            doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, query)
+        when:
+            def depositLimit = getMoneyHeld.getRemainingMoney(200L, SiteCurrency.USD)
+        then:
+            depositLimit.isPresent()
+            depositLimit.get().limitAmount().value == 20000
+            depositLimit.get().limitAmount().currency == SiteCurrency.SGD
+            depositLimit.get().remainingContribution().value == 3000
+            depositLimit.get().remainingContribution().currency == SiteCurrency.USD
+    }
+
+    def "[getMoneyHeld] get remaining money returns correctly when no limit is applicable"() {
+        given:
+            def profileId = 200L
+            Profile profile = PersonalProfileTestBuilder
+                .aPersonalProfile(profileId)
+                .ofUsCustomer()
+                .build()
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+        when:
+            def depositLimit = getMoneyHeld.getRemainingMoney(200L, SiteCurrency.USD)
+        then:
+            depositLimit.isEmpty()
+    }
+
+
+    def "[getMoneyHeld] get remaining money returns correctly when total cash balance is not returned"() {
+        given:
+            def profileId = 200L
+            Profile profile = PersonalProfileTestBuilder
+                .aPersonalProfile(profileId)
+                .ofUsCustomer()
+                .build()
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+        when:
+            def depositLimit = getMoneyHeld.getRemainingMoney(200L, SiteCurrency.USD)
+        then:
+            depositLimit.isEmpty()
     }
 }

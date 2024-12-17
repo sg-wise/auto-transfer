@@ -248,7 +248,7 @@ public class ExcessMoneyConditionService {
         return Optional.of(new MoneyValue(totalBalance, cumulativeCurrency));
     }
 
-    private BigDecimal getRate(SiteCurrency fromCcy, SiteCurrency toCcy) {
+    public BigDecimal getRate(SiteCurrency fromCcy, SiteCurrency toCcy) {
         try {
             return BigDecimal.valueOf(rateClient.getRate(fromCcy, toCcy).getValue());
         } catch (Exception ex) {
