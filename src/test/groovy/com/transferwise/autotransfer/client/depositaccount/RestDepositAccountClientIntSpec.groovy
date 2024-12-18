@@ -2,12 +2,15 @@ package com.transferwise.autotransfer.client.depositaccount
 
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.deposit.api.query.GetAccountsQuery
+import com.transferwise.deposit.api.vo.AccountSettlementType
 import com.transferwise.fx.payment.SiteCurrency
 import org.springframework.beans.factory.annotation.Autowired
 
-import static com.github.tomakehurst.wiremock.client.WireMock.get
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson
 import static com.github.tomakehurst.wiremock.client.WireMock.noContent
 import static com.github.tomakehurst.wiremock.client.WireMock.okForContentType
+import static com.github.tomakehurst.wiremock.client.WireMock.post
 import static com.github.tomakehurst.wiremock.client.WireMock.put
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
@@ -27,12 +30,20 @@ class RestDepositAccountClientIntSpec extends BaseIntegrationSpec {
         wireMockServer.resetAll()
     }
 
-    def "getActiveBankDetailsForProfile calls correct endpoint and returns correct response"() {
+    def "hasActiveAccountDetails calls correct endpoint and returns correct response"() {
         given:
             def profileId = 1L
             def currency = SiteCurrency.SGD
+            def settlementType = AccountSettlementType.BALANCE
+            def query = GetAccountsQuery.builder()
+                .profileId(profileId)
+                .currency(currency)
+                .settlementType(settlementType)
+                .build()
+
             wireMockServer
-                    .stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/accounts?profileId=${profileId}&currency=${currency.getCode()}&settlementType=BALANCE"))
+                    .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v3/accounts/query"))
+                            .withRequestBody(equalToJson(jsonConverter.fromObject(query)))
                             .willReturn(okForContentType(APPLICATION_JSON_VALUE, """
                                 [
                                    {
@@ -101,12 +112,9 @@ class RestDepositAccountClientIntSpec extends BaseIntegrationSpec {
                                 ]
                                 """.trim())))
         when:
-            def response = client.getActiveBankDetailsForProfile(profileId, currency)
+            def response = client.hasActiveBalanceDetails(profileId, currency)
         then:
-            response.size() == 1
-            response[0].accountHolderName == "Markus Klein"
-            response[0].accountNumber == "9600006266608247"
-            response[0].active
+            response
     }
 
     def "activateAccount calls correct endpoint and returns correct response"() {
@@ -128,8 +136,10 @@ class RestDepositAccountClientIntSpec extends BaseIntegrationSpec {
     def "getAccounts calls correct endpoint and returns correct response"() {
         given:
             def profileId = 1L
+            def query = GetAccountsQuery.builder().profileId(profileId).build()
             wireMockServer
-                .stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v2/accounts?profileId=${profileId}"))
+                .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v3/accounts/query"))
+                    .withRequestBody(equalToJson(jsonConverter.fromObject(query)))
                     .willReturn(okForContentType(APPLICATION_JSON_VALUE, """
                                 [
                                    {
