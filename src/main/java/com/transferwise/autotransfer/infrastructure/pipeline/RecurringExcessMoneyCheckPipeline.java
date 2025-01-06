@@ -6,7 +6,7 @@ import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.config.DeactivationConfig;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.model.ExcessMoneyTransferEvent;
@@ -24,6 +24,7 @@ import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
 import com.wise.balance.interfaces.vo.MoneyValue;
 import ee.tw.rate.core.SimpleRateClient;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -35,6 +36,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,7 +73,6 @@ public class RecurringExcessMoneyCheckPipeline {
 
     @Autowired
     private BalanceLimitService balanceLimitService;
-
 
     public void process(Long profileId, SiteCurrency depositTargetCurrency, Instant depositCreationTime, UUID taskId, long processingTriesCount) {
         Instant now = Instant.now(ClockHolder.getClock());

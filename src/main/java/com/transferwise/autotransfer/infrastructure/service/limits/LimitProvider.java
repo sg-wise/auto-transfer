@@ -1,10 +1,14 @@
-package com.transferwise.autotransfer.config;
+package com.transferwise.autotransfer.infrastructure.service.limits;
 
+import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 
 import java.math.BigDecimal;
 
-public interface DynamicLimitAmountProvider {
+public interface LimitProvider {
+    SiteCurrency getLimitCurrency();
+
     BigDecimal getLimitAmount(Profile profile);
+
     BigDecimal getTargetBalanceAmountAfterExcessRefund(Profile profile);
 }

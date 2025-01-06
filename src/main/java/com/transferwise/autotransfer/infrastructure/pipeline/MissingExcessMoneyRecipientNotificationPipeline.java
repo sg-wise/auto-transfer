@@ -3,7 +3,7 @@ package com.transferwise.autotransfer.infrastructure.pipeline;
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
 import com.transferwise.autotransfer.config.DeactivationConfig;
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService;
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException;
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService;
 import com.transferwise.autotransfer.model.ExcessMoney;
@@ -14,7 +14,9 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
+
 import java.util.Optional;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;

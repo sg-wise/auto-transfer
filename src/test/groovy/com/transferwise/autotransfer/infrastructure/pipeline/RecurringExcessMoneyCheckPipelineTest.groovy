@@ -4,7 +4,7 @@ import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.factory.ProfileFactory
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer

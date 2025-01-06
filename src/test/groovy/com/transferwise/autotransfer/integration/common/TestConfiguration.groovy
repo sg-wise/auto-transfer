@@ -22,17 +22,21 @@ import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
-import com.transferwise.autotransfer.config.ExcessMoneyRefundRule
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
 import com.transferwise.autotransfer.infrastructure.service.AutoTransferService
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
+import com.transferwise.autotransfer.infrastructure.service.common.ProfileService
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.MCADeactivationLogService
 import com.transferwise.autotransfer.infrastructure.service.MCADeactivationService
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
+import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
+import com.transferwise.autotransfer.infrastructure.service.common.BalanceService
+import com.transferwise.autotransfer.infrastructure.service.common.RateService
 import com.transferwise.autotransfer.service.messaging.notification.SlackNotificationService
 import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.deliveryestimator.api.client.DeliveryEstimatorClient
@@ -101,6 +105,11 @@ class TestConfiguration {
     }
 
     @Bean
+    BalanceService balanceService() {
+        return new BalanceService(balanceClient(), rateService())
+    }
+
+    @Bean
     @Primary
     BssClient bssClient() {
         return mock(BssClient.class)
@@ -144,6 +153,11 @@ class TestConfiguration {
     }
 
     @Bean
+    ProfileService profileService() {
+        return new ProfileService(profileClient())
+    }
+
+    @Bean
     @Primary
     QuoteClient quoteClient() {
         return mock(QuoteClient.class)
@@ -152,6 +166,11 @@ class TestConfiguration {
     @Bean
     SimpleRateClient mockRateClient() {
         return new FakeSimpleRateClient()
+    }
+
+    @Bean
+    RateService rateService() {
+        return new RateService(mockRateClient())
     }
 
     @Bean
@@ -250,7 +269,6 @@ class TestConfiguration {
         return mock(InternalVerificationClient.class)
     }
 
-
     @Bean
     @Primary
     DeliveryEstimatorClient mockDeliveryEstimatorClient() {
@@ -263,19 +281,32 @@ class TestConfiguration {
         return mock(MCADeactivationLogService.class)
     }
 
+    @Bean
+    @Primary
+    SingaporeLimitProvider mockSingaporeLimitProvider() {
+        return mock(SingaporeLimitProvider.class)
+    }
 
     @Bean
     @Primary
-    ExcessMoneyConditionService mockExcessMoneyConditionService() {
+    GetExcessMoneyRefundRule mockGetExcessMoneyRefundRule(SingaporeLimitProvider singaporeLimitProvider) {
         var excessMoneyLimitRules = Set.of(
             ExcessMoneyMockRules.defaultTestRuleForJapan,
             ExcessMoneyMockRules.defaultTestRuleForMalaysia,
-            ExcessMoneyMockRules.defaultTestRuleForSingapore)
-        return spy(new ExcessMoneyConditionService(profileClient(),
-            balanceClient(),
-            mockRateClient(),
+            ExcessMoneyMockRules.getDefaultTestRuleForSingapore(singaporeLimitProvider))
+
+        return new GetExcessMoneyRefundRule(featureServiceClient(), excessMoneyLimitRules)
+    }
+
+    @Bean
+    @Primary
+    GetExcessMoney mockGetExcessMoney() {
+        return spy(new GetExcessMoney(
+            profileService(),
+            balanceService(),
+            rateService(),
             featureServiceClient(),
-            excessMoneyLimitRules)
+            mockGetExcessMoneyRefundRule())
         )
     }
 
@@ -284,14 +315,14 @@ class TestConfiguration {
     BalanceLimitService mockBalanceLimitService(MCADeactivationService mcaDeactivationService,
                                                 NotificationHandlerService notificationHandlerService,
                                                 MCADeactivationLogService mcaDeactivationLogService,
-                                                ExcessMoneyConditionService excessMoneyConditionService) {
+                                                GetExcessMoney getExcessMoney) {
         return spy(new BalanceLimitService(profileClient(),
-                balanceClient(),
-                mcaDeactivationService,
-                notificationHandlerService,
-                notificationServiceClient(),
-                mcaDeactivationLogService,
-                excessMoneyConditionService)
+            balanceClient(),
+            mcaDeactivationService,
+            notificationHandlerService,
+            notificationServiceClient(),
+            mcaDeactivationLogService,
+            getExcessMoney)
         )
     }
 

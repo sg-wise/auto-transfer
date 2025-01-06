@@ -2,10 +2,6 @@ package com.transferwise.autotransfer.infrastructure.pipeline;
 
 import com.google.common.collect.ImmutableList;
 import com.transferwise.account.interfaces.v2.Account;
-import com.transferwise.account.interfaces.v2.AccountDetailsType;
-import com.transferwise.account.interfaces.v2.Address;
-import com.transferwise.account.interfaces.v2.LegalEntityType;
-import com.transferwise.account.interfaces.v2.Name;
 import com.transferwise.account.interfaces.v2.parameters.EmptyAccount;
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient;
@@ -25,14 +21,13 @@ import com.transferwise.autotransfer.client.quote.QuoteClient.QuoteType;
 import com.transferwise.autotransfer.client.sepa.SepaClient;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.infrastructure.service.DoubleApprovalService;
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService;
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule;
 import com.transferwise.autotransfer.model.DepositIssueParams;
 import com.transferwise.autotransfer.model.notification.AmountInformationPayload;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.autotransfer.model.notification.DepositIssueNotificationPayload;
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient;
-import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient;
 import com.transferwise.autotransfer.switchoff.AutoTransferSwitchOffContext;
 import com.transferwise.autotransfer.switchoff.GlobalSwitchOffService;
@@ -57,7 +52,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import java.math.BigDecimal;
-
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -87,7 +81,6 @@ import static com.transferwise.fx.payment.SiteCurrency.MYR;
 import static com.transferwise.fx.payment.SiteCurrency.NGN;
 import static com.transferwise.fx.payment.SiteCurrency.NPR;
 import static com.transferwise.fx.payment.SiteCurrency.PEN;
-import static com.transferwise.fx.payment.SiteCurrency.PHP;
 import static com.transferwise.fx.payment.SiteCurrency.PKR;
 import static com.transferwise.fx.payment.SiteCurrency.RUB;
 import static com.transferwise.fx.payment.SiteCurrency.THB;
@@ -112,8 +105,8 @@ import static java.util.Optional.of;
 public class DepositIssueTransferPipeline implements AutoTransferPipeline<DepositIssueParams> {
 
     private static final List<SiteCurrency> CURRENCIES_WITH_FORCED_REFUND = ImmutableList.of(
-            AED, BDT, CLP, CRC, EGP, HKD, GEL, IDR, ILS, INR, KES, MXN, LKR,
-            NGN, NPR, MAD, MYR, PEN, PKR, RUB, THB, UAH, VND, ZAR, CNY, BRL);
+        AED, BDT, CLP, CRC, EGP, HKD, GEL, IDR, ILS, INR, KES, MXN, LKR,
+        NGN, NPR, MAD, MYR, PEN, PKR, RUB, THB, UAH, VND, ZAR, CNY, BRL);
 
     private static final String ACTOR = "auto-transfer";
     private static final String RECIPIENT_NAME = "Wise";
@@ -135,7 +128,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private static final String RANDOM_DEPOSIT_LOG_PREFIX = "RANDOM DEPOSIT";
     private static final String RANDOM_DEPOSIT_REFUND_REASON = "unknown sender detected";
-
 
     public static final int MAX_JPY_NO_DEPO_TOP_UP_AMOUNT = 1000000;
 
@@ -175,7 +167,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     AsiaGatewayClient asiaGatewayClient;
 
     @Autowired
-    ExcessMoneyConditionService excessMoneyConditionService;
+    GetExcessMoneyRefundRule getExcessMoneyRefundRule;
 
     @Autowired
     DepositAccountClient depositAccountClient;
@@ -390,7 +382,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
 
         return getBalanceRecipientIfAvailable(profile, currency, amount)
-                .orElseThrow(() -> new BalanceTopupNotPossibleException("no active balance for this profile and currency"));
+            .orElseThrow(() -> new BalanceTopupNotPossibleException("no active balance for this profile and currency"));
     }
 
     SiteCurrency getTargetCurrency(SiteCurrency sourceCurrency, Long bankAccountId) {
@@ -436,9 +428,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private void validateQuoteAmountFeeRatio(QuoteClient.QuoteResponse quoteResponse, BigDecimal amount) {
         BigDecimal totalFee = quoteResponse.getPaymentOptions().stream()
-                .filter(po -> po.getPayIn().equals(PAYIN_CHANNEL))
-                .map(po -> po.getFee().getTotal()).findFirst()
-                .orElse(BigDecimal.valueOf(0.0));
+            .filter(po -> po.getPayIn().equals(PAYIN_CHANNEL))
+            .map(po -> po.getFee().getTotal()).findFirst()
+            .orElse(BigDecimal.valueOf(0.0));
         BigDecimal twentyPercentOfAmount = amount.divide(BigDecimal.valueOf(5.0));
         if (totalFee.compareTo(twentyPercentOfAmount) > 0) {
             throw new BalanceTopupNotPossibleException("fee would be relatively high");
@@ -558,8 +550,8 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     }
 
     private boolean isResidentInCountryAndWithoutExcessAccount(Profile profile, Country country) {
-        return excessMoneyConditionService.isApplicable(profile, country)
-                && asiaGatewayClient.getExcessMoneyAccount(profile.getId()) == null;
+        return getExcessMoneyRefundRule.hasApplicableRule(profile, country)
+            && asiaGatewayClient.getExcessMoneyAccount(profile.getId()) == null;
     }
 
     private Account getOrCreateEmptyRecipient(Profile profile, SiteCurrency currency, Long bankAccountId) {
@@ -586,11 +578,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         transferCreationCommand.setUserId(userId);
         if (balanceTopup) {
             transferCreationCommand.setTransferAttributes(
-                    ImmutableList.of(new TransferAttribute(INITIATION_FLOW.name(), OPS_TRANSFER.name()))
+                ImmutableList.of(new TransferAttribute(INITIATION_FLOW.name(), OPS_TRANSFER.name()))
             );
         } else {
             transferCreationCommand.setTransferAttributes(
-                    ImmutableList.of(new TransferAttribute(INITIATION_FLOW.name(), TRANSACTION_REFUND.name()))
+                ImmutableList.of(new TransferAttribute(INITIATION_FLOW.name(), TRANSACTION_REFUND.name()))
             );
         }
         return transferCreationCommand;
@@ -604,8 +596,8 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         transferCreationCommand.setQuoteUuid(quoteId);
         transferCreationCommand.setUserId(userId);
         transferCreationCommand.setTransferAttributes(ImmutableList.of(
-                new TransferAttribute(INITIATION_FLOW.name(), BALANCE_INCOMING_DEPOSIT.name()),
-                new TransferAttribute(TRANSFER_TYPE.name(), BALANCE_INCOMING_DEPOSIT.name()))
+            new TransferAttribute(INITIATION_FLOW.name(), BALANCE_INCOMING_DEPOSIT.name()),
+            new TransferAttribute(TRANSFER_TYPE.name(), BALANCE_INCOMING_DEPOSIT.name()))
         );
         return transferCreationCommand;
     }
@@ -623,23 +615,23 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         command.setProfileId(profile.getId());
         command.setUserId(profile.getUserId());
         command.setPayload(
-                DepositIssueNotificationPayload.builder()
-                        .transfer(
-                                DepositIssueNotificationPayload.TransferInformation.builder()
-                                        .source(
-                                                AmountInformationPayload.builder()
-                                                        .amount(transfer.getSourceValue())
-                                                        .currency(transfer.getSourceCurrency())
-                                                        .build()
-                                        )
-                                        .target(
-                                                AmountInformationPayload.builder()
-                                                        .amount(transfer.getTargetValue())
-                                                        .currency(transfer.getTargetCurrency())
-                                                        .build()
-                                        )
-                                        .build()
-                        ).build()
+            DepositIssueNotificationPayload.builder()
+                .transfer(
+                    DepositIssueNotificationPayload.TransferInformation.builder()
+                        .source(
+                            AmountInformationPayload.builder()
+                                .amount(transfer.getSourceValue())
+                                .currency(transfer.getSourceCurrency())
+                                .build()
+                        )
+                        .target(
+                            AmountInformationPayload.builder()
+                                .amount(transfer.getTargetValue())
+                                .currency(transfer.getTargetCurrency())
+                                .build()
+                        )
+                        .build()
+                ).build()
         );
         return command;
     }

@@ -1,30 +1,41 @@
 package com.transferwise.autotransfer.config;
 
 import com.google.common.base.Preconditions;
+import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule;
+import com.transferwise.autotransfer.infrastructure.service.common.RateService;
 import com.transferwise.autotransfer.model.DepositLimit;
 import com.transferwise.autotransfer.model.MoneyHeldLimit;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
+import com.wise.balance.interfaces.query.GetAvailableFundsQuery;
+import com.wise.balance.interfaces.response.AvailableFundsResponse;
+import com.wise.balance.interfaces.vo.BalanceTypeValue;
+import com.wise.balance.interfaces.vo.InvestmentStateValue;
 import com.wise.balance.interfaces.vo.MoneyValue;
-import java.math.BigDecimal;
-import java.util.Collection;
-import java.util.Optional;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
 
 @Component
 @AllArgsConstructor
 @Slf4j
 public class GetMoneyHeld {
 
-    private final ExcessMoneyConditionService excessMoneyConditionService;
+    private final GetExcessMoney getExcessMoney;
     @Qualifier("cached")
     private final ProfileClient profileClient;
-    private final Collection<ExcessMoneyRefundRule> excessMoneyConfigs;
+    @Qualifier("non-cached")
+    private final BalanceClient balanceClient;
+    private final GetExcessMoneyRefundRule getExcessMoneyRefundRule;
+    private final RateService rateService;
 
     public Optional<MoneyHeldLimit> getMoneyHeld(Long profileId, boolean includeMoneyHeld) {
         // Get hold limit
@@ -64,39 +75,40 @@ public class GetMoneyHeld {
             return new MoneyValue(remainingAmount, totalCashBalance.getCurrency());
         }
 
-        BigDecimal totalCashBalanceInLimitCcy = totalCashBalance.getValue().multiply(excessMoneyConditionService.getRate(totalCashBalance.getCurrency(), holdLimit.getCurrency()));
+        BigDecimal totalCashBalanceInLimitCcy = totalCashBalance.getValue().multiply(
+            rateService.getRate(totalCashBalance.getCurrency(), holdLimit.getCurrency())
+        );
 
         return
             new MoneyValue(holdLimit.getValue()
                 .subtract(totalCashBalanceInLimitCcy.max(BigDecimal.ZERO))
-                .multiply(excessMoneyConditionService.getRate(holdLimit.getCurrency(), totalCashBalance.getCurrency()))
-                    ,totalCashBalance.getCurrency());
+                .multiply(rateService.getRate(holdLimit.getCurrency(), totalCashBalance.getCurrency()))
+                , totalCashBalance.getCurrency());
     }
 
     private Optional<MoneyValue> getMoneyHeldByProfile(Long profileId, SiteCurrency currency) {
-        return excessMoneyConditionService.getTotalAvailableFundsInCurrency(profileId, currency);
+        GetAvailableFundsQuery query = GetAvailableFundsQuery.builder()
+            .currency(currency)
+            .allowOtherCurrencies(true)
+            .ignoreConversionFees(true)
+            .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
+            .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+            .build();
+
+        AvailableFundsResponse availableFunds = balanceClient.getAvailableFunds(profileId, query);
+
+        return availableFunds == null ? Optional.empty() : Optional.of(availableFunds.getAmount());
     }
 
     private Optional<MoneyValue> getHoldLimit(Long profileId) {
         Profile profile = profileClient.getProfileById(profileId);
         Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);
-        Optional<ExcessMoneyRefundRule> maybeExcessMoneyRefundRule = applicableExcessRefundRule(profile);
+        Optional<ExcessMoneyRefundRule> maybeExcessMoneyRefundRule = getExcessMoneyRefundRule.getApplicableRule(profile);
         if (maybeExcessMoneyRefundRule.isEmpty()) {
             return Optional.empty();
         }
         BigDecimal limitAmount = maybeExcessMoneyRefundRule.get().getLimitAmount(profile);
         SiteCurrency limitCurrency = maybeExcessMoneyRefundRule.get().getLimitCurrency();
         return Optional.of(new MoneyValue(limitAmount, limitCurrency));
-    }
-
-    private Optional<ExcessMoneyRefundRule> applicableExcessRefundRule(Profile profile) {
-        try {
-            return excessMoneyConfigs.stream()
-                .filter(excessMoneyConditionService.isApplicableForProfile(profile))
-                .findFirst();
-        } catch (Exception ex) {
-            log.error("Failed to compute ExcessMoneyRefundRule for profile id={} [{}]", profile.getId(), ex.getMessage(), ex);
-            return Optional.empty();
-        }
     }
 }

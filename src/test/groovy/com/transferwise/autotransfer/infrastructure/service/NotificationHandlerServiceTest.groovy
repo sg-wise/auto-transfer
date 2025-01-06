@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.config.notification.restricted.SetExternalA
 import com.transferwise.autotransfer.config.notification.restricted.SetExternalAccountToRestoreMca
 import com.transferwise.autotransfer.config.notification.warning.SetExternalAccountOrUseAssetsToAvoidMcaRestriction
 import com.transferwise.autotransfer.config.notification.warning.SetExternalAccountToAvoidMcaRestriction
+import com.transferwise.autotransfer.infrastructure.service.limits.DefaultLimitProvider
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.common.domain.Country
 import com.transferwise.profile.interfaces.Address
@@ -35,9 +36,7 @@ class NotificationHandlerServiceTest extends Specification {
             def rule = ExcessMoneyRefundRule.builder()
                 .profileCountry(profileCountry)
                 .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
-                .limitCurrency(SiteCurrency.SGD)
-                .limitAmount(BigDecimal.valueOf(5000))
-                .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(5000))
+                .limitProvider(new DefaultLimitProvider(new BigDecimal(5000), SiteCurrency.SGD))
                 .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
                 .mcaRestrictedNotificationTemplate(mcaRestrictedNotification)
                 .build()
@@ -50,7 +49,7 @@ class NotificationHandlerServiceTest extends Specification {
             command.payload == expectedPayload
         where:
             profileCountry | mcaRestrictedNotification                       || expectedNotificationId                   | expectedPayload
-            Country.SG     | new SetExternalAccountOrUseAssetsToRestoreMca() || "sg-hold-excess-money-restriction-alert" | [withdrawAmount: "9.99", limitAmount:"5,000", holdState: "POST"]
+            Country.SG     | new SetExternalAccountOrUseAssetsToRestoreMca() || "sg-hold-excess-money-restriction-alert" | [withdrawAmount: "9.99", limitAmount: "5,000", holdState: "POST"]
             Country.SG     | new SetExternalAccountToRestoreMca()            || "balance-limit-account-restricted"       | [locale: "SG"]
             Country.MY     | new SetExternalAccountToRestoreMca()            || "balance-limit-account-restricted"       | [locale: "MY"]
             Country.JP     | new SetExternalAccountToRestoreMca()            || "balance-limit-account-restricted"       | [locale: "JP"]
@@ -70,9 +69,7 @@ class NotificationHandlerServiceTest extends Specification {
             def rule = ExcessMoneyRefundRule.builder()
                 .profileCountry(profileCountry)
                 .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
-                .limitCurrency(limitCurrency)
-                .limitAmount(BigDecimal.valueOf(5000))
-                .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(5000))
+                .limitProvider(new DefaultLimitProvider(new BigDecimal(5000), limitCurrency))
                 .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
                 .holdLimitBreachedNotificationTemplate(holdLimitBreachedNotification)
                 .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
@@ -86,7 +83,7 @@ class NotificationHandlerServiceTest extends Specification {
             command.payload == expectedPayload
         where:
             profileCountry | limitCurrency    | holdLimitBreachedNotification                            || expectedNotificationId                   | expectedPayload
-            Country.SG     | SiteCurrency.SGD | new SetExternalAccountOrUseAssetsToAvoidMcaRestriction() || "sg-hold-excess-money-restriction-alert" | [withdrawAmount: "9.99", limitAmount:"5,000", holdState: "PRE"]
+            Country.SG     | SiteCurrency.SGD | new SetExternalAccountOrUseAssetsToAvoidMcaRestriction() || "sg-hold-excess-money-restriction-alert" | [withdrawAmount: "9.99", limitAmount: "5,000", holdState: "PRE"]
             Country.SG     | SiteCurrency.SGD | new SetExternalAccountToAvoidMcaRestriction()            || "balance-limit-exceed-reminder"          | [locale: "SG", excessAmount: [currency: "SGD", amount: 9.99]]
             Country.MY     | SiteCurrency.MYR | new SetExternalAccountToAvoidMcaRestriction()            || "balance-limit-exceed-reminder"          | [locale: "MY", excessAmount: [currency: "MYR", amount: 9.99]]
             Country.JP     | SiteCurrency.JPY | new SetExternalAccountToAvoidMcaRestriction()            || "balance-limit-exceed-reminder"          | [locale: "JP", excessAmount: [currency: "JPY", amount: 9.99]]

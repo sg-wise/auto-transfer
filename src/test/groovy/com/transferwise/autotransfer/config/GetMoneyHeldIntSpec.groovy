@@ -2,7 +2,6 @@ package com.transferwise.autotransfer.config
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
-import com.transferwise.autotransfer.utils.SimpleRateImpl
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
 import com.wise.balance.interfaces.query.GetAvailableFundsQuery
@@ -12,6 +11,7 @@ import com.wise.balance.interfaces.vo.InvestmentStateValue
 import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v4.BalanceValue
 import spock.lang.Unroll
+
 import static org.mockito.Mockito.doReturn
 
 class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
@@ -37,6 +37,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             AvailableFundsResponse availableFunds = investmentState == "INVESTED" ? getAvailableFundsResponse(investedMoneyValue) : getAvailableFundsResponse(nonInvestedMoneyValue)
             doReturn(profile).when(profileClient).getProfileById(profileId)
             doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
+            mockSingaporeLimitProviderResponse(profile)
         when:
             def moneyHeld = getMoneyHeld.getMoneyHeld(200L, true)
         then:
@@ -66,6 +67,8 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             AvailableFundsResponse availableFunds = availableFundsResponseWithReserveAmount()
             doReturn(profile).when(profileClient).getProfileById(profileId)
             doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
+
+            mockSingaporeLimitProviderResponse(profile)
         when:
             def moneyHeld = getMoneyHeld.getMoneyHeld(200L, true)
         then:
@@ -83,7 +86,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .withCountryIso3Code("SGP")
                 .build()
             SiteCurrency sgd = SiteCurrency.SGD
-            MoneyValue sgdAmount = new MoneyValue(BigDecimal.valueOf(25000L), SiteCurrency.SGD)
+            MoneyValue sgdAmount = new MoneyValue(BigDecimal.valueOf(220000L), SiteCurrency.SGD)
             BalanceValue sgdBalance = new BalanceValue()
             sgdBalance.setCurrency(sgd)
             sgdBalance.setAmount(sgdAmount)
@@ -122,7 +125,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
                 .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
                 .build()
-            MoneyValue amount = new MoneyValue(BigDecimal.valueOf(10000), SiteCurrency.HKD)
+            MoneyValue amount = new MoneyValue(BigDecimal.valueOf(4900), SiteCurrency.HKD)
             doReturn(profile).when(profileClient).getProfileById(profileId)
             AvailableFundsResponse availableFunds = getAvailableFundsResponse(amount)
             doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
@@ -131,7 +134,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
         then:
             moneyHeld.get().limitAmount().getValue() == 20000
             moneyHeld.get().limitAmount().getCurrency() == SiteCurrency.SGD
-            moneyHeld.get().moneyHeldInCash().get().getValue() == 10000
+            moneyHeld.get().moneyHeldInCash().get().getValue() == 4900
     }
 
     def "[getMoneyHeld] returns correctly when no limit is applicable"() {
@@ -164,7 +167,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .withCountryIso3Code("SGP")
                 .build()
             SiteCurrency sgd = SiteCurrency.SGD
-            GetAvailableFundsQuery  query = GetAvailableFundsQuery.builder()
+            GetAvailableFundsQuery query = GetAvailableFundsQuery.builder()
                 .currency(sgd)
                 .allowOtherCurrencies(true)
                 .ignoreConversionFees(true)
@@ -193,7 +196,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .withCountryIso3Code("SGP")
                 .build()
             SiteCurrency usd = SiteCurrency.USD
-            GetAvailableFundsQuery  query = GetAvailableFundsQuery.builder()
+            GetAvailableFundsQuery query = GetAvailableFundsQuery.builder()
                 .currency(usd)
                 .allowOtherCurrencies(true)
                 .ignoreConversionFees(true)
@@ -232,7 +235,6 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             depositLimit.isEmpty()
     }
 
-
     def "[getMoneyHeld] get remaining money returns correctly when total cash balance is not returned"() {
         given:
             def profileId = 200L
@@ -245,5 +247,11 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             def depositLimit = getMoneyHeld.getRemainingMoney(200L, SiteCurrency.USD)
         then:
             depositLimit.isEmpty()
+    }
+
+    private mockSingaporeLimitProviderResponse(Profile profile) {
+        doReturn(BigDecimal.valueOf(20000L)).when(singaporeLimitProvider).getLimitAmount(profile)
+        doReturn(BigDecimal.valueOf(20000L)).when(singaporeLimitProvider).getTargetBalanceAmountAfterExcessRefund(profile)
+        doReturn(SiteCurrency.SGD).when(singaporeLimitProvider).getLimitCurrency()
     }
 }

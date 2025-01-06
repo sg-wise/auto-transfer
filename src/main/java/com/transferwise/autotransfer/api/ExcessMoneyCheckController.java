@@ -9,7 +9,7 @@ import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayP
 import com.transferwise.autotransfer.config.security.policy.service.MmRuleExecutorPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.NotificationServicePolicy;
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline;
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService;
 import com.transferwise.autotransfer.model.DepositLimit;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.model.MoneyHeldLimit;
@@ -19,8 +19,10 @@ import com.wise.balance.interfaces.vo.MoneyValue;
 import com.wise.common.security.RequestContext;
 import com.wise.common.security.annotations.AllOf;
 import com.wise.common.security.annotations.SecurityPolicy;
+
 import java.util.Optional;
 import java.util.UUID;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;

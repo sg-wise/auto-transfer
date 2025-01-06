@@ -7,25 +7,20 @@ import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
 import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand
-import com.transferwise.autotransfer.utils.SimpleRateImpl
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
-import com.wise.balance.interfaces.query.BalancesQuery
 import com.wise.balance.interfaces.query.GetAvailableFundsQuery
 import com.wise.balance.interfaces.response.AvailableFundsResponse
 import com.wise.balance.interfaces.vo.BalanceTypeValue
 import com.wise.balance.interfaces.vo.InvestmentStateValue
 import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v4.BalanceValue
-import org.apache.kafka.common.metrics.stats.SimpleRate
 
 import java.time.Instant
+
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.eq
-import static org.mockito.Mockito.doReturn
-import static org.mockito.Mockito.never
-import static org.mockito.Mockito.times
-import static org.mockito.Mockito.verify
+import static org.mockito.Mockito.*
 
 class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
 
@@ -46,8 +41,8 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
         expect:
             webTestClient.post()
                 .uri("/excess-money/transfer").bodyValue(new ExcessMoneyAccountModel(
-                    userProfileId: 200L,
-                    recipientId: 22L))
+                userProfileId: 200L,
+                recipientId: 22L))
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
@@ -97,6 +92,7 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
             doReturn(profile).when(profileClient).getProfileById(profileId)
             AvailableFundsResponse availableFunds = getAvailableFundsResponse(amount)
             doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
+            mockSingaporeLimitProviderResponse()
         expect:
             // assumes rate is 1:1
             webTestClient.get()
@@ -133,6 +129,7 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
             .withCountryIso3Code("SGP")
             .build()
         doReturn(profile).when(profileClient).getProfileById(profileId)
+        mockSingaporeLimitProviderResponse()
         expect:
             webTestClient.get()
                 .uri("/excess-money/profiles/200/money-held?includeMoneyHeldInCash=false")
@@ -183,10 +180,9 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
         sgdBalance.setInvestmentState("NOT_INVESTED")
         AvailableFundsResponse availableFunds = getAvailableFundsResponse(sgdAmount)
 
-        List<BalanceValue> valueList = List.of(sgdBalance)
-
         doReturn(profile).when(profileClient).getProfileById(profileId)
         doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
+        mockSingaporeLimitProviderResponse()
 
         expect:
             webTestClient.get()
@@ -223,6 +219,7 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
 
         doReturn(profile).when(profileClient).getProfileById(profileId)
         doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
+        mockSingaporeLimitProviderResponse()
 
         expect:
             webTestClient.get()
@@ -262,5 +259,11 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
 
     private static AvailableFundsResponse getAvailableFundsResponse(MoneyValue amount) {
         return new AvailableFundsResponse(amount, new MoneyValue(BigDecimal.ZERO, SiteCurrency.SGD), amount, List.of())
+    }
+
+    private mockSingaporeLimitProviderResponse() {
+        doReturn(BigDecimal.valueOf(20000L)).when(singaporeLimitProvider).getLimitAmount(any(Profile))
+        doReturn(BigDecimal.valueOf(20000L)).when(singaporeLimitProvider).getTargetBalanceAmountAfterExcessRefund(any(Profile))
+        doReturn(SiteCurrency.SGD).when(singaporeLimitProvider).getLimitCurrency()
     }
 }

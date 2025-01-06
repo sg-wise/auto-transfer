@@ -1,13 +1,9 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
-import static com.transferwise.autotransfer.config.ExcessMoneyRefundRule.RefundTime;
-import static com.transferwise.autotransfer.config.ExcessMoneyRefundRule.RefundTime.RefundFrequency;
-import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService.CUMULATIVE_AGGREGATION_PARTNERS;
-
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService;
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.model.ExcessMoneyTransferEvent;
@@ -22,15 +18,20 @@ import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
 import ee.tw.rate.core.SimpleRateClient;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.Optional;
 import java.util.UUID;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
+
+import static com.transferwise.autotransfer.config.ExcessMoneyRefundRule.RefundTime;
+import static com.transferwise.autotransfer.config.ExcessMoneyRefundRule.RefundTime.RefundFrequency;
+import static com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney.CUMULATIVE_AGGREGATION_PARTNERS;
 
 @Slf4j
 @Component
@@ -42,7 +43,7 @@ public class ExcessMoneyCheckPipeline {
     protected ExcessMoneyTransferService excessMoneyTransferService;
 
     @Autowired
-    protected ExcessMoneyConditionService excessMoneyConditionService;
+    protected GetExcessMoney getExcessMoney;
 
     @Autowired
     protected ITasksService tasksService;
@@ -98,7 +99,6 @@ public class ExcessMoneyCheckPipeline {
 
     }
 
-
     private boolean isDummyEmailPartnerProfile(Profile profile) {
         return (profile.getCreatorClientId() != null && CUMULATIVE_AGGREGATION_PARTNERS.contains(profile.getCreatorClientId()));
     }
@@ -134,16 +134,16 @@ public class ExcessMoneyCheckPipeline {
             RecurringExcessMoneyEvent data = new RecurringExcessMoneyEvent(profileId, currency, eventTime);
             log.info("[EXCESS MONEY] Scheduling task {} with id {} at {} for profile {}", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), newRecurringExcessMoneyCheckTaskId, now, profileId);
             tasksService.addTask(new ITasksService
-                    .AddTaskRequest()
-                    .setTaskId(newRecurringExcessMoneyCheckTaskId)
-                    .setData(taskDataSerializer.serializeToJson(data))
-                    .setType(TaskType.RECURRING_EXCESS_MONEY_CHECK.name())
-                    .setRunAfterTime(now));
+                .AddTaskRequest()
+                .setTaskId(newRecurringExcessMoneyCheckTaskId)
+                .setData(taskDataSerializer.serializeToJson(data))
+                .setType(TaskType.RECURRING_EXCESS_MONEY_CHECK.name())
+                .setRunAfterTime(now));
             BalanceLimitExcess result = japanVerificationClient.startBalanceLimitExcessForProfile(profileId, newRecurringExcessMoneyCheckTaskId.toString(), Optional.of(eventTime.atZone(ZoneOffset.UTC))).block();
             if (result != null) {
                 log.info("Started BalanceLimitExcess {} for profile {} at {}", result.getId(), profileId, result.getExcessStartedAt());
             }
-         } else {
+        } else {
             log.info("[EXCESS MONEY] Not scheduling {} task for profile {} as there's already an ongoing check", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), profileId);
         }
     }

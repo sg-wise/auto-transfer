@@ -1,8 +1,9 @@
-package com.transferwise.autotransfer.config;
+package com.transferwise.autotransfer.infrastructure.service.limits;
 
 import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.common.domain.Country;
+import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.profile.interfaces.ProfileType;
 import lombok.extern.slf4j.Slf4j;
@@ -16,7 +17,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Component
-public class SingaporeDynamicLimitAmountProvider implements DynamicLimitAmountProvider {
+public class SingaporeLimitProvider implements LimitProvider {
     public static final String OPT_OUT_OF_HIGHER_LIMITS_FEATURE = "OPT_OUT_OF_HIGHER_LIMITS_FEATURE";
     private static final String TIGER_BROKERS_CLIENT_ID = "tigerbrokers-cards";
     private static final BigDecimal OLD_LIMIT = BigDecimal.valueOf(5000L);
@@ -39,9 +40,14 @@ public class SingaporeDynamicLimitAmountProvider implements DynamicLimitAmountPr
         NON_WP
     }
 
-    public SingaporeDynamicLimitAmountProvider(@Qualifier("cached") ProfileClient profileClient, FeatureServiceClient featureServiceClient) {
+    public SingaporeLimitProvider(@Qualifier("cached") ProfileClient profileClient, FeatureServiceClient featureServiceClient) {
         this.profileClient = profileClient;
         this.featureServiceClient = featureServiceClient;
+    }
+
+    @Override
+    public SiteCurrency getLimitCurrency() {
+        return SiteCurrency.SGD;
     }
 
     @Override

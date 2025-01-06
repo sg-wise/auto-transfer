@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.utils;
 
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
 import com.transferwise.autotransfer.config.notification.restricted.SetExternalAccountToRestoreMca;
+import com.transferwise.autotransfer.infrastructure.service.limits.DefaultLimitProvider;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
@@ -16,12 +17,10 @@ import java.util.Set;
 public class ExcessMoneyStub {
     public static ExcessMoney build(Profile profile) {
         ExcessMoneyRefundRule rule = ExcessMoneyRefundRule.builder()
-            .limitAmount(BigDecimal.valueOf(5000))
-            .targetBalanceAmountAfterExcessRefund(BigDecimal.valueOf(5000))
+            .limitProvider(new DefaultLimitProvider(BigDecimal.valueOf(5000), SiteCurrency.SGD))
             .profileCountry(Country.SG)
             .profileTypes(Set.of(ProfileType.PERSONAL))
             .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
-            .limitCurrency(SiteCurrency.SGD)
             .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
             .build();
 

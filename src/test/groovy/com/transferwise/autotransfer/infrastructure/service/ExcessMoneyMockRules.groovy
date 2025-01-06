@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.service
 
 import com.transferwise.autotransfer.config.BalancesExcessMoneyConfiguration
-import com.transferwise.autotransfer.config.SingaporeDynamicLimitAmountProvider
+import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
 
@@ -11,10 +11,15 @@ import static org.mockito.Mockito.when
 
 class ExcessMoneyMockRules {
     def static getDefaultTestRuleForSingapore() {
-        def singaporeDynamicLimit = mock(SingaporeDynamicLimitAmountProvider)
-        when(singaporeDynamicLimit.getLimitAmount(any(Profile))).thenReturn(BigDecimal.valueOf(5000L))
-        when(singaporeDynamicLimit.getTargetBalanceAmountAfterExcessRefund(any(Profile))).thenReturn(BigDecimal.valueOf(5000L))
-        return BalancesExcessMoneyConfiguration.getSingaporeExcessMoneyRefundRule(singaporeDynamicLimit)
+        def singaporeLimitProvider = mock(SingaporeLimitProvider)
+        when(singaporeLimitProvider.getLimitAmount(any(Profile))).thenReturn(BigDecimal.valueOf(5000L))
+        when(singaporeLimitProvider.getLimitCurrency()).thenReturn(SiteCurrency.SGD)
+        when(singaporeLimitProvider.getTargetBalanceAmountAfterExcessRefund(any(Profile))).thenReturn(BigDecimal.valueOf(5000L))
+        return getDefaultTestRuleForSingapore(singaporeLimitProvider)
+    }
+
+    def static getDefaultTestRuleForSingapore(SingaporeLimitProvider singaporeLimitProvider) {
+        return BalancesExcessMoneyConfiguration.getSingaporeExcessMoneyRefundRule(singaporeLimitProvider)
     }
 
     def static getDefaultTestRuleForMalaysia() {

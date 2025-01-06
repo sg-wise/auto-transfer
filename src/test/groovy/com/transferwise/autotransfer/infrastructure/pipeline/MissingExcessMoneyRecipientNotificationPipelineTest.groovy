@@ -4,7 +4,7 @@ import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.MissingExcessMoneyRecipientException
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService
 import com.transferwise.autotransfer.model.ExcessMoney
@@ -212,6 +212,6 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             0 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification(_)
             notThrown(MissingExcessMoneyRecipientException)
         where:
-           processingCount << [1L, 2L, 3L]
+            processingCount << [1L, 2L, 3L]
     }
 }

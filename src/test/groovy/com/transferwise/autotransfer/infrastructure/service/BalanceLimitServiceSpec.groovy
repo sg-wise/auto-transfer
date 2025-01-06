@@ -4,6 +4,7 @@ import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.factory.ProfileFactory
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
 import com.transferwise.autotransfer.utils.ExcessMoneyStub
@@ -34,7 +35,7 @@ class BalanceLimitServiceSpec extends Specification {
             Mock(NotificationHandlerService),
             Mock(INotificationServiceClient),
             Mock(MCADeactivationLogService),
-            Mock(ExcessMoneyConditionService)
+            Mock(GetExcessMoney)
         )
     }
 
@@ -154,7 +155,7 @@ class BalanceLimitServiceSpec extends Specification {
                 balanceLimitService.balanceClient.getActiveAccount(profileId) >> Optional.empty()
             }
         and:
-            balanceLimitService.excessMoneyConditionService.hasExcessMoney(profileId) >> hasExcessMoney
+            balanceLimitService.getExcessMoney.hasExcessMoney(profileId) >> hasExcessMoney
         when:
             def check = balanceLimitService.shouldMcaActivate(profileId)
         then:
@@ -179,7 +180,6 @@ class BalanceLimitServiceSpec extends Specification {
             true          | 5L            | Country.GB     | ProfileType.PERSONAL | true             | true                  | false                 | true           | true
             true          | 5L            | Country.GB     | ProfileType.PERSONAL | true             | true                  | false                 | false          | true
     }
-
 
     def "performDeactivation deactivates profile"() {
         given:
@@ -207,7 +207,7 @@ class BalanceLimitServiceSpec extends Specification {
         then:
             balanceLimitService.balanceClient.getActiveAccount(profileId) >> accountResponse
             balanceLimitService.mcaDeactivationLogService.latestLogIsDeactivate(profileId) >> isLatestLogDeactive
-            balanceLimitService.excessMoneyConditionService.getExcessMoney(profileId) >> excessMoney
+            balanceLimitService.getExcessMoney.execute(profileId) >> excessMoney
             actualResult == expectedResult
         where:
             isBalancePresent | isBalanceActive | isLatestLogDeactive | hasExcessMoney | isBufferDeactivationConfig || expectedResult || description

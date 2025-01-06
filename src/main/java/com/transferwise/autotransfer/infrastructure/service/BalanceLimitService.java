@@ -7,6 +7,7 @@ import com.transferwise.autotransfer.client.notification.INotificationServiceCli
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.config.DeactivationConfig;
 import com.transferwise.autotransfer.infrastructure.pipeline.DeactivationFailedException;
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.common.domain.Country;
@@ -39,7 +40,7 @@ public class BalanceLimitService {
     private final NotificationHandlerService notificationHandlerService;
     private final INotificationServiceClient notificationClient;
     private final MCADeactivationLogService mcaDeactivationLogService;
-    private final ExcessMoneyConditionService excessMoneyConditionService;
+    private final GetExcessMoney getExcessMoney;
 
     /**
      * MCA Deactivation is only done when certain criterias are hit
@@ -127,7 +128,7 @@ public class BalanceLimitService {
                 return false;
             }
 
-            if (profileEligibleForDeactivation(profile) && excessMoneyConditionService.hasExcessMoney(profileId)) {
+            if (profileEligibleForDeactivation(profile) && getExcessMoney.hasExcessMoney(profileId)) {
                 log.info("[BalanceLimitService] Profile {} has excess money", profileId);
                 return false;
             }
@@ -157,7 +158,7 @@ public class BalanceLimitService {
             return false;
         }
 
-        Optional<ExcessMoney> excessMoney = excessMoneyConditionService.getExcessMoney(profileId);
+        Optional<ExcessMoney> excessMoney = getExcessMoney.execute(profileId);
         return excessMoney.isPresent() && excessMoney.get().getTriggeredRule().getDeactivationConfig() != DeactivationConfig.END_OF_BUFFER_PERIOD;
     }
 

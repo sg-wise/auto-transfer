@@ -21,25 +21,25 @@ import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
+import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.config.GetMoneyHeld
-import com.transferwise.autotransfer.config.SingaporeDynamicLimitAmountProvider
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
 import com.transferwise.autotransfer.infrastructure.service.AutoTransferService
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
-
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.MCADeactivationLogService
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
+import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
-import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.persistence.repository.ProfileReceiveOnlyAccountRepository
 import com.transferwise.autotransfer.switchoff.condition.bankaccount.BankAccountMatchesConditionParameters
 import com.transferwise.autotransfer.switchoff.condition.currency.SourceCurrencyMatchesConditionParameters
 import com.transferwise.autotransfer.util.DefaultJsonConverter
 import com.transferwise.common.baseutils.clock.ClockHolder
-import com.transferwise.common.baseutils.transactionsmanagement.ITransactionsHelper
 import com.transferwise.common.baseutils.jackson.JsonConverter
+import com.transferwise.common.baseutils.transactionsmanagement.ITransactionsHelper
 import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
@@ -57,7 +57,6 @@ import com.wise.kafka.processor.test.WkpTestService
 import ee.tw.ss.transfer.TransferSelfServiceClient
 import groovy.transform.TypeChecked
 import groovy.util.logging.Slf4j
-import org.apache.http.auth.AUTH
 import org.awaitility.Awaitility
 import org.junit.Rule
 import org.mockito.Mockito
@@ -178,8 +177,8 @@ class BaseIntegrationSpec extends Specification {
     @Autowired
     DeactivationClient deactivationClient
 
-	@Autowired
-	AutoTransferRepository autoTransferRepository
+    @Autowired
+    AutoTransferRepository autoTransferRepository
 
     @Autowired
     InternalVerificationClient verificationClient
@@ -197,10 +196,13 @@ class BaseIntegrationSpec extends Specification {
     ExcessMoneyTransferService excessMoneyTransferService
 
     @Autowired
-    ExcessMoneyConditionService excessMoneyConditionService
+    GetExcessMoney getExcessMoney
 
     @Autowired
     GetMoneyHeld getMoneyHeld
+
+    @Autowired
+    GetExcessMoneyRefundRule getExcessMoneyRefundRule
 
     @Autowired
     AutoTransferService autoTransferService
@@ -215,7 +217,7 @@ class BaseIntegrationSpec extends Specification {
     ProfileReceiveOnlyAccountRepository profileReceiveOnlyAccountRepository
 
     @Autowired
-    SingaporeDynamicLimitAmountProvider singaporeDynamicLimitAmountProvider
+    SingaporeLimitProvider singaporeLimitProvider
 
     @Autowired
     MCADeactivationLogService mcaDeactivationLogService
@@ -242,19 +244,19 @@ class BaseIntegrationSpec extends Specification {
         doReturn(stateOperations).when(transferServiceClientV3).states()
 
         def sourceCurrencyMatches = ConditionData.builder()
-                .type("SOURCE_CURRENCY_MATCHES")
-                .parameters(new SourceCurrencyMatchesConditionParameters(Set.of("SGD", "USD")))
-                .build()
+            .type("SOURCE_CURRENCY_MATCHES")
+            .parameters(new SourceCurrencyMatchesConditionParameters(Set.of("SGD", "USD")))
+            .build()
 
         def bankAccountIdMatches = ConditionData.builder()
-                .type("BANK_ACCOUNT_ID_MATCHES")
-                .parameters(new BankAccountMatchesConditionParameters(Set.of(123L, 456L)))
-                .build()
+            .type("BANK_ACCOUNT_ID_MATCHES")
+            .parameters(new BankAccountMatchesConditionParameters(Set.of(123L, 456L)))
+            .build()
 
         def createSwitchOffRequest = CreateSwitchOffRequest.builder()
-                .comment("Test switch")
-                .conditions(List.of(sourceCurrencyMatches, bankAccountIdMatches))
-                .build()
+            .comment("Test switch")
+            .conditions(List.of(sourceCurrencyMatches, bankAccountIdMatches))
+            .build()
 
         Actor actor = new Actor(Actor.ActorType.UNKNOWN, "PrincipalName")
         switchOffService.create(createSwitchOffRequest, actor)
@@ -272,32 +274,32 @@ class BaseIntegrationSpec extends Specification {
         wireMockServer.resetAll()
         ClockHolder.setClock(Clock.systemDefaultZone())
         Mockito.reset(
-                accountDetailsClient,
-                asiaGatewayClient,
-                balanceClient,
-                bssClient,
-                depositAccountClient,
-                featureServiceClient,
-                identityClient,
-                ninjasClient,
-                notificationServiceClient,
-                payinServiceClient,
-                profileClient,
-                quoteClient,
-                publicTransferClient,
-                transferClient,
-                userSecurityClient,
-                japanVerificationServiceClientSpy,
-                selfServiceClient,
-                inrOrchestratorClient,
-                systemOptionServiceSpy,
-                kafkaNotificationClient,
-                verificationClient,
-                balanceLimitService,
-                depositIssueTransferPipeline,
-                excessMoneyTransferService,
-                transferServiceClientV3,
-                transferSelfServiceClient)
+            accountDetailsClient,
+            asiaGatewayClient,
+            balanceClient,
+            bssClient,
+            depositAccountClient,
+            featureServiceClient,
+            identityClient,
+            ninjasClient,
+            notificationServiceClient,
+            payinServiceClient,
+            profileClient,
+            quoteClient,
+            publicTransferClient,
+            transferClient,
+            userSecurityClient,
+            japanVerificationServiceClientSpy,
+            selfServiceClient,
+            inrOrchestratorClient,
+            systemOptionServiceSpy,
+            kafkaNotificationClient,
+            verificationClient,
+            balanceLimitService,
+            depositIssueTransferPipeline,
+            excessMoneyTransferService,
+            transferServiceClientV3,
+            transferSelfServiceClient)
         rateClient.cleanup()
         autoTransferRepository.deleteAll()
         wkpTestService.clear()

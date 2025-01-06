@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyConditionService;
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.receiveonly.tasks.AutoTransferCreatedEventReplayProcessor;
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor;
@@ -33,7 +33,7 @@ import static com.transferwise.autotransfer.tasks.TaskType.REPLAY_AUTO_TRANSFER_
 public class DepositEventHandlingConfiguration {
 
     private final TaskConfigurationHelper taskConfigurationHelper;
-    private final ExcessMoneyConditionService excessMoneyConditionService;
+    private final GetExcessMoney getExcessMoney;
 
     public final ITaskRetryPolicy receiveOnlyDepositProcessingRetryPolicy =
         new ExponentialTaskRetryPolicy().setDelay(Duration.ofSeconds(15))
@@ -102,7 +102,7 @@ public class DepositEventHandlingConfiguration {
 
     private boolean profileHasExcessMoney(Long profileId, SiteCurrency depositCurrency) {
         try {
-            return !excessMoneyConditionService.getExcessMoney(profileId, depositCurrency).isEmpty();
+            return !getExcessMoney.execute(profileId, depositCurrency).isEmpty();
         } catch (Exception ex) {
             log.error("Unable to check excess-money for profile {}: {}", profileId, ex.getMessage(), ex);
             return false;

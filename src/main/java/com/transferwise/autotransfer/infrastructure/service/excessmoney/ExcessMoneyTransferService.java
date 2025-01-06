@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.infrastructure.service;
+package com.transferwise.autotransfer.infrastructure.service.excessmoney;
 
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
@@ -14,18 +14,19 @@ import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.tasks.ITasksService;
 import com.transferwise.tasks.TaskDataSerializer;
 import com.wise.balance.interfaces.vo.MoneyValue;
-import java.time.ZonedDateTime;
-import java.util.Optional;
-import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.time.ZonedDateTime;
+import java.util.Optional;
+import java.util.UUID;
 
 @Slf4j
 @Service
 public class ExcessMoneyTransferService {
     @Autowired
-    private ExcessMoneyConditionService excessMoneyConditionService;
+    private GetExcessMoney getExcessMoney;
 
     @Autowired
     private AsiaGatewayClient asiaGatewayClient;
@@ -41,7 +42,7 @@ public class ExcessMoneyTransferService {
 
     public Optional<ExcessMoneyTransfer> getExcessMoneyTransfer(Long profileId, SiteCurrency currency) {
 
-        Optional<ExcessMoney> maybeExcessBalance = excessMoneyConditionService.getExcessMoney(
+        Optional<ExcessMoney> maybeExcessBalance = getExcessMoney.execute(
             profileId,
             currency);
 
@@ -57,10 +58,10 @@ public class ExcessMoneyTransferService {
             profile.getId(),
             excessAmount.getValue(),
             excessAmount.getCurrency());
-            ExcessMoneyAccountModel excessMoneyAccount = asiaGatewayClient.getExcessMoneyAccount(profile.getId());
-            Long recipientId = excessMoneyAccount == null ? null : excessMoneyAccount.getRecipientId();
+        ExcessMoneyAccountModel excessMoneyAccount = asiaGatewayClient.getExcessMoneyAccount(profile.getId());
+        Long recipientId = excessMoneyAccount == null ? null : excessMoneyAccount.getRecipientId();
 
-            return Optional.of(new ExcessMoneyTransfer(maybeExcessBalance.get(), excessMoneyAccount, recipientId));
+        return Optional.of(new ExcessMoneyTransfer(maybeExcessBalance.get(), excessMoneyAccount, recipientId));
     }
 
     public void scheduleExcessMoneyTransferTask(Long profileId, Long recipientId) {
