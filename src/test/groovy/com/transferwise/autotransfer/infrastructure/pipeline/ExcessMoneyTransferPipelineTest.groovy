@@ -27,15 +27,17 @@ import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 import ee.tw.rate.core.SimpleRateClient
+import java.math.MathContext
 import java.time.LocalDateTime
 import spock.lang.Specification
-
-import java.math.MathContext
-
+import spock.lang.Unroll
 import static com.transferwise.autotransfer.factory.QuoteResponseFactory.aQuoteResponse
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForSingapore
 
 class ExcessMoneyTransferPipelineTest extends Specification {
+
+    private static final String NOT_BYPASS_CLIENT_ID = "abc"
+    private static final String BYPASS_CLIENT_ID = "tigerbrokers-cards"
 
     ExcessMoneyTransferPipeline excessMoneyTransferPipeline
 
@@ -562,20 +564,18 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             0 * excessMoneyTransferPipeline.payinServiceClient.makePayment(_)
     }
 
-    def "OwnershipException is thrown when recipient account is not created by profile owner"() {
+    def "Ownership check works well for Personal Profile when exception thrown"() {
         given:
-            def profileId = 10L
-            def excessMoneyProfileId = 20L
-            def userId = 2L
             def depositCurrency = SiteCurrency.USD
+            def profileId = 20L
             UUID uniqueTransferId = UUID.randomUUID()
             Profile profile = new PersonalProfile(
-                id: excessMoneyProfileId,
-                userId: userId
+                id: profileId,
+                userId: profileUserId
             )
             Long recipientId = 10L
             ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
-                userProfileId: profileId,
+                userProfileId: 99L,
                 recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
                 new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD), profile),
@@ -585,91 +585,94 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
             1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
                 id: 1L,
-                creatorId: 7L,
+                creatorId: recipientAccountCreatorId,
                 currency: SiteCurrency.USD
             )
             1 * excessMoneyTransferPipeline.profileClient.getProfileById(_) >> profile
 
         when:
-            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
+            excessMoneyTransferPipeline.process(profileId, profileId, depositCurrency, uniqueTransferId)
         then:
             thrown OwnershipException
+        where:
+            recipientAccountCreatorId | profileUserId
+            10L                       | 100L         // mismatch in user Id + no bypass clientId
     }
 
-    def "OwnershipException is not thrown when profile has a creator client id for bypass partners"() {
+    @Unroll
+    def "Ownership check works well for Personal Profile when no exception thrown"() {
         given:
-            def profileId = 10L
-            def excessMoneyProfileId = 20L
-            def userId = 2L
             def depositCurrency = SiteCurrency.USD
+            def profileId = 20L
             UUID uniqueTransferId = UUID.randomUUID()
             Profile profile = new PersonalProfile(
-                id: excessMoneyProfileId,
-                userId: userId,
-                creatorClientId: "tigerbrokers-cards"
-            )
-            QuoteClient.QuoteResponse quote = aQuoteResponse(
-                "quote-1",
-                excessMoneyProfileId,
-                new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR),
-                new MoneyValue(BigDecimal.valueOf(11), SiteCurrency.USD),
-                BigDecimal.ONE
+                id: profileId,
+                userId: profileUserId,
+                creatorClientId: clientId
             )
             Long recipientId = 10L
             ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
-                userProfileId: profileId,
+                userProfileId: 99L,
                 recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
                 new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD), profile),
                 excessMoneyAccountModel,
                 recipientId)
+            QuoteClient.QuoteResponse quote = aQuoteResponse(
+                "quote-1",
+                profileId,
+                new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR),
+                new MoneyValue(BigDecimal.valueOf(11), SiteCurrency.USD),
+                BigDecimal.ONE
+            )
             List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(4000), SiteCurrency.EUR),
                                             new MoneyValue(BigDecimal.valueOf(3000), SiteCurrency.USD)]
 
-            excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
-            excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
+            1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
+            1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
                 id: 1L,
-                creatorId: 7L,
-                country: "US",
+                creatorId: recipientAccountCreatorId,
                 currency: SiteCurrency.USD
             )
-            excessMoneyTransferPipeline.profileClient.getProfileById(_) >> profile
+            1 * excessMoneyTransferPipeline.profileClient.getProfileById(_) >> profile
             excessMoneyTransferPipeline.quoteClient.newQuote(*_) >> quote
-            excessMoneyTransferPipeline.balanceClient.getActiveAccount(excessMoneyProfileId) >> getAccount(excessMoneyProfileId, balanceList)
+            excessMoneyTransferPipeline.balanceClient.getActiveAccount(profileId) >> getAccount(profileId, balanceList)
 
         when:
-            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
+            excessMoneyTransferPipeline.process(profileId, profileId, depositCurrency, uniqueTransferId)
         then:
             noExceptionThrown()
+        where:
+            recipientAccountCreatorId | profileUserId | clientId
+            10L                       | 10L           | NOT_BYPASS_CLIENT_ID  // no mismatch is userId and creatorId
+            10L                       | 100L          | BYPASS_CLIENT_ID // bypass clientId
     }
 
-    def "OwnershipException is not thrown when recipient created by one of the associated Users for business profiles"() {
+    def "Ownership check works well for Business Profile when exception thrown"() {
         given:
             def profileId = 10L
-            def excessMoneyProfileId = 20L
-            def userId = 2L
             def depositCurrency = SiteCurrency.USD
             UUID uniqueTransferId = UUID.randomUUID()
             Profile profile = new BusinessProfile(
-                id: excessMoneyProfileId,
-                userId: userId
+                id: profileId,
+                userId: businessProfileUserId
             )
-            def associatedUser1 = new AssociatedUser(id: userId,
+            def associatedUser1 = new AssociatedUser(id: associatedUserId1,
                 email: "dummyemail1@example.com",
                 dateCreated: LocalDateTime.now())
-            def associatedUser2 = new AssociatedUser(id: 7L,
+            def associatedUser2 = new AssociatedUser(id: associatedUserId2,
                 email: "dummyemail2@example.com",
                 dateCreated: LocalDateTime.now())
             QuoteClient.QuoteResponse quote = aQuoteResponse(
                 "quote-1",
-                excessMoneyProfileId,
+                profileId,
                 new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR),
                 new MoneyValue(BigDecimal.valueOf(11), SiteCurrency.USD),
                 BigDecimal.ONE
             )
             Long recipientId = 10L
             ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
-                userProfileId: profileId,
+                userProfileId: 99L,
                 recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
                 new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD), profile),
@@ -681,18 +684,78 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
             excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
                 id: 1L,
-                creatorId: 7L,
+                creatorId: recipientAccountCreatorId,
                 country: "US",
                 currency: SiteCurrency.USD
             )
             excessMoneyTransferPipeline.profileClient.getProfileById(_) >> profile
             excessMoneyTransferPipeline.quoteClient.newQuote(*_) >> quote
-            excessMoneyTransferPipeline.balanceClient.getActiveAccount(excessMoneyProfileId) >> getAccount(excessMoneyProfileId, balanceList)
+            excessMoneyTransferPipeline.balanceClient.getActiveAccount(profileId) >> getAccount(profileId, balanceList)
             excessMoneyTransferPipeline.profileClient.getAssociatedUsers(_) >> List.of(associatedUser1, associatedUser2)
         when:
-            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
+            excessMoneyTransferPipeline.process(profileId, profileId, depositCurrency, uniqueTransferId)
+        then:
+            thrown OwnershipException
+        where:
+            recipientAccountCreatorId | businessProfileUserId | associatedUserId1 | associatedUserId2
+            100L                      | 101L                  | 102L              | 103L
+    }
+
+    @Unroll
+    def "Ownership check works well for Business Profile when no exception thrown"() {
+        given:
+            def profileId = 10L
+            def depositCurrency = SiteCurrency.USD
+            UUID uniqueTransferId = UUID.randomUUID()
+            Profile profile = new BusinessProfile(
+                id: profileId,
+                userId: businessProfileUserId,
+                creatorClientId: clientId
+            )
+            def associatedUser1 = new AssociatedUser(id: associatedUserId1,
+                email: "dummyemail1@example.com",
+                dateCreated: LocalDateTime.now())
+            def associatedUser2 = new AssociatedUser(id: associatedUserId2,
+                email: "dummyemail2@example.com",
+                dateCreated: LocalDateTime.now())
+            QuoteClient.QuoteResponse quote = aQuoteResponse(
+                "quote-1",
+                profileId,
+                new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR),
+                new MoneyValue(BigDecimal.valueOf(11), SiteCurrency.USD),
+                BigDecimal.ONE
+            )
+            Long recipientId = 10L
+            ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
+                userProfileId: 99L,
+                recipientId: recipientId)
+            ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
+                new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD), profile),
+                excessMoneyAccountModel,
+                recipientId)
+            List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(4000), SiteCurrency.EUR),
+                                            new MoneyValue(BigDecimal.valueOf(3000), SiteCurrency.USD)]
+
+            excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
+            excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
+                id: 1L,
+                creatorId: recipientAccountCreatorId,
+                country: "US",
+                currency: SiteCurrency.USD
+            )
+            excessMoneyTransferPipeline.profileClient.getProfileById(_) >> profile
+            excessMoneyTransferPipeline.quoteClient.newQuote(*_) >> quote
+            excessMoneyTransferPipeline.balanceClient.getActiveAccount(profileId) >> getAccount(profileId, balanceList)
+            checkForAssociatedUsers * excessMoneyTransferPipeline.profileClient.getAssociatedUsers(_) >> List.of(associatedUser1, associatedUser2)
+        when:
+            excessMoneyTransferPipeline.process(profileId, profileId, depositCurrency, uniqueTransferId)
         then:
             noExceptionThrown()
+        where:
+            recipientAccountCreatorId | businessProfileUserId | associatedUserId1 | associatedUserId2 | clientId             | checkForAssociatedUsers
+            100L                      | 100L                  | 102L              | 103L              | NOT_BYPASS_CLIENT_ID | 0                        // created by profile itself
+            100L                      | 101L                  | 100L              | 103L              | NOT_BYPASS_CLIENT_ID | 1                        // created by associated user
+            100L                      | 101L                  | 102L              | 103L              | BYPASS_CLIENT_ID     | 0                        // bypass client id
     }
 
     Optional<AccountResponse> getAccount(Long profileId, List<MoneyValue> balanceList) {

@@ -25,11 +25,6 @@ import com.wise.balance.interfaces.vo.MoneyValue;
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue;
 import ee.tw.rate.core.RateException;
 import ee.tw.rate.core.SimpleRateClient;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.stereotype.Component;
-
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
@@ -45,6 +40,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Component;
 
 @Slf4j
 @Component
@@ -93,7 +92,8 @@ public class ExcessMoneyTransferPipeline {
 
     public void process(Long depositProfileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, UUID uniqueTransferId) {
         Optional<ExcessMoneyTransfer> maybeExcessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(depositProfileId, depositCurrency);
-        if (maybeExcessMoneyTransfer.isEmpty() || !maybeExcessMoneyTransfer.get().getExcessMoney().getProfile().getId().equals(excessMoneyProfileId)) {
+        if (maybeExcessMoneyTransfer.isEmpty() || !maybeExcessMoneyTransfer.get().getExcessMoney().getProfile().getId()
+            .equals(excessMoneyProfileId)) {
             log.info("[EXCESS MONEY] No excess money ready to be transferred for profile {}", excessMoneyProfileId);
             return;
         }
@@ -187,7 +187,8 @@ public class ExcessMoneyTransferPipeline {
         // For partners, the configuration is hardcoded from a map. This is a temporary solution.
         if (profile.getCreatorClientId() != null && PARTNER_EXCESS_MONEY_TARGET_CURRENCY.get(profile.getCreatorClientId()) != null) {
             recipientCurrency = PARTNER_EXCESS_MONEY_TARGET_CURRENCY.get(profile.getCreatorClientId());
-            log.info("[PARTNER EXCESS MONEY] {}: Excess money for profileId {}  with target currency {}", profile.getCreatorClientId(), profile.getId(), recipientCurrency);
+            log.info("[PARTNER EXCESS MONEY] {}: Excess money for profileId {}  with target currency {}", profile.getCreatorClientId(),
+                profile.getId(), recipientCurrency);
         }
 
         QuoteClient.QuoteResponse bestQuote = findBestQuote(excessMoney, profile, recipientCurrency);
@@ -229,6 +230,10 @@ public class ExcessMoneyTransferPipeline {
             return true;
         }
 
+        if (recipientAccount.getCreatorId().equals(profile.getUserId())) {
+            return true;
+        }
+
         if (profile instanceof BusinessProfile businessProfile) {
             List<AssociatedUser> associatedProfiles = profileClient.getAssociatedUsers(businessProfile.getId());
             log.info("[EXCESS MONEY] Check associated profiles {} to verify ownership for profile {} external account with creator id {}",
@@ -238,9 +243,9 @@ public class ExcessMoneyTransferPipeline {
             return associatedProfiles
                 .stream()
                 .anyMatch(associatedUser -> associatedUser.getId() == recipientAccount.getCreatorId());
-        } else {
-            return recipientAccount.getCreatorId().equals(profile.getUserId());
         }
+
+        return false;
     }
 
     private QuoteClient.PaymentOptionResponse getBalancePaymentOption(QuoteClient.QuoteResponse quoteResponse) {
