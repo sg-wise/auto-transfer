@@ -14,6 +14,7 @@ import com.wise.balance.interfaces.response.AvailableFundsResponse
 import com.wise.balance.interfaces.vo.BalanceTypeValue
 import com.wise.balance.interfaces.vo.InvestmentStateValue
 import com.wise.balance.interfaces.vo.MoneyValue
+import com.wise.balance.interfaces.vo.OwnershipValue
 import com.wise.balance.interfaces.vo.v4.BalanceValue
 
 import java.time.Instant
@@ -87,6 +88,7 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
                 .ignoreConversionFees(true)
                 .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
                 .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .ownerships(List.of(OwnershipValue.OWNER))
                 .build()
             MoneyValue amount = new MoneyValue(BigDecimal.valueOf(21000), SiteCurrency.SGD)
             doReturn(profile).when(profileClient).getProfileById(profileId)
@@ -171,6 +173,7 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
             .ignoreConversionFees(true)
             .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
             .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+            .ownerships(List.of(OwnershipValue.OWNER))
             .build()
 
         MoneyValue sgdAmount = new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.SGD)
@@ -209,6 +212,7 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
             .ignoreConversionFees(true)
             .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
             .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+            .ownerships(List.of(OwnershipValue.OWNER))
             .build()
 
         MoneyValue sgdAmount = new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.USD)

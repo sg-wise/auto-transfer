@@ -9,6 +9,7 @@ import com.wise.balance.interfaces.response.AvailableFundsResponse
 import com.wise.balance.interfaces.vo.BalanceTypeValue
 import com.wise.balance.interfaces.vo.InvestmentStateValue
 import com.wise.balance.interfaces.vo.MoneyValue
+import com.wise.balance.interfaces.vo.OwnershipValue
 import com.wise.balance.interfaces.vo.v4.BalanceValue
 import spock.lang.Unroll
 
@@ -31,6 +32,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .ignoreConversionFees(true)
                 .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
                 .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .ownerships(List.of(OwnershipValue.OWNER))
                 .build()
             MoneyValue investedMoneyValue = new MoneyValue(BigDecimal.valueOf(21000), SiteCurrency.SGD)
             MoneyValue nonInvestedMoneyValue = new MoneyValue(BigDecimal.valueOf(46000), SiteCurrency.SGD)
@@ -63,6 +65,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .ignoreConversionFees(true)
                 .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
                 .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .ownerships(List.of(OwnershipValue.OWNER))
                 .build()
             AvailableFundsResponse availableFunds = availableFundsResponseWithReserveAmount()
             doReturn(profile).when(profileClient).getProfileById(profileId)
@@ -124,6 +127,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .ignoreConversionFees(true)
                 .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
                 .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .ownerships(List.of(OwnershipValue.OWNER))
                 .build()
             MoneyValue amount = new MoneyValue(BigDecimal.valueOf(4900), SiteCurrency.HKD)
             doReturn(profile).when(profileClient).getProfileById(profileId)
@@ -173,6 +177,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .ignoreConversionFees(true)
                 .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
                 .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .ownerships(List.of(OwnershipValue.OWNER))
                 .build()
             MoneyValue sgdAmount = new MoneyValue(BigDecimal.valueOf(5000), sgd)
             AvailableFundsResponse availableFunds = getAvailableFundsResponse(sgdAmount)
@@ -202,6 +207,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
                 .ignoreConversionFees(true)
                 .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
                 .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .ownerships(List.of(OwnershipValue.OWNER))
                 .build()
             MoneyValue usdAmount = new MoneyValue(BigDecimal.valueOf(1000), usd)
 

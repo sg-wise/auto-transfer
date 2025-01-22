@@ -12,6 +12,7 @@ import com.wise.balance.interfaces.response.WithdrawalResponse;
 import com.wise.balance.interfaces.vo.AccountTypeValue;
 import com.wise.balance.interfaces.vo.BalanceTypeValue;
 import com.wise.balance.interfaces.vo.InvestmentStateValue;
+import com.wise.balance.interfaces.vo.OwnershipValue;
 import com.wise.balance.interfaces.vo.v4.BalanceValue;
 import java.time.Duration;
 import java.util.Collections;
@@ -157,6 +158,7 @@ public class RestBalanceClient implements BalanceClient {
                             .queryParam("allowOtherCurrencies", query.getAllowOtherCurrencies())
                             .queryParam("ignoreConversionFees", query.getIgnoreConversionFees())
                             .queryParam("balanceTypes", query.getBalanceTypes().stream().map(BalanceTypeValue::name).collect(Collectors.joining(",")))
+                            .queryParam("ownerships", query.getOwnerships().stream().map(OwnershipValue::name).collect(Collectors.joining(",")))
                             .build(profileId)
                     )
                     .accept(MediaType.APPLICATION_JSON)

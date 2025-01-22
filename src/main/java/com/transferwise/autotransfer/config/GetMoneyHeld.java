@@ -15,6 +15,7 @@ import com.wise.balance.interfaces.response.AvailableFundsResponse;
 import com.wise.balance.interfaces.vo.BalanceTypeValue;
 import com.wise.balance.interfaces.vo.InvestmentStateValue;
 import com.wise.balance.interfaces.vo.MoneyValue;
+import com.wise.balance.interfaces.vo.OwnershipValue;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -93,6 +94,7 @@ public class GetMoneyHeld {
             .ignoreConversionFees(true)
             .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
             .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+            .ownerships(List.of(OwnershipValue.OWNER))
             .build();
 
         AvailableFundsResponse availableFunds = balanceClient.getAvailableFunds(profileId, query);

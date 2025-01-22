@@ -196,11 +196,12 @@ class RestBalanceClientIntSpec extends BaseIntegrationSpec {
             .ignoreConversionFees(true)
             .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
             .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+            .ownerships(List.of(OwnershipValue.OWNER))
             .build()
     }
 
     private static String buildGetAvailableFundsUrl(Long profileId, GetAvailableFundsQuery query) {
-        return "$WIREMOCK_ENDPOINT_TEST_PREFIX/v2/profiles/${profileId}/account/available-funds?currency=${query.getCurrency()}&investmentStates=${query.getInvestmentStates().get(0)}&allowOtherCurrencies=${query.getAllowOtherCurrencies()}&ignoreConversionFees=${query.getIgnoreConversionFees()}&balanceTypes=${query.getBalanceTypes().get(0)},${query.getBalanceTypes().get(1)}"
+        return "$WIREMOCK_ENDPOINT_TEST_PREFIX/v2/profiles/${profileId}/account/available-funds?currency=${query.getCurrency()}&investmentStates=${query.getInvestmentStates().get(0)}&allowOtherCurrencies=${query.getAllowOtherCurrencies()}&ignoreConversionFees=${query.getIgnoreConversionFees()}&balanceTypes=${query.getBalanceTypes().get(0)},${query.getBalanceTypes().get(1)}&ownerships=${query.getOwnerships().get(0)}"
     }
 
 }
