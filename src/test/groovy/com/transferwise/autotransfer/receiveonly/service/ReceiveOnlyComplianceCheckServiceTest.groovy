@@ -64,7 +64,7 @@ class ReceiveOnlyComplianceCheckServiceTest extends Specification {
             var result = service.runComplianceCheck(profileId, trigger, retryCount)
         then:
             1 * balanceClient.getActiveAccount(profileId) >> Optional.of(balanceAccount)
-            (shouldSendNotification ? 1 : 0) * notificationService.notify({ it.text == String.format(ReceiveOnlyComplianceCheckService.SLACK_MESSAGE, profileId, profileId, trigger, ReceiveOnlyComplianceCheckService.SLACK_GROUP_INR_OPS) })
+            (shouldSendNotification ? 1 : 0) * notificationService.notify({ it.text == String.format(ReceiveOnlyComplianceCheckService.SLACK_MESSAGE, profileId, profileId, trigger, ReceiveOnlyComplianceCheckService.SLACK_GROUP_APEX_OPS_ONCALL) })
             result.isCheckSuccessful == isSuccess
         where:
             outcome                                                           | balanceAmount | currency         | retryCount || shouldSendNotification || isSuccess
@@ -124,7 +124,7 @@ class ReceiveOnlyComplianceCheckServiceTest extends Specification {
             var result = service.runComplianceCheck(profileId, trigger, retryCount)
         then:
             1 * balanceClient.getActiveAccount(profileId) >> Optional.of(balanceAccount)
-            (shouldSendNotification ? 1 : 0) * notificationService.notify({ it.text == String.format(ReceiveOnlyComplianceCheckService.SLACK_MESSAGE, profileId, profileId, trigger, ReceiveOnlyComplianceCheckService.SLACK_GROUP_INR_OPS) })
+            (shouldSendNotification ? 1 : 0) * notificationService.notify({ it.text == String.format(ReceiveOnlyComplianceCheckService.SLACK_MESSAGE, profileId, profileId, trigger, ReceiveOnlyComplianceCheckService.SLACK_GROUP_APEX_OPS_ONCALL) })
             result.isCheckSuccessful == isSuccess
         where:
             outcome               | retryCount || shouldSendNotification || isSuccess
@@ -227,6 +227,6 @@ class ReceiveOnlyComplianceCheckServiceTest extends Specification {
         when:
             service.notifyForInvalidAmount(depositEvent)
         then:
-            1 * notificationService.notify({ it.text == String.format(ReceiveOnlyComplianceCheckService.SLACK_MESSAGE_AMOUNT_LIMIT, depositEvent.profileId, depositEvent.profileId, ReceiveOnlyComplianceCheckService.SLACK_GROUP_INR_OPS) })
+            1 * notificationService.notify({ it.text == String.format(ReceiveOnlyComplianceCheckService.SLACK_MESSAGE_AMOUNT_LIMIT, depositEvent.profileId, depositEvent.profileId, ReceiveOnlyComplianceCheckService.SLACK_GROUP_APEX_OPS_ONCALL) })
     }
 }

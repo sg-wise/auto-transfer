@@ -34,21 +34,23 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ReceiveOnlyComplianceCheckService {
 
-	@Qualifier("non-cached")
-	private final BalanceClient balanceClient;
+    @Qualifier("non-cached")
+    private final BalanceClient balanceClient;
 
-	private final NotificationService notificationService;
-	private final ISystemOptionService systemOptionService;
+    private final NotificationService notificationService;
+    private final ISystemOptionService systemOptionService;
     @Qualifier("receiveOnlyDepositRefundProcessor")
     private final ReceiveOnlyDepositProcessor refundBackToSender;
-	private final ITasksService tasksService;
-	private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
+    private final ITasksService tasksService;
+    private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 
-	public static final Duration SCHEDULED_TASK_RUN_AFTER = Duration.ofMinutes(1);
+    public static final Duration SCHEDULED_TASK_RUN_AFTER = Duration.ofMinutes(1);
     private static final Duration SCHEDULED_MICRO_DEPOSIT_COMPLIANCE_TASK_RUN_AFTER = Duration.ofDays(3);
-	private static final String SLACK_MESSAGE = "Receive only profile with profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d> has non-zero balances, trigger=%s cc: %s to reserve and withdraw balance amount";
-    private static final String SLACK_MESSAGE_AMOUNT_LIMIT = "Receive only profile with profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d> has an incoming deposit greater or smaller than the allowed limits. Proceeding to refund to sender";
-	private static final String SLACK_GROUP_INR_OPS = "<!subteam^SNZDWERRA>";
+    private static final String SLACK_MESSAGE = "Receive only profile with profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d> "
+        + "has non-zero balances, trigger=%s cc: %s to check if it's due to blacklisted recipient or unsupported recipient IFSC or microdeposit";
+    private static final String SLACK_MESSAGE_AMOUNT_LIMIT = "Receive only profile with profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d> "
+        + "has an incoming deposit greater or smaller than the allowed limits. Proceeding to refund to sender";
+    private static final String SLACK_GROUP_APEX_OPS_ONCALL = "<!subteam^S086HF6BQH3>";
 
     private static final Map<SiteCurrency, BigDecimal> MICRODEPOSIT_THRESHOLD = Map.of(
         SiteCurrency.AUD, new BigDecimal(1),
@@ -91,24 +93,25 @@ public class ReceiveOnlyComplianceCheckService {
         return new CheckResult(true);
     }
 
-	@Transactional(rollbackFor = Exception.class)
-	public void addReceiveOnlyComplianceCheckTask(@NonNull Long profileId, String trigger, UUID idempotenceId, Duration runAfterDuration) {
-		if (!systemOptionService.getBooleanValue(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK, false)) {
-			log.info("Receive only compliance check disabled using system-option ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK");
-			return;
-		}
+    @Transactional(rollbackFor = Exception.class)
+    public void addReceiveOnlyComplianceCheckTask(@NonNull Long profileId, String trigger, UUID idempotenceId, Duration runAfterDuration) {
+        if (!systemOptionService.getBooleanValue(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK, false)) {
+            log.info("Receive only compliance check disabled using system-option ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK");
+            return;
+        }
 
-		ITasksService.AddTaskResponse addTaskResponse = tasksService.addTask(new ITasksService.AddTaskRequest()
-				.setTaskId(UUID.randomUUID())
-				.setType(TaskType.RECEIVE_ONLY_COMPLIANCE_CHECK.name())
-				.setSubType(trigger)
-				.setUniqueKey("compliance-monitoring-" + trigger + idempotenceId)
-				.setData(jsonConverter.fromObjectToBytes(profileId))
-				.setRunAfterTime(ZonedDateTime.now(ClockHolder.getClock()).plus(runAfterDuration))
-		);
+        ITasksService.AddTaskResponse addTaskResponse = tasksService.addTask(new ITasksService.AddTaskRequest()
+            .setTaskId(UUID.randomUUID())
+            .setType(TaskType.RECEIVE_ONLY_COMPLIANCE_CHECK.name())
+            .setSubType(trigger)
+            .setUniqueKey("compliance-monitoring-" + trigger + idempotenceId)
+            .setData(jsonConverter.fromObjectToBytes(profileId))
+            .setRunAfterTime(ZonedDateTime.now(ClockHolder.getClock()).plus(runAfterDuration))
+        );
 
-		log.info("Added task to run compliance check for receive only profile with profileId={}, taskId={} and trigger={}", profileId, addTaskResponse.getTaskId(), trigger);
-	}
+        log.info("Added task to run compliance check for receive only profile with profileId={}, taskId={} and trigger={}", profileId,
+            addTaskResponse.getTaskId(), trigger);
+    }
 
     @Transactional(rollbackFor = Exception.class)
     public void addReceiveOnlyMicroDepositComplianceCheckTask(@NonNull DepositEvent depositEvent, String trigger, UUID idempotenceId) {
@@ -126,7 +129,8 @@ public class ReceiveOnlyComplianceCheckService {
             .setRunAfterTime(ZonedDateTime.now(ClockHolder.getClock()).plus(SCHEDULED_MICRO_DEPOSIT_COMPLIANCE_TASK_RUN_AFTER))
         );
 
-        log.info("Added task to run micro deposit compliance check for receive only profile with profileId={}, taskId={} and trigger={}", depositEvent.getProfileId(), addTaskResponse.getTaskId(), trigger);
+        log.info("Added task to run micro deposit compliance check for receive only profile with profileId={}, taskId={} and trigger={}",
+            depositEvent.getProfileId(), addTaskResponse.getTaskId(), trigger);
     }
 
     private AccountResponse getAccountResponse(Long profileId) {
@@ -163,7 +167,7 @@ public class ReceiveOnlyComplianceCheckService {
     }
 
     private void sendNonEmptyBalancesAlert(Long profileId, String trigger) {
-        var message = String.format(SLACK_MESSAGE, profileId, profileId, trigger, SLACK_GROUP_INR_OPS);
+        var message = String.format(SLACK_MESSAGE, profileId, profileId, trigger, SLACK_GROUP_APEX_OPS_ONCALL);
         notificationService.notify(Notification.builder()
             .username("Compliance Check")
             .channel("#receive-only-monitoring")
@@ -180,8 +184,9 @@ public class ReceiveOnlyComplianceCheckService {
             .build());
     }
 
-	@Data
-	public static class CheckResult {
-		private final boolean isCheckSuccessful;
-	}
+    @Data
+    public static class CheckResult {
+
+        private final boolean isCheckSuccessful;
+    }
 }
