@@ -54,7 +54,7 @@ public class BalanceLimitService {
      * @param excessMoney profile to be MCA deactivated, combined with the amount in excess and the triggered rule
      */
 
-    public void performDeactivationIfEligible(ExcessMoney excessMoney) {
+    public void performDeactivationIfEligible(ExcessMoney excessMoney, boolean hasExternalAccount) {
         Profile profile = excessMoney.getProfile();
 
         if (!profileEligibleForDeactivation(profile)) {
@@ -70,16 +70,16 @@ public class BalanceLimitService {
         }
 
         log.info("[BalanceLimitService] mcaDeactivating {}", profile.getId());
-        performDeactivation(excessMoney);
+        performDeactivation(excessMoney, hasExternalAccount);
     }
 
-    public void performDeactivation(ExcessMoney excessMoney) {
+    public void performDeactivation(ExcessMoney excessMoney, boolean hasExternalAccount) {
         try {
             Profile profile = excessMoney.getProfile();
             mcaDeactivationService.deactivate(profile.getId());
             mcaDeactivationLogService.log(profile.getId(), DEACTIVATE);
 
-            CreateMessageCommand command = notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney);
+            CreateMessageCommand command = notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney, hasExternalAccount);
             log.info("[BalanceLimitService] Sending deactivation notification {} to {}", command.getNotificationId(), profile.getId());
             notificationClient.sendNotification(command);
         } catch (BalanceClientException balanceClientException) {

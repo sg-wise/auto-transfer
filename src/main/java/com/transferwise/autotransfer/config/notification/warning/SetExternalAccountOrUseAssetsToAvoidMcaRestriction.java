@@ -12,25 +12,27 @@ public class SetExternalAccountOrUseAssetsToAvoidMcaRestriction implements HoldL
     private static final String notificationId = "sg-hold-excess-money-restriction-alert";
 
     @Override
-    public Notification fillWith(ExcessMoney excessMoney) {
+    public Notification fillWith(ExcessMoney excessMoney, boolean hasExternalAccount) {
         NumberFormatter formatter = new NumberFormatter();
 
         String limitAmount = formatter.twoDecimalPoint(excessMoney.getTriggeredRule().getLimitAmount(excessMoney.getProfile()));
 
         log.info(
             "[EXCESS MONEY] sg-hold-excess-money-restriction-alert notification sent for profile {} with withdrawal amount as {} "
-                + "{}, when excess amount in deposit currency was {} {}  and the hold limit is {}",
+                + "{}, when excess amount in deposit currency was {} {}, the hold limit is {}, has external account {}",
             excessMoney.getProfile().getId(),
             excessMoney.getExcessAmountInLimitCurrency().getValue(), excessMoney.getExcessAmountInLimitCurrency().getCurrency(),
             excessMoney.getExcessAmount().getValue(), excessMoney.getExcessAmount().getCurrency(),
-            limitAmount);
+            limitAmount,
+            hasExternalAccount);
 
         return new Notification(
             notificationId,
             Map.of(
                 "holdState", "PRE",
                 "withdrawAmount", formatter.twoDecimalPoint(excessMoney.getExcessAmountInLimitCurrency().getValue()),
-                "limitAmount", limitAmount
+                "limitAmount", limitAmount,
+                "hasExternalAccount", hasExternalAccount
             )
         );
     }

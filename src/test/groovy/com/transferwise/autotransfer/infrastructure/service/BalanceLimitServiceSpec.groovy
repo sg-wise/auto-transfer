@@ -52,17 +52,18 @@ class BalanceLimitServiceSpec extends Specification {
                 type: profileType
             )
             def excessMoney = ExcessMoneyStub.build(profile)
+            def hasExternalAccount = false
 
             def command = CreateMessageCommand.builder().id("1231").notificationId("balance-limit-account-restricted").build()
         and:
             AccountResponse accountResponse = AccountResponse.builder().profileId(profileId).active(true).build()
             1 * balanceLimitService.balanceClient.getActiveAccount(profileId) >> Optional.of(accountResponse)
         when:
-            balanceLimitService.performDeactivationIfEligible(excessMoney)
+            balanceLimitService.performDeactivationIfEligible(excessMoney, hasExternalAccount)
         then:
             1 * balanceLimitService.mcaDeactivationService.deactivate(profileId)
             1 * balanceLimitService.mcaDeactivationLogService.log(profileId, DEACTIVATE)
-            1 * balanceLimitService.notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney) >> command
+            1 * balanceLimitService.notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney, hasExternalAccount) >> command
             1 * balanceLimitService.notificationClient.sendNotification(command)
         where:
             profileCountry | profileType
@@ -85,6 +86,7 @@ class BalanceLimitServiceSpec extends Specification {
                 type: profileType
             )
             def excessMoney = ExcessMoneyStub.build(profile)
+            def hasExternalAccount = false
         and:
             if (!balanceActive) {
                 AccountResponse accountResponse = AccountResponse.builder().profileId(profileId).active(balanceActive).build()
@@ -93,11 +95,11 @@ class BalanceLimitServiceSpec extends Specification {
                 0 * balanceLimitService.balanceClient.getActiveAccount(_)
             }
         when:
-            balanceLimitService.performDeactivationIfEligible(excessMoney)
+            balanceLimitService.performDeactivationIfEligible(excessMoney, hasExternalAccount)
         then:
             0 * balanceLimitService.mcaDeactivationService.deactivate(profileId)
             0 * balanceLimitService.mcaDeactivationLogService.log(profileId, DEACTIVATE)
-            0 * balanceLimitService.notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney)
+            0 * balanceLimitService.notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney, hasExternalAccount)
             0 * balanceLimitService.notificationClient.sendNotification(_)
 
             noExceptionThrown()
@@ -186,12 +188,13 @@ class BalanceLimitServiceSpec extends Specification {
             def profileId = 5L
             def excessMoney = new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: profileId]))
             def command = CreateMessageCommand.builder().id("1231").notificationId("balance-limit-account-restricted").build()
+            def hasExternalAccount = true
         when:
-            balanceLimitService.performDeactivation(excessMoney)
+            balanceLimitService.performDeactivation(excessMoney, hasExternalAccount)
         then:
             1 * balanceLimitService.mcaDeactivationLogService.log(profileId, DEACTIVATE)
             1 * balanceLimitService.mcaDeactivationService.deactivate(profileId)
-            1 * balanceLimitService.notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney) >> command
+            1 * balanceLimitService.notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney, hasExternalAccount) >> command
             1 * balanceLimitService.notificationClient.sendNotification(command)
     }
 

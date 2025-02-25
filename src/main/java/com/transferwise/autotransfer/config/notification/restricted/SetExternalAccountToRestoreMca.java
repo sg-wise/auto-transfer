@@ -9,7 +9,7 @@ public class SetExternalAccountToRestoreMca implements McaRestrictedNotification
     private static final String notificationId = "balance-limit-account-restricted";
 
     @Override
-    public Notification fillWith(ExcessMoney excessMoney) {
+    public Notification fillWith(ExcessMoney excessMoney, boolean hasExternalAccount) {
 
         return new Notification(
             notificationId,

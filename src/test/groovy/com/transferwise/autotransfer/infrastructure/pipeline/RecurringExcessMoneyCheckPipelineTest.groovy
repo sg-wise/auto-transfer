@@ -95,7 +95,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             notificationCalls * pipeline.rateClient.getRate(SiteCurrency.EUR, SiteCurrency.JPY) >> new SimpleRateImpl(1.2)
             notificationCalls * pipeline.notificationServiceClient.sendNotification(_)
             stopStateCalls * pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(profileId) >> Mono.empty()
-            deactivationCalls * pipeline.balanceLimitService.performDeactivationIfEligible(excessMoney)
+            deactivationCalls * pipeline.balanceLimitService.performDeactivationIfEligible(excessMoney, false)
         and:
             retryExceptionThrown == recurringCheckScheduled
         where:

@@ -4,7 +4,6 @@ import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
@@ -12,12 +11,18 @@ import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
+import com.transferwise.autotransfer.model.ExcessMoneyTransferCheckEvent;
+import com.transferwise.autotransfer.model.ExcessMoneyTransferFailedEvent;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
+import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.AssociatedUser;
 import com.transferwise.profile.interfaces.BusinessProfile;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.TransferAttribute;
+import com.transferwise.tasks.ITasksService;
+import com.transferwise.tasks.TaskDataSerializer;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.response.AccountResponse;
@@ -28,6 +33,8 @@ import ee.tw.rate.core.SimpleRateClient;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.ZonedDateTime;
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -49,6 +56,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class ExcessMoneyTransferPipeline {
 
+    private static final Long MAX_RETRIES = 2L;
     private static final String PAYMENT_REFERENCE = "Excess money";
     private static final String USD_PAYMENT_REFERENCE = "TW";
     private static final String BALANCE_PAY_METHOD = "BALANCE";
@@ -88,9 +96,12 @@ public class ExcessMoneyTransferPipeline {
     private PayinServiceClient payinServiceClient;
 
     @Autowired
-    private FeatureServiceClient featureServiceClient;
+    private ITasksService tasksService;
 
-    public void process(Long depositProfileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, UUID uniqueTransferId) {
+    @Autowired
+    private TaskDataSerializer taskDataSerializer;
+
+    public void process(Long depositProfileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, UUID uniqueTransferId, Long processingTriesCount) {
         Optional<ExcessMoneyTransfer> maybeExcessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(depositProfileId, depositCurrency);
         if (maybeExcessMoneyTransfer.isEmpty() || !maybeExcessMoneyTransfer.get().getExcessMoney().getProfile().getId()
             .equals(excessMoneyProfileId)) {
@@ -111,11 +122,16 @@ public class ExcessMoneyTransferPipeline {
             Long transferId = transferExcessMoney(excessMoneyProfileId, excessAmount, excessMoneyAccount, uniqueTransferId);
             if (transferId != null) {
                 notifySuccessSlack(excessAmount, excessMoneyProfileId, recipientId, transferId);
+                scheduleExcessMoneyTransferCheckTask(transferId, excessMoneyProfileId, depositCurrency);
             } else {
                 notifySkipSlack(excessAmount, excessMoneyProfileId, recipientId);
+                scheduleExcessMoneyTransferFailedTask(excessMoneyProfileId, depositCurrency);
             }
         } catch (Exception ex) {
             notifyFailureSlack(excessAmount, excessMoneyProfileId, recipientId);
+            if (MAX_RETRIES.equals(processingTriesCount)) {
+                scheduleExcessMoneyTransferFailedTask(excessMoneyProfileId, depositCurrency);
+            }
             throw ex;
         }
     }
@@ -371,5 +387,30 @@ public class ExcessMoneyTransferPipeline {
 
     private BigDecimal formatMoneyForSlack(BigDecimal bd) {
         return bd.setScale(2, RoundingMode.UP);
+    }
+    
+    private void scheduleExcessMoneyTransferCheckTask(Long transferId, Long excessMoneyProfileId, SiteCurrency depositCurrency) {
+        log.info("[ExcessMoneyTransferPipeline] Scheduling EXCESS_MONEY_TRANSFER_CHECK task 1 day from now for transferId {}, profileId {}", transferId, excessMoneyProfileId);
+
+        ExcessMoneyTransferCheckEvent data = new ExcessMoneyTransferCheckEvent(transferId, excessMoneyProfileId, depositCurrency);
+
+        tasksService.addTask(new ITasksService
+            .AddTaskRequest()
+            .setTaskId(UUID.randomUUID())
+            .setData(taskDataSerializer.serializeToJson(data))
+            .setType(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name())
+            .setRunAfterTime(ZonedDateTime.now(ClockHolder.getClock()).plus(Duration.ofDays(1))));
+    }
+
+    private void scheduleExcessMoneyTransferFailedTask(Long excessMoneyProfileId, SiteCurrency depositCurrency) {
+        log.info("[ExcessMoneyTransferPipeline] Scheduling EXCESS_MONEY_TRANSFER_FAILED task for profileId {}", excessMoneyProfileId);
+
+        ExcessMoneyTransferFailedEvent data = new ExcessMoneyTransferFailedEvent(excessMoneyProfileId, depositCurrency);
+
+        tasksService.addTask(new ITasksService
+            .AddTaskRequest()
+            .setTaskId(UUID.randomUUID())
+            .setData(taskDataSerializer.serializeToJson(data))
+            .setType(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()));
     }
 }

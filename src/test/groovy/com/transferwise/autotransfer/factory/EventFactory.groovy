@@ -1,6 +1,8 @@
 package com.transferwise.autotransfer.factory
 
 import com.transferwise.autotransfer.integration.common.TestIdSequenceProvider
+import com.transferwise.autotransfer.model.ExcessMoneyTransferCheckEvent
+import com.transferwise.autotransfer.model.ExcessMoneyTransferFailedEvent
 import com.transferwise.balance.investments.api.event.InvestedBalanceInvestmentStateChangeEvent
 import com.transferwise.autotransfer.model.DepositIssueParams
 import com.transferwise.fx.payment.SiteCurrency
@@ -359,5 +361,20 @@ class EventFactory {
 
     static WithdrawalEvent aWithdrawalEvent() {
         return WithdrawalEventBuilder.aWithdrawalEvent().build()
+    }
+    
+    static ExcessMoneyTransferCheckEvent aExcessMoneyTransferCheckEvent() {
+        return ExcessMoneyTransferCheckEvent.builder()
+                .excessMoneyTransferId(10L)
+                .excessMoneyProfileId(20L)
+                .eventTriggerCurrency(SiteCurrency.SGD)
+                .build()
+    }
+    
+    static ExcessMoneyTransferFailedEvent aExcessMoneyTransferFailedEvent(SiteCurrency currency = SiteCurrency.SGD) {
+        return ExcessMoneyTransferFailedEvent.builder()
+                .excessMoneyProfileId(20L)
+                .eventTriggerCurrency(currency)
+                .build()
     }
 }

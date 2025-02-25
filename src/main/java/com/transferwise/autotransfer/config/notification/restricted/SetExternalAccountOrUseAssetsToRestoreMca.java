@@ -12,7 +12,7 @@ public class SetExternalAccountOrUseAssetsToRestoreMca implements McaRestrictedN
     private static final String notificationId = "sg-hold-excess-money-restriction-alert";
 
     @Override
-    public Notification fillWith(ExcessMoney excessMoney) {
+    public Notification fillWith(ExcessMoney excessMoney, boolean hasExternalAccount) {
         NumberFormatter formatter = new NumberFormatter();
 
         String limitAmount = formatter.twoDecimalPoint(excessMoney.getTriggeredRule().getLimitAmount(excessMoney.getProfile()));
@@ -28,7 +28,8 @@ public class SetExternalAccountOrUseAssetsToRestoreMca implements McaRestrictedN
             Map.of(
                 "holdState", "POST",
                 "withdrawAmount", formatter.twoDecimalPoint(excessMoney.getExcessAmountInLimitCurrency().getValue()),
-                "limitAmount", limitAmount
+                "limitAmount", limitAmount,
+                "hasExternalAccount", hasExternalAccount
             )
         );
     }

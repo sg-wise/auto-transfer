@@ -62,9 +62,9 @@ public class MissingExcessMoneyRecipientNotificationPipeline {
             boolean deactivationSucceeded = true;
             try {
                 if (shouldDeactivateImmediately) {
-                    balanceLimitService.performDeactivation(excessMoney);
+                    balanceLimitService.performDeactivation(excessMoney, false);
                 } else {
-                    balanceLimitService.performDeactivationIfEligible(excessMoney);
+                    balanceLimitService.performDeactivationIfEligible(excessMoney, false);
                 }
             } catch (DeactivationFailedException deactivationFailedException) {
                 log.error("Deactivation for {} failed due to {}", profileId, deactivationFailedException.getMessage());
@@ -88,7 +88,7 @@ public class MissingExcessMoneyRecipientNotificationPipeline {
     }
 
     private void notifyCustomerToCreateExternalAccount(Profile profile, ExcessMoney excessMoney) {
-        CreateMessageCommand command = notificationHandlerService.buildNotificationCommandForHoldLimitBreached(excessMoney);
+        CreateMessageCommand command = notificationHandlerService.buildNotificationCommandForHoldLimitBreached(excessMoney, false);
         log.info("[MISSING EXCESS MONEY RECIPIENT] Sending hold limit breach notification {} to {}", command.getNotificationId(), profile.getId());
         notificationClient.sendNotification(command);
     }

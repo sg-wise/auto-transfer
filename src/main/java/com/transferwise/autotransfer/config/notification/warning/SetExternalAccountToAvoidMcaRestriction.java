@@ -11,7 +11,7 @@ public class SetExternalAccountToAvoidMcaRestriction implements HoldLimitBreache
     private static final String notificationId = "balance-limit-exceed-reminder";
 
     @Override
-    public Notification fillWith(ExcessMoney excessMoney) {
+    public Notification fillWith(ExcessMoney excessMoney, boolean hasExternalAccount) {
         MoneyValue excessAmount = excessMoney.getExcessAmount();
         Profile profile = excessMoney.getProfile();
 

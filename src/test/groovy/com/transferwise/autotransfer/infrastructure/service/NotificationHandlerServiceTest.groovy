@@ -23,7 +23,7 @@ class NotificationHandlerServiceTest extends Specification {
     private NotificationHandlerService notificationHandlerService = new NotificationHandlerService()
 
     @Unroll
-    def "McaRestricted notification commands are built as expected"() {
+    def "SetExternalAccountOrUseAssetsToRestoreMca notification commands are built as expected"() {
         given:
             def profile = new PersonalProfile(
                 id: 1L,
@@ -38,25 +38,59 @@ class NotificationHandlerServiceTest extends Specification {
                 .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
                 .limitProvider(new DefaultLimitProvider(new BigDecimal(5000), SiteCurrency.SGD))
                 .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
-                .mcaRestrictedNotificationTemplate(mcaRestrictedNotification)
+                .mcaRestrictedNotificationTemplate(new SetExternalAccountOrUseAssetsToRestoreMca())
                 .build()
         and:
             def excessMoney = new ExcessMoney(rule, moneyValueInDepositCurrency, moneyValueInLimitCurrency, profile)
         when:
-            def command = notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney)
+            def command = notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney, hasExternalAccount)
         then:
-            command.notificationId == expectedNotificationId
-            command.payload == expectedPayload
+            command.notificationId == "sg-hold-excess-money-restriction-alert"
+            command.payload.holdState == "POST"
+            command.payload.withdrawAmount == "9.99"
+            command.payload.limitAmount == "5,000"
+            command.payload.hasExternalAccount == hasExternalAccount
         where:
-            profileCountry | mcaRestrictedNotification                       || expectedNotificationId                   | expectedPayload
-            Country.SG     | new SetExternalAccountOrUseAssetsToRestoreMca() || "sg-hold-excess-money-restriction-alert" | [withdrawAmount: "9.99", limitAmount: "5,000", holdState: "POST"]
-            Country.SG     | new SetExternalAccountToRestoreMca()            || "balance-limit-account-restricted"       | [locale: "SG"]
-            Country.MY     | new SetExternalAccountToRestoreMca()            || "balance-limit-account-restricted"       | [locale: "MY"]
-            Country.JP     | new SetExternalAccountToRestoreMca()            || "balance-limit-account-restricted"       | [locale: "JP"]
+            profileCountry | hasExternalAccount
+            Country.SG     | true
+            Country.SG     | false
     }
+    
+    @Unroll
+    def "SetExternalAccountToRestoreMca notification commands are built as expected"() {
+        given:
+            def profile = new PersonalProfile(
+                    id: 1L,
+                    userId: 2L,
+                    address: new Address("", "", profileCountry.countryISO2code(), "", "", ""),
+                    type: ProfileType.PERSONAL
+            )
+            def moneyValueInDepositCurrency = new MoneyValue(BigDecimal.valueOf(7.00), SiteCurrency.USD)
+            def moneyValueInLimitCurrency = new MoneyValue(BigDecimal.valueOf(9.99), SiteCurrency.SGD)
+            def rule = ExcessMoneyRefundRule.builder()
+                    .profileCountry(profileCountry)
+                    .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
+                    .limitProvider(new DefaultLimitProvider(new BigDecimal(5000), SiteCurrency.SGD))
+                    .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
+                    .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
+                    .build()
+        and:
+            def excessMoney = new ExcessMoney(rule, moneyValueInDepositCurrency, moneyValueInLimitCurrency, profile)
+        when:
+            def command = notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney, hasExternalAccount)
+        then:
+            command.notificationId == "balance-limit-account-restricted"
+            command.payload.locale == profileCountry.countryISO2code()
+        where:
+            profileCountry | hasExternalAccount
+            Country.SG     | false
+            Country.MY     | false
+            Country.JP     | false
+    }
+    
 
     @Unroll
-    def "HoldLimitBreached notification commands are built as expected"() {
+    def "SetExternalAccountOrUseAssetsToAvoidMcaRestriction notification commands are built as expected"() {
         given:
             def profile = new PersonalProfile(
                 id: 1L,
@@ -71,21 +105,57 @@ class NotificationHandlerServiceTest extends Specification {
                 .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
                 .limitProvider(new DefaultLimitProvider(new BigDecimal(5000), limitCurrency))
                 .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
-                .holdLimitBreachedNotificationTemplate(holdLimitBreachedNotification)
+                .holdLimitBreachedNotificationTemplate(new SetExternalAccountOrUseAssetsToAvoidMcaRestriction())
                 .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
                 .build()
         and:
             def excessMoney = new ExcessMoney(rule, moneyValueInDepositCurrency, moneyValueInLimitCurrency, profile)
         when:
-            def command = notificationHandlerService.buildNotificationCommandForHoldLimitBreached(excessMoney)
+            def command = notificationHandlerService.buildNotificationCommandForHoldLimitBreached(excessMoney, hasExternalAccount)
         then:
-            command.notificationId == expectedNotificationId
-            command.payload == expectedPayload
+            command.notificationId == "sg-hold-excess-money-restriction-alert"
+            command.payload.holdState == "PRE"
+            command.payload.withdrawAmount == "9.99"
+            command.payload.limitAmount == "5,000"
+            command.payload.hasExternalAccount == hasExternalAccount
         where:
-            profileCountry | limitCurrency    | holdLimitBreachedNotification                            || expectedNotificationId                   | expectedPayload
-            Country.SG     | SiteCurrency.SGD | new SetExternalAccountOrUseAssetsToAvoidMcaRestriction() || "sg-hold-excess-money-restriction-alert" | [withdrawAmount: "9.99", limitAmount: "5,000", holdState: "PRE"]
-            Country.SG     | SiteCurrency.SGD | new SetExternalAccountToAvoidMcaRestriction()            || "balance-limit-exceed-reminder"          | [locale: "SG", excessAmount: [currency: "SGD", amount: 9.99]]
-            Country.MY     | SiteCurrency.MYR | new SetExternalAccountToAvoidMcaRestriction()            || "balance-limit-exceed-reminder"          | [locale: "MY", excessAmount: [currency: "MYR", amount: 9.99]]
-            Country.JP     | SiteCurrency.JPY | new SetExternalAccountToAvoidMcaRestriction()            || "balance-limit-exceed-reminder"          | [locale: "JP", excessAmount: [currency: "JPY", amount: 9.99]]
+            profileCountry | limitCurrency    | hasExternalAccount
+            Country.SG     | SiteCurrency.SGD | true
+            Country.SG     | SiteCurrency.SGD | false
+    }
+
+    @Unroll
+    def "SetExternalAccountToAvoidMcaRestriction notification commands are built as expected"() {
+        given:
+            def profile = new PersonalProfile(
+                    id: 1L,
+                    userId: 2L,
+                    address: new Address("", "", profileCountry.countryISO2code(), "", "", ""),
+                    type: ProfileType.PERSONAL
+            )
+            def moneyValueInDepositCurrency = new MoneyValue(BigDecimal.valueOf(9.99), limitCurrency)
+            def moneyValueInLimitCurrency = new MoneyValue(BigDecimal.valueOf(9.99), limitCurrency)
+            def rule = ExcessMoneyRefundRule.builder()
+                    .profileCountry(profileCountry)
+                    .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
+                    .limitProvider(new DefaultLimitProvider(new BigDecimal(5000), limitCurrency))
+                    .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
+                    .holdLimitBreachedNotificationTemplate(new SetExternalAccountToAvoidMcaRestriction())
+                    .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
+                    .build()
+        and:
+            def excessMoney = new ExcessMoney(rule, moneyValueInDepositCurrency, moneyValueInLimitCurrency, profile)
+        when:
+            def command = notificationHandlerService.buildNotificationCommandForHoldLimitBreached(excessMoney, hasExternalAccount)
+        then:
+            command.notificationId == "balance-limit-exceed-reminder" 
+            command.payload.locale == profileCountry.countryISO2code()
+            command.payload.excessAmount.currency == limitCurrency.alpha3Code
+            command.payload.excessAmount.amount == 9.99
+        where:
+            profileCountry | limitCurrency    | hasExternalAccount
+            Country.SG     | SiteCurrency.SGD | false
+            Country.MY     | SiteCurrency.MYR | false
+            Country.JP     | SiteCurrency.JPY | false
     }
 }

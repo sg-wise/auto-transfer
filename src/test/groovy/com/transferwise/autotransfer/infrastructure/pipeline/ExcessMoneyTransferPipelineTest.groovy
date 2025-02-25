@@ -4,7 +4,6 @@ import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.autotransfer.client.accountdetails.RestAccountDetailsClient
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.balance.BalanceClient
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.autotransfer.client.payin.RestPayinServiceClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
@@ -14,6 +13,7 @@ import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMo
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
+import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.utils.SimpleRateImpl
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.AssociatedUser
@@ -21,12 +21,15 @@ import com.transferwise.profile.interfaces.BusinessProfile
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.publictransfer.api.TransferAttribute
+import com.transferwise.tasks.TaskDataSerializer
+import com.transferwise.tasks.TasksService
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
 import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 import ee.tw.rate.core.SimpleRateClient
+
 import java.math.MathContext
 import java.time.LocalDateTime
 import spock.lang.Specification
@@ -52,7 +55,8 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         excessMoneyTransferPipeline.profileClient = Mock(ProfileClient)
         excessMoneyTransferPipeline.publicTransferClient = Mock(RestPublicPublicTransferClient)
         excessMoneyTransferPipeline.payinServiceClient = Mock(RestPayinServiceClient)
-        excessMoneyTransferPipeline.featureServiceClient = Mock(FeatureServiceClient)
+        excessMoneyTransferPipeline.tasksService = Mock(TasksService)
+        excessMoneyTransferPipeline.taskDataSerializer = Mock(TaskDataSerializer)
     }
 
     def "excess money transfer pipeline skips profiles without excess money"() {
@@ -60,11 +64,14 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             def profileId = 10L
             def excessMoneyProfileId = 20L
             def depositCurrency = SiteCurrency.SGD
+            def processingTriesCount = 1L
         when:
-            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, UUID.randomUUID())
+            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, UUID.randomUUID(), processingTriesCount)
         then:
             1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.empty()
             0 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(_)
+            0 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
+            0 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
     }
 
     def "excess money transfer pipeline creates the transfer when needed"() {
@@ -72,6 +79,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             def profileId = 10L
             def excessMoneyProfileId = 20L
             def depositCurrency = SiteCurrency.USD
+            def processingTriesCount = 1L
             UUID uniqueTransferId = UUID.randomUUID()
             Profile profile = new PersonalProfile(
                 id: excessMoneyProfileId,
@@ -95,7 +103,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(4000), SiteCurrency.EUR),
                                             new MoneyValue(BigDecimal.valueOf(3000), SiteCurrency.USD)]
         when:
-            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
+            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId, processingTriesCount)
         then:
             1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
             1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
@@ -126,6 +134,37 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             }
             1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
             1 * excessMoneyTransferPipeline.notificationService.notify(_)
+            1 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
+            0 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
+    }
+
+    @Unroll
+    def "excess money transfer pipeline schedules EXCESS_MONEY_TRANSFER_CHECK / EXCESS_MONEY_TRANSFER_FAILED tasks correctly"() {
+        given:
+            def profileId = 10L
+            def excessMoneyProfileId = 20L
+            def depositCurrency = SiteCurrency.USD
+            UUID uniqueTransferId = UUID.randomUUID()
+            Long recipientId = 10L
+            ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
+                    userProfileId: excessMoneyProfileId,
+                    recipientId: recipientId)
+            ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
+                    new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: excessMoneyProfileId])),
+                    excessMoneyAccountModel,
+                    recipientId)
+        when:
+            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId, processingTriesCount)
+        then:
+            1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
+            1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> { throw new RuntimeException() }
+            thrown RuntimeException
+            transferCheckTaskTriggered * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
+            transferFailedTaskTriggered * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
+        where:
+            processingTriesCount || transferCheckTaskTriggered | transferFailedTaskTriggered
+            1L                   || 0                          | 0
+            2L                   || 0                          | 1
     }
 
     def "excess money is transferred using partner client id hardcoded currency"() {
@@ -133,6 +172,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             def profileId = 10L
             def excessMoneyProfileId = 20L
             def depositCurrency = SiteCurrency.USD
+            def processingTriesCount = 1L
             String creatorClientId = "tigerbrokers-cards"
             UUID uniqueTransferId = UUID.randomUUID()
             Profile profile = new PersonalProfile(
@@ -165,7 +205,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(5), SiteCurrency.EUR),
                                             new MoneyValue(BigDecimal.valueOf(5000), SiteCurrency.USD)]
         when:
-            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
+            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId, processingTriesCount)
         then:
             1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
             1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
@@ -204,6 +244,8 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             }
             1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
             1 * excessMoneyTransferPipeline.notificationService.notify(_)
+            1 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
+            0 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
     }
 
     def "excess money transfer pipeline doesn't use more than the available balance"() {
@@ -211,6 +253,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             def profileId = 10L
             def excessMoneyProfileId = 20L
             def depositCurrency = SiteCurrency.USD
+            def processingTriesCount = 1L
             UUID uniqueTransferId = UUID.randomUUID()
             Profile profile = new PersonalProfile(
                 id: excessMoneyProfileId,
@@ -234,7 +277,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.EUR),
                                             new MoneyValue(BigDecimal.valueOf(5), SiteCurrency.USD)]
         when:
-            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
+            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId, processingTriesCount)
         then:
             1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
             1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
@@ -283,6 +326,8 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             }
             1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
             1 * excessMoneyTransferPipeline.notificationService.notify(_)
+            1 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
+            0 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
     }
 
     def "excess money transfer pipeline uses the currency with the largest balance"() {
@@ -290,6 +335,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             def profileId = 10L
             def excessMoneyProfileId = 20L
             def depositCurrency = SiteCurrency.USD
+            def processingTriesCount = 1L
             UUID uniqueTransferId = UUID.randomUUID()
             Profile profile = new PersonalProfile(
                 id: excessMoneyProfileId,
@@ -320,7 +366,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.EUR),
                                             new MoneyValue(BigDecimal.valueOf(10000), SiteCurrency.USD)]
         when:
-            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
+            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId, processingTriesCount)
         then:
             1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
             1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
@@ -362,6 +408,8 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             }
             1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
             1 * excessMoneyTransferPipeline.notificationService.notify(_)
+            1 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
+            0 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
     }
 
     def "excess money transfer pipeline uses the currency with the smallest fee"() {
@@ -369,6 +417,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             def profileId = 10L
             def excessMoneyProfileId = 20L
             def depositCurrency = SiteCurrency.USD
+            def processingTriesCount = 1L
             UUID uniqueTransferId = UUID.randomUUID()
             Profile profile = new PersonalProfile(
                 id: excessMoneyProfileId,
@@ -406,7 +455,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(10000), SiteCurrency.SGD),
                                             new MoneyValue(BigDecimal.valueOf(6000), SiteCurrency.USD)]
         when:
-            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
+            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId, processingTriesCount)
         then:
             1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
             1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
@@ -455,6 +504,8 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             }
             1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
             1 * excessMoneyTransferPipeline.notificationService.notify(_)
+            1 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
+            0 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
     }
 
     def "excess money transfer pipeline rounds numbers with an infinite number of decimals"() {
@@ -462,6 +513,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             def profileId = 10L
             def excessMoneyProfileId = 20L
             def depositCurrency = SiteCurrency.USD
+            def processingTriesCount = 1L
             UUID uniqueTransferId = UUID.randomUUID()
             Profile profile = new PersonalProfile(
                 id: excessMoneyProfileId,
@@ -491,7 +543,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             )
             List<MoneyValue> balanceList = [new MoneyValue(BigDecimal.valueOf(6000), SiteCurrency.SGD)]
         when:
-            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
+            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId, processingTriesCount)
         then:
             1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
             1 * excessMoneyTransferPipeline.accountDetailsClient.getAccount(recipientId) >> new Account(
@@ -532,6 +584,8 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             }
             1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
             1 * excessMoneyTransferPipeline.notificationService.notify(_)
+            1 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
+            0 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
     }
 
     def "excess money transfer pipeline skips transfer if profile does not have excess money anymore"() {
@@ -539,6 +593,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             def profileId = 10L
             def excessMoneyProfileId = 20L
             def depositCurrency = SiteCurrency.USD
+            def processingTriesCount = 1L
             UUID uniqueTransferId = UUID.randomUUID()
             Profile otherProfile = ProfileFactory.aProfileWithProperties([id: 500L])
         and:
@@ -551,7 +606,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                 excessMoneyAccountModel,
                 recipientId)
         when:
-            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId)
+            excessMoneyTransferPipeline.process(profileId, excessMoneyProfileId, depositCurrency, uniqueTransferId, processingTriesCount)
         then:
             1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.of(excessMoneyTransfer)
             0 * excessMoneyTransferPipeline.notificationService.notify(_)
@@ -562,12 +617,15 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             0 * excessMoneyTransferPipeline.rateClient.getRate(_)
             0 * excessMoneyTransferPipeline.publicTransferClient.createTransfer(*_)
             0 * excessMoneyTransferPipeline.payinServiceClient.makePayment(_)
+            0 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
+            0 * excessMoneyTransferPipeline.tasksService.addTask( { task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
     }
 
     def "Ownership check works well for Personal Profile when exception thrown"() {
         given:
             def depositCurrency = SiteCurrency.USD
             def profileId = 20L
+            def processingTriesCount = 1L
             UUID uniqueTransferId = UUID.randomUUID()
             Profile profile = new PersonalProfile(
                 id: profileId,
@@ -591,7 +649,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             1 * excessMoneyTransferPipeline.profileClient.getProfileById(_) >> profile
 
         when:
-            excessMoneyTransferPipeline.process(profileId, profileId, depositCurrency, uniqueTransferId)
+            excessMoneyTransferPipeline.process(profileId, profileId, depositCurrency, uniqueTransferId, processingTriesCount)
         then:
             thrown OwnershipException
         where:
@@ -604,6 +662,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         given:
             def depositCurrency = SiteCurrency.USD
             def profileId = 20L
+            def processingTriesCount = 1L
             UUID uniqueTransferId = UUID.randomUUID()
             Profile profile = new PersonalProfile(
                 id: profileId,
@@ -639,7 +698,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             excessMoneyTransferPipeline.balanceClient.getActiveAccount(profileId) >> getAccount(profileId, balanceList)
 
         when:
-            excessMoneyTransferPipeline.process(profileId, profileId, depositCurrency, uniqueTransferId)
+            excessMoneyTransferPipeline.process(profileId, profileId, depositCurrency, uniqueTransferId, processingTriesCount)
         then:
             noExceptionThrown()
         where:
@@ -652,6 +711,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         given:
             def profileId = 10L
             def depositCurrency = SiteCurrency.USD
+            def processingTriesCount = 1L
             UUID uniqueTransferId = UUID.randomUUID()
             Profile profile = new BusinessProfile(
                 id: profileId,
@@ -693,7 +753,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             excessMoneyTransferPipeline.balanceClient.getActiveAccount(profileId) >> getAccount(profileId, balanceList)
             excessMoneyTransferPipeline.profileClient.getAssociatedUsers(_) >> List.of(associatedUser1, associatedUser2)
         when:
-            excessMoneyTransferPipeline.process(profileId, profileId, depositCurrency, uniqueTransferId)
+            excessMoneyTransferPipeline.process(profileId, profileId, depositCurrency, uniqueTransferId, processingTriesCount)
         then:
             thrown OwnershipException
         where:
@@ -706,6 +766,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         given:
             def profileId = 10L
             def depositCurrency = SiteCurrency.USD
+            def processingTriesCount = 1L
             UUID uniqueTransferId = UUID.randomUUID()
             Profile profile = new BusinessProfile(
                 id: profileId,
@@ -748,7 +809,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             excessMoneyTransferPipeline.balanceClient.getActiveAccount(profileId) >> getAccount(profileId, balanceList)
             checkForAssociatedUsers * excessMoneyTransferPipeline.profileClient.getAssociatedUsers(_) >> List.of(associatedUser1, associatedUser2)
         when:
-            excessMoneyTransferPipeline.process(profileId, profileId, depositCurrency, uniqueTransferId)
+            excessMoneyTransferPipeline.process(profileId, profileId, depositCurrency, uniqueTransferId, processingTriesCount)
         then:
             noExceptionThrown()
         where:

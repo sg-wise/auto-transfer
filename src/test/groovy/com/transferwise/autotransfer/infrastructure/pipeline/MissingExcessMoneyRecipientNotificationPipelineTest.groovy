@@ -159,10 +159,10 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
                 Optional.of(new ExcessMoneyTransfer(excessMoney, null, null))
 
             if (shouldDeactivate) {
-                1 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.performDeactivationIfEligible(excessMoney)
+                1 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.performDeactivationIfEligible(excessMoney, false)
                 1 * missingExcessMoneyRecipientNotificationPipeline.notificationService.notify(notification)
             } else {
-                0 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.performDeactivationIfEligible(_)
+                0 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.performDeactivationIfEligible(_, false)
                 0 * missingExcessMoneyRecipientNotificationPipeline.notificationService.notify(_)
             }
 
@@ -205,8 +205,8 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
             1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >>
                 Optional.of(new ExcessMoneyTransfer(excessMoney, null, null))
 
-            1 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.performDeactivation(excessMoney)
-            0 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.performDeactivationIfEligible(excessMoney)
+            1 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.performDeactivation(excessMoney, false)
+            0 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService.performDeactivationIfEligible(excessMoney, false)
             1 * missingExcessMoneyRecipientNotificationPipeline.notificationService.notify(notification)
             0 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification(_)
             0 * missingExcessMoneyRecipientNotificationPipeline.notificationClient.sendNotification(_)

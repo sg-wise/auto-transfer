@@ -4,5 +4,5 @@ import com.transferwise.autotransfer.config.notification.Notification;
 import com.transferwise.autotransfer.model.ExcessMoney;
 
 public interface HoldLimitBreachedNotificationTemplate {
-    Notification fillWith(ExcessMoney excessMoney);
+    Notification fillWith(ExcessMoney excessMoney, boolean hasExternalAccount);
 }

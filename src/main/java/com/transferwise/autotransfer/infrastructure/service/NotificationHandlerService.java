@@ -16,9 +16,9 @@ import java.util.UUID;
 @Component
 @RequiredArgsConstructor
 public class NotificationHandlerService {
-    public CreateMessageCommand buildNotificationCommandForMcaRestricted(ExcessMoney excessMoney) {
+    public CreateMessageCommand buildNotificationCommandForMcaRestricted(ExcessMoney excessMoney, boolean hasExternalAccount) {
         McaRestrictedNotificationTemplate notificationTemplate = excessMoney.getTriggeredRule().getMcaRestrictedNotificationTemplate();
-        Notification notification = notificationTemplate.fillWith(excessMoney);
+        Notification notification = notificationTemplate.fillWith(excessMoney, hasExternalAccount);
 
         Profile profile = excessMoney.getProfile();
 
@@ -31,10 +31,9 @@ public class NotificationHandlerService {
             .build();
     }
 
-
-    public CreateMessageCommand buildNotificationCommandForHoldLimitBreached(ExcessMoney excessMoney) {
+    public CreateMessageCommand buildNotificationCommandForHoldLimitBreached(ExcessMoney excessMoney, boolean hasExternalAccount) {
         HoldLimitBreachedNotificationTemplate notificationTemplate = excessMoney.getTriggeredRule().getHoldLimitBreachedNotificationTemplate();
-        Notification notification = notificationTemplate.fillWith(excessMoney);
+        Notification notification = notificationTemplate.fillWith(excessMoney, hasExternalAccount);
 
         Profile profile = excessMoney.getProfile();
 
