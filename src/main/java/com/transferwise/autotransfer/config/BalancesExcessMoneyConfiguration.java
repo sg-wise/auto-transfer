@@ -11,6 +11,7 @@ import com.transferwise.autotransfer.infrastructure.service.common.RateService;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule;
 import com.transferwise.autotransfer.infrastructure.service.limits.DefaultLimitProvider;
+import com.transferwise.autotransfer.infrastructure.service.limits.JapanLimitProvider;
 import com.transferwise.autotransfer.infrastructure.service.limits.LimitProvider;
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider;
 import com.transferwise.common.domain.Country;
@@ -34,12 +35,13 @@ public class BalancesExcessMoneyConfiguration {
     @Bean
     public GetExcessMoneyRefundRule getExcessMoneyRefundRule(
         FeatureServiceClient featureServiceClient,
-        SingaporeLimitProvider singaporeLimitProvider
+        SingaporeLimitProvider singaporeLimitProvider,
+        JapanLimitProvider japanLimitProvider
     ) {
         var excessMoneyLimitRules = Set.of(
             getSingaporeExcessMoneyRefundRule(singaporeLimitProvider),
             getMalaysiaExcessMoneyRefundRule(),
-            getJapanExcessMoneyRefundRule()
+            getJapanExcessMoneyRefundRule(japanLimitProvider)
         );
 
         return new GetExcessMoneyRefundRule(featureServiceClient, excessMoneyLimitRules);
@@ -95,18 +97,15 @@ public class BalancesExcessMoneyConfiguration {
     }
 
     @Bean
-    public static ExcessMoneyRefundRule getJapanExcessMoneyRefundRule() {
+    public static ExcessMoneyRefundRule getJapanExcessMoneyRefundRule(
+        LimitProvider japanLimitProvider
+    ) {
         // For Japan, CST cannot hold more than 1M¥ for more than 30 days
         // owner: #east-asia-currencies
         return ExcessMoneyRefundRule.builder()
             .profileCountry(Country.JP)
             .profileTypes(Set.of(ProfileType.PERSONAL, ProfileType.BUSINESS))
-            .limitProvider(new DefaultLimitProvider(
-                    BigDecimal.valueOf(1_000_000),
-                    SiteCurrency.JPY,
-                    BigDecimal.valueOf(990_000) // 1% buffer for subsequent market movements
-                )
-            )
+            .limitProvider(japanLimitProvider)
             .refundTime(RefundTime.refundAfterBufferPeriod(Duration.ofDays(30), ZoneId.of("Asia/Tokyo")))
             .includeProfilesWithFeature(Optional.of("jpn_profiles_with_type1_balance_limit")) // for new CSTs & testing
             .excludeProfilesWithFeature(Optional.of("jpn_profiles_excluded_from_type1_balance_limit"))

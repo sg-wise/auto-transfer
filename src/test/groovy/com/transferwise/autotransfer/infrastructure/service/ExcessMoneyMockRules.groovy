@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.service
 
 import com.transferwise.autotransfer.config.BalancesExcessMoneyConfiguration
+import com.transferwise.autotransfer.infrastructure.service.limits.JapanLimitProvider
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
@@ -27,7 +28,11 @@ class ExcessMoneyMockRules {
     }
 
     def static getDefaultTestRuleForJapan() {
-        BalancesExcessMoneyConfiguration.getJapanExcessMoneyRefundRule()
+        def japanLimitProvider = mock(JapanLimitProvider)
+        when(japanLimitProvider.getLimitAmount(any(Profile))).thenReturn(BigDecimal.valueOf(1_000_000L))
+        when(japanLimitProvider.getTargetBalanceAmountAfterExcessRefund(any(Profile))).thenReturn(BigDecimal.valueOf(990_000L))
+        when(japanLimitProvider.getLimitCurrency()).thenReturn(SiteCurrency.JPY)
+        BalancesExcessMoneyConfiguration.getJapanExcessMoneyRefundRule(japanLimitProvider)
     }
 
     def static getDefaultTestRuleGivenCurrency(SiteCurrency siteCurrency) {

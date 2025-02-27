@@ -6,7 +6,7 @@ import com.wise.common.security.RulePolicy;
 import static com.transferwise.autotransfer.config.security.Roles.ROLE_SOUTH_ASIA_DEV;
 import static com.wise.common.security.oauth.backoffice.BackofficeUserRule.forRoles;
 
-public class SouthAsiaDevPolicy implements RulePolicy {
+public class DebugDevPolicy implements RulePolicy {
     @Override
     public Rule getRule() {
         return forRoles(ROLE_SOUTH_ASIA_DEV);

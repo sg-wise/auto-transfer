@@ -76,7 +76,12 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             Instant now = Instant.parse("2021-02-20T10:00:00Z")
             ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
             boolean retryExceptionThrown = false
-            def excessMoney = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.JPY), ProfileFactory.aProfileWithProperties([id: profileId]))
+            def excessMoney = new ExcessMoney(
+                getDefaultTestRuleForJapan(),
+                new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR),
+                new MoneyValue(BigDecimal.TEN, SiteCurrency.JPY),
+                ProfileFactory.aProfileWithProperties([id: profileId])
+            )
         and:
             Profile profile = new PersonalProfile(
                 id: profileId,

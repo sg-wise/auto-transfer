@@ -1,205 +1,205 @@
 import org.apache.commons.lang3.SystemUtils
 
 plugins {
-	id 'java'
-	id 'groovy'
-	id 'idea'
-	id 'jacoco'
-	id 'org.sonarqube' version '+'
-	id "com.avast.gradle.docker-compose" version "0.17.+"
+    id 'java'
+    id 'groovy'
+    id 'idea'
+    id 'jacoco'
+    id 'org.sonarqube' version '+'
+    id "com.avast.gradle.docker-compose" version "0.17.+"
 
-	id 'com.wise.spring-boot-service.project'
-	id 'com.wise.gradlewise.gha' version "+"
-	id 'com.wise.gradlewise.cerberus' version "+"
-	id 'com.wise.spring-boot-build' version '+'
+    id 'com.wise.spring-boot-service.project'
+    id 'com.wise.gradlewise.gha' version "+"
+    id 'com.wise.gradlewise.cerberus' version "+"
+    id 'com.wise.spring-boot-build' version '+'
 }
 
 test {
-	finalizedBy jacocoTestReport
+    finalizedBy jacocoTestReport
 }
 
 jacocoTestReport {
-	dependsOn test
-	reports {
-		xml.required = true
-		csv.required = false
-	}
+    dependsOn test
+    reports {
+        xml.required = true
+        csv.required = false
+    }
 }
 
 workflow {
-	configService {
+    configService {
         buildAndTestJobConfig {
             container = "ci-images-release.arti.tw.ee/actions_java21:latest" // Bump java version here and run ./gradlew gGW to update GHA
             containerSize = "large"
         }
-		gradlePublishCommand = ""
-		dockerServices = [
-				standardDockerServices.postgres {
-					env = [
-							POSTGRES_DB: "autotransferdb",
-							POSTGRES_USER: "autotransfer",
-							POSTGRES_PASSWORD: "password",
-							DATASOURCE_URL: "jdbc:postgresql://postgres:5432/autotransferdb"
-					]
-				},
-				dockerService.custom {
-					name = "zookeeper"
-					image = "docker-hub.tw.ee/zookeeper:3.5.5"
-					env = [
-							ZOO_MY_ID: "1"
-					]
-				},
-				dockerService.custom {
-					name = "zk-kafka"
-					image = "docker-hub.tw.ee/confluentinc/cp-zookeeper:5.5.2"
-					env = [
-							ZOOKEEPER_CLIENT_PORT: "32181",
-							ZOOKEEPER_TICK_TIME: "2000"
-					]
-				},
-				dockerService.custom {
-					name = "kafka"
-					image = "docker-hub.tw.ee/confluentinc/cp-kafka:6.0.3"
-					env = [
-							KAFKA_BROKER_ID: "1",
-							KAFKA_ZOOKEEPER_CONNECT: "zk-kafka:32181",
-							KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT",
-							KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT",
-							KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://:9092",
-							KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true",
-							KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
-					]
-				}
-		]
-		cronSchedule = "false"
-		sonarqubeAnalysePr = true
-		env = [
-				DEPLOY_DOCKERFILE: "./deployment/Dockerfile",
-				CI: "true",
-				TERM: "vt100",
-				ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER: "kafka:9092",
-				ENV_ZOOKEEPER_CONNECT_STRING: "zookeeper:2181",
-				ENV_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/autotransferdb",
-				ENV_DB_BSS_SERVICE_PASSWORD: "q1w2e3r4",
-				ENV_DATASOURCE_SERVICE_USERNAME: "autotransfer",
-				ENV_DATASOURCE_SERVICE_PASSWORD: "password",
-				ENV_DATASOURCE_FLYWAY_USERNAME: "autotransfer",
-				ENV_DATASOURCE_FLYWAY_PASSWORD: "password",
-				GRADLE_OPTS: "-Djava.security.egd=file:/dev/./urandom -XX:+ExplicitGCInvokesConcurrent -XX:ReservedCodeCacheSize=1g -Dorg.gradle.daemon.idletimeout=900000 -Dorg.gradle.console=plain -Dorg.gradle.vfs.watch=false -Duser.country=GB -Duser.language=en-GB -Duser.timezone=Etc/UTC -Dfile.encoding=UTF-8"
-		]
-	}
+        gradlePublishCommand = ""
+        dockerServices = [
+            standardDockerServices.postgres {
+                env = [
+                    POSTGRES_DB      : "autotransferdb",
+                    POSTGRES_USER    : "autotransfer",
+                    POSTGRES_PASSWORD: "password",
+                    DATASOURCE_URL   : "jdbc:postgresql://postgres:5432/autotransferdb"
+                ]
+            },
+            dockerService.custom {
+                name = "zookeeper"
+                image = "docker-hub.tw.ee/zookeeper:3.5.5"
+                env = [
+                    ZOO_MY_ID: "1"
+                ]
+            },
+            dockerService.custom {
+                name = "zk-kafka"
+                image = "docker-hub.tw.ee/confluentinc/cp-zookeeper:5.5.2"
+                env = [
+                    ZOOKEEPER_CLIENT_PORT: "32181",
+                    ZOOKEEPER_TICK_TIME  : "2000"
+                ]
+            },
+            dockerService.custom {
+                name = "kafka"
+                image = "docker-hub.tw.ee/confluentinc/cp-kafka:6.0.3"
+                env = [
+                    KAFKA_BROKER_ID                       : "1",
+                    KAFKA_ZOOKEEPER_CONNECT               : "zk-kafka:32181",
+                    KAFKA_LISTENER_SECURITY_PROTOCOL_MAP  : "PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT",
+                    KAFKA_INTER_BROKER_LISTENER_NAME      : "PLAINTEXT",
+                    KAFKA_ADVERTISED_LISTENERS            : "PLAINTEXT://:9092",
+                    KAFKA_AUTO_CREATE_TOPICS_ENABLE       : "true",
+                    KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+                ]
+            }
+        ]
+        cronSchedule = "false"
+        sonarqubeAnalysePr = true
+        env = [
+            DEPLOY_DOCKERFILE                          : "./deployment/Dockerfile",
+            CI                                         : "true",
+            TERM                                       : "vt100",
+            ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER: "kafka:9092",
+            ENV_ZOOKEEPER_CONNECT_STRING               : "zookeeper:2181",
+            ENV_DATASOURCE_URL                         : "jdbc:postgresql://postgres:5432/autotransferdb",
+            ENV_DB_BSS_SERVICE_PASSWORD                : "q1w2e3r4",
+            ENV_DATASOURCE_SERVICE_USERNAME            : "autotransfer",
+            ENV_DATASOURCE_SERVICE_PASSWORD            : "password",
+            ENV_DATASOURCE_FLYWAY_USERNAME             : "autotransfer",
+            ENV_DATASOURCE_FLYWAY_PASSWORD             : "password",
+            GRADLE_OPTS                                : "-Djava.security.egd=file:/dev/./urandom -XX:+ExplicitGCInvokesConcurrent -XX:ReservedCodeCacheSize=1g -Dorg.gradle.daemon.idletimeout=900000 -Dorg.gradle.console=plain -Dorg.gradle.vfs.watch=false -Duser.country=GB -Duser.language=en-GB -Duser.timezone=Etc/UTC -Dfile.encoding=UTF-8"
+        ]
+    }
 }
 
 if (!runningInCi()) {
-	apply plugin: 'docker-compose'
-	dockerCompose {
+    apply plugin: 'docker-compose'
+    dockerCompose {
         //:composeBuild task is failing locally after upgrading to Java 21. This is workaround for Mac.
         if (SystemUtils.IS_OS_MAC) {
             executable = '/usr/local/bin/docker-compose'
             dockerExecutable = '/usr/local/bin/docker'
         }
 
-		dockerComposeWorkingDirectory = rootProject.file("docker")
-		useComposeFiles = ["docker-compose.yml"]
-		projectName = "auto-transfer"
+        dockerComposeWorkingDirectory = rootProject.file("docker")
+        useComposeFiles = ["docker-compose.yml"]
+        projectName = "auto-transfer"
 
-		// Set next temporarily to true if you have anomalies
-		stopContainers = false
-		removeContainers = true
-		removeVolumes = true
-	}
-	dockerCompose.isRequiredBy(test)
+        // Set next temporarily to true if you have anomalies
+        stopContainers = false
+        removeContainers = true
+        removeVolumes = true
+    }
+    dockerCompose.isRequiredBy(test)
 }
 
 repositories {
-	maven { url 'https://arti.tw.ee/artifactory/libs-release' }
-	mavenLocal()
+    maven { url 'https://arti.tw.ee/artifactory/libs-release' }
+    mavenLocal()
 }
 
 version = generateVersion()
 gitBranch {
-	releaseBranch = "master"
+    releaseBranch = "master"
 }
 
 ext['hibernate.version'] = hibernateVersion
 
 dependencies {
-	compileOnly lombok
-	annotationProcessor lombok
-	testCompileOnly lombok
-	testAnnotationProcessor lombok
+    compileOnly lombok
+    annotationProcessor lombok
+    testCompileOnly lombok
+    testAnnotationProcessor lombok
 
-	implementation 'org.springframework.boot:spring-boot-starter-actuator'
-	implementation 'org.springframework.boot:spring-boot-starter-web'
-	implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-webflux'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
-	implementation 'org.springframework.retry:spring-retry'
-	implementation 'org.springframework.kafka:spring-kafka'
+    implementation 'org.springframework.retry:spring-retry'
+    implementation 'org.springframework.kafka:spring-kafka'
 
-	// Security
-	implementation "org.springframework.boot:spring-boot-starter-security"
-	implementation "org.springframework.security:spring-security-jwt"
-	implementation "com.wise.common.security:wise-security-spring-starter"
+    // Security
+    implementation "org.springframework.boot:spring-boot-starter-security"
+    implementation "org.springframework.security:spring-security-jwt"
+    implementation "com.wise.common.security:wise-security-spring-starter"
     implementation "com.wise.common.security:wise-security-tasks-starter"
-	testImplementation 'org.springframework.security:spring-security-test'
+    testImplementation 'org.springframework.security:spring-security-test'
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui'
 
     // DB
-	implementation("org.springframework.boot:spring-boot-starter-jdbc") {
-		exclude module: "tomcat-jdbc" // exclude it to use HikariCP
-	}
-	implementation "com.transferwise.common:tw-reliable-jdbc-core"
-	runtimeOnly "com.transferwise.common:tw-reliable-jdbc-starter"
-	implementation 'org.springframework.data:spring-data-jdbc'
+    implementation("org.springframework.boot:spring-boot-starter-jdbc") {
+        exclude module: "tomcat-jdbc" // exclude it to use HikariCP
+    }
+    implementation "com.transferwise.common:tw-reliable-jdbc-core"
+    runtimeOnly "com.transferwise.common:tw-reliable-jdbc-starter"
+    implementation 'org.springframework.data:spring-data-jdbc'
 
-	implementation "com.zaxxer:HikariCP"
-	implementation "org.flywaydb:flyway-core"
-	implementation "org.postgresql:postgresql"
+    implementation "com.zaxxer:HikariCP"
+    implementation "org.flywaydb:flyway-core"
+    implementation "org.postgresql:postgresql"
     implementation "org.flywaydb:flyway-database-postgresql"
 
-	// TW Services
-	implementation "com.transferwise:deposit-account-api"
-	implementation 'com.transferwise:balance-interfaces'
+    // TW Services
+    implementation "com.transferwise:deposit-account-api"
+    implementation 'com.transferwise:balance-interfaces'
 
-	implementation "com.transferwise:balance-interfaces"
+    implementation "com.transferwise:balance-interfaces"
     implementation "com.transferwise:balance-investments-api:10.0.5"
-	implementation 'com.transferwise:profile-interfaces'
-	implementation "com.transferwise.japan-verification-service:japan-verification-client"
-	implementation "com.transferwise.account-details:account-details-interface"
+    implementation 'com.transferwise:profile-interfaces'
+    implementation "com.transferwise.japan-verification-service:japan-verification-client"
+    implementation "com.transferwise.account-details:account-details-interface"
     implementation "com.transferwise.account-details:account-details-client-v2-starter"
-	implementation "com.transferwise:payin-interfaces"
-	implementation "com.transferwise:ninjas-interfaces"
-	implementation "com.transferwise:transfer-service-interface"
-	implementation "com.transferwise:public-transfer-interface"
-	implementation 'com.transferwise.linking:linking-service-interface-interfaces'
-	implementation ("com.transferwise:rate-api-v2") {
-		exclude group: "com.transferwise", module: "kafka-messaging"
-	}
-	implementation 'com.transferwise.bank-statements:bss-interfaces'
-	implementation 'com.transferwise.bank-statements:bss-grpc-client-starter'
-	implementation "com.transferwise:bank-details-payment-api"
-	testImplementation(group: "com.transferwise.bank-statements", name: "bss-grpc-client-starter", classifier: "tests")
+    implementation "com.transferwise:payin-interfaces"
+    implementation "com.transferwise:ninjas-interfaces"
+    implementation "com.transferwise:transfer-service-interface"
+    implementation "com.transferwise:public-transfer-interface"
+    implementation 'com.transferwise.linking:linking-service-interface-interfaces'
+    implementation("com.transferwise:rate-api-v2") {
+        exclude group: "com.transferwise", module: "kafka-messaging"
+    }
+    implementation 'com.transferwise.bank-statements:bss-interfaces'
+    implementation 'com.transferwise.bank-statements:bss-grpc-client-starter'
+    implementation "com.transferwise:bank-details-payment-api"
+    testImplementation(group: "com.transferwise.bank-statements", name: "bss-grpc-client-starter", classifier: "tests")
     testImplementation 'io.grpc:grpc-inprocess'  // Import InProcessChannelBuilder and InProcessServerBuilder until bss-grpc-client-starter updated
 
-	implementation 'com.transferwise.security:user-security-interface'
-	implementation 'com.transferwise.common:tw-country-state'
-	implementation 'com.transferwise.common:tw-system-option'
-	implementation 'com.transferwise:feature-api-interface'
-	implementation 'com.transferwise:inr-orchestrator-client'
-    implementation ('com.wise.discount:discount-client') {
+    implementation 'com.transferwise.security:user-security-interface'
+    implementation 'com.transferwise.common:tw-country-state'
+    implementation 'com.transferwise.common:tw-system-option'
+    implementation 'com.transferwise:feature-api-interface'
+    implementation 'com.transferwise:inr-orchestrator-client'
+    implementation('com.wise.discount:discount-client') {
         exclude group: 'io.swagger', module: 'swagger-annotations'
     }
 
-	implementation('com.transferwise:verification-evidence-interfaces')
+    implementation('com.transferwise:verification-evidence-interfaces')
 
     implementation('com.transferwise:verification-client') {
         exclude group: 'org.codehaus.groovy', module: 'groovy'
     }
     implementation 'org.apache.groovy:groovy'
 
-	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
-	implementation "com.transferwise:global-switch-off-core"
-	implementation "com.transferwise:global-switch-off-core-spring-boot-starter"
+    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+    implementation "com.transferwise:global-switch-off-core"
+    implementation "com.transferwise:global-switch-off-core-spring-boot-starter"
 
     implementation 'com.transferwise:delivery-estimator-client'
     implementation 'com.transferwise:delivery-estimator-interface'
@@ -210,190 +210,192 @@ dependencies {
     implementation('com.transferwise:self-service-client')
     implementation('com.transferwise:self-service-interface')
 
+    implementation 'com.wise.service.mm-rule-executor:mm-rule-executor-client-starter'
+    implementation 'com.wise.service.mm-rule-executor:mm-rule-executor-interfaces'
+
     implementation("com.wise.service.capability-hub:capability-hub-client-starter")
 
-	// TW Deps
-	implementation "com.transferwise.common:tw-graceful-shutdown"
-	implementation "com.transferwise.common:tw-graceful-shutdown-interfaces"
-	implementation "com.transferwise.common:tw-healthcheck"
-	runtimeOnly 'com.transferwise.kafka:tw-kafka-client-starter'
+    // TW Deps
+    implementation "com.transferwise.common:tw-graceful-shutdown"
+    implementation "com.transferwise.common:tw-graceful-shutdown-interfaces"
+    implementation "com.transferwise.common:tw-healthcheck"
+    runtimeOnly 'com.transferwise.kafka:tw-kafka-client-starter'
     runtimeOnly "com.transferwise.common:tw-entrypoints-starter"
 
+    implementation "com.transferwise:tw-rest-client"
 
-	implementation "com.transferwise:tw-rest-client"
+    // commenting out as no incident generators implemented as of now
+    // compile "com.transferwise.common:tw-incidents:${twIncidentsVersion}"
 
-	// commenting out as no incident generators implemented as of now
-	// compile "com.transferwise.common:tw-incidents:${twIncidentsVersion}"
+    // Caching
+    implementation "org.springframework.boot:spring-boot-starter-cache"
+    implementation "com.github.ben-manes.caffeine:caffeine"
 
-	// Caching
-	implementation "org.springframework.boot:spring-boot-starter-cache"
-	implementation "com.github.ben-manes.caffeine:caffeine"
+    // Metrics and Monitoring
+    implementation "com.transferwise.observability:tw-observability-base"
 
-	// Metrics and Monitoring
-	implementation "com.transferwise.observability:tw-observability-base"
+    //Tw Task
+    implementation "com.transferwise.tasks:tw-tasks-core-spring-boot-starter"
+    implementation "com.transferwise.tasks:tw-tasks-jobs-spring-boot-starter"
+    implementation "com.transferwise.tasks:tw-tasks-management-spring-boot-starter"
+    testImplementation "com.transferwise.tasks:tw-tasks-core-test"
+    testImplementation "com.transferwise.tasks:tw-tasks-jobs-test"
 
-	//Tw Task
-	implementation "com.transferwise.tasks:tw-tasks-core-spring-boot-starter"
-	implementation "com.transferwise.tasks:tw-tasks-jobs-spring-boot-starter"
-	implementation "com.transferwise.tasks:tw-tasks-management-spring-boot-starter"
-	testImplementation "com.transferwise.tasks:tw-tasks-core-test"
-	testImplementation "com.transferwise.tasks:tw-tasks-jobs-test"
-
-	// Tw-tkms
-	implementation "com.transferwise.kafka:tw-tkms-starter"
-	testImplementation "com.transferwise.kafka:tw-tkms-test-starter"
+    // Tw-tkms
+    implementation "com.transferwise.kafka:tw-tkms-starter"
+    testImplementation "com.transferwise.kafka:tw-tkms-test-starter"
 
     // wise-kafka-processor
     implementation "com.wise.kafka:wise-kafka-processor-api"
     runtimeOnly "com.wise.kafka:wise-kafka-processor-starter"
 
-	implementation "com.transferwise.common:tw-base-utils"
+    implementation "com.transferwise.common:tw-base-utils"
 
-	// curator
-	implementation "org.apache.curator:curator-framework"
-	implementation "org.apache.curator:curator-recipes"
+    // curator
+    implementation "org.apache.curator:curator-framework"
+    implementation "org.apache.curator:curator-recipes"
 
-	implementation "org.apache.httpcomponents:httpclient"
+    implementation "org.apache.httpcomponents:httpclient"
 
-	implementation "com.google.guava:guava"
-	implementation 'org.apache.commons:commons-collections4'
-	implementation 'org.apache.commons:commons-lang3'
-	implementation 'org.apache.kafka:kafka-clients'
+    implementation "com.google.guava:guava"
+    implementation 'org.apache.commons:commons-collections4'
+    implementation 'org.apache.commons:commons-lang3'
+    implementation 'org.apache.kafka:kafka-clients'
 
-	// webclient
-	implementation "com.transferwise.common:tw-service-comms-core"
-	implementation "com.transferwise.common:tw-service-comms-webclient"
+    // webclient
+    implementation "com.transferwise.common:tw-service-comms-core"
+    implementation "com.transferwise.common:tw-service-comms-webclient"
     implementation 'com.transferwise.common:tw-service-comms-spring-webmvc'
 
-	// Tests
-	testImplementation('org.springframework.boot:spring-boot-starter-test') {
-		exclude group: 'com.vaadin.external.google', module: 'android-json'
-	}
-	testImplementation "org.spockframework:spock-core"
-	testImplementation "org.spockframework:spock-spring"
-	testImplementation "org.awaitility:awaitility"
-	testImplementation "org.mockito:mockito-core"
-	testImplementation "com.jayway.jsonpath:json-path"
-	testImplementation "com.jayway.jsonpath:json-path-assert"
-	testImplementation "com.squareup.okhttp3:mockwebserver"
-	testImplementation "com.github.tomakehurst:wiremock-standalone:2.27.2"
+    // Tests
+    testImplementation('org.springframework.boot:spring-boot-starter-test') {
+        exclude group: 'com.vaadin.external.google', module: 'android-json'
+    }
+    testImplementation "org.spockframework:spock-core"
+    testImplementation "org.spockframework:spock-spring"
+    testImplementation "org.awaitility:awaitility"
+    testImplementation "org.mockito:mockito-core"
+    testImplementation "com.jayway.jsonpath:json-path"
+    testImplementation "com.jayway.jsonpath:json-path-assert"
+    testImplementation "com.squareup.okhttp3:mockwebserver"
+    testImplementation "com.github.tomakehurst:wiremock-standalone:2.27.2"
     testImplementation "com.transferwise.common:tw-entrypoints"
     testImplementation "com.wise.common.security:wise-security-test-utils"
     testImplementation "com.wise.kafka:wise-kafka-processor-test-starter"
 
-	// Required for instantiating beans related to spring security
-	implementation 'jakarta.xml.bind:jakarta.xml.bind-api'
-	implementation 'org.glassfish.jaxb:jaxb-runtime'
+    // Required for instantiating beans related to spring security
+    implementation 'jakarta.xml.bind:jakarta.xml.bind-api'
+    implementation 'org.glassfish.jaxb:jaxb-runtime'
 }
 
 test {
-	systemProperties['spring.profiles.active'] = System.getProperty('spring.profiles.active') ?: 'integration'
-	doFirst {
-		if (!runningInCi()) {
-			dockerCompose.exposeAsEnvironment(test)
-			def kafka = dockerCompose.servicesInfos.'kafka'.firstContainer
-			def zookeper = dockerCompose.servicesInfos.'zookeeper'.firstContainer
-			def postgres = dockerCompose.servicesInfos.'postgres'.firstContainer
+    systemProperties['spring.profiles.active'] = System.getProperty('spring.profiles.active') ?: 'integration'
+    doFirst {
+        if (!runningInCi()) {
+            dockerCompose.exposeAsEnvironment(test)
+            def kafka = dockerCompose.servicesInfos.'kafka'.firstContainer
+            def zookeper = dockerCompose.servicesInfos.'zookeeper'.firstContainer
+            def postgres = dockerCompose.servicesInfos.'postgres'.firstContainer
 
-			test.environment 'ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER', "${kafka.host}:${kafka.port}"
-			test.environment 'ENV_ZOOKEEPER_CONNECT_STRING', "${zookeper.host}:${zookeper.port}"
-			test.environment 'ENV_DATASOURCE_URL', "jdbc:postgresql://${postgres.host}:${postgres.port}/autotransferdb"
-			test.environment 'ENV_DATASOURCE_FLYWAY_USERNAME', "autotransfer"
-			test.environment 'ENV_DATASOURCE_FLYWAY_PASSWORD', "password"
-			test.environment 'ENV_DATASOURCE_SERVICE_USERNAME', "autotransfer"
-			test.environment 'ENV_DATASOURCE_SERVICE_PASSWORD', "password"
-		}
-	}
-	useJUnitPlatform()
+            test.environment 'ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER', "${kafka.host}:${kafka.port}"
+            test.environment 'ENV_ZOOKEEPER_CONNECT_STRING', "${zookeper.host}:${zookeper.port}"
+            test.environment 'ENV_DATASOURCE_URL', "jdbc:postgresql://${postgres.host}:${postgres.port}/autotransferdb"
+            test.environment 'ENV_DATASOURCE_FLYWAY_USERNAME', "autotransfer"
+            test.environment 'ENV_DATASOURCE_FLYWAY_PASSWORD', "password"
+            test.environment 'ENV_DATASOURCE_SERVICE_USERNAME', "autotransfer"
+            test.environment 'ENV_DATASOURCE_SERVICE_PASSWORD', "password"
+        }
+    }
+    useJUnitPlatform()
 }
 
 tasks.withType(JavaCompile).configureEach {
-	options.incremental = true
+    options.incremental = true
 }
 
 jar {
-	enabled = false
+    enabled = false
 }
 
 bootJar {
-	doFirst {
-		manifest {
-			attributes("Implementation-Title": archiveBaseName, "Implementation-Version": archiveVersion, 'Implementation-Timestamp': new Date())
-		}
-	}
+    doFirst {
+        manifest {
+            attributes("Implementation-Title": archiveBaseName, "Implementation-Version": archiveVersion, 'Implementation-Timestamp': new Date())
+        }
+    }
 
-	layered {
-		application {
-			intoLayer("spring-boot-loader") {
-				include "org/springframework/boot/loader/**"
-			}
-			intoLayer("application")
-		}
-		dependencies {
-			intoLayer("layertools") {
-				include "org.springframework.boot:spring-boot-jarmode-tools:*"
-			}
-			intoLayer("tw-dependencies") {
-				include "com.transferwise*:*:*"
-			}
-			intoLayer("dependencies")
-		}
-		layerOrder = ["layertools", "dependencies", "spring-boot-loader", "tw-dependencies", "application"]
-	}
+    layered {
+        application {
+            intoLayer("spring-boot-loader") {
+                include "org/springframework/boot/loader/**"
+            }
+            intoLayer("application")
+        }
+        dependencies {
+            intoLayer("layertools") {
+                include "org.springframework.boot:spring-boot-jarmode-tools:*"
+            }
+            intoLayer("tw-dependencies") {
+                include "com.transferwise*:*:*"
+            }
+            intoLayer("dependencies")
+        }
+        layerOrder = ["layertools", "dependencies", "spring-boot-loader", "tw-dependencies", "application"]
+    }
 }
 
-bootRun  {
-	systemProperties = System.properties // support passing properties as -D arguments
-	if (!systemProperties['spring.profiles.active']) {
-		systemProperties['spring.profiles.active'] = 'development'
-	}
+bootRun {
+    systemProperties = System.properties // support passing properties as -D arguments
+    if (!systemProperties['spring.profiles.active']) {
+        systemProperties['spring.profiles.active'] = 'development'
+    }
 }
 
 allprojects {
-	group = 'com.transferwise'
+    group = 'com.transferwise'
 
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
 
-	configurations {
-		all {
-			exclude module: 'springfox-swagger-ui'
-			exclude group: 'com.vaadin.external.google', module: 'android-json'
-			exclude module: "slf4j-log4j12"
-			exclude module: "log4j"
-			exclude module: 'tw-rest'
-			exclude module: "micrometer-spring-legacy"
-			exclude group: 'xml-apis'
-			exclude group: 'stax'
-			exclude group: "org.hibernate", module: "hibernate-validator"
-			exclude module: 'HikariCP-java6'
-			exclude module: 'HikariCP-java7'
-			exclude module: 'mysql-connector-java'
-			exclude module: 'jsr250-api'
-			exclude module: 'woodstox-core-asl'
-			exclude module: 'javax.annotation-api'
-			exclude module: 'javax.activation-api'
-			exclude module: 'slf4j-jdk14'
-			exclude group: 'org.springframework.cloud'
-		}
-	}
+    configurations {
+        all {
+            exclude module: 'springfox-swagger-ui'
+            exclude group: 'com.vaadin.external.google', module: 'android-json'
+            exclude module: "slf4j-log4j12"
+            exclude module: "log4j"
+            exclude module: 'tw-rest'
+            exclude module: "micrometer-spring-legacy"
+            exclude group: 'xml-apis'
+            exclude group: 'stax'
+            exclude group: "org.hibernate", module: "hibernate-validator"
+            exclude module: 'HikariCP-java6'
+            exclude module: 'HikariCP-java7'
+            exclude module: 'mysql-connector-java'
+            exclude module: 'jsr250-api'
+            exclude module: 'woodstox-core-asl'
+            exclude module: 'javax.annotation-api'
+            exclude module: 'javax.activation-api'
+            exclude module: 'slf4j-jdk14'
+            exclude group: 'org.springframework.cloud'
+        }
+    }
 }
 
 static generateVersion() {
-	def commitHash = gitCommit()
-	def branchName = gitBranchName()
-	def snapshotSuffix = branchName == 'master' ? '' : '-SNAPSHOT'
-	"1.${new Date().format('yyMMdd')}.${new Date().format('HHmmss')}-${commitHash}${snapshotSuffix}"
+    def commitHash = gitCommit()
+    def branchName = gitBranchName()
+    def snapshotSuffix = branchName == 'master' ? '' : '-SNAPSHOT'
+    "1.${new Date().format('yyMMdd')}.${new Date().format('HHmmss')}-${commitHash}${snapshotSuffix}"
 }
 
 static String gitBranchName() {
-	return 'git rev-parse --abbrev-ref HEAD'.execute().text.trim()
+    return 'git rev-parse --abbrev-ref HEAD'.execute().text.trim()
 }
 
 static String gitCommit() {
-	return 'git rev-parse --short HEAD'.execute().text.trim()
+    return 'git rev-parse --short HEAD'.execute().text.trim()
 }
 
 static def runningInCi() {
-	return System.getenv("CI")?.toBoolean()
+    return System.getenv("CI")?.toBoolean()
 }
