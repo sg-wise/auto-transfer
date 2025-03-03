@@ -53,8 +53,8 @@ class GetExcessMoneyTest extends Specification {
     def "excess money condition service return the excess money for Singapore profiles with an excess of money"() {
         given:
             def balanceValues = [
-                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(6000), SiteCurrency.EUR, true, true), // 4500 SGD
-                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(4000), SiteCurrency.USD, true, true) // 2000 SGD
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(6000), SiteCurrency.EUR, true, true), // 18_000 SGD
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(4000), SiteCurrency.USD, true, true) // 8_000 SGD
             ]
 
             rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(3)
@@ -72,17 +72,19 @@ class GetExcessMoneyTest extends Specification {
 
         and:
             excessMoney.excessAmount.currency == SiteCurrency.EUR
-            excessMoney.excessAmount.value == BigDecimal.valueOf(1200) // 1500 SGD over limit * 0.2 = 300 SGD
+            excessMoney.excessAmount.value == BigDecimal.valueOf(1210) // (6_000 SGD over limit + 50 SGD buffer) * 0.2 = 1_210 EUR
     }
 
     def "excess money condition service return the excess money for Singapore profiles with an excess of money - duplicate WP profiles present"() {
         given:
+            // This balance has 15k limit
             def balanceValues = [
                 BalanceHelper.makeBalanceValue(BigDecimal.valueOf(5500), SiteCurrency.EUR, true, true), // 16500 SGD
                 BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000), SiteCurrency.USD, true, true) // 2000 SGD
             ]
+            // This balance has 5k limit
             def balanceValues1 = [
-                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000), SiteCurrency.EUR, true, true), // 4000 SGD
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000), SiteCurrency.EUR, true, true), // 2000 SGD
                 BalanceHelper.makeBalanceValue(BigDecimal.valueOf(0), SiteCurrency.USD, true, true) // 0 SGD
             ]
 
@@ -108,16 +110,17 @@ class GetExcessMoneyTest extends Specification {
             1 * getExcessMoneyRefundRule.getApplicableRule(_) >> Optional.of(ExcessMoneyMockRules.getDefaultTestRuleForSingapore(singaporeLimitProvider))
         and:
             excessMoney.excessAmount.currency == SiteCurrency.EUR
-            excessMoney.excessAmount.value == BigDecimal.valueOf(700) // 3500 SGD over limit * 0.2 = 700 EUR
+            excessMoney.excessAmount.value == BigDecimal.valueOf(710) // (3500 SGD over limit + 50 SGD buffer) * 0.2 = 710 EUR
     }
 
     def "excess money condition service return the excess money for TigerBroker profiles with an excess of money - duplicate WP profiles present"() {
         given:
+            // This balance has 5k limit
             def balanceValues = [
                 BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1500), SiteCurrency.EUR, true, true), // 4500 SGD
                 BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000), SiteCurrency.USD, true, true) // 2000 SGD
             ]
-
+            // This balance has 15k limit
             def balanceValues1 = [
                 BalanceHelper.makeBalanceValue(BigDecimal.valueOf(4000), SiteCurrency.EUR, true, true), // 12000 SGD
                 BalanceHelper.makeBalanceValue(BigDecimal.valueOf(0), SiteCurrency.USD, true, true) // 0 SGD
@@ -139,7 +142,7 @@ class GetExcessMoneyTest extends Specification {
             1 * getExcessMoneyRefundRule.getApplicableRule(_) >> Optional.of(ExcessMoneyMockRules.getDefaultTestRuleForSingapore(singaporeLimitProvider))
         and:
             excessMoney.excessAmount.currency == SiteCurrency.EUR
-            excessMoney.excessAmount.value == BigDecimal.valueOf(300) // 1500 SGD over limit * 0.2 = 300 EUR
+            excessMoney.excessAmount.value == BigDecimal.valueOf(310) // (1500 SGD over limit + 50 SGD buffer) * 0.2 = 310 EUR
     }
 
     def "excess money condition service return empty for profiles without a cash balance"() {
@@ -188,9 +191,9 @@ class GetExcessMoneyTest extends Specification {
     def "excess money condition service return excess money for Singapore profiles with an excess of money including jars"() {
         given:
             def balanceValues = [
-                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(2000), SiteCurrency.EUR, true, true), // 1500 SGD
-                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(4000), SiteCurrency.USD, true, true), // 2000 SGD
-                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(12000), SiteCurrency.SGD, true, false), // 3000 SGD
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(2000), SiteCurrency.EUR, true, true), // 6000 SGD
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(4000), SiteCurrency.USD, true, true), // 8000 SGD
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(12000), SiteCurrency.SGD, true, false), // 12000 SGD
                 BalanceHelper.makeBalanceValue(BigDecimal.valueOf(3000), SiteCurrency.SGD, true, false, true), // 3000 SGD
             ]
 
@@ -209,7 +212,7 @@ class GetExcessMoneyTest extends Specification {
             1 * getExcessMoneyRefundRule.getApplicableRule(_) >> Optional.of(ExcessMoneyMockRules.getDefaultTestRuleForSingapore(singaporeLimitProvider))
         and:
             excessMoney.excessAmount.currency == SiteCurrency.EUR
-            excessMoney.excessAmount.value == BigDecimal.valueOf(1200) // 6500 SGD - 5000 SGD (limit) = 1500 SGD * 0.2 =
+            excessMoney.excessAmount.value == BigDecimal.valueOf(1210) // (6000 SGD over limit + 50 SGD buffer) * 0.2 = 1210 EUR
     }
 
     @Unroll
@@ -312,8 +315,8 @@ class GetExcessMoneyTest extends Specification {
     def "excess money condition service return the excess money + triggered rule for Malaysian profiles with an excess of money"() {
         given:
             def balanceValues = [
-                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(3000), SiteCurrency.EUR, true, true), // ~ 15000 RM
-                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(2500), SiteCurrency.USD, true, true) // ~ 10000 RM
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(3000), SiteCurrency.EUR, true, true), // ~ 15000 MYR
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(2500), SiteCurrency.USD, true, true) // ~ 10000 MYR
             ]
 
             def profileId = 10L
@@ -326,9 +329,10 @@ class GetExcessMoneyTest extends Specification {
 
         then:
             excessMoney.excessAmount.currency == SiteCurrency.EUR
-            excessMoney.excessAmount.value == BigDecimal.valueOf(1000)  // 3000EUR + 2500USD - 20_000RM(limit) = 5k RM = 1000 EUR
+            excessMoney.excessAmount.value == BigDecimal.valueOf(1020)  // 3000EUR + 2500USD - 20_000MYR(limit) + 100MYR(buffer) = 5100 MYR = 1020 EUR
             excessMoney.triggeredRule.limitCurrency == SiteCurrency.MYR
             excessMoney.triggeredRule.getLimitAmount(profile) == 20_000
+            excessMoney.triggeredRule.getTargetBalanceAmountAfterExcessRefund(profile) == 19_900
 
         and:
             1 * profileClient.getProfileById(profileId) >> profile

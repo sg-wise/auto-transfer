@@ -69,7 +69,7 @@ public class BalancesExcessMoneyConfiguration {
     public static ExcessMoneyRefundRule getSingaporeExcessMoneyRefundRule(LimitProvider singaporeLimitProvider) {
 
         // For Singapore CST cannot cross 5k SGD at EOD for those without increased limits
-        // owner: #apac-mature-markets
+        // owner: #apac-mature-markets-public
         return ExcessMoneyRefundRule.builder()
             .profileCountry(Country.SG)
             .profileTypes(Set.of(ProfileType.PERSONAL))
@@ -84,11 +84,11 @@ public class BalancesExcessMoneyConfiguration {
     @Bean
     public static ExcessMoneyRefundRule getMalaysiaExcessMoneyRefundRule() {
         // For Malaysia CST cannot cross 20k RM at any point
-        // owner: #south-east-asia-currencies
+        // owner: #apac-mature-markets-public
         return ExcessMoneyRefundRule.builder()
             .profileCountry(Country.MY)
             .profileTypes(Set.of(ProfileType.PERSONAL))
-            .limitProvider(new DefaultLimitProvider(BigDecimal.valueOf(20_000), SiteCurrency.MYR))
+            .limitProvider(new DefaultLimitProvider(BigDecimal.valueOf(20_000), SiteCurrency.MYR, BigDecimal.valueOf(19_900)))
             .refundTime(RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Kuala_Lumpur")))
             .holdLimitBreachedNotificationTemplate(new SetExternalAccountToAvoidMcaRestriction())
             .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
@@ -101,7 +101,7 @@ public class BalancesExcessMoneyConfiguration {
         LimitProvider japanLimitProvider
     ) {
         // For Japan, CST cannot hold more than 1M¥ for more than 30 days
-        // owner: #east-asia-currencies
+        // owner: #apac-mature-markets-public
         return ExcessMoneyRefundRule.builder()
             .profileCountry(Country.JP)
             .profileTypes(Set.of(ProfileType.PERSONAL, ProfileType.BUSINESS))

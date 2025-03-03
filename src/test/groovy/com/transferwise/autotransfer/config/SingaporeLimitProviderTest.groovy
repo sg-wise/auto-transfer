@@ -30,8 +30,10 @@ class SingaporeLimitProviderTest extends Specification {
             doReturn(false).when(featureServiceClient).isEnabledForProfile(SingaporeLimitProvider.OPT_OUT_OF_HIGHER_LIMITS_FEATURE, 200L)
         when:
             def limitAmount = singaporeLimitProvider.getLimitAmount(profile)
+            def targetBalanceAmountAfterExcessRefund = singaporeLimitProvider.getTargetBalanceAmountAfterExcessRefund(profile)
         then:
-            limitAmount == BigDecimal.valueOf(5000L) // EXTERNAL_PROFILE_LIMIT
+            limitAmount == BigDecimal.valueOf(5_000L) // EXTERNAL_PROFILE_LIMIT
+            targetBalanceAmountAfterExcessRefund == BigDecimal.valueOf(4_950L)
     }
 
     @Unroll
@@ -44,8 +46,10 @@ class SingaporeLimitProviderTest extends Specification {
             doReturn(false).when(featureServiceClient).isEnabledForProfile(SingaporeLimitProvider.OPT_OUT_OF_HIGHER_LIMITS_FEATURE, 200L)
         when:
             def limitAmount = singaporeLimitProvider.getLimitAmount(profile)
+            def targetBalanceAmountAfterExcessRefund = singaporeLimitProvider.getTargetBalanceAmountAfterExcessRefund(profile)
         then:
             limitAmount == BigDecimal.valueOf(20_000L)
+            targetBalanceAmountAfterExcessRefund == BigDecimal.valueOf(19_950L)
         where:
             duplicateProfileId | dupliteProfileCreatorClientId | duplicateProfileCountry
             200L               | "tigerbrokers-cards"          | Country.SG  // profileId is the same
@@ -63,8 +67,10 @@ class SingaporeLimitProviderTest extends Specification {
             doReturn(false).when(featureServiceClient).isEnabledForProfile(SingaporeLimitProvider.OPT_OUT_OF_HIGHER_LIMITS_FEATURE, 200L)
         when:
             def limitAmount = singaporeLimitProvider.getLimitAmount(profile)
+            def targetBalanceAmountAfterExcessRefund = singaporeLimitProvider.getTargetBalanceAmountAfterExcessRefund(profile)
         then:
             limitAmount == BigDecimal.valueOf(15_000L)
+            targetBalanceAmountAfterExcessRefund == BigDecimal.valueOf(14_950L)
     }
 
     @Unroll
@@ -77,8 +83,10 @@ class SingaporeLimitProviderTest extends Specification {
             doReturn(true).when(featureServiceClient).isEnabledForProfile(SingaporeLimitProvider.OPT_OUT_OF_HIGHER_LIMITS_FEATURE, 200L)
         when:
             def limitAmount = singaporeLimitProvider.getLimitAmount(profile)
+            def targetBalanceAmountAfterExcessRefund = singaporeLimitProvider.getTargetBalanceAmountAfterExcessRefund(profile)
         then:
             limitAmount == BigDecimal.valueOf(5_000L)
+            targetBalanceAmountAfterExcessRefund == BigDecimal.valueOf(4_950L)
         where:
             ProfileCreatorClientId | duplicateProfileId | dupliteProfileCreatorClientId | duplicateProfileCountry
             null                   | 300L               | null                          | Country.SG  // NON_WP

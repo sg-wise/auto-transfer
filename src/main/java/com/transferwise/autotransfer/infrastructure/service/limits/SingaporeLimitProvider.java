@@ -26,6 +26,8 @@ public class SingaporeLimitProvider implements LimitProvider {
     // Limit for primary Wise profile with duplicate profile
     private static final BigDecimal PRIMARY_WP_LIMIT = BigDecimal.valueOf(15_000L);
     private static final BigDecimal NON_WP_LIMIT = BigDecimal.valueOf(20_000L);
+    // Limit buffer of $50 is added to prevent rate fluctuations from transferring small excess amounts
+    private static final BigDecimal LIMIT_BUFFER = BigDecimal.valueOf(50L);
 
     private final ProfileClient profileClient;
 
@@ -70,7 +72,7 @@ public class SingaporeLimitProvider implements LimitProvider {
 
     @Override
     public BigDecimal getTargetBalanceAmountAfterExcessRefund(Profile profile) {
-        return getLimitAmount(profile);
+        return getLimitAmount(profile).subtract(LIMIT_BUFFER);
     }
 
     private SharedProfileType profileOrSharedProfilesBelongToWisePlatform(Profile profile) {
