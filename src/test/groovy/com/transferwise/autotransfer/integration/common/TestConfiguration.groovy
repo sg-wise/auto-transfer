@@ -230,9 +230,7 @@ class TestConfiguration {
     @Bean
     @Primary
     JapanVerificationServiceClientV2 japanVerificationServiceClientSpy(JapanVerificationServiceClientV2 japanVerificationServiceClientV2) {
-        // this is needed because cannot mock JVC
-        // TODO: modify JVC to add conditionalOnMissingBean otherwise mocking here causes problems
-        return spy((JapanVerificationServiceClientV2) AopTestUtils.getTargetObject(japanVerificationServiceClientV2))
+        return mock(JapanVerificationServiceClientV2)
     }
 
     @Bean

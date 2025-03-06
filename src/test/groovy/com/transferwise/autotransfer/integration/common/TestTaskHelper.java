@@ -62,7 +62,7 @@ public class TestTaskHelper {
     public MutableObject<Boolean> interceptAndResumeTask(Predicate<ITasksService.AddTaskRequest> interceptPredicate) {
         MutableObject<Boolean> taskIntercepted = new MutableObject<>(false);
         this.tasksService.interceptNewTasks((addTaskRequest -> {
-            if(interceptPredicate.test(addTaskRequest)) {
+            if (interceptPredicate.test(addTaskRequest)) {
                 taskIntercepted.setValue(true);
                 addTaskRequest.setRunAfterTime(null); // resume task immediately
             }
@@ -117,13 +117,12 @@ public class TestTaskHelper {
     public void waitForTaskToRetry(String type, String subtype, int maxWaitSeconds) {
         transactionsHelper.withTransaction().asNew().call(() -> {
             await().atMost(Duration.of(maxWaitSeconds, ChronoUnit.SECONDS))
-                    .until(() -> !tasksService.getTasks(type, subtype, TaskStatus.WAITING).isEmpty());
+                .until(() -> !tasksService.getTasks(type, subtype, TaskStatus.WAITING).isEmpty());
             return null;
         });
     }
 
-    public void resetAndDeleteTasksWithType(String type) {
-        tasksService.resetAndDeleteTasksWithTypes(type);
+    public List<Task> getTasks(String type, String subtype) {
+        return tasksService.getTasks(type, subtype);
     }
-
 }

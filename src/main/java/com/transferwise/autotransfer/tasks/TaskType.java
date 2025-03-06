@@ -28,5 +28,6 @@ public enum TaskType {
     //validate estimates for Jpn Type 1 transfers.
     //This will be removed once the testing is complete.
     JPN_TYPE_1_NEW_TRANSFER_ESTIMATION,
-    REPLAY_AUTO_TRANSFER_CREATED_EVENT
+    REPLAY_AUTO_TRANSFER_CREATED_EVENT,
+    HANDLE_LIMIT_CHANGED_EVENT
 }

@@ -28,8 +28,8 @@ import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPip
 import com.transferwise.autotransfer.infrastructure.service.AutoTransferService
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 import com.transferwise.autotransfer.infrastructure.service.MCADeactivationLogService
-import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
@@ -263,14 +263,13 @@ class BaseIntegrationSpec extends Specification {
         tkmsRegisteredMessagesCollector.clear()
         tkmsSentMessagesCollector.clear()
         profileReceiveOnlyAccountRepository.deleteAll()
+        testTaskHelper.resetTasks()
+        wkpTestService.clear()
     }
 
     def cleanup() {
         tkmsRegisteredMessagesCollector.clear()
         tkmsSentMessagesCollector.clear()
-        transactionsHelper.withTransaction().asNew().call {
-            testTasksService.reset()
-        }
         wireMockServer.resetAll()
         ClockHolder.setClock(Clock.systemDefaultZone())
         Mockito.reset(
@@ -302,6 +301,7 @@ class BaseIntegrationSpec extends Specification {
             transferSelfServiceClient)
         rateClient.cleanup()
         autoTransferRepository.deleteAll()
+        testTaskHelper.resetTasks()
         wkpTestService.clear()
     }
 

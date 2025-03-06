@@ -189,31 +189,4 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
                     command.getPayload().get("allowanceAmount").get("currency") == "JPY"
             })
     }
-
-    @Unroll
-    def "starts a BalanceLimitExcess if one doesn't exist for the profile"() {
-        given:
-            def profileId = 10L
-            def depositCurrency = SiteCurrency.GBP
-            def creationTime = Instant.parse("2021-02-19T10:01:00Z")
-            Instant now = Instant.parse("2021-02-24T10:00:00Z")
-            ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
-            UUID uuid = UUID.randomUUID()
-        and:
-            ExcessMoney excessMoney = new ExcessMoney(getDefaultTestRuleForJapan(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.JPY), ProfileFactory.aProfileWithProperties([id: profileId]))
-            Mono<BalanceLimitExcess> balanceLimitExcess = (hasActiveBalanceLimitExcess ? Mono.just(new BalanceLimitExcess(userProfileId: 1)) : Mono.empty()) as Mono<BalanceLimitExcess>
-        when:
-            try {
-                pipeline.processExcessMoney(profileId, depositCurrency, creationTime, uuid, excessMoney, true)
-            } catch (PipelineTaskScheduledRetryException ignored) {
-                // this exception can be ignored
-            }
-        then:
-            pipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(profileId) >> balanceLimitExcess
-            startBalanceLimitExcess * pipeline.japanVerificationClient.startBalanceLimitExcessForProfile(profileId, uuid.toString(), Optional.of(creationTime.atZone(ZoneOffset.UTC))) >> Mono.just(new BalanceLimitExcess(userProfileId: 1))
-        where:
-            description                       | hasActiveBalanceLimitExcess | startBalanceLimitExcess
-            "has active balance limit excess" | true                        | 0
-            "no active balance limit excess"  | false                       | 1
-    }
 }

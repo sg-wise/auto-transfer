@@ -9,7 +9,6 @@ import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException
 import com.transferwise.autotransfer.utils.BalanceHelper
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.fx.payment.SiteCurrency
-import com.transferwise.japan.balances.interfaces.BalanceLimitExcess
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.wise.balance.interfaces.query.BalancesQuery
 import com.wise.balance.interfaces.response.AccountResponse
@@ -18,7 +17,6 @@ import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 import org.mockito.ArgumentCaptor
 import org.springframework.beans.factory.annotation.Autowired
-import reactor.core.publisher.Mono
 
 import java.time.Clock
 import java.time.Instant
@@ -30,48 +28,47 @@ import static org.mockito.Mockito.*
 
 class RecurringExcessMoneyCheckIntegrationTest extends BaseIntegrationSpec {
 
-	@Autowired
-	RecurringExcessMoneyCheckPipeline pipeline
+    @Autowired
+    RecurringExcessMoneyCheckPipeline pipeline
 
-	def BALANCE_QUERY = BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()
+    def BALANCE_QUERY = BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()
 
-	def "Verify full pipeline for a deposit event" () {
-		given:
-			def profileId = 10L
-			def depositCurrency = SiteCurrency.GBP
-			def creationTime = Instant.parse("2021-02-19T10:01:00Z")
-			Instant now = Instant.parse("2021-02-20T10:00:00Z")
-			ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
-		and:
-			rateClient.addRate(SiteCurrency.JPY, SiteCurrency.JPY, 1.0)
-			rateClient.addRate(SiteCurrency.AUD, SiteCurrency.JPY, 2.0)
-			rateClient.addRate(SiteCurrency.JPY, SiteCurrency.GBP, 0.1)
-			rateClient.addRate(SiteCurrency.GBP, SiteCurrency.JPY, 10)
+    def "Verify full pipeline for a deposit event"() {
+        given:
+            def profileId = 10L
+            def depositCurrency = SiteCurrency.GBP
+            def creationTime = Instant.parse("2021-02-19T10:01:00Z")
+            Instant now = Instant.parse("2021-02-20T10:00:00Z")
+            ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
+        and:
+            rateClient.addRate(SiteCurrency.JPY, SiteCurrency.JPY, 1.0)
+            rateClient.addRate(SiteCurrency.AUD, SiteCurrency.JPY, 2.0)
+            rateClient.addRate(SiteCurrency.JPY, SiteCurrency.GBP, 0.1)
+            rateClient.addRate(SiteCurrency.GBP, SiteCurrency.JPY, 10)
 
-			doReturn(aJapaneseProfile(profileId)).when(profileClient).getProfileById(eq(profileId))
-			doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("jpn_profiles_with_type1_balance_limit"), eq(profileId))
-			doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(profileId)
-			doReturn(aExcessMoneyRefundAccount(profileId)).when(asiaGatewayClient).getExcessMoneyAccount(profileId)
-			doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
-			doReturn(Mono.just(new BalanceLimitExcess(userProfileId: profileId))).when(japanVerificationServiceClientSpy).getActiveBalanceLimitExcessForProfile(profileId)
-		when:
-			pipeline.process(profileId, depositCurrency, creationTime, UUID.randomUUID(), 0L)
-		then:
-			ArgumentCaptor<CreateMessageCommand> argument = ArgumentCaptor.forClass(CreateMessageCommand.class);
-			verify(notificationServiceClient, times(1)).sendNotification(argument.capture())
-			CreateMessageCommand command = argument.getValue();
-			assert command.getNotificationId() == "balance-limit-exceed-add-recipient"
-			Map<String, Object> expectedEmailPayload = [
-					excessAmount: [amount: 10002, currency: "JPY"],
-					country: "JP",
-					reminderDays: 2,
-					allowanceAmount: [amount: 1000000, currency: "JPY"],
-					externalAccountSetup: true,
-					expiryDate: "2021-03-21T19:01:00+09:00"]
-			assert command.getPayload() == expectedEmailPayload
-		and:
-			thrown(PipelineTaskScheduledRetryException)
-	}
+            doReturn(aJapaneseProfile(profileId)).when(profileClient).getProfileById(eq(profileId))
+            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("jpn_profiles_with_type1_balance_limit"), eq(profileId))
+            doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(profileId)
+            doReturn(aExcessMoneyRefundAccount(profileId)).when(asiaGatewayClient).getExcessMoneyAccount(profileId)
+            doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+        when:
+            pipeline.process(profileId, depositCurrency, creationTime, UUID.randomUUID(), 0L)
+        then:
+            ArgumentCaptor<CreateMessageCommand> argument = ArgumentCaptor.forClass(CreateMessageCommand.class);
+            verify(notificationServiceClient, times(1)).sendNotification(argument.capture())
+            CreateMessageCommand command = argument.getValue();
+            assert command.getNotificationId() == "balance-limit-exceed-add-recipient"
+            Map<String, Object> expectedEmailPayload = [
+                excessAmount        : [amount: 10002, currency: "JPY"],
+                country             : "JP",
+                reminderDays        : 2,
+                allowanceAmount     : [amount: 1000000, currency: "JPY"],
+                externalAccountSetup: true,
+                expiryDate          : "2021-03-21T19:01:00+09:00"]
+            assert command.getPayload() == expectedEmailPayload
+        and:
+            thrown(PipelineTaskScheduledRetryException)
+    }
 
 //	def "Verify full pipeline for an account that's over the threshold beyond the buffer period" () {
 //		given:
@@ -98,34 +95,34 @@ class RecurringExcessMoneyCheckIntegrationTest extends BaseIntegrationSpec {
 //			noExceptionThrown()
 //	}
 
-	def aJapaneseProfile(profileId) {
-		PersonalProfile.builder()
-				.id(profileId)
-				.userId(1L)
-				.address(AddressFactory.aJapaneseAddress())
-				.email("jane.doe@example.com")
-				.firstName("Jane")
-				.lastName("Doe")
-				.build();
-	}
+    def aJapaneseProfile(profileId) {
+        PersonalProfile.builder()
+            .id(profileId)
+            .userId(1L)
+            .address(AddressFactory.aJapaneseAddress())
+            .email("jane.doe@example.com")
+            .firstName("Jane")
+            .lastName("Doe")
+            .build();
+    }
 
-	def aExcessBalanceAccountResponse() {
-		AccountResponse.builder()
-				.balances([
-						new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(900_000), SiteCurrency.JPY)),
-						new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(50_000.6), SiteCurrency.AUD))
-				])
-				.build()
-	}
+    def aExcessBalanceAccountResponse() {
+        AccountResponse.builder()
+            .balances([
+                new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(900_000), SiteCurrency.JPY)),
+                new BalanceWithBankDetailsValue(amount: new MoneyValue(BigDecimal.valueOf(50_000.6), SiteCurrency.AUD))
+            ])
+            .build()
+    }
 
-	def balanceValuesListResponse() {
-		[
-				BalanceHelper.makeBalanceValue(BigDecimal.valueOf(900_000), SiteCurrency.JPY, true, true),
-				BalanceHelper.makeBalanceValue(BigDecimal.valueOf(50_000.6), SiteCurrency.AUD, true, true)
-		]
-	}
+    def balanceValuesListResponse() {
+        [
+            BalanceHelper.makeBalanceValue(BigDecimal.valueOf(900_000), SiteCurrency.JPY, true, true),
+            BalanceHelper.makeBalanceValue(BigDecimal.valueOf(50_000.6), SiteCurrency.AUD, true, true)
+        ]
+    }
 
-	def aExcessMoneyRefundAccount(profileId) {
-		new ExcessMoneyAccountModel(userProfileId: profileId, recipientId: TEST_RECIPIENT_ID)
-	}
+    def aExcessMoneyRefundAccount(profileId) {
+        new ExcessMoneyAccountModel(userProfileId: profileId, recipientId: TEST_RECIPIENT_ID)
+    }
 }
