@@ -163,6 +163,9 @@ switch-off:
     write-roles: ROLE_UPDATE_AUTO_TRANSFER_GLOBAL_SWITCHOFF
   db:
     type: POSTGRES
+  auditlog:
+    enabled: true
+
 #  notification:
 #    enabled: true
 #    slack-channel: "switch-off-notifications"

@@ -200,6 +200,7 @@ dependencies {
     implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
     implementation "com.transferwise:global-switch-off-core"
     implementation "com.transferwise:global-switch-off-core-spring-boot-starter"
+    implementation "com.transferwise:global-switch-off-kafka"
 
     implementation 'com.transferwise:delivery-estimator-client'
     implementation 'com.transferwise:delivery-estimator-interface'

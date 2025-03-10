@@ -229,7 +229,7 @@ class TestConfiguration {
 
     @Bean
     @Primary
-    JapanVerificationServiceClientV2 japanVerificationServiceClientSpy(JapanVerificationServiceClientV2 japanVerificationServiceClientV2) {
+    JapanVerificationServiceClientV2 japanVerificationServiceClientSpy() {
         return mock(JapanVerificationServiceClientV2)
     }
 
