@@ -47,7 +47,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.JPY, 10)
 
             doReturn(aJapaneseProfile(profileId)).when(profileClient).getProfileById(eq(profileId))
-            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("jpn_profiles_with_type1_balance_limit"), eq(profileId))
+            doReturn(true).when(features).isEnabledForProfile(eq("jpn_profiles_with_type1_balance_limit"), eq(profileId))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(profileId)
             doReturn(aExcessMoneyRefundAccount(profileId)).when(asiaGatewayClient).getExcessMoneyAccount(profileId)
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))

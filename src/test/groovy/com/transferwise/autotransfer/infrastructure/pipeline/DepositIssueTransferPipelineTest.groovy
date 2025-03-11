@@ -11,7 +11,7 @@ import com.transferwise.autotransfer.client.deactivation.DeactivationClient
 import com.transferwise.autotransfer.client.deactivation.model.DeactivationState
 import com.transferwise.autotransfer.client.deactivation.model.DeactivationUserState
 import com.transferwise.autotransfer.client.depositaccount.DepositAccountClient
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient
+import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.client.helper.TestConstantsHelper
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
@@ -71,7 +71,7 @@ class DepositIssueTransferPipelineTest extends Specification {
     BssClient bssClient
     ApprovedSenderClient approvedSenderClient
     DoubleApprovalService doubleApprovalService
-    FeatureServiceClient featureServiceClient
+    Features featureServiceClient
     GlobalSwitchOffService globalSwitchOffService
     DeactivationClient deactivationClient
     CapabilityClient capabilityClient
@@ -113,8 +113,8 @@ class DepositIssueTransferPipelineTest extends Specification {
         depositIssueTransferPipeline.approvedSenderClient = approvedSenderClient
         doubleApprovalService = Mock(DoubleApprovalService)
         depositIssueTransferPipeline.doubleApprovalService = doubleApprovalService
-        featureServiceClient = Mock(FeatureServiceClient)
-        depositIssueTransferPipeline.featureServiceClient = featureServiceClient
+        featureServiceClient = Mock(Features)
+        depositIssueTransferPipeline.features = featureServiceClient
         globalSwitchOffService = Mock(GlobalSwitchOffService)
         depositIssueTransferPipeline.globalSwitchOffService = globalSwitchOffService
         sepaClient = Mock(SepaClient)
@@ -227,7 +227,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .required(false)
                     .build()
             }
-            depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> false
+            depositIssueTransferPipeline.features.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> false
         when:
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
@@ -260,7 +260,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .required(false)
                     .build()
             }
-            depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
+            depositIssueTransferPipeline.features.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
         when:
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
@@ -641,7 +641,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             depositIssueFoundEvent.currency = JPY
             depositIssueFoundEvent.amount = 1000000
-            depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
+            depositIssueTransferPipeline.features.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
             doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
                 assert args[1] == true
                 return DoubleApprovalResponse
@@ -681,7 +681,7 @@ class DepositIssueTransferPipelineTest extends Specification {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             depositIssueFoundEvent.currency = JPY
-            depositIssueTransferPipeline.featureServiceClient.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
+            depositIssueTransferPipeline.features.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
             doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
                 assert args[1] == false
                 return DoubleApprovalResponse
@@ -829,7 +829,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                 .build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
             depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> false
-            depositIssueTransferPipeline.featureServiceClient.assignForProfile("balance-check-should-trigger-refund", TEST_PROFILE_ID) >> true
+            depositIssueTransferPipeline.features.assignForProfile("balance-check-should-trigger-refund", TEST_PROFILE_ID) >> true
         when:
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
         then:

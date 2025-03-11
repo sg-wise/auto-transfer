@@ -1,9 +1,9 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
+import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
-import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService;
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.model.ExcessMoneyTransferEvent;
@@ -49,7 +49,7 @@ public class ExcessMoneyCheckPipeline {
     protected ITasksService tasksService;
 
     @Autowired
-    protected FeatureServiceClient featureServiceClient;
+    protected Features features;
 
     @Autowired
     protected SimpleRateClient rateClient;

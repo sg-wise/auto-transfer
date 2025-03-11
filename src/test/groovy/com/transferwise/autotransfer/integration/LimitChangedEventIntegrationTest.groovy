@@ -42,7 +42,7 @@ class LimitChangedEventIntegrationTest extends BaseIntegrationSpec {
                 .build()
 
             doReturn(aJPProfile).when(profileClient).getProfileById(eq(profileId))
-            doReturn(true).when(featureServiceClient).isEnabledForProfile("jpn_profiles_with_type1_balance_limit", profileId)
+            doReturn(true).when(features).isEnabledForProfile("jpn_profiles_with_type1_balance_limit", profileId)
             rateClient.addRate(SiteCurrency.JPY, SiteCurrency.JPY, 1.0)
             doReturn([BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1_000_001L), SiteCurrency.JPY, true, true)]).when(balanceClient).getProfileBalances(eq(profileId), eq(balanceQuery))
             doReturn(Mono.empty()).when(japanVerificationServiceClientSpy).getActiveBalanceLimitExcessForProfile(profileId)
@@ -83,7 +83,7 @@ class LimitChangedEventIntegrationTest extends BaseIntegrationSpec {
                 .build()
 
             doReturn(aJPProfile).when(profileClient).getProfileById(eq(profileId))
-            doReturn(true).when(featureServiceClient).isEnabledForProfile("jpn_profiles_with_type1_balance_limit", profileId)
+            doReturn(true).when(features).isEnabledForProfile("jpn_profiles_with_type1_balance_limit", profileId)
             rateClient.addRate(SiteCurrency.JPY, SiteCurrency.JPY, 1.0)
             doReturn([BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1_000_001L), SiteCurrency.JPY, true, true)]).when(balanceClient).getProfileBalances(eq(profileId), eq(balanceQuery))
             doReturn(Mono.just(BalanceLimitExcess.builder().build())).when(japanVerificationServiceClientSpy).getActiveBalanceLimitExcessForProfile(profileId)
@@ -123,7 +123,7 @@ class LimitChangedEventIntegrationTest extends BaseIntegrationSpec {
                 .build()
 
             doReturn(aJPProfile).when(profileClient).getProfileById(eq(profileId))
-            doReturn(true).when(featureServiceClient).isEnabledForProfile("jpn_profiles_with_type1_balance_limit", profileId)
+            doReturn(true).when(features).isEnabledForProfile("jpn_profiles_with_type1_balance_limit", profileId)
             rateClient.addRate(SiteCurrency.JPY, SiteCurrency.JPY, 1.0)
             doReturn([BalanceHelper.makeBalanceValue(BigDecimal.valueOf(999_999L), SiteCurrency.JPY, true, true)]).when(balanceClient).getProfileBalances(eq(profileId), eq(balanceQuery))
             doReturn(Mono.empty()).when(japanVerificationServiceClientSpy).getActiveBalanceLimitExcessForProfile(profileId)

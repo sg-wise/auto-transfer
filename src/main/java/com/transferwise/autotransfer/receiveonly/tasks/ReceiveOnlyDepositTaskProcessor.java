@@ -1,14 +1,10 @@
 package com.transferwise.autotransfer.receiveonly.tasks;
 
-import static com.transferwise.autotransfer.receiveonly.tasks.Constants.TRANSFER_CANCELLED_STATES;
-import static com.transferwise.autotransfer.util.BorderlessDepositUtil.getTransferIdFromDepositEvent;
-import static com.transferwise.autotransfer.util.Features.*;
-
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.account.interfaces.v2.AccountDetailsType;
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
+import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.payin.PayinClientException;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient;
@@ -34,14 +30,18 @@ import com.transferwise.verification.evidence.client.api.EvidenceState;
 import com.transferwise.verification.evidence.client.api.PieceOfEvidenceType;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import static com.transferwise.autotransfer.receiveonly.tasks.Constants.TRANSFER_CANCELLED_STATES;
+import static com.transferwise.autotransfer.receiveonly.tasks.IndiaReceiveOnlyProfileHandler.RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION;
+import static com.transferwise.autotransfer.util.BorderlessDepositUtil.getTransferIdFromDepositEvent;
 
 @Slf4j
 @Component
@@ -70,7 +70,7 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
     private final MeterRegistry meterRegistry;
     private final AutoTransferRepository autoTransferRepository;
     private final ProcessResult DONE = new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
-    private final FeatureServiceClient featureServiceClient;
+    private final Features features;
     private final NotificationService notificationService;
     private final ReceiveOnlyProfileHandlerProvider receiveOnlyProfileHandlerProvider;
     private final AccountDetailsClient accountDetailsClient;
@@ -99,7 +99,7 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
     public ProcessResult processInternal(DepositEvent depositEvent, ITask task) {
         var profileId = depositEvent.getProfileId();
 
-        if (featureServiceClient.isEnabledForProfile(SKIP_AUTO_TRANSFER_FOR_PROFILE, profileId)) {
+        if (features.isEnabledForProfile(SKIP_AUTO_TRANSFER_FOR_PROFILE, profileId)) {
             log.info("Skip processing of deposit event as profile {} is assigned to feature {}", profileId, SKIP_AUTO_TRANSFER_FOR_PROFILE);
             return DONE;
         }
@@ -244,10 +244,10 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
     private boolean eligibleForFirstTimeFeeCredit(TransferDto depositTransfer, BorderlessDepositUtil.AmountLimit amountLimit, Long profileId) {
         return !autoTransferRepository.existsAutoTransfersByProfileId(profileId)
             && depositTransfer.getTargetValue() <= amountLimit.getMinAmountLimit()
-            && featureServiceClient.assignForProfile(FEE_CREDITS_FOR_FIRST_TRANSFER, profileId);
+            && features.assignForProfile(FEE_CREDITS_FOR_FIRST_TRANSFER, profileId);
     }
 
     private boolean isReceiveInrPaymentReferenceCollectionEnabled(Long profileId) {
-        return featureServiceClient.isEnabledForProfile(RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION, profileId);
+        return features.isEnabledForProfile(RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION, profileId);
     }
 }

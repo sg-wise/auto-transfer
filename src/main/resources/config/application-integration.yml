@@ -32,7 +32,6 @@ transferwise.public-transfer.baseUri: "http://localhost:${wiremock.server.port}/
 transferwise.transfer.baseUri: "http://localhost:${wiremock.server.port}/transfer-service"
 transferwise.self-service.baseUri: "http://localhost:${wiremock.server.port}/self-service"
 transferwise.identity.baseUri: "http://localhost:${wiremock.server.port}/identity-service"
-transferwise.feature.baseUri: "http://localhost:${wiremock.server.port}/feature-service"
 transferwise.payment-request.baseUri: "http://localhost:${wiremock.server.port}/payment-request"
 transferwise.payout-coordinator.baseUri: "http://localhost:${wiremock.server.port}/payout-coordinator"
 japan-verification-service.url: "http://localhost:${wiremock.server.port}/japan-verification-service"

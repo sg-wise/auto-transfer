@@ -13,7 +13,7 @@ import com.transferwise.autotransfer.client.deactivation.DeactivationClient;
 import com.transferwise.autotransfer.client.deactivation.model.DeactivationState;
 import com.transferwise.autotransfer.client.deactivation.model.DeactivationUserState;
 import com.transferwise.autotransfer.client.depositaccount.DepositAccountClient;
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
+import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
@@ -188,7 +188,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     DoubleApprovalService doubleApprovalService;
 
     @Autowired
-    FeatureServiceClient featureServiceClient;
+    Features features;
 
     @Autowired
     GlobalSwitchOffService globalSwitchOffService;
@@ -288,7 +288,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         try {
             if (!depositAccountClient.hasActiveBalanceDetails(profile.getId(), currency)) {
                 log.info("No active balance details for profile_id={} and currency={}, skipping BALANCE_FALLBACK", profile.getId(), currency);
-                if (featureServiceClient.assignForProfile(BALANCE_CHECK_SHOULD_TRIGGER_REFUND, profile.getId())) {
+                if (features.assignForProfile(BALANCE_CHECK_SHOULD_TRIGGER_REFUND, profile.getId())) {
                     throw new BalanceTopupNotPossibleException("no active balance details for profile and currency");
                 }
 
@@ -489,7 +489,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             return true;
         }
 
-        if (featureServiceClient.isEnabledForProfile(JPY_DEPO_NO_ORDER_TOP_UP, profile.getId())) {
+        if (features.isEnabledForProfile(JPY_DEPO_NO_ORDER_TOP_UP, profile.getId())) {
             log.info("[JPY DEPO NO ORDER] Permitted JPY depo no order topup for amount {}, profile {}", amount, profile.getId());
             return amount <= MAX_JPY_NO_DEPO_TOP_UP_AMOUNT && profileAddressIsCountry(profile, Country.JP);
         } else {
@@ -531,7 +531,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
             boolean isActive;
 
-            if (featureServiceClient.assignForProfile(SKIP_EXISTING_BALANCE_CHECK, profile.getId())) {
+            if (features.assignForProfile(SKIP_EXISTING_BALANCE_CHECK, profile.getId())) {
                 isActive = true;
                 log.info("[DEPO NO ORDER] isActive, profile: {}: enabled with feature flag", profile.getId());
             } else {

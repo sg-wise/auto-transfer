@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
+import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
 import com.transferwise.autotransfer.model.BalanceLimitActivationCommand;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
@@ -38,16 +38,16 @@ import java.util.UUID;
 @Configuration
 public class ProfileUpdatedEventHandlingConfiguration {
 
-	private final ISystemOptionService systemOptionService;
-	private final TaskConfigurationHelper taskConfigurationHelper;
-	private final ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor receiveOnlyProfileAddressCountryUpdatedTaskProcessor;
+    private final ISystemOptionService systemOptionService;
+    private final TaskConfigurationHelper taskConfigurationHelper;
+    private final ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor receiveOnlyProfileAddressCountryUpdatedTaskProcessor;
 
-	@Qualifier("cached")
-	private final BalanceClient balanceClient;
-    private final FeatureServiceClient featureServiceClient;
+    @Qualifier("cached")
+    private final BalanceClient balanceClient;
+    private final Features features;
     private final BalanceLimitService balanceLimitService;
 
-	private static final String ADDRESS_COUNTRY_PROPERTY_NAME = "address.country";
+    private static final String ADDRESS_COUNTRY_PROPERTY_NAME = "address.country";
     private static final List<Country> INTERESTED_ADDRESS_COUNTRY_LIST = List.of(Country.SG, Country.MY, Country.JP);
     private static final String PROFILE_UPDATED_EVENT_REACTIVATION_CHECK = "profile_updated_event_reactivation_check";
     private static final String PROFILE_UPDATED_EVENT_IMMEDIATE_DEACTIVATION_TRIGGERED = "profile_updated_event_immediate_deactivation_triggered";
@@ -76,7 +76,6 @@ public class ProfileUpdatedEventHandlingConfiguration {
         );
     }
 
-
     @Bean
     public MessageBucket<String, byte[]> profileUpdatedEventWkpToTask(WkpDsl wkpDsl) {
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
@@ -89,39 +88,39 @@ public class ProfileUpdatedEventHandlingConfiguration {
         );
     }
 
-	@Bean
-	public ITaskHandler receiveOnlyProfileAddressCountryUpdatedTaskHandler() {
-		return taskConfigurationHelper.buildTaskHandler(
-				task -> TaskType.RECEIVE_ONLY_PROFILE_ADDRESS_COUNTRY_UPDATED.name().equals(task.getType()), receiveOnlyProfileAddressCountryUpdatedTaskProcessor
-		);
-	}
+    @Bean
+    public ITaskHandler receiveOnlyProfileAddressCountryUpdatedTaskHandler() {
+        return taskConfigurationHelper.buildTaskHandler(
+            task -> TaskType.RECEIVE_ONLY_PROFILE_ADDRESS_COUNTRY_UPDATED.name().equals(task.getType()), receiveOnlyProfileAddressCountryUpdatedTaskProcessor
+        );
+    }
 
-	private boolean isInterestedInEvent(ProfileEvent event) {
-		if (!systemOptionService.getBooleanValue(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK, false)) {
-			return false;
-		}
+    private boolean isInterestedInEvent(ProfileEvent event) {
+        if (!systemOptionService.getBooleanValue(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK, false)) {
+            return false;
+        }
 
-		return Optional.ofNullable(event)
-				.filter(evt -> ProfileUpdatedEvent.class.isAssignableFrom(evt.getClass()))
-				.map(ProfileUpdatedEvent.class::cast)
-				.filter(profileUpdatedEvent -> {
-					List<String> updatedPropertyNames = profileUpdatedEvent.getUpdatedPropertyNames();
+        return Optional.ofNullable(event)
+            .filter(evt -> ProfileUpdatedEvent.class.isAssignableFrom(evt.getClass()))
+            .map(ProfileUpdatedEvent.class::cast)
+            .filter(profileUpdatedEvent -> {
+                List<String> updatedPropertyNames = profileUpdatedEvent.getUpdatedPropertyNames();
 
-					// check if address was updated & profile has receive only eligibility
-					return CollectionUtils.isNotEmpty(updatedPropertyNames) && updatedPropertyNames.contains(ADDRESS_COUNTRY_PROPERTY_NAME) && isReceiveOnlyProfile(profileUpdatedEvent.getAggregateId());
-				})
-				.isPresent();
-	}
+                // check if address was updated & profile has receive only eligibility
+                return CollectionUtils.isNotEmpty(updatedPropertyNames) && updatedPropertyNames.contains(ADDRESS_COUNTRY_PROPERTY_NAME) && isReceiveOnlyProfile(profileUpdatedEvent.getAggregateId());
+            })
+            .isPresent();
+    }
 
-	private boolean isReceiveOnlyProfile(Long profileId) {
-		try {
-			return balanceClient.isProfileReceiveOnlyEligible(profileId);
-		} catch (Exception ex) {
-			log.error("Unable to check if profile is RECEIVE_ONLY for profileId={}", profileId, ex);
-			// will return true to be on the safer side since this is compliance related, the only side effect is slack messages being sent wrongly
-			return true;
-		}
-	}
+    private boolean isReceiveOnlyProfile(Long profileId) {
+        try {
+            return balanceClient.isProfileReceiveOnlyEligible(profileId);
+        } catch (Exception ex) {
+            log.error("Unable to check if profile is RECEIVE_ONLY for profileId={}", profileId, ex);
+            // will return true to be on the safer side since this is compliance related, the only side effect is slack messages being sent wrongly
+            return true;
+        }
+    }
 
     private boolean isAddressChange(ProfileUpdatedEvent event) {
 
@@ -156,7 +155,7 @@ public class ProfileUpdatedEventHandlingConfiguration {
 
         return isAddressChange(event)
             && balanceLimitService.shouldMcaActivate(event.getOldProfile().getId())
-            && featureServiceClient.assignForProfile(PROFILE_UPDATED_EVENT_REACTIVATION_CHECK, event.getOldProfile().getId());
+            && features.assignForProfile(PROFILE_UPDATED_EVENT_REACTIVATION_CHECK, event.getOldProfile().getId());
     }
 
     private UUID excessMoneyUniqueIdProvider(ProfileEvent event) {
@@ -197,7 +196,7 @@ public class ProfileUpdatedEventHandlingConfiguration {
         log.info("[ProfileUpdatedEventHandlingConfiguration] creating excessMoneyCommand with the following: profileId {}, eventTime {}, eventCurrency {}",
             profileId, eventTime, eventCurrency);
 
-        boolean shouldImmediateDeactivate = featureServiceClient.assignForProfile(PROFILE_UPDATED_EVENT_IMMEDIATE_DEACTIVATION_TRIGGERED, profileId)
+        boolean shouldImmediateDeactivate = features.assignForProfile(PROFILE_UPDATED_EVENT_IMMEDIATE_DEACTIVATION_TRIGGERED, profileId)
             && balanceLimitService.profileEligibleForshouldDeactivateImmediately(profileId);
 
         return Optional.of(new ExcessMoneyCheckCommand(profileId, eventCurrency, eventTime, shouldImmediateDeactivate));

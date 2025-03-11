@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.service.limits;
 
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
+import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
@@ -31,7 +31,7 @@ public class SingaporeLimitProvider implements LimitProvider {
 
     private final ProfileClient profileClient;
 
-    private final FeatureServiceClient featureServiceClient;
+    private final Features features;
 
     private enum SharedProfileType {
         // Main Wise profile with profile duplicate
@@ -42,9 +42,9 @@ public class SingaporeLimitProvider implements LimitProvider {
         NON_WP
     }
 
-    public SingaporeLimitProvider(@Qualifier("cached") ProfileClient profileClient, FeatureServiceClient featureServiceClient) {
+    public SingaporeLimitProvider(@Qualifier("cached") ProfileClient profileClient, Features features) {
         this.profileClient = profileClient;
-        this.featureServiceClient = featureServiceClient;
+        this.features = features;
     }
 
     @Override
@@ -55,7 +55,7 @@ public class SingaporeLimitProvider implements LimitProvider {
     @Override
     public BigDecimal getLimitAmount(Profile profile) {
 
-        if (featureServiceClient.isEnabledForProfile(OPT_OUT_OF_HIGHER_LIMITS_FEATURE, profile.getId())) {
+        if (features.isEnabledForProfile(OPT_OUT_OF_HIGHER_LIMITS_FEATURE, profile.getId())) {
             return OLD_LIMIT;
         }
 

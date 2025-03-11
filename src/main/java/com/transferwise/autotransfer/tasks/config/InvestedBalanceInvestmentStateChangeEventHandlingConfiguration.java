@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.tasks.config;
 
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
+import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.model.BalanceLimitActivationCommand;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
@@ -13,14 +13,15 @@ import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import com.wise.kafka.processor.api.MessageBucket;
 import com.wise.kafka.processor.api.dsl.WkpDsl;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 @Slf4j
 @Configuration
@@ -36,7 +37,7 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
     @Qualifier("cached")
     private final ProfileClient profileClient;
     private final TaskConfigurationHelper taskConfigurationHelper;
-    private final FeatureServiceClient featureServiceClient;
+    private final Features features;
 
     @Bean
     public MessageBucket<String, byte[]> investmentStateChangeEventWkpTask(WkpDsl wkpDsl) {
@@ -52,13 +53,13 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
 
     private boolean shouldProcessInvestedStateChangeEvent(InvestedBalanceInvestmentStateChangeEvent event) {
         boolean profileCountrySupportsAssets = profileCountrySupportsAssets(event.getProfileId());
-        boolean featureAssignment = featureServiceClient.assignForProfile(
+        boolean featureAssignment = features.assignForProfile(
             INVESTMENT_STATE_CHANGE_EVENT_EXCESS_MONEY_CHECK, event.getProfileId());
         log.info("[InvestedBalanceInvestmentStateChangeEventHandlingConfiguration] profileCountrySupportsAssets {} and featureAssignment {} for "
             + "profile {} with newState {}", profileCountrySupportsAssets, featureAssignment, event.getProfileId(), event.getNewState());
         return profileCountrySupportsAssets
-        && (event.getNewState().equals(INVESTED)
-        || (event.getNewState().equals(NOT_INVESTED) && featureAssignment));
+            && (event.getNewState().equals(INVESTED)
+            || (event.getNewState().equals(NOT_INVESTED) && featureAssignment));
     }
 
     private boolean profileCountrySupportsAssets(Long profileId) {
@@ -85,7 +86,7 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
     }
 
     private WkpTwTaskParams<Object> investmentStateChangeTaskParamProvider(InvestedBalanceInvestmentStateChangeEvent event) {
-        if(event.getNewState().equals(NOT_INVESTED)) {
+        if (event.getNewState().equals(NOT_INVESTED)) {
             return WkpTwTaskParams.builder()
                 .taskType(TaskType.EXCESS_MONEY_CHECK.name())
                 .uniqueId(investmentStateChangeUniqueIdProvider(event, "excess-money-"))

@@ -185,6 +185,7 @@ dependencies {
     implementation 'com.transferwise.common:tw-country-state'
     implementation 'com.transferwise.common:tw-system-option'
     implementation 'com.transferwise:feature-api-interface'
+    implementation 'com.transferwise:feature-rest-client-starter'
     implementation 'com.transferwise:inr-orchestrator-client'
     implementation('com.wise.discount:discount-client') {
         exclude group: 'io.swagger', module: 'swagger-annotations'

@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.service
 
 import com.transferwise.autotransfer.client.balance.BalanceClient
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient
+import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.config.BalancesExcessMoneyConfiguration
 import com.transferwise.autotransfer.factory.ProfileFactory
@@ -27,7 +27,7 @@ class GetExcessMoneyTest extends Specification {
     ProfileClient profileClient
     BalanceClient balanceClient
     SimpleRateClient rateClient
-    FeatureServiceClient featureServiceClient
+    Features featureServiceClient
     GetExcessMoneyRefundRule getExcessMoneyRefundRule
     SingaporeLimitProvider singaporeLimitProvider
 
@@ -35,7 +35,7 @@ class GetExcessMoneyTest extends Specification {
         profileClient = Mock(ProfileClient)
         balanceClient = Mock(BalanceClient)
         rateClient = Mock(SimpleRateClient)
-        featureServiceClient = Mock(FeatureServiceClient)
+        featureServiceClient = Mock(Features)
         getExcessMoneyRefundRule = Mock(GetExcessMoneyRefundRule)
         singaporeLimitProvider = new SingaporeLimitProvider(profileClient, featureServiceClient)
 

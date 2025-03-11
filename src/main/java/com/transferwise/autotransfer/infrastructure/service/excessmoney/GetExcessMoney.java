@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.service.excessmoney;
 
 import com.google.common.base.Preconditions;
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
+import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
 import com.transferwise.autotransfer.infrastructure.service.common.BalanceService;
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService;
@@ -30,7 +30,7 @@ public class GetExcessMoney {
     private final ProfileService profileService;
     private final BalanceService balanceService;
     private final RateService rateService;
-    private final FeatureServiceClient featureServiceClient;
+    private final Features features;
     private final GetExcessMoneyRefundRule getExcessMoneyRefundRule;
 
     public static final Set<String> CUMULATIVE_AGGREGATION_PARTNERS = Set.of("tigerbrokers-cards");
@@ -164,7 +164,7 @@ public class GetExcessMoney {
 
     private boolean isFeatureEnabledForProfile(String featureName, Long profileId) {
         try {
-            return featureServiceClient.isEnabledForProfile(featureName, profileId);
+            return features.isEnabledForProfile(featureName, profileId);
         } catch (Exception ex) {
             log.error("Error getting feature assignment for feature={} and profile={}. Returning not assigned.", featureName, profileId, ex);
             return false;

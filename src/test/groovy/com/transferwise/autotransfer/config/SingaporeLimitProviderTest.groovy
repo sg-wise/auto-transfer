@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.config
 
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient
+import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
@@ -14,12 +14,12 @@ import static org.mockito.Mockito.mock
 
 class SingaporeLimitProviderTest extends Specification {
     private SingaporeLimitProvider singaporeLimitProvider
-    private FeatureServiceClient featureServiceClient
+    private Features featureServiceClient
     private ProfileClient profileClient
 
     def setup() {
         profileClient = mock(ProfileClient)
-        featureServiceClient = mock(FeatureServiceClient)
+        featureServiceClient = mock(Features)
         singaporeLimitProvider = new SingaporeLimitProvider(profileClient, featureServiceClient)
     }
 

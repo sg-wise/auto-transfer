@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient
+import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
@@ -23,12 +23,12 @@ class ExcessMoneyTransferFailedPipelineTest extends Specification {
 
     def setup() {
         excessMoneyTransferFailedPipeline = new ExcessMoneyTransferFailedPipeline(
-                Mock(ExcessMoneyTransferService),
-                new NotificationHandlerService(),
-                Mock(INotificationServiceClient),
-                Mock(NotificationService),
-                Mock(BalanceLimitService),
-                Mock(FeatureServiceClient)
+            Mock(ExcessMoneyTransferService),
+            new NotificationHandlerService(),
+            Mock(INotificationServiceClient),
+            Mock(NotificationService),
+            Mock(BalanceLimitService),
+            Mock(Features)
         )
     }
 
@@ -37,9 +37,9 @@ class ExcessMoneyTransferFailedPipelineTest extends Specification {
             def event = aExcessMoneyTransferFailedEvent()
             def processingTriesCount = 1
         when:
-            excessMoneyTransferFailedPipeline.process(event.getExcessMoneyProfileId(), 
-                    event.getEventTriggerCurrency(),
-                    processingTriesCount)
+            excessMoneyTransferFailedPipeline.process(event.getExcessMoneyProfileId(),
+                event.getEventTriggerCurrency(),
+                processingTriesCount)
         then:
             1 * excessMoneyTransferFailedPipeline.excessMoneyTransferService.getExcessMoneyTransfer(event.getExcessMoneyProfileId(), event.getEventTriggerCurrency()) >> Optional.empty()
             0 * excessMoneyTransferFailedPipeline.notificationClient.sendNotification(_)
@@ -52,19 +52,19 @@ class ExcessMoneyTransferFailedPipelineTest extends Specification {
             def processingTriesCount = 1
             Long recipientId = 10L
             ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
-                    userProfileId: event.getExcessMoneyProfileId(),
-                    recipientId: recipientId)
+                userProfileId: event.getExcessMoneyProfileId(),
+                recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleGivenCurrency(SiteCurrency.JPY), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.JPY), ProfileFactory.aProfileWithProperties([id: event.getExcessMoneyProfileId()])),
-                    excessMoneyAccountModel,
-                    recipientId)
+                new ExcessMoney(getDefaultTestRuleGivenCurrency(SiteCurrency.JPY), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.JPY), ProfileFactory.aProfileWithProperties([id: event.getExcessMoneyProfileId()])),
+                excessMoneyAccountModel,
+                recipientId)
         when:
             excessMoneyTransferFailedPipeline.process(event.getExcessMoneyProfileId(),
-                    event.getEventTriggerCurrency(),
-                    processingTriesCount)
+                event.getEventTriggerCurrency(),
+                processingTriesCount)
         then:
             1 * excessMoneyTransferFailedPipeline.excessMoneyTransferService.getExcessMoneyTransfer(event.getExcessMoneyProfileId(), event.getEventTriggerCurrency()) >> Optional.of(excessMoneyTransfer)
-            0 * excessMoneyTransferFailedPipeline.featureServiceClient.isEnabledForProfile(ExcessMoneyTransferFailedPipeline.EXCESS_TRANSFER_FAILED_DEACTIVATION, event.getExcessMoneyProfileId())
+            0 * excessMoneyTransferFailedPipeline.features.isEnabledForProfile(ExcessMoneyTransferFailedPipeline.EXCESS_TRANSFER_FAILED_DEACTIVATION, event.getExcessMoneyProfileId())
             0 * excessMoneyTransferFailedPipeline.notificationClient.sendNotification(_)
             0 * excessMoneyTransferFailedPipeline.balanceLimitService.performDeactivationIfEligible(_, _)
     }
@@ -75,19 +75,19 @@ class ExcessMoneyTransferFailedPipelineTest extends Specification {
             def processingTriesCount = 1
             Long recipientId = 10L
             ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
-                    userProfileId: event.getExcessMoneyProfileId(),
-                    recipientId: recipientId)
+                userProfileId: event.getExcessMoneyProfileId(),
+                recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleGivenCurrency(limitCurrency), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, limitCurrency), ProfileFactory.aProfileWithProperties([id: event.getExcessMoneyProfileId()])),
-                    excessMoneyAccountModel,
-                    recipientId)
+                new ExcessMoney(getDefaultTestRuleGivenCurrency(limitCurrency), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, limitCurrency), ProfileFactory.aProfileWithProperties([id: event.getExcessMoneyProfileId()])),
+                excessMoneyAccountModel,
+                recipientId)
         when:
             excessMoneyTransferFailedPipeline.process(event.getExcessMoneyProfileId(),
-                    event.getEventTriggerCurrency(),
-                    processingTriesCount)
+                event.getEventTriggerCurrency(),
+                processingTriesCount)
         then:
             1 * excessMoneyTransferFailedPipeline.excessMoneyTransferService.getExcessMoneyTransfer(event.getExcessMoneyProfileId(), event.getEventTriggerCurrency()) >> Optional.of(excessMoneyTransfer)
-            1 * excessMoneyTransferFailedPipeline.featureServiceClient.isEnabledForProfile(ExcessMoneyTransferFailedPipeline.EXCESS_TRANSFER_FAILED_DEACTIVATION, event.getExcessMoneyProfileId()) >> featureEnabled
+            1 * excessMoneyTransferFailedPipeline.features.isEnabledForProfile(ExcessMoneyTransferFailedPipeline.EXCESS_TRANSFER_FAILED_DEACTIVATION, event.getExcessMoneyProfileId()) >> featureEnabled
             notificationSent * excessMoneyTransferFailedPipeline.notificationClient.sendNotification({
                 it.notificationId == notificationId
                 it.profileId == event.getExcessMoneyProfileId()
@@ -108,19 +108,19 @@ class ExcessMoneyTransferFailedPipelineTest extends Specification {
             def processingTriesCount = 2
             Long recipientId = 10L
             ExcessMoneyAccountModel excessMoneyAccountModel = new ExcessMoneyAccountModel(
-                    userProfileId: event.getExcessMoneyProfileId(),
-                    recipientId: recipientId)
+                userProfileId: event.getExcessMoneyProfileId(),
+                recipientId: recipientId)
             ExcessMoneyTransfer excessMoneyTransfer = new ExcessMoneyTransfer(
-                    new ExcessMoney(getDefaultTestRuleGivenCurrency(limitCurrency), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, limitCurrency), ProfileFactory.aProfileWithProperties([id: event.getExcessMoneyProfileId()])),
-                    excessMoneyAccountModel,
-                    recipientId)
+                new ExcessMoney(getDefaultTestRuleGivenCurrency(limitCurrency), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, limitCurrency), ProfileFactory.aProfileWithProperties([id: event.getExcessMoneyProfileId()])),
+                excessMoneyAccountModel,
+                recipientId)
         when:
             excessMoneyTransferFailedPipeline.process(event.getExcessMoneyProfileId(),
-                    event.getEventTriggerCurrency(),
-                    processingTriesCount)
+                event.getEventTriggerCurrency(),
+                processingTriesCount)
         then:
             1 * excessMoneyTransferFailedPipeline.excessMoneyTransferService.getExcessMoneyTransfer(event.getExcessMoneyProfileId(), event.getEventTriggerCurrency()) >> Optional.of(excessMoneyTransfer)
-            1 * excessMoneyTransferFailedPipeline.featureServiceClient.isEnabledForProfile(ExcessMoneyTransferFailedPipeline.EXCESS_TRANSFER_FAILED_DEACTIVATION, event.getExcessMoneyProfileId()) >> featureEnabled
+            1 * excessMoneyTransferFailedPipeline.features.isEnabledForProfile(ExcessMoneyTransferFailedPipeline.EXCESS_TRANSFER_FAILED_DEACTIVATION, event.getExcessMoneyProfileId()) >> featureEnabled
             0 * excessMoneyTransferFailedPipeline.notificationClient.sendNotification(_)
             balanceDeactivated * excessMoneyTransferFailedPipeline.balanceLimitService.performDeactivationIfEligible(excessMoneyTransfer.excessMoney, true)
         where:

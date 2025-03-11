@@ -49,7 +49,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.MYR, 5)
             doReturn(profile).when(profileClient).getProfileById(eq(profileId))
-            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(profileId))
+            doReturn(true).when(features).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(profileId))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(eq(depositEvent.getProfileId()))
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "having excess recipient details"
@@ -86,7 +86,6 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             excessMoneyCheckPipelineTask[0].getData() == jsonConverter.fromObjectToBytes(new ExcessMoneyCheckCommand(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), depositEvent.getCreationTime()))
     }
 
-
     def "Verify full pipeline for a profile Updated event with ExcessMoneyCommand"() {
         given:
             def profileUpdatedEvent = EventFactory.aProfileUpdatedEvent()
@@ -102,7 +101,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.MYR, 5)
             doReturn(newProfile).when(profileClient).getProfileById(eq(profileId))
-            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(profileId))
+            doReturn(true).when(features).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(profileId))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(eq(profileId))
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "having excess recipient details"
@@ -154,7 +153,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.SGD, 5)
             doReturn(profile).when(profileClient).getProfileById(eq(profileId))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(eq(profileId))
-            doReturn(true).when(featureServiceClient).assignForProfile(eq("investment_state_change_event_excess_money_check"), eq(profileId))
+            doReturn(true).when(features).assignForProfile(eq("investment_state_change_event_excess_money_check"), eq(profileId))
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "having excess recipient details"
             doReturn(aExcessMoneyRefundAccount(profileId)).when(asiaGatewayClient).getExcessMoneyAccount(eq(profileId))
@@ -203,7 +202,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.SGD, SiteCurrency.SGD, 1.0)
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.SGD, 5)
             doReturn(profile).when(profileClient).getProfileById(eq(investedBalanceInvestmentStateChangeEvent.getProfileId()))
-            doReturn(isFeatureEnabled).when(featureServiceClient).assignForProfile(eq("investment_state_change_event_excess_money_check"), eq(investedBalanceInvestmentStateChangeEvent.getProfileId()))
+            doReturn(isFeatureEnabled).when(features).assignForProfile(eq("investment_state_change_event_excess_money_check"), eq(investedBalanceInvestmentStateChangeEvent.getProfileId()))
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(investedBalanceInvestmentStateChangeEvent.getProfileId()), eq(BALANCE_QUERY))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.INVESTMENT_STATE_CHANGE, investedBalanceInvestmentStateChangeEvent.profileId, investedBalanceInvestmentStateChangeEvent)
@@ -224,8 +223,8 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.MYR, 1.0)
             doReturn(aMalaysianProfile(depositEvent.getProfileId())).when(profileClient).getProfileById(eq(depositEvent.getProfileId()))
-            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
-            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq(ExcessMoneyCheckPipeline.MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), eq(depositEvent.getProfileId()))
+            doReturn(true).when(features).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
+            doReturn(true).when(features).isEnabledForProfile(eq(ExcessMoneyCheckPipeline.MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), eq(depositEvent.getProfileId()))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(depositEvent.getProfileId())
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(depositEvent.getProfileId()), eq(BALANCE_QUERY))
         and: "refund recipient has not been created"
@@ -257,9 +256,9 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.MYR, 1.0)
             doReturn(profileEligibleForshouldDeactivateImmediately).when(balanceLimitService).profileEligibleForshouldDeactivateImmediately(eq(profileId))
             doReturn(aMalaysianProfile(profileId)).when(profileClient).getProfileById(eq(profileId))
-            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(profileId))
-            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq(ExcessMoneyCheckPipeline.MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), eq(profileId))
-            doReturn(featureEnabled).when(featureServiceClient).assignForProfile(eq("profile_updated_event_immediate_deactivation_triggered"), eq(profileId))
+            doReturn(true).when(features).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(profileId))
+            doReturn(true).when(features).isEnabledForProfile(eq(ExcessMoneyCheckPipeline.MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), eq(profileId))
+            doReturn(featureEnabled).when(features).assignForProfile(eq("profile_updated_event_immediate_deactivation_triggered"), eq(profileId))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(profileId)
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "refund recipient has not been created"
@@ -275,9 +274,9 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             tasks[0].getData() == jsonConverter.fromObjectToBytes(new MissingExcessMoneyRecipientNotificationEvent(profileId, profileId, currency, shouldshouldDeactivateImmediately))
         where:
             oldCountry | newCountry | currency         | profileEligibleForshouldDeactivateImmediately | featureEnabled | shouldshouldDeactivateImmediately
-            Country.SG | Country.MY | SiteCurrency.MYR | true                                    | true           | true
-            Country.SG | Country.MY | SiteCurrency.MYR | true                                    | false          | false
-            Country.SG | Country.MY | SiteCurrency.MYR | false                                   | true           | false
+            Country.SG | Country.MY | SiteCurrency.MYR | true                                          | true           | true
+            Country.SG | Country.MY | SiteCurrency.MYR | true                                          | false          | false
+            Country.SG | Country.MY | SiteCurrency.MYR | false                                         | true           | false
     }
 
     def aMalaysianProfile(profileId) {

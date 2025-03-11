@@ -4,7 +4,7 @@ import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.account.interfaces.v2.AccountDetailsType
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient
 import com.transferwise.autotransfer.client.balance.BalanceClient
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient
+import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.factory.EventFactory
@@ -40,7 +40,7 @@ class ReceiveOnlyDepositTaskProcessorTest extends Specification {
     TransferClient transferClient = Mock()
     MeterRegistry meterRegistry = Mock()
     AutoTransferRepository autoTransferRepository = Mock()
-    FeatureServiceClient featureServiceClient = Mock()
+    Features featureServiceClient = Mock()
     NotificationService notificationService = Mock()
     ReceiveOnlyProfileHandlerProvider receiveOnlyProfileHandlerProvider = Mock()
     ReceiveOnlyProfileHandler profileHandler = Mock()

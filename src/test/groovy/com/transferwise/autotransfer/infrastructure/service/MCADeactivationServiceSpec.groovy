@@ -2,7 +2,6 @@ package com.transferwise.autotransfer.infrastructure.service
 
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.depositaccount.DepositAccountClient
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient
 import com.transferwise.deposit.api.vo.DepositAccount
 import com.wise.balance.interfaces.command.UpdateAccountCommand
 import spock.lang.Specification

@@ -8,7 +8,7 @@ import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.bss.BssClient
 import com.transferwise.autotransfer.client.deactivation.DeactivationClient
 import com.transferwise.autotransfer.client.depositaccount.DepositAccountClient
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient
+import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.client.identity.IdentityClient
 import com.transferwise.autotransfer.client.ninjas.NinjasClient
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
@@ -63,6 +63,7 @@ import org.mockito.Mockito
 import org.mockito.junit.MockitoJUnit
 import org.mockito.junit.MockitoRule
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
 import spock.lang.Specification
 
 import java.time.Clock
@@ -118,7 +119,8 @@ class BaseIntegrationSpec extends Specification {
     DepositAccountClient depositAccountClient
 
     @Autowired
-    FeatureServiceClient featureServiceClient
+    @Qualifier("mockFeatureGateway")
+    Features features
 
     @Autowired
     IdentityClient identityClient
@@ -278,7 +280,6 @@ class BaseIntegrationSpec extends Specification {
             balanceClient,
             bssClient,
             depositAccountClient,
-            featureServiceClient,
             identityClient,
             ninjasClient,
             notificationServiceClient,
@@ -298,7 +299,9 @@ class BaseIntegrationSpec extends Specification {
             depositIssueTransferPipeline,
             excessMoneyTransferService,
             transferServiceClientV3,
-            transferSelfServiceClient)
+            transferSelfServiceClient,
+            features
+        )
         rateClient.cleanup()
         autoTransferRepository.deleteAll()
         testTaskHelper.resetTasks()

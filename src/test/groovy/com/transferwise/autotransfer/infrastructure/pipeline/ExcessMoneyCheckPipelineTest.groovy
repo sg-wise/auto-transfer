@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient
+import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
@@ -47,7 +47,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
         excessMoneyCheckPipeline.excessMoneyTransferService = Mock(ExcessMoneyTransferService)
         excessMoneyCheckPipeline.getExcessMoney = Mock(GetExcessMoney)
         excessMoneyCheckPipeline.tasksService = Mock(ITasksService)
-        excessMoneyCheckPipeline.featureServiceClient = Mock(FeatureServiceClient)
+        excessMoneyCheckPipeline.features = Mock(Features)
         excessMoneyCheckPipeline.rateClient = Mock(SimpleRateClient)
         excessMoneyCheckPipeline.japanVerificationClient = Mock(JapanVerificationServiceClientV2)
         excessMoneyCheckPipeline.taskDataSerializer = new TaskDataSerializer(objectMapper: TestObjectMapper.instance)
@@ -84,7 +84,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                 excessMoneyAccountModel,
                 recipientId)
         and:
-            excessMoneyCheckPipeline.featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
+            excessMoneyCheckPipeline.features.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
                 depositEvent.getProfileId()) >> true
         when:
             excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
@@ -109,7 +109,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                 excessMoneyAccountModel,
                 recipientId)
         and:
-            excessMoneyCheckPipeline.featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
+            excessMoneyCheckPipeline.features.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
                 depositEvent.getProfileId()) >> false
         when:
             excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
@@ -205,7 +205,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                 null,
                 null)
         and:
-            excessMoneyCheckPipeline.featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
+            excessMoneyCheckPipeline.features.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
                 depositEvent.getProfileId()) >> true
         when:
             excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
@@ -231,7 +231,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                 null,
                 null)
         and:
-            excessMoneyCheckPipeline.featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
+            excessMoneyCheckPipeline.features.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
                 depositEvent.getProfileId()) >> true
         when:
             excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
@@ -257,7 +257,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                     recipientId: 10L),
                 10L)
         and:
-            excessMoneyCheckPipeline.featureServiceClient.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
+            excessMoneyCheckPipeline.features.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
                 depositEvent.getProfileId()) >> true
         when:
             excessMoneyCheckPipeline.process(depositEvent.getProfileId(),

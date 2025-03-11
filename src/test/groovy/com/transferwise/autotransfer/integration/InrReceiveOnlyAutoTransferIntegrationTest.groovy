@@ -16,7 +16,7 @@ import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskPro
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
-import com.transferwise.autotransfer.util.Features
+
 import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.fx.verification.interfaces.model.transferpurposev2.SaveTransferPurposeResult
@@ -70,12 +70,12 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
             def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateIndianRecipient().asDefault(true).build()
             def quote = aQuote(profile.id,
-                    new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
-                    new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+                new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+                new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
             def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
             def transferAttributes = Set.of(
-                    new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
-                            value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
+                new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+                    value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
             def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
             def payoutInfoResponse = aPayoutResponse(true)
             def saveTransferPurposeResponse = SaveTransferPurposeResult.builder().successful(true).build()
@@ -111,32 +111,32 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
                 def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
                 return messages.size() >= 1 &&
-                        messages.stream().anyMatch {
-                            it.profileId == profile.id &&
-                                    it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT &&
-                                    it.source.sourceMetadata &&
-                                    it.source.sourceMetadata["DEPOSIT_EVENT_STEP_ID"] == depositEvent.getStepId().toString() &&
-                                    it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL"] == depositEvent.getChannel().getName() &&
-                                    it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL_REFERENCE"] == depositEvent.getChannel().getReferenceId() &&
-                                    it.createdTransfer &&
-                                    it.createdTransfer.id == transfer.id &&
-                                    it.createdTransfer.quoteUuid == quote.id &&
-                                    it.createdTransfer.sourceCurrency == transfer.sourceCurrency &&
-                                    it.createdTransfer.targetCurrency == transfer.targetCurrency &&
-                                    it.createdTransfer.targetRecipientId == transfer.targetAccount
-                        }
+                    messages.stream().anyMatch {
+                        it.profileId == profile.id &&
+                            it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT &&
+                            it.source.sourceMetadata &&
+                            it.source.sourceMetadata["DEPOSIT_EVENT_STEP_ID"] == depositEvent.getStepId().toString() &&
+                            it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL"] == depositEvent.getChannel().getName() &&
+                            it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL_REFERENCE"] == depositEvent.getChannel().getReferenceId() &&
+                            it.createdTransfer &&
+                            it.createdTransfer.id == transfer.id &&
+                            it.createdTransfer.quoteUuid == quote.id &&
+                            it.createdTransfer.sourceCurrency == transfer.sourceCurrency &&
+                            it.createdTransfer.targetCurrency == transfer.targetCurrency &&
+                            it.createdTransfer.targetRecipientId == transfer.targetAccount
+                    }
             }
 
         and: "Transfer is created & funded"
             verify(publicTransferClient, times(1)).createTransfer(argThat({
                 it.recipientId == payoutAccount.id &&
-                        it.quoteUuid == quote.id &&
-                        it.userId == profile.userId &&
-                        it.transferAttributes &&
-                        it.transferAttributes*.type.contains("USER_CANCELLATION") &&
-                        it.transferAttributes*.value.contains("FORBIDDEN") &&
-                        it.transferAttributes*.type.contains("INITIATION_FLOW") &&
-                        it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
+                    it.quoteUuid == quote.id &&
+                    it.userId == profile.userId &&
+                    it.transferAttributes &&
+                    it.transferAttributes*.type.contains("USER_CANCELLATION") &&
+                    it.transferAttributes*.value.contains("FORBIDDEN") &&
+                    it.transferAttributes*.type.contains("INITIATION_FLOW") &&
+                    it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
             }), any(UUID.class))
 
             verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
@@ -183,7 +183,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
             doReturn(profile).when(profileClient).getProfileById(profileId)
         and: "payment reference collection feature is enabled"
-            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq(Features.RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION), eq(profileId))
+            doReturn(true).when(features).isEnabledForProfile(eq(IndiaReceiveOnlyProfileHandler.RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION), eq(profileId))
         and: "Topup transfer exists"
             doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes))).when(transferClient).findById(any())
         and: "within amount limits"
@@ -280,13 +280,13 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
             def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateIndianRecipient().asDefault(true).build()
             def quote = aQuote(profile.id,
-                    new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
-                    new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+                new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+                new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
             def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
             def payoutInfoResponse = aPayoutResponse(true)
             def transferAttributes = Set.of(
-                    new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
-                            value: TransferAttributeValue.BALANCE_DEPOSIT.name()))
+                new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+                    value: TransferAttributeValue.BALANCE_DEPOSIT.name()))
             def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
             def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and: "profile is receive_only"
@@ -318,32 +318,32 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
                 def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
                 return messages.size() >= 1 &&
-                        messages.stream().anyMatch {
-                            it.profileId == profile.id &&
-                                    it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT &&
-                                    it.source.sourceMetadata &&
-                                    it.source.sourceMetadata["DEPOSIT_EVENT_STEP_ID"] == depositEvent.getStepId().toString() &&
-                                    it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL"] == depositEvent.getChannel().getName() &&
-                                    it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL_REFERENCE"] == depositEvent.getChannel().getReferenceId() &&
-                                    it.createdTransfer &&
-                                    it.createdTransfer.id == transfer.id &&
-                                    it.createdTransfer.quoteUuid == quote.id &&
-                                    it.createdTransfer.sourceCurrency == transfer.sourceCurrency &&
-                                    it.createdTransfer.targetCurrency == transfer.targetCurrency &&
-                                    it.createdTransfer.targetRecipientId == transfer.targetAccount
-                        }
+                    messages.stream().anyMatch {
+                        it.profileId == profile.id &&
+                            it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT &&
+                            it.source.sourceMetadata &&
+                            it.source.sourceMetadata["DEPOSIT_EVENT_STEP_ID"] == depositEvent.getStepId().toString() &&
+                            it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL"] == depositEvent.getChannel().getName() &&
+                            it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL_REFERENCE"] == depositEvent.getChannel().getReferenceId() &&
+                            it.createdTransfer &&
+                            it.createdTransfer.id == transfer.id &&
+                            it.createdTransfer.quoteUuid == quote.id &&
+                            it.createdTransfer.sourceCurrency == transfer.sourceCurrency &&
+                            it.createdTransfer.targetCurrency == transfer.targetCurrency &&
+                            it.createdTransfer.targetRecipientId == transfer.targetAccount
+                    }
             }
 
         and: "Transfer is created & funded"
             verify(publicTransferClient, times(1)).createTransfer(argThat({
                 it.recipientId == payoutAccount.id &&
-                        it.quoteUuid == quote.id &&
-                        it.userId == profile.userId &&
-                        it.transferAttributes &&
-                        it.transferAttributes*.type.contains("USER_CANCELLATION") &&
-                        it.transferAttributes*.value.contains("FORBIDDEN") &&
-                        it.transferAttributes*.type.contains("INITIATION_FLOW") &&
-                        it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
+                    it.quoteUuid == quote.id &&
+                    it.userId == profile.userId &&
+                    it.transferAttributes &&
+                    it.transferAttributes*.type.contains("USER_CANCELLATION") &&
+                    it.transferAttributes*.value.contains("FORBIDDEN") &&
+                    it.transferAttributes*.type.contains("INITIATION_FLOW") &&
+                    it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
             }), any(UUID.class))
 
             verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
@@ -370,15 +370,15 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             def profileId = depositEvent.profileId
             def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
             def emptyRecipient =
-                    AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).withCurrency(SiteCurrency.INR).build()
+                AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).withCurrency(SiteCurrency.INR).build()
             def quote = aQuote(profile.id,
-                    new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
-                    new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+                new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+                new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
             def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), emptyRecipient.id)
             def payoutInfoResponse = aPayoutResponse(true)
             def transferAttributes = Set.of(
-                    new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
-                            value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
+                new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+                    value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
             def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
             def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and: "profile is receive_only"
@@ -412,16 +412,16 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
                 def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
                 return messages.size() >= 1 &&
-                        messages.stream().anyMatch {
-                            it.profileId == profile.id && it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT
-                        }
+                    messages.stream().anyMatch {
+                        it.profileId == profile.id && it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT
+                    }
             }
 
         and: "Empty recipient is created"
             verify(accountDetailsClient, times(1)).createAccount(argThat({
                 it.active &&
-                        it.currency == SiteCurrency.INR.getCode() &&
-                        it.type == AccountDetailsType.Empty.name()
+                    it.currency == SiteCurrency.INR.getCode() &&
+                    it.type == AccountDetailsType.Empty.name()
             }))
 
         and: "Transfer is created & funded"
@@ -454,13 +454,13 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
             def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateIndianRecipient().asDefault(true).build()
             def quote = aQuote(profile.id,
-                    new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
-                    new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+                new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+                new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
             def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
             def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
             def transferAttributes = Set.of(
-                    new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
-                            value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
+                new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+                    value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
             def payoutInfoResponse = aPayoutResponse(false)
             def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and:
@@ -500,9 +500,9 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
                 def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
                 return messages.size() >= 1 &&
-                        messages.stream().anyMatch {
-                            it.profileId == profile.id && it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT
-                        }
+                    messages.stream().anyMatch {
+                        it.profileId == profile.id && it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT
+                    }
             }
 
         and: "1. First the transfer is created"
@@ -513,11 +513,11 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
         and: "2. Then MISSING_PAYMENT_REQUEST self-service is created"
             inOrder.verify(selfServiceClient, times(1)).openSelfServiceCase(
-                    eq(transfer.id),
-                    eq(SelfServiceClient.Type.MISSING_PAYMENT_REQUEST),
-                    argThat({
-                        it -> it.channelReferenceId == depositEvent.getChannel().getReferenceId()
-                    })
+                eq(transfer.id),
+                eq(SelfServiceClient.Type.MISSING_PAYMENT_REQUEST),
+                argThat({
+                    it -> it.channelReferenceId == depositEvent.getChannel().getReferenceId()
+                })
             )
 
         and: "3. Finally the transfer is funded"
@@ -559,7 +559,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
             doReturn(profile).when(profileClient).getProfileById(profileId)
         and: "payment reference collection feature is enabled"
-            doReturn(true).when(featureServiceClient).isEnabledForProfile(eq(Features.RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION), eq(profileId))
+            doReturn(true).when(features).isEnabledForProfile(eq(IndiaReceiveOnlyProfileHandler.RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION), eq(profileId))
         and: "Topup transfer exists"
             doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED, transferAttributes))).when(transferClient).findById(any())
         and: "within amount limits"
@@ -641,16 +641,16 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             def profileId = depositEvent.profileId
             def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
             def emptyRecipient =
-                    AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).withCurrency(SiteCurrency.INR).build()
+                AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).withCurrency(SiteCurrency.INR).build()
             def quote = aQuote(profile.id,
-                    new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
-                    new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+                new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+                new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
             def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), emptyRecipient.id)
             def payoutInfoResponse = aPayoutResponse(true)
             def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
             def transferAttributes = Set.of(
-                    new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
-                            value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
+                new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+                    value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
             def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and: "profile is receive_only"
             doReturn(profile).when(profileClient).getProfileById(profileId)
@@ -683,16 +683,16 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
                 def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
                 return messages.size() >= 1 &&
-                        messages.stream().anyMatch {
-                            it.profileId == profile.id && it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT
-                        }
+                    messages.stream().anyMatch {
+                        it.profileId == profile.id && it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT
+                    }
             }
 
         and: "Empty recipient is created"
             verify(accountDetailsClient, times(1)).createAccount(argThat({
                 it.active &&
-                        it.currency == SiteCurrency.INR.getCode() &&
-                        it.type == AccountDetailsType.Empty.name()
+                    it.currency == SiteCurrency.INR.getCode() &&
+                    it.type == AccountDetailsType.Empty.name()
             }))
 
         and: "Transfer is created & funded"
@@ -726,8 +726,8 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
             def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateIndianRecipient().asDefault(true).build()
             def quote = aQuote(profile.id,
-                    new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
-                    new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+                new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+                new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
             def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
             def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and: "profile is receive_only"
@@ -765,13 +765,13 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
             def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateIndianRecipient().asDefault(true).build()
             def quote = aQuote(profile.id,
-                    new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
-                    new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+                new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+                new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
             def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), SiteCurrency.INR.name(), payoutAccount.id)
             def payoutInfoResponse = aPayoutResponse(false, IndiaReceiveOnlyProfileHandler.SENDER_COUNTRY_HIGH_RISK_ERROR)
             def transferAttributes = Set.of(
-                    new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
-                            value: TransferAttributeValue.BALANCE_DEPOSIT.name()))
+                new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+                    value: TransferAttributeValue.BALANCE_DEPOSIT.name()))
             def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
             def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
         and: "profile is receive_only"
@@ -803,32 +803,32 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
                 def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
                 return messages.size() >= 1 &&
-                        messages.stream().anyMatch {
-                            it.profileId == profile.id &&
-                                    it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT &&
-                                    it.source.sourceMetadata &&
-                                    it.source.sourceMetadata["DEPOSIT_EVENT_STEP_ID"] == depositEvent.getStepId().toString() &&
-                                    it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL"] == depositEvent.getChannel().getName() &&
-                                    it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL_REFERENCE"] == depositEvent.getChannel().getReferenceId() &&
-                                    it.createdTransfer &&
-                                    it.createdTransfer.id == transfer.id &&
-                                    it.createdTransfer.quoteUuid == quote.id &&
-                                    it.createdTransfer.sourceCurrency == transfer.sourceCurrency &&
-                                    it.createdTransfer.targetCurrency == transfer.targetCurrency &&
-                                    it.createdTransfer.targetRecipientId == transfer.targetAccount
-                        }
+                    messages.stream().anyMatch {
+                        it.profileId == profile.id &&
+                            it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT &&
+                            it.source.sourceMetadata &&
+                            it.source.sourceMetadata["DEPOSIT_EVENT_STEP_ID"] == depositEvent.getStepId().toString() &&
+                            it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL"] == depositEvent.getChannel().getName() &&
+                            it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL_REFERENCE"] == depositEvent.getChannel().getReferenceId() &&
+                            it.createdTransfer &&
+                            it.createdTransfer.id == transfer.id &&
+                            it.createdTransfer.quoteUuid == quote.id &&
+                            it.createdTransfer.sourceCurrency == transfer.sourceCurrency &&
+                            it.createdTransfer.targetCurrency == transfer.targetCurrency &&
+                            it.createdTransfer.targetRecipientId == transfer.targetAccount
+                    }
             }
 
         and: "Transfer is created & funded"
             verify(publicTransferClient, times(1)).createTransfer(argThat({
                 it.recipientId == payoutAccount.id &&
-                        it.quoteUuid == quote.id &&
-                        it.userId == profile.userId &&
-                        it.transferAttributes &&
-                        it.transferAttributes*.type.contains("USER_CANCELLATION") &&
-                        it.transferAttributes*.value.contains("FORBIDDEN") &&
-                        it.transferAttributes*.type.contains("INITIATION_FLOW") &&
-                        it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
+                    it.quoteUuid == quote.id &&
+                    it.userId == profile.userId &&
+                    it.transferAttributes &&
+                    it.transferAttributes*.type.contains("USER_CANCELLATION") &&
+                    it.transferAttributes*.value.contains("FORBIDDEN") &&
+                    it.transferAttributes*.type.contains("INITIATION_FLOW") &&
+                    it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
             }), any(UUID.class))
 
             verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
@@ -856,18 +856,18 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
     def "Happy scenario - Creates transfer if deposit-event contains an allowed small amount and feature is enabled"() {
         given:
             def depositEvent = EventFactory.DepositEventBuilder.aDepositEvent()
-                    .withSourceAmount(new MoneyValue(BigDecimal.valueOf(amount), currency))
-                    .build()
+                .withSourceAmount(new MoneyValue(BigDecimal.valueOf(amount), currency))
+                .build()
             def profileId = depositEvent.profileId
             def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
             def payoutAccount = AccountTestBuilder.anAccount(TestIdSequenceProvider.nextId).ofPrivateIndianRecipient().asDefault(true).build()
             def quote = aQuote(profile.id,
-                    new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
-                    new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
+                new MoneyValue(depositEvent.target.getAmount().getValue(), depositEvent.target.getAmount().getCurrency()),
+                new MoneyValue(BigDecimal.valueOf(99999), SiteCurrency.INR), 123.45)
             def transfer = aTransfer(quote.id, depositEvent.target.getAmount().getCurrency().name(), depositEvent.target.getAmount().getCurrency(), payoutAccount.id)
             def transferAttributes = Set.of(
-                    new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
-                            value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
+                new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
+                    value: TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name()))
             def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
             def payoutInfoResponse = aPayoutResponse(true)
             def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(amount).maxAmountLimit(7500.0).successful(true).build()
@@ -891,11 +891,11 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
         and: "sends notification"
             doNothing().when(kafkaNotificationClient).sendNotification(any())
         and: "feature is enabled"
-            doReturn(featureEnabled).when(featureServiceClient).assignForProfile(eq(ReceiveOnlyDepositTaskProcessor.FEE_CREDITS_FOR_FIRST_TRANSFER), eq(profileId))
-            doReturn(featureEnabled).when(featureServiceClient).isEnabledForProfile(eq(ReceiveOnlyDepositTaskProcessor.FEE_CREDITS_FOR_FIRST_TRANSFER), eq(profileId))
+            doReturn(featureEnabled).when(features).assignForProfile(eq(ReceiveOnlyDepositTaskProcessor.FEE_CREDITS_FOR_FIRST_TRANSFER), eq(profileId))
+            doReturn(featureEnabled).when(features).isEnabledForProfile(eq(ReceiveOnlyDepositTaskProcessor.FEE_CREDITS_FOR_FIRST_TRANSFER), eq(profileId))
         and: "discount is assigned"
             wireMockServer.stubFor(post(urlEqualTo("/v1/discounts"))
-                    .willReturn(okForContentType(APPLICATION_JSON_VALUE, '{ "status": "ACTIVE", "discountId": 1, "userId": 1, "discountType": "FEE_CREDIT", "eligibilityPolicyCriteria": { "expirationTimestamp" : 200000, "__typename":"FeeCredit" }, "eligibilityPolicyVersion": "FEE_CREDIT", "estimationPolicyCriteria": { "amount": 2.50 }, "estimationPolicyVersion": "FEE_CREDIT", "reason": "PLACEHOLDER", "stateId": "100_20000" }')))
+                .willReturn(okForContentType(APPLICATION_JSON_VALUE, '{ "status": "ACTIVE", "discountId": 1, "userId": 1, "discountType": "FEE_CREDIT", "eligibilityPolicyCriteria": { "expirationTimestamp" : 200000, "__typename":"FeeCredit" }, "eligibilityPolicyVersion": "FEE_CREDIT", "estimationPolicyCriteria": { "amount": 2.50 }, "estimationPolicyVersion": "FEE_CREDIT", "reason": "PLACEHOLDER", "stateId": "100_20000" }')))
         when: "On Deposit event"
             testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
         and: "RECEIVE_ONLY_DEPOSIT task completes successfully"
@@ -904,32 +904,32 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             await().atMost(Duration.of(10, ChronoUnit.SECONDS)).until {
                 def messages = tkmsSentMessagesCollector.getSentJsonMessages(KafkaTopics.AUTO_TRANSFER_OUT_TRANSFER_CREATED, AutoTransferCreatedEvent.class)
                 return messages.size() >= 1 &&
-                        messages.stream().anyMatch {
-                            it.profileId == profile.id &&
-                                    it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT &&
-                                    it.source.sourceMetadata &&
-                                    it.source.sourceMetadata["DEPOSIT_EVENT_STEP_ID"] == depositEvent.getStepId().toString() &&
-                                    it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL"] == depositEvent.getChannel().getName() &&
-                                    it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL_REFERENCE"] == depositEvent.getChannel().getReferenceId() &&
-                                    it.createdTransfer &&
-                                    it.createdTransfer.id == transfer.id &&
-                                    it.createdTransfer.quoteUuid == quote.id &&
-                                    it.createdTransfer.sourceCurrency == transfer.sourceCurrency &&
-                                    it.createdTransfer.targetCurrency == transfer.targetCurrency &&
-                                    it.createdTransfer.targetRecipientId == transfer.targetAccount
-                        }
+                    messages.stream().anyMatch {
+                        it.profileId == profile.id &&
+                            it.source.sourceType == AutoTransferCreatedEvent.SourceType.BALANCE_DEPOSIT_EVENT &&
+                            it.source.sourceMetadata &&
+                            it.source.sourceMetadata["DEPOSIT_EVENT_STEP_ID"] == depositEvent.getStepId().toString() &&
+                            it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL"] == depositEvent.getChannel().getName() &&
+                            it.source.sourceMetadata["DEPOSIT_EVENT_CHANNEL_REFERENCE"] == depositEvent.getChannel().getReferenceId() &&
+                            it.createdTransfer &&
+                            it.createdTransfer.id == transfer.id &&
+                            it.createdTransfer.quoteUuid == quote.id &&
+                            it.createdTransfer.sourceCurrency == transfer.sourceCurrency &&
+                            it.createdTransfer.targetCurrency == transfer.targetCurrency &&
+                            it.createdTransfer.targetRecipientId == transfer.targetAccount
+                    }
             }
 
         and: "Transfer is created & funded"
             verify(publicTransferClient, times(1)).createTransfer(argThat({
                 it.recipientId == payoutAccount.id &&
-                        it.quoteUuid == quote.id &&
-                        it.userId == profile.userId &&
-                        it.transferAttributes &&
-                        it.transferAttributes*.type.contains("USER_CANCELLATION") &&
-                        it.transferAttributes*.value.contains("FORBIDDEN") &&
-                        it.transferAttributes*.type.contains("INITIATION_FLOW") &&
-                        it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
+                    it.quoteUuid == quote.id &&
+                    it.userId == profile.userId &&
+                    it.transferAttributes &&
+                    it.transferAttributes*.type.contains("USER_CANCELLATION") &&
+                    it.transferAttributes*.value.contains("FORBIDDEN") &&
+                    it.transferAttributes*.type.contains("INITIATION_FLOW") &&
+                    it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
             }), any(UUID.class))
 
             verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))

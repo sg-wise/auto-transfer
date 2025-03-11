@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.google.common.base.Preconditions;
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
+import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.inrorchestrator.InrOrchestratorClientInt;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
@@ -34,10 +34,6 @@ import com.transferwise.transfer.api.entity.TransferDto;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
-
-import java.math.BigDecimal;
-import java.util.UUID;
-
 import com.wise.discount.client.domain.DiscountType;
 import com.wise.discount.client.domain.discount.AssignmentDetailsDto;
 import com.wise.discount.client.domain.discount.CreateFeeCreditDiscountCriteriaDto;
@@ -52,14 +48,15 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import static com.transferwise.autotransfer.receiveonly.tasks.Constants.AUTO_TRANSFER_PAYMENT_REF;
 import static com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositProcessor.ProcessingEventType;
 import static com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor.FEE_CREDITS_FOR_FIRST_TRANSFER;
-import static com.transferwise.autotransfer.util.Features.*;
 
 @Slf4j
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -73,7 +70,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
     private final ReceiveOnlyNotificationHandler notificationHandler;
     private final InternalVerificationClient verificationClient;
     private final PayinServiceClient payinServiceClient;
-    private final FeatureServiceClient featureServiceClient;
+    private final Features features;
     private final ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService;
     private final AutoTransferRepository autoTransferRepository;
     private final ReceiveOnlyNotificationHandler receiveOnlyNotificationHandler;
@@ -86,7 +83,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
     private static final String SLACK_MESSAGE = "Empty recipient created for profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d>";
     private static final String SENDER_COUNTRY_HIGH_RISK_ERROR = "Sender country cannot be a high risk fatf country";
     private static final BigDecimal FEE_CREDIT_FOR_SMALL_TRANSFER_IN_POUNDS = new BigDecimal("2.5");
-    private static final String FEE_CREDIT_NAMESPACE_UUID  = "c642149a-ed5c-4392-b619-93be6d85a690";
+    private static final String FEE_CREDIT_NAMESPACE_UUID = "c642149a-ed5c-4392-b619-93be6d85a690";
     private static final String FEE_CREDIT_REASON = "Fee credit for first time small amount r.INR transfer";
     private static final String RECEIVE_INR_INVALID_DEPOSIT_AMOUNT = "receive-inr-invalid-deposit-amount";
     private static final String RECEIVE_INR_BLACKLISTED_CURRENCY = "receive-inr-blacklisted-currency";
@@ -95,14 +92,16 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
     private static final String MINIMUM_AMOUNT_LIMIT_TYPE = "minimum";
     private static final String MAXIMUM_AMOUNT_LIMIT_TYPE = "maximum";
 
+    public static final String RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION = "receive-inr-payment-reference-collection";
+
     IndiaReceiveOnlyProfileHandler(AccountDetailsClient accountDetailsClient,
-        @Qualifier("cached") InrOrchestratorClientInt inrOrchestratorClient,
-        SelfServiceClient selfServiceClient, NotificationService notificationService,
-        ReceiveOnlyNotificationHandler notificationHandler,
-        InternalVerificationClient verificationClient, PayinServiceClient restPayinServiceClient,
-        FeatureServiceClient featureServiceClient, @Lazy ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService,
-        AutoTransferRepository autoTransferRepository, ReceiveOnlyDefaultDepositLimitService depositLimitService,
-        ReceiveOnlyNotificationHandler receiveOnlyNotificationHandler) {
+                                   @Qualifier("cached") InrOrchestratorClientInt inrOrchestratorClient,
+                                   SelfServiceClient selfServiceClient, NotificationService notificationService,
+                                   ReceiveOnlyNotificationHandler notificationHandler,
+                                   InternalVerificationClient verificationClient, PayinServiceClient restPayinServiceClient,
+                                   Features features, @Lazy ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService,
+                                   AutoTransferRepository autoTransferRepository, ReceiveOnlyDefaultDepositLimitService depositLimitService,
+                                   ReceiveOnlyNotificationHandler receiveOnlyNotificationHandler) {
 
         super(accountDetailsClient, depositLimitService);
         this.inrOrchestratorClient = inrOrchestratorClient;
@@ -112,7 +111,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
         this.notificationHandler = notificationHandler;
         this.verificationClient = verificationClient;
         this.payinServiceClient = restPayinServiceClient;
-        this.featureServiceClient = featureServiceClient;
+        this.features = features;
         this.receiveOnlyComplianceCheckService = receiveOnlyComplianceCheckService;
         this.autoTransferRepository = autoTransferRepository;
         this.receiveOnlyNotificationHandler = receiveOnlyNotificationHandler;
@@ -283,7 +282,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
     private boolean isEligibleForFirstTimeFeeCredit(Profile profile) {
         return !autoTransferRepository.existsAutoTransfersByProfileId(profile.getId()) &&
-            featureServiceClient.isEnabledForProfile(FEE_CREDITS_FOR_FIRST_TRANSFER, profile.getId());
+            features.isEnabledForProfile(FEE_CREDITS_FOR_FIRST_TRANSFER, profile.getId());
     }
 
     private static CreateFeeCreditDto createFeeCreditRequest(Profile profile) {
@@ -395,7 +394,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
     }
 
     private boolean isReceiveInrPaymentReferenceCollectionEnabled(Long profileId) {
-        return featureServiceClient.isEnabledForProfile(RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION, profileId);
+        return features.isEnabledForProfile(RECEIVE_INR_PAYMENT_REFERENCE_COLLECTION, profileId);
     }
 
     private void sendInvalidAmountAutoCancellationNotification(DepositEvent depositEvent, TransferDto depositTransfer) {

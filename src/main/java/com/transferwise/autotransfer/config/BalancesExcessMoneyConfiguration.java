@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.config;
 
-import com.transferwise.autotransfer.client.feature.FeatureServiceClient;
+import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.config.notification.restricted.SetExternalAccountOrUseAssetsToRestoreMca;
 import com.transferwise.autotransfer.config.notification.restricted.SetExternalAccountToRestoreMca;
 import com.transferwise.autotransfer.config.notification.warning.SetExternalAccountOrUseAssetsToAvoidMcaRestriction;
@@ -34,7 +34,7 @@ public class BalancesExcessMoneyConfiguration {
 
     @Bean
     public GetExcessMoneyRefundRule getExcessMoneyRefundRule(
-        FeatureServiceClient featureServiceClient,
+        Features features,
         SingaporeLimitProvider singaporeLimitProvider,
         JapanLimitProvider japanLimitProvider
     ) {
@@ -44,7 +44,7 @@ public class BalancesExcessMoneyConfiguration {
             getJapanExcessMoneyRefundRule(japanLimitProvider)
         );
 
-        return new GetExcessMoneyRefundRule(featureServiceClient, excessMoneyLimitRules);
+        return new GetExcessMoneyRefundRule(features, excessMoneyLimitRules);
     }
 
     @Bean
@@ -52,7 +52,7 @@ public class BalancesExcessMoneyConfiguration {
         ProfileService profileService,
         BalanceService balanceService,
         RateService rateService,
-        FeatureServiceClient featureServiceClient,
+        Features features,
         GetExcessMoneyRefundRule getExcessMoneyRefundRule
     ) {
 
@@ -60,7 +60,7 @@ public class BalancesExcessMoneyConfiguration {
             profileService,
             balanceService,
             rateService,
-            featureServiceClient,
+            features,
             getExcessMoneyRefundRule
         );
     }
