@@ -50,7 +50,7 @@ class LimitChangedEventIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.JPY, SiteCurrency.JPY, 1.0)
             doReturn([BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1_000_001L), SiteCurrency.JPY, true, true)]).when(balanceClient).getProfileBalances(eq(profileId), eq(balanceQuery))
             doReturn(Mono.empty()).when(japanVerificationServiceClientSpy).getActiveBalanceLimitExcessForProfile(profileId)
-            doReturn(Mono.just(BalanceLimitExcess.builder().build())).when(japanVerificationServiceClientSpy).startBalanceLimitExcessForProfile(eq(profileId), any(), any())
+            doReturn(Mono.just(BalanceLimitExcess.builder().id(1L).build())).when(japanVerificationServiceClientSpy).startBalanceLimitExcessForProfile(eq(profileId), any(), any())
 
             doReturn(hasExcessMoney).when(getExcessMoney).exists(eq(profileId))
             doReturn(true).when(features).saveAssignmentForProfile(FEATURE_FLAG_TO_SOFT_BLOCK_CUSTOMERS_FROM_INCREASING_LIMIT, profileId, true)
@@ -99,7 +99,7 @@ class LimitChangedEventIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.JPY, SiteCurrency.JPY, 1.0)
             doReturn([BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1_000_001L), SiteCurrency.JPY, true, true)]).when(balanceClient).getProfileBalances(eq(profileId), eq(balanceQuery))
             doReturn(Mono.just(BalanceLimitExcess.builder().build())).when(japanVerificationServiceClientSpy).getActiveBalanceLimitExcessForProfile(profileId)
-            doReturn(Mono.just(BalanceLimitExcess.builder().build())).when(japanVerificationServiceClientSpy).startBalanceLimitExcessForProfile(eq(profileId), any(), any())
+            doReturn(Mono.just(BalanceLimitExcess.builder().id(1L).build())).when(japanVerificationServiceClientSpy).startBalanceLimitExcessForProfile(eq(profileId), any(), any())
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.LIMIT_CHANGED_EVENT, limitChangedEvent.eventUuid, limitChangedEvent)
         then:
@@ -139,7 +139,7 @@ class LimitChangedEventIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.JPY, SiteCurrency.JPY, 1.0)
             doReturn([BalanceHelper.makeBalanceValue(BigDecimal.valueOf(999_999L), SiteCurrency.JPY, true, true)]).when(balanceClient).getProfileBalances(eq(profileId), eq(balanceQuery))
             doReturn(Mono.empty()).when(japanVerificationServiceClientSpy).getActiveBalanceLimitExcessForProfile(profileId)
-            doReturn(Mono.just(BalanceLimitExcess.builder().build())).when(japanVerificationServiceClientSpy).startBalanceLimitExcessForProfile(eq(profileId), any(), any())
+            doReturn(Mono.just(BalanceLimitExcess.builder().id(1L).build())).when(japanVerificationServiceClientSpy).startBalanceLimitExcessForProfile(eq(profileId), any(), any())
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.LIMIT_CHANGED_EVENT, limitChangedEvent.eventUuid, limitChangedEvent)
         then:

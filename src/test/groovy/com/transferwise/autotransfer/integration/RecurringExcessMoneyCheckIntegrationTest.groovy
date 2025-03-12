@@ -9,6 +9,7 @@ import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException
 import com.transferwise.autotransfer.utils.BalanceHelper
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.japan.balances.interfaces.BalanceLimitExcess
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.wise.balance.interfaces.query.BalancesQuery
 import com.wise.balance.interfaces.response.AccountResponse
@@ -17,10 +18,12 @@ import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
 import org.mockito.ArgumentCaptor
 import org.springframework.beans.factory.annotation.Autowired
+import reactor.core.publisher.Mono
 
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZonedDateTime
 
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.TEST_RECIPIENT_ID
 import static org.mockito.ArgumentMatchers.eq
@@ -33,7 +36,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends BaseIntegrationSpec {
 
     def BALANCE_QUERY = BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()
 
-    def "Verify full pipeline for a deposit event"() {
+    def "Verify full pipeline for a deposit event when balanceLimitId does not exist"() {
         given:
             def profileId = 10L
             def depositCurrency = SiteCurrency.GBP
@@ -52,7 +55,7 @@ class RecurringExcessMoneyCheckIntegrationTest extends BaseIntegrationSpec {
             doReturn(aExcessMoneyRefundAccount(profileId)).when(asiaGatewayClient).getExcessMoneyAccount(profileId)
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         when:
-            pipeline.process(profileId, depositCurrency, creationTime, UUID.randomUUID(), 0L)
+            pipeline.process(profileId, depositCurrency, creationTime, UUID.randomUUID(), 0L, null)
         then:
             ArgumentCaptor<CreateMessageCommand> argument = ArgumentCaptor.forClass(CreateMessageCommand.class);
             verify(notificationServiceClient, times(1)).sendNotification(argument.capture())
@@ -68,6 +71,68 @@ class RecurringExcessMoneyCheckIntegrationTest extends BaseIntegrationSpec {
             assert command.getPayload() == expectedEmailPayload
         and:
             thrown(PipelineTaskScheduledRetryException)
+    }
+
+    def "Verify full pipeline for a deposit event when balanceLimitId exists but is still active i.e. continue checking"() {
+        given:
+            def profileId = 10L
+            def depositCurrency = SiteCurrency.GBP
+            def creationTime = Instant.parse("2021-02-19T10:01:00Z")
+            Instant now = Instant.parse("2021-02-20T10:00:00Z")
+            ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
+            def balanceLimitExcessId = 123L
+        and:
+            rateClient.addRate(SiteCurrency.JPY, SiteCurrency.JPY, 1.0)
+            rateClient.addRate(SiteCurrency.AUD, SiteCurrency.JPY, 2.0)
+            rateClient.addRate(SiteCurrency.JPY, SiteCurrency.GBP, 0.1)
+            rateClient.addRate(SiteCurrency.GBP, SiteCurrency.JPY, 10)
+
+            doReturn(aJapaneseProfile(profileId)).when(profileClient).getProfileById(eq(profileId))
+            doReturn(true).when(features).isEnabledForProfile(eq("jpn_profiles_with_type1_balance_limit"), eq(profileId))
+            doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(profileId)
+            doReturn(aExcessMoneyRefundAccount(profileId)).when(asiaGatewayClient).getExcessMoneyAccount(profileId)
+            doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+            doReturn(Mono.just(BalanceLimitExcess.builder().build())).when(japanVerificationServiceClientSpy).getBalanceLimitExcess(profileId, balanceLimitExcessId)
+        when:
+            pipeline.process(profileId, depositCurrency, creationTime, UUID.randomUUID(), 0L, balanceLimitExcessId)
+        then:
+            ArgumentCaptor<CreateMessageCommand> argument = ArgumentCaptor.forClass(CreateMessageCommand.class);
+            verify(notificationServiceClient, times(1)).sendNotification(argument.capture())
+            CreateMessageCommand command = argument.getValue();
+            assert command.getNotificationId() == "balance-limit-exceed-add-recipient"
+            Map<String, Object> expectedEmailPayload = [
+                excessAmount        : [amount: 10002, currency: "JPY"],
+                country             : "JP",
+                reminderDays        : 2,
+                allowanceAmount     : [amount: 1000000, currency: "JPY"],
+                externalAccountSetup: true,
+                expiryDate          : "2021-03-21T19:01:00+09:00"]
+            assert command.getPayload() == expectedEmailPayload
+        and:
+            thrown(PipelineTaskScheduledRetryException)
+    }
+
+    def "Verify full pipeline for a deposit event when balanceLimitId exists but is already stopped i.e. stop checking"() {
+        given:
+            def profileId = 10L
+            def depositCurrency = SiteCurrency.GBP
+            def creationTime = Instant.parse("2021-02-19T10:01:00Z")
+            Instant now = Instant.parse("2021-02-20T10:00:00Z")
+            ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
+            def balanceLimitExcessId = 123L
+        and:
+            rateClient.addRate(SiteCurrency.JPY, SiteCurrency.JPY, 1.0)
+            rateClient.addRate(SiteCurrency.AUD, SiteCurrency.JPY, 2.0)
+            rateClient.addRate(SiteCurrency.JPY, SiteCurrency.GBP, 0.1)
+            rateClient.addRate(SiteCurrency.GBP, SiteCurrency.JPY, 10)
+
+            doReturn(aJapaneseProfile(profileId)).when(profileClient).getProfileById(eq(profileId))
+            doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+            doReturn(Mono.just(BalanceLimitExcess.builder().excessStoppedAt(ZonedDateTime.now()).build())).when(japanVerificationServiceClientSpy).getBalanceLimitExcess(profileId, balanceLimitExcessId)
+        when:
+            pipeline.process(profileId, depositCurrency, creationTime, UUID.randomUUID(), 0L, balanceLimitExcessId)
+        then:
+            noExceptionThrown()
     }
 
 //	def "Verify full pipeline for an account that's over the threshold beyond the buffer period" () {

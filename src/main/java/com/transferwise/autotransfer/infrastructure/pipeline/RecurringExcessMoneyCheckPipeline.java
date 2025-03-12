@@ -16,6 +16,7 @@ import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.tasks.handler.RecurringExcessMoneyCheckTaskHandler;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.japan.balances.interfaces.BalanceLimitExcess;
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.tasks.ITaskDataSerializer;
@@ -69,8 +70,18 @@ public class RecurringExcessMoneyCheckPipeline {
     @Autowired
     private BalanceLimitService balanceLimitService;
 
-    public void process(Long profileId, SiteCurrency depositTargetCurrency, Instant depositCreationTime, UUID taskId, long processingTriesCount) {
+    public void process(Long profileId, SiteCurrency depositTargetCurrency, Instant depositCreationTime, UUID taskId, long processingTriesCount, Long balanceLimitExcessId) {
         Optional<ExcessMoneyTransfer> maybeExcessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositTargetCurrency);
+
+        // This is necessary for backwards compatibility with existing RecurringExcessMoneyEvent w/o balanceLimitExcessId
+        // If balanceLimitExcess has been stopped async, we can stop this task from running already
+        if (balanceLimitExcessId != null) {
+            Optional<BalanceLimitExcess> maybeBalanceLimitExcess = japanVerificationClient.getBalanceLimitExcess(profileId, balanceLimitExcessId).blockOptional();
+            if (maybeBalanceLimitExcess.isPresent() && !maybeBalanceLimitExcess.get().isActive()) {
+                log.info("[RECURRING EXCESS MONEY CHECK] Balance limit excess {} is no longer active, stopping excess money check for profile {}", balanceLimitExcessId, profileId);
+                return;
+            }
+        }
 
         // The moment there's no excess money - this task is done & balance limit excess is marked as stopped
         if (maybeExcessMoneyTransfer.isEmpty()) {

@@ -60,7 +60,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             def depositCreationTime = Instant.now().plusMillis(500).truncatedTo(ChronoUnit.MILLIS)
         when:
             pipeline.japanVerificationClient.stopBalanceLimitExcessesForProfile(profileId) >> Mono.empty()
-            pipeline.process(profileId, depositCurrency, depositCreationTime, UUID.randomUUID(), 1L)
+            pipeline.process(profileId, depositCurrency, depositCreationTime, UUID.randomUUID(), 1L, null)
         then:
             1 * pipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, depositCurrency) >> Optional.empty()
             0 * pipeline.tasksService.addTask(_)
@@ -89,7 +89,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
             )
         when:
             try {
-                pipeline.process(profileId, depositCurrency, creationTime, UUID.randomUUID(), 1L)
+                pipeline.process(profileId, depositCurrency, creationTime, UUID.randomUUID(), 1L, null)
             } catch (PipelineTaskScheduledRetryException ignored) {
                 retryExceptionThrown = true
             }
@@ -134,7 +134,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
                 recipientId)
         when:
             try {
-                pipeline.process(profileId, depositCurrency, creationTime, UUID.randomUUID(), 1L)
+                pipeline.process(profileId, depositCurrency, creationTime, UUID.randomUUID(), 1L, null)
             } catch (PipelineTaskScheduledRetryException ignored) {
                 retryExceptionThrown = true
             }

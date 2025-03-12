@@ -129,9 +129,18 @@ public class ExcessMoneyCheckPipeline {
 
     private void scheduleRecurringExcessMoneyCheck(Long profileId, SiteCurrency currency, Instant eventTime) {
         if (shouldStartNewRecurringExcessCheckChain(profileId)) {
-            ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
             UUID newRecurringExcessMoneyCheckTaskId = UUID.randomUUID();
-            RecurringExcessMoneyEvent data = new RecurringExcessMoneyEvent(profileId, currency, eventTime);
+            BalanceLimitExcess result = japanVerificationClient.startBalanceLimitExcessForProfile(profileId, newRecurringExcessMoneyCheckTaskId.toString(), Optional.of(eventTime.atZone(ZoneOffset.UTC))).block();
+
+            if (result == null || result.getId() == null) {
+                log.error("[EXCESS MONEY] Failed to start balance limit excess for profile {}", profileId);
+                throw new RuntimeException("Failed to start balance limit excess for profile " + profileId);
+            }
+
+            log.info("Started BalanceLimitExcess {} for profile {} at {}", result.getId(), profileId, result.getExcessStartedAt());
+            RecurringExcessMoneyEvent data = new RecurringExcessMoneyEvent(profileId, currency, eventTime, result.getId());
+
+            ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
             log.info("[EXCESS MONEY] Scheduling task {} with id {} at {} for profile {}", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), newRecurringExcessMoneyCheckTaskId, now, profileId);
             tasksService.addTask(new ITasksService
                 .AddTaskRequest()
@@ -139,10 +148,6 @@ public class ExcessMoneyCheckPipeline {
                 .setData(taskDataSerializer.serializeToJson(data))
                 .setType(TaskType.RECURRING_EXCESS_MONEY_CHECK.name())
                 .setRunAfterTime(now));
-            BalanceLimitExcess result = japanVerificationClient.startBalanceLimitExcessForProfile(profileId, newRecurringExcessMoneyCheckTaskId.toString(), Optional.of(eventTime.atZone(ZoneOffset.UTC))).block();
-            if (result != null) {
-                log.info("Started BalanceLimitExcess {} for profile {} at {}", result.getId(), profileId, result.getExcessStartedAt());
-            }
         } else {
             log.info("[EXCESS MONEY] Not scheduling {} task for profile {} as there's already an ongoing check", TaskType.RECURRING_EXCESS_MONEY_CHECK.name(), profileId);
         }

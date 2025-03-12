@@ -31,7 +31,7 @@ public class RecurringExcessMoneyCheckTaskProcessor implements ISyncTaskProcesso
             RecurringExcessMoneyEvent event = jsonConverter.toObject(task.getData(), RecurringExcessMoneyEvent.class);
             profileId = event.getDepositProfileId();
             pipeline.process(event.getDepositProfileId(),
-                event.getDepositCurrency(), event.getDepositCreationTime(), task.getId(), task.getProcessingTriesCount());
+                event.getDepositCurrency(), event.getDepositCreationTime(), task.getId(), task.getProcessingTriesCount(), event.getBalanceLimitExcessId());
             return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
         } catch (PipelineTaskScheduledRetryException e1) {
             log.info(e1.getMessage());
