@@ -35,7 +35,7 @@ public class GetExcessMoney {
 
     public static final Set<String> CUMULATIVE_AGGREGATION_PARTNERS = Set.of("tigerbrokers-cards");
 
-    public boolean hasExcessMoney(Long profileId) {
+    public boolean exists(Long profileId) {
         return execute(profileId).isPresent();
     }
 

@@ -157,7 +157,7 @@ class BalanceLimitServiceSpec extends Specification {
                 balanceLimitService.balanceClient.getActiveAccount(profileId) >> Optional.empty()
             }
         and:
-            balanceLimitService.getExcessMoney.hasExcessMoney(profileId) >> hasExcessMoney
+            balanceLimitService.getExcessMoney.exists(profileId) >> hasExcessMoney
         when:
             def check = balanceLimitService.shouldMcaActivate(profileId)
         then:

@@ -128,7 +128,7 @@ public class BalanceLimitService {
                 return false;
             }
 
-            if (profileEligibleForDeactivation(profile) && getExcessMoney.hasExcessMoney(profileId)) {
+            if (profileEligibleForDeactivation(profile) && getExcessMoney.exists(profileId)) {
                 log.info("[BalanceLimitService] Profile {} has excess money", profileId);
                 return false;
             }
