@@ -47,7 +47,7 @@ class BalanceLimitServiceSpec extends Specification {
                 id: profileId,
                 userId: 3L,
                 address: new Address(
-                    "", "", profileCountry.countryISO2code(), "", "", ""
+                    1L, "", "", profileCountry.countryISO2code(), "", "", ""
                 ),
                 type: profileType
             )
@@ -81,7 +81,7 @@ class BalanceLimitServiceSpec extends Specification {
                 id: profileId,
                 userId: 3L,
                 address: new Address(
-                    "", "", profileCountry.countryISO2code(), "", "", ""
+                    1L, "", "", profileCountry.countryISO2code(), "", "", ""
                 ),
                 type: profileType
             )
@@ -141,7 +141,7 @@ class BalanceLimitServiceSpec extends Specification {
                 id: profileId,
                 userId: 3L,
                 address: new Address(
-                    "", "", profileCountry.countryISO2code(), "", "", ""
+                    1L, "", "", profileCountry.countryISO2code(), "", "", ""
                 ),
                 type: profileType
             ) : null

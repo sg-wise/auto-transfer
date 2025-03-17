@@ -28,7 +28,7 @@ class NotificationHandlerServiceTest extends Specification {
             def profile = new PersonalProfile(
                 id: 1L,
                 userId: 2L,
-                address: new Address("", "", profileCountry.countryISO2code(), "", "", ""),
+                address: new Address(1L,"", "", profileCountry.countryISO2code(), "", "", ""),
                 type: ProfileType.PERSONAL
             )
             def moneyValueInDepositCurrency = new MoneyValue(BigDecimal.valueOf(7.00), SiteCurrency.USD)
@@ -55,14 +55,14 @@ class NotificationHandlerServiceTest extends Specification {
             Country.SG     | true
             Country.SG     | false
     }
-    
+
     @Unroll
     def "SetExternalAccountToRestoreMca notification commands are built as expected"() {
         given:
             def profile = new PersonalProfile(
                     id: 1L,
                     userId: 2L,
-                    address: new Address("", "", profileCountry.countryISO2code(), "", "", ""),
+                    address: new Address(1L, "", "", profileCountry.countryISO2code(), "", "", ""),
                     type: ProfileType.PERSONAL
             )
             def moneyValueInDepositCurrency = new MoneyValue(BigDecimal.valueOf(7.00), SiteCurrency.USD)
@@ -87,7 +87,7 @@ class NotificationHandlerServiceTest extends Specification {
             Country.MY     | false
             Country.JP     | false
     }
-    
+
 
     @Unroll
     def "SetExternalAccountOrUseAssetsToAvoidMcaRestriction notification commands are built as expected"() {
@@ -95,7 +95,7 @@ class NotificationHandlerServiceTest extends Specification {
             def profile = new PersonalProfile(
                 id: 1L,
                 userId: 2L,
-                address: new Address("", "", profileCountry.countryISO2code(), "", "", ""),
+                address: new Address(1L, "", "", profileCountry.countryISO2code(), "", "", ""),
                 type: ProfileType.PERSONAL
             )
             def moneyValueInDepositCurrency = new MoneyValue(BigDecimal.valueOf(9.99), limitCurrency)
@@ -130,7 +130,7 @@ class NotificationHandlerServiceTest extends Specification {
             def profile = new PersonalProfile(
                     id: 1L,
                     userId: 2L,
-                    address: new Address("", "", profileCountry.countryISO2code(), "", "", ""),
+                    address: new Address(1L, "", "", profileCountry.countryISO2code(), "", "", ""),
                     type: ProfileType.PERSONAL
             )
             def moneyValueInDepositCurrency = new MoneyValue(BigDecimal.valueOf(9.99), limitCurrency)
@@ -148,7 +148,7 @@ class NotificationHandlerServiceTest extends Specification {
         when:
             def command = notificationHandlerService.buildNotificationCommandForHoldLimitBreached(excessMoney, hasExternalAccount)
         then:
-            command.notificationId == "balance-limit-exceed-reminder" 
+            command.notificationId == "balance-limit-exceed-reminder"
             command.payload.locale == profileCountry.countryISO2code()
             command.payload.excessAmount.currency == limitCurrency.alpha3Code
             command.payload.excessAmount.amount == 9.99

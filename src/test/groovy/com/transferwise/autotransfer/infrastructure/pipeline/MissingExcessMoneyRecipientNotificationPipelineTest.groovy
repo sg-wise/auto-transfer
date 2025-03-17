@@ -110,7 +110,7 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
                 id: excessMoneyProfileId,
                 userId: 2L,
                 address: new Address(
-                    "", "", Country.SG.countryISO2code(), "", "", ""
+                    1L, "", "", Country.SG.countryISO2code(), "", "", ""
                 ),
             )
             def excessMoney = new ExcessMoney(getDefaultTestRuleForSingapore(), excessAmount, excessAmountInLimitCurrency, profile)
