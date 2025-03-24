@@ -85,6 +85,7 @@ public class RecurringExcessMoneyCheckPipeline {
 
         // The moment there's no excess money - this task is done & balance limit excess is marked as stopped
         if (maybeExcessMoneyTransfer.isEmpty()) {
+            log.info("[RECURRING EXCESS MONEY CHECK] Stopping balance limit excess {} for profile {}", balanceLimitExcessId, profileId);
             japanVerificationClient.stopBalanceLimitExcessesForProfile(profileId).block();
             return;
         }

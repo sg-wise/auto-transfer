@@ -20,13 +20,16 @@ public class StopBalanceLimitExceed {
     }
 
     public void execute(Long profileId) {
+        log.info("[StopBalanceLimitExceed] stopping balance limit excess for profile {}", profileId);
         japanVerificationServiceClientV2.stopBalanceLimitExcessesForProfile(profileId).block();
     }
 
     public boolean shouldStop(Long profileId) {
+        log.info("[StopBalanceLimitExceed] deciding if we should stop balance limit exceed for profile {}", profileId);
         boolean shouldStop = false;
         // Ordering is intentional - we should call JVS to weed out unintentional calls to profile, balance & rate in getExcessMoney
         Optional<BalanceLimitExcess> maybeBalanceLimitExcess = japanVerificationServiceClientV2.getActiveBalanceLimitExcessForProfile(profileId).blockOptional();
+        log.info("[StopBalanceLimitExceed] profile {} {} balance limit excess", profileId, maybeBalanceLimitExcess.isPresent() ? "has" : "does not have");
         if (maybeBalanceLimitExcess.isEmpty()) return shouldStop;
 
         // We stop when there is no excess money

@@ -53,7 +53,10 @@ public class WithdrawalEventHandlingConfiguration {
             "withdrawalEventToStopBalanceLimitExcess",
             KafkaTopics.BALANCE_WITHDRAWAL_EVENT_TOPIC,
             WithdrawalEvent.class,
-            evt -> stopBalanceLimitExceed.shouldStop(evt.getProfileId()),
+            evt -> {
+                log.info("[WithdrawalEventHandlingConfiguration] withdrawal event received - step id {} txn id {} profile id {}", evt.getStepId(), evt.getTransactionId(), evt.getProfileId());
+                return stopBalanceLimitExceed.shouldStop(evt.getProfileId());
+            },
             this::withdrawalEventToStopBalanceLimitExcessParamProvider
         );
     }
