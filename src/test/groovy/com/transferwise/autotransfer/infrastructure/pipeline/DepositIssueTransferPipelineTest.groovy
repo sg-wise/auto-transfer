@@ -26,6 +26,7 @@ import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.service.DoubleApprovalService
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
+import com.transferwise.autotransfer.infrastructure.watchdog.MetricsTemplate
 import com.transferwise.autotransfer.model.DepositIssueParams
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
@@ -43,8 +44,6 @@ import com.transferwise.profile.interfaces.Profile
 import com.transferwise.publictransfer.api.TransferCreationCommand
 import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.linkstate.interfaces.legacy.LegacyLinkType
-import io.micrometer.core.instrument.Counter
-import io.micrometer.core.instrument.MeterRegistry
 import org.apache.commons.lang3.RandomStringUtils
 import org.springframework.http.HttpHeaders
 import org.springframework.web.reactive.function.client.WebClientResponseException
@@ -67,7 +66,6 @@ class DepositIssueTransferPipelineTest extends Specification {
     AsiaGatewayClient asiaGatewayClient
     GetExcessMoneyRefundRule getExcessMoneyRefundRule;
     DepositAccountClient depositAccountClient
-    MeterRegistry meterRegistry
     BssClient bssClient
     ApprovedSenderClient approvedSenderClient
     DoubleApprovalService doubleApprovalService
@@ -77,6 +75,7 @@ class DepositIssueTransferPipelineTest extends Specification {
     CapabilityClient capabilityClient
     SepaClient sepaClient
     ProfileClient profileClient
+    MetricsTemplate metricsTemplate
 
     def setup() {
         depositIssueTransferPipeline = new DepositIssueTransferPipeline()
@@ -105,8 +104,6 @@ class DepositIssueTransferPipelineTest extends Specification {
         depositIssueTransferPipeline.getExcessMoneyRefundRule = getExcessMoneyRefundRule
         depositAccountClient = Mock(DepositAccountClient)
         depositIssueTransferPipeline.depositAccountClient = depositAccountClient
-        meterRegistry = Mock(MeterRegistry)
-        depositIssueTransferPipeline.meterRegistry = meterRegistry
         bssClient = Mock(BssClient)
         depositIssueTransferPipeline.bssClient = bssClient
         approvedSenderClient = Mock(ApprovedSenderClient)
@@ -119,6 +116,8 @@ class DepositIssueTransferPipelineTest extends Specification {
         depositIssueTransferPipeline.globalSwitchOffService = globalSwitchOffService
         sepaClient = Mock(SepaClient)
         depositIssueTransferPipeline.sepaclient = sepaClient
+        metricsTemplate = Mock(MetricsTemplate)
+        depositIssueTransferPipeline.metricsTemplate = metricsTemplate
 
         deactivationClient = Mock(DeactivationClient) {
             getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.ACTIVE).build()
@@ -603,8 +602,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                 it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
                 it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
                 it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-            } as CreateMessageCommand)
-    }
+            } as CreateMessageCommand)    }
 
     def "topup for Singaporean customers with balance and excess account"() {
         given:
@@ -797,7 +795,6 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - topup - BALANCE_FALLBACK", TEST_REVIEWER_ID, true)
-            1 * meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback") >> Mock(Counter)
             0 * kafkaNotificationClient.sendNotification(_)
             asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
 
@@ -806,6 +803,20 @@ class DepositIssueTransferPipelineTest extends Specification {
             null                 | 0
             false                | 0
             true                 | 1
+    }
+
+    def "d ref top up creates a balance topup"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.D_REF_TOP_UP, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
+            depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> true
+            bssClient.getReference(_ as Long) >> Optional.of("HELLOWORLD")
+        when:
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
+        then:
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "D Ref topup", TEST_REVIEWER_ID, true)
+            0 * kafkaNotificationClient.sendNotification(_)
+            0 * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_RECIPIENT_ID)
     }
 
     def "balance fallback does not create a balance topup when balance details not found"() {
@@ -817,7 +828,6 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
         then:
             0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, DepositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
-            1 * meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip") >> Mock(Counter)
             0 * kafkaNotificationClient.sendNotification(_)
     }
 
@@ -833,7 +843,6 @@ class DepositIssueTransferPipelineTest extends Specification {
         when:
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
         then:
-            1 * meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackError") >> Mock(Counter)
             0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
@@ -863,12 +872,10 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
-            1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
             0 * getExcessMoneyRefundRule.hasApplicableRule(_)
             0 * asyncLinkingClient.publishCreateLinksCommand(_)
             0 * asyncTransferClient.publishCancelInitiatedEvent(_)
-            0 * kafkaNotificationClient.sendNotification(_)
-    }
+            0 * kafkaNotificationClient.sendNotification(_)    }
 
     def "balance fallback should refund if user is deactivated and auto refundable eligibility is true"() {
         given:
@@ -889,7 +896,6 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
-            1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
             0 * getExcessMoneyRefundRule.hasApplicableRule(_)
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - refund - BALANCE_FALLBACK", 1L, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -923,8 +929,7 @@ class DepositIssueTransferPipelineTest extends Specification {
         then:
             0 * getExcessMoneyRefundRule.hasApplicableRule(_ as Profile, _)
             0 * depositIssueTransferPipeline.profileClient.getProfileById(_)
-            0 * kafkaNotificationClient.sendNotification(_)
-    }
+            0 * kafkaNotificationClient.sendNotification(_)    }
 
     def "should refund if user is deactivated"() {
         given:
@@ -940,7 +945,6 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
-            1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
             0 * getExcessMoneyRefundRule.hasApplicableRule(_)
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -953,8 +957,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                 it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
                 it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
                 it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-            } as CreateMessageCommand)
-    }
+            } as CreateMessageCommand)    }
 
     def "should refund if profile has disabled credit to balance capability"() {
         given:
@@ -1003,7 +1006,6 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(DepositIssueParams.from(depositIssueFoundEvent))
         then:
             deactivationClient.getUserState(_ as Long) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
-            1 * meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive") >> Mock(Counter)
             def e = thrown(BalanceTopupNotPossibleException)
             e.message == "User #1is not active"
     }

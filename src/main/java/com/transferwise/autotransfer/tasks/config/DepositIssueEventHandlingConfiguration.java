@@ -28,11 +28,12 @@ public class DepositIssueEventHandlingConfiguration {
     private static final Set<DepositIssueType> SUPPORTED_DEPOSIT_ISSUES = Set.of(
         DEPOSIT_NO_ORDER,
         B_REF_MISMATCH,
-        BALANCE_FALLBACK
+        BALANCE_FALLBACK,
+        D_REF_TOP_UP
     );
 
     private static final Set<SenderIdentificationMethod> SUPPORTED_IDENTIFICATION_METHODS = Set.of(
-        VIRTUAL_ESCROW_ACCOUNT, PREF, BREF, APPROVED_SENDER_ACCOUNT, TAX_ID
+        VIRTUAL_ESCROW_ACCOUNT, PREF, BREF, APPROVED_SENDER_ACCOUNT, TAX_ID, DREF
     );
 
     @Bean

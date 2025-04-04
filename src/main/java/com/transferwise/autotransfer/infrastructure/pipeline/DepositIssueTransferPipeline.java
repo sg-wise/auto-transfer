@@ -23,6 +23,7 @@ import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.infrastructure.service.DoubleApprovalService;
 import com.transferwise.autotransfer.infrastructure.service.UserTagsService;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule;
+import com.transferwise.autotransfer.infrastructure.watchdog.MetricsTemplate;
 import com.transferwise.autotransfer.model.DepositIssueParams;
 import com.transferwise.autotransfer.model.notification.AmountInformationPayload;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
@@ -42,7 +43,6 @@ import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
 import com.wise.balance.interfaces.response.AccountResponse;
 import com.wise.balance.interfaces.vo.v2.BalanceValue;
-import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,6 +58,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static com.transferwise.autotransfer.infrastructure.service.DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink;
+import static com.transferwise.autotransfer.infrastructure.watchdog.MetricsTemplate.*;
 import static com.transferwise.fx.payment.SiteCurrency.AED;
 import static com.transferwise.fx.payment.SiteCurrency.BDT;
 import static com.transferwise.fx.payment.SiteCurrency.BRL;
@@ -113,6 +114,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private static final String TOPUP_REFERENCE = "AutoCredit";
     private static final String REFUND_REFERENCE = "AutoRefund";
     private static final String BALANCE_FALLBACK_REFERENCE = "Balance topup";
+    private static final String D_REF_TOP_UP_REFERENCE = "D Ref topup";
 
     // Link remarks
     private static final String BALANCE_TOPUP_REMARK = "Deposit no order - topup";
@@ -180,9 +182,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     DepositAccountClient depositAccountClient;
 
     @Autowired
-    MeterRegistry meterRegistry;
-
-    @Autowired
     BssClient bssClient;
 
     @Autowired
@@ -208,6 +207,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     @Autowired
     SepaClient sepaclient;
+
+    @Autowired
+    MetricsTemplate metricsTemplate;
 
     @Override
     public void process(DepositIssueParams params, long processingTriesCount, Long actorId) {
@@ -259,6 +261,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             transferId = switch (params.getIssueType()) {
                 case B_REF_MISMATCH -> createBrefMismatchRefundTransferAndLink(params, profile, eventId, actorId);
                 case BALANCE_FALLBACK -> createBalanceFallbackTransferAndLink(params, profile, currency, amount, eventId, actorId);
+                case D_REF_TOP_UP -> createDRefTopUpTransferAndLink(params, profile, currency, amount, eventId, actorId);
                 default -> createDepoNoOrderOrRefundTransferAndLink(params, profile, currency, amount, eventId, actorId);
             };
         }
@@ -284,7 +287,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                 amount,
                 balanceRecipientId,
                 eventId,
-                true,
                 params.getBankAccountId(),
                 params.getLinkAsLossRefund()
             );
@@ -319,7 +321,33 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
     }
 
-    private Optional<Long> performBalanceFallback(Profile profile, DepositIssueParams params, SiteCurrency currency, BigDecimal amount, long balanceRecipientId, UUID eventId, Long actorId) {
+    private Optional<Long> createDRefTopUpTransferAndLink(DepositIssueParams params, Profile profile, SiteCurrency currency, BigDecimal amount, UUID eventId, Long actorId) {
+        try {
+            long balanceRecipientId = eligibleBalanceRecipientForAutoTransfer(params, profile, currency, amount.doubleValue());
+            return performDRefTopUp(profile, params, currency, amount, balanceRecipientId, eventId, actorId);
+
+        } catch (BalanceTopupNotPossibleException e) {
+            log.info("[D REF TOP UP] - #{} - d-ref top ups are not auto refundable and profile {}, because {}", params.getBankTransactionId(),
+                params.getSenderProfileId(), e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    private Optional<Long> performDRefTopUp(Profile profile, DepositIssueParams params, SiteCurrency currency, BigDecimal amount, long balanceRecipientId, UUID event, Long actorId) {
+        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuoteWithRecipient(currency, currency, amount, profile, balanceRecipientId, QuoteType.RECEIVE, QuoteClient.ConfigurationOverrides.noOverrides());
+
+        log.info("[D REF TOP UP] Quote id: {}", quoteResponse.getId());
+
+        long transferId = publicTransferClient.createTransfer(createTopUpTransferCommandWithDefaultReference(quoteResponse.getId(), balanceRecipientId, profile.getUserId(), params.getBankTransactionId(), D_REF_TOP_UP_REFERENCE), event).getId();
+
+        sendCreateLinkEvent(params, transferId, actorId, null, D_REF_TOP_UP_REFERENCE);
+
+        metricsTemplate.registerDepositIssueCounter(DREF_TOP_UP);
+
+        return Optional.of(transferId);
+    }
+
+    private Optional<Long> performBalanceFallback(Profile profile, DepositIssueParams params, SiteCurrency currency, BigDecimal amount, long balanceRecipientId, UUID eventId, Long actorId) throws BalanceTopupNotPossibleException {
         try {
             if (!depositAccountClient.hasActiveBalanceDetails(profile.getId(), currency)) {
                 log.info("No active balance details for profile_id={} and currency={}, skipping BALANCE_FALLBACK", profile.getId(), currency);
@@ -328,7 +356,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                 }
 
                 log.info("[AUTO-REFUND-FEAT] - #{} - refundable candidate eligibility: {}.", params.getBankTransactionId(), params.getIsAutoRefundable());
-                meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackSkip").increment();
+                metricsTemplate.registerDepositIssueCounter(BALANCE_FALLBACK_SKIP);
                 return Optional.empty();
             }
 
@@ -336,16 +364,16 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
             log.info("[BALANCE FALLBACK] Quote id: {}", quoteResponse.getId());
 
-            long transferId = publicTransferClient.createTransfer(createBalanceFallbackTransferCommand(quoteResponse.getId(), balanceRecipientId, profile.getUserId(), params.getBankTransactionId()), eventId).getId();
+            long transferId = publicTransferClient.createTransfer(createTopUpTransferCommandWithDefaultReference(quoteResponse.getId(), balanceRecipientId, profile.getUserId(), params.getBankTransactionId(), BALANCE_FALLBACK_REFERENCE), eventId).getId();
 
             sendCreateLinkEvent(params, transferId, actorId, null, BALANCE_FALLBACK_REMARK);
 
-            meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallback").increment();
+            metricsTemplate.registerDepositIssueCounter(BALANCE_FALLBACK_ENTRY);
 
             return Optional.of(transferId);
 
         } catch (Exception e) {
-            meterRegistry.counter("DepositIssueTransferPipeline.BalanceFallbackError").increment();
+            metricsTemplate.registerDepositIssueCounter(BALANCE_FALLBACK_ERROR);
             throw e;
         }
     }
@@ -380,8 +408,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         BigDecimal amount = BigDecimal.valueOf(params.getAmount());
 
         Account recipient = getOrCreateEmptyRecipient(profile, currency, params.getBankAccountId());
-        PublicTransferDto transfer = createTransferWithQuote(profile, currency, amount, recipient.getId(), eventId, false,
-            params.getBankAccountId(), params.getLinkAsLossRefund());
+        PublicTransferDto transfer = createRefundTransferWithQuote(profile, currency, amount, recipient.getId(), eventId, params.getBankAccountId());
 
         triggerRefundByCancellingTransfer(transfer.getId());
 
@@ -402,7 +429,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             logPrefix, params.getBankTransactionId(), params.getCurrency(), params.getSenderProfileId(), reason);
     }
 
-    public void eligibleBalanceRecipientForAutoTransfer(DepositIssueParams params) {
+    public void eligibleBalanceRecipientForAutoTransfer(DepositIssueParams params) throws BalanceTopupNotPossibleException{
         SiteCurrency currency = SiteCurrency.valueOf(params.getCurrency());
         if (globalSwitchOffService.isOff(new AutoTransferSwitchOffContext(currency, params.getBankAccountId()))) {
             log.info("[global-switch-off] BankAccountId {} and Currency {} is turned off, skipping processing for transferId: {}; bankTransactionId: {}.",
@@ -414,10 +441,10 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         eligibleBalanceRecipientForAutoTransfer(params, profile, currency, amount.doubleValue());
     }
 
-    private long eligibleBalanceRecipientForAutoTransfer(DepositIssueParams params, Profile profile, SiteCurrency currency, Double amount) {
+    private long eligibleBalanceRecipientForAutoTransfer(DepositIssueParams params, Profile profile, SiteCurrency currency, Double amount) throws BalanceTopupNotPossibleException{
 
         if (!params.getLinkAsLossRefund() && isUserDeactivated(deactivationClient.getUserState(profile.getUserId()))) {
-            meterRegistry.counter("DepositIssueTransferPipeline.UserNotActive").increment();
+            metricsTemplate.registerDepositIssueCounter(USER_NOT_ACTIVE);
             throw new BalanceTopupNotPossibleException("User #" + profile.getUserId() + "is not active");
         }
 
@@ -436,18 +463,15 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return sourceCurrency;
     }
 
-    private PublicTransferDto createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, boolean balanceTopup, Long bankAccountId, boolean linkAsLossRefund) {
+    private PublicTransferDto createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, Long bankAccountId, boolean linkAsLossRefund) throws BalanceTopupNotPossibleException{
         SiteCurrency targetCurrency = getTargetCurrency(currency, bankAccountId);
-        QuoteType quoteType = (!linkAsLossRefund && balanceTopup || currency != targetCurrency) ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation
+        QuoteType quoteType = !linkAsLossRefund || currency != targetCurrency ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation
         QuoteClient.QuoteResponse quoteResponse;
         try {
-            Long recipientIdForQuote = balanceTopup ? recipientId : null;
-            quoteResponse = quoteClient.newQuoteWithRecipient(currency, targetCurrency, amount, profile, recipientIdForQuote, quoteType, QuoteClient.ConfigurationOverrides.noOverrides());
-            if (balanceTopup) {
-                validateQuoteAmountFeeRatio(quoteResponse, amount);
-            }
+            quoteResponse = quoteClient.newQuoteWithRecipient(currency, targetCurrency, amount, profile, recipientId, quoteType, QuoteClient.ConfigurationOverrides.noOverrides());
+            validateQuoteAmountFeeRatio(quoteResponse, amount);
         } catch (Exception e) {
-            if (balanceTopup && isNotTransientException(e)) {
+            if (isNotTransientException(e)) {
                 throw new BalanceTopupNotPossibleException(format("new quote request failed with '%s'", e.getMessage()));
             } else {
                 throw e;
@@ -455,10 +479,10 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
         log.info("[DEPO NO ORDER] Quote id: {}", quoteResponse.getId());
         try {
-            TransferCreationCommand command = createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), balanceTopup);
+            TransferCreationCommand command = createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), true);
             return publicTransferClient.createTransfer(command, eventId);
         } catch (Exception e) {
-            if (balanceTopup && isNotTransientException(e)) {
+            if (isNotTransientException(e)) {
                 throw new BalanceTopupNotPossibleException(format("balance transfer creation failed with '%s'", e.getMessage()));
             } else {
                 throw e;
@@ -470,7 +494,19 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return !(ex instanceof WebClientResponseException wcre && wcre.getStatusCode().is5xxServerError());
     }
 
-    private void validateQuoteAmountFeeRatio(QuoteClient.QuoteResponse quoteResponse, BigDecimal amount) {
+    private PublicTransferDto createRefundTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, Long bankAccountId) {
+        SiteCurrency targetCurrency = getTargetCurrency(currency, bankAccountId);
+        QuoteType quoteType = currency != targetCurrency ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation
+
+        QuoteClient.QuoteResponse quoteResponse = quoteClient.newQuoteWithRecipient(currency, targetCurrency, amount, profile, null, quoteType, QuoteClient.ConfigurationOverrides.noOverrides());
+
+        log.info("[DEPO NO ORDER] Quote id: {}", quoteResponse.getId());
+
+        TransferCreationCommand command = createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), false);
+        return publicTransferClient.createTransfer(command, eventId);
+    }
+
+    private void validateQuoteAmountFeeRatio(QuoteClient.QuoteResponse quoteResponse, BigDecimal amount) throws BalanceTopupNotPossibleException{
         BigDecimal totalFee = quoteResponse.getPaymentOptions().stream()
             .filter(po -> po.getPayIn().equals(PAYIN_CHANNEL))
             .map(po -> po.getFee().getTotal()).findFirst()
@@ -621,9 +657,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return transferCreationCommand;
     }
 
-    private TransferCreationCommand createBalanceFallbackTransferCommand(String quoteId, Long recipientId, Long userId, Long bankTransactionId) {
+    private TransferCreationCommand createTopUpTransferCommandWithDefaultReference(String quoteId, Long recipientId, Long userId, Long bankTransactionId, String paymentReference) {
         TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
-        transferCreationCommand.setPaymentReference(bssClient.getReference(bankTransactionId).orElse(BALANCE_FALLBACK_REFERENCE));
+        transferCreationCommand.setPaymentReference(bssClient.getReference(bankTransactionId).orElse(paymentReference));
         transferCreationCommand.setRecipientId(recipientId);
         transferCreationCommand.setTransferMetadata(getTransferMetadata());
         transferCreationCommand.setQuoteUuid(quoteId);
