@@ -1,4 +1,4 @@
-* @transferwise/asia-currencies
+* @transferwise/apac-india
 
 # Deposit no order flow
 src/main/java/com/transferwise/autotransfer/infrastructure/pipeline/DepositIssueTransferPipeline.java @transferwise/gbp-team
