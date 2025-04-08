@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.config;
 import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.config.notification.restricted.SetExternalAccountOrUseAssetsToRestoreMca;
 import com.transferwise.autotransfer.config.notification.restricted.SetExternalAccountToRestoreMca;
+import com.transferwise.autotransfer.config.notification.warning.SetExternalAccountOrUseAssetsNearLimitSgpTemplate;
 import com.transferwise.autotransfer.config.notification.warning.SetExternalAccountOrUseAssetsToAvoidMcaRestriction;
 import com.transferwise.autotransfer.config.notification.warning.SetExternalAccountToAvoidMcaRestriction;
 import com.transferwise.autotransfer.infrastructure.service.common.BalanceService;
@@ -76,6 +77,13 @@ public class BalancesExcessMoneyConfiguration {
             .limitProvider(singaporeLimitProvider)
             .refundTime(RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
             .holdLimitBreachedNotificationTemplate(new SetExternalAccountOrUseAssetsToAvoidMcaRestriction())
+            .nearHoldLimitNotificationConfig(
+                new ExcessMoneyRefundRule.NearHoldLimitNotificationConfig(
+                    new SetExternalAccountOrUseAssetsNearLimitSgpTemplate(),
+                    Duration.ofDays(30),
+                    BigDecimal.valueOf(0.9D)
+                )
+            )
             .mcaRestrictedNotificationTemplate(new SetExternalAccountOrUseAssetsToRestoreMca())
             .deactivationConfig(DeactivationConfig.END_OF_MISSING_RECIPIENT_NOTIFICATION)
             .build();

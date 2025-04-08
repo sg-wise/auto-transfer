@@ -3,9 +3,8 @@ package com.transferwise.autotransfer.config;
 import com.google.common.base.Preconditions;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
-import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
-import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule;
 import com.transferwise.autotransfer.infrastructure.service.common.RateService;
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule;
 import com.transferwise.autotransfer.model.DepositLimit;
 import com.transferwise.autotransfer.model.MoneyHeldLimit;
 import com.transferwise.fx.payment.SiteCurrency;
@@ -30,7 +29,6 @@ import java.util.Optional;
 @Slf4j
 public class GetMoneyHeld {
 
-    private final GetExcessMoney getExcessMoney;
     @Qualifier("cached")
     private final ProfileClient profileClient;
     @Qualifier("non-cached")
@@ -39,23 +37,37 @@ public class GetMoneyHeld {
     private final RateService rateService;
 
     public Optional<MoneyHeldLimit> getMoneyHeld(Long profileId, boolean includeMoneyHeld) {
-        // Get hold limit
-        Optional<MoneyValue> maybeHoldLimit = getHoldLimit(profileId);
+        Profile profile = profileClient.getProfileById(profileId);
+        Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);
+        return getMoneyHeld(profile, includeMoneyHeld);
+    }
+
+    public Optional<MoneyHeldLimit> getMoneyHeld(Profile profile, boolean includeMoneyHeld) {
+        Optional<ExcessMoneyRefundRule> maybeExcessMoneyRefundRule = getExcessMoneyRefundRule.getApplicableRule(profile);
+        Optional<MoneyValue> maybeHoldLimit = getHoldLimit(profile, maybeExcessMoneyRefundRule);
         if (maybeHoldLimit.isEmpty()) {
             return Optional.empty();
         }
+
         MoneyValue holdLimit = maybeHoldLimit.get();
-        if (!includeMoneyHeld) {
-            return Optional.of(new MoneyHeldLimit(Optional.empty(), holdLimit));
+        MoneyHeldLimit.MoneyHeldLimitBuilder moneyHeldLimitBuilder = MoneyHeldLimit.builder()
+            .limitAmount(holdLimit);
+        if (includeMoneyHeld) {
+            Optional<MoneyValue> maybeTotalCashBalanceInLimitCurrency = getMoneyHeldByProfile(profile.getId(), holdLimit.getCurrency());
+            moneyHeldLimitBuilder.moneyHeldInCash(maybeTotalCashBalanceInLimitCurrency.or(
+                () -> Optional.of(new MoneyValue(BigDecimal.ZERO, holdLimit.getCurrency()))
+            ));
+        } else {
+            moneyHeldLimitBuilder.moneyHeldInCash(Optional.empty());
         }
-        Optional<MoneyValue> maybeTotalCashBalanceInLimitCurrency = getMoneyHeldByProfile(profileId, holdLimit.getCurrency());
-        MoneyValue moneyHeld = maybeTotalCashBalanceInLimitCurrency.orElseGet(
-            () -> new MoneyValue(BigDecimal.ZERO, holdLimit.getCurrency()));
-        return Optional.of(new MoneyHeldLimit(Optional.of(moneyHeld), holdLimit));
+
+        return Optional.of(moneyHeldLimitBuilder.build());
     }
 
     public Optional<DepositLimit> getRemainingMoney(Long profileId, SiteCurrency currency) {
-        Optional<MoneyValue> maybeHoldLimit = getHoldLimit(profileId);
+        Profile profile = profileClient.getProfileById(profileId);
+        Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);
+        Optional<MoneyValue> maybeHoldLimit = getHoldLimit(profile);
         if (maybeHoldLimit.isEmpty()) {
             return Optional.empty();
         }
@@ -102,10 +114,12 @@ public class GetMoneyHeld {
         return availableFunds == null ? Optional.empty() : Optional.of(availableFunds.getAmount());
     }
 
-    private Optional<MoneyValue> getHoldLimit(Long profileId) {
-        Profile profile = profileClient.getProfileById(profileId);
-        Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);
+    private Optional<MoneyValue> getHoldLimit(Profile profile) {
         Optional<ExcessMoneyRefundRule> maybeExcessMoneyRefundRule = getExcessMoneyRefundRule.getApplicableRule(profile);
+        return getHoldLimit(profile, maybeExcessMoneyRefundRule);
+    }
+
+    private Optional<MoneyValue> getHoldLimit(Profile profile, Optional<ExcessMoneyRefundRule> maybeExcessMoneyRefundRule) {
         if (maybeExcessMoneyRefundRule.isEmpty()) {
             return Optional.empty();
         }

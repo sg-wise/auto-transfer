@@ -110,7 +110,7 @@ public class TransferStateChangeEventHandlingConfiguration {
             .taskType(handler.get().getTaskType().name())
             .uniqueId(transferStateChangeEstimatesUniqueIdProvider(event))
             .taskPayload(event)
-            .delayInMs(handler.get().getDelayInMillis())
+            .delay(handler.get().getDelayInMillis())
             .build();
     }
 }

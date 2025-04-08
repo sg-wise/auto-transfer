@@ -19,7 +19,7 @@ public class WkpTwTaskParams<M> {
     private UUID uniqueId; // mandatory
     private M taskPayload; // mandatory
     private String taskSubType; // optional
-    private Duration delayInMs; // optional
+    private Duration delay; // optional
 
     public static final String WKP_SUB_TYPE = "wkp";
     private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
@@ -31,9 +31,9 @@ public class WkpTwTaskParams<M> {
         request.setType(taskType);
         request.setSubType(taskSubType != null ? WKP_SUB_TYPE + taskSubType : WKP_SUB_TYPE);
         request.setData(jsonConverter.fromObjectToBytes(taskPayload));
-        if (delayInMs != null) {
+        if (delay != null) {
             request.setRunAfterTime(ZonedDateTime.now(ClockHolder.getClock())
-                .plus(delayInMs.toMillis(), ChronoUnit.MILLIS));
+                .plus(delay));
         }
         return request;
     }

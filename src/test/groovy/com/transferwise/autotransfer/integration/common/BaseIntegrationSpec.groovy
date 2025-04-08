@@ -33,6 +33,7 @@ import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExces
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
+import com.transferwise.autotransfer.persistence.repository.NotificationLogRepository
 import com.transferwise.autotransfer.persistence.repository.ProfileReceiveOnlyAccountRepository
 import com.transferwise.autotransfer.switchoff.condition.bankaccount.BankAccountMatchesConditionParameters
 import com.transferwise.autotransfer.switchoff.condition.currency.SourceCurrencyMatchesConditionParameters
@@ -183,6 +184,9 @@ class BaseIntegrationSpec extends Specification {
     AutoTransferRepository autoTransferRepository
 
     @Autowired
+    NotificationLogRepository notificationLogRepository
+
+    @Autowired
     InternalVerificationClient verificationClient
 
     @Autowired
@@ -304,6 +308,7 @@ class BaseIntegrationSpec extends Specification {
         )
         rateClient.cleanup()
         autoTransferRepository.deleteAll()
+        notificationLogRepository.deleteAll()
         testTaskHelper.resetTasks()
         wkpTestService.clear()
     }

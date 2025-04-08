@@ -1,8 +1,10 @@
 package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.config.NearHoldLimit;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
+import com.transferwise.autotransfer.model.NearHoldLimitCommand;
 import com.transferwise.autotransfer.receiveonly.tasks.AutoTransferCreatedEventReplayProcessor;
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
@@ -34,6 +36,7 @@ public class DepositEventHandlingConfiguration {
 
     private final TaskConfigurationHelper taskConfigurationHelper;
     private final GetExcessMoney getExcessMoney;
+    private final NearHoldLimit nearHoldLimit;
 
     public final ITaskRetryPolicy receiveOnlyDepositProcessingRetryPolicy =
         new ExponentialTaskRetryPolicy().setDelay(Duration.ofSeconds(15))
@@ -52,6 +55,18 @@ public class DepositEventHandlingConfiguration {
             DepositEvent.class,
             evt -> profileHasExcessMoney(evt.getProfileId(), evt.getTarget().getAmount().getCurrency()),
             this::depositEventToExcessMoneyTaskParamProvider
+        );
+    }
+
+    @Bean
+    public MessageBucket<String, byte[]> depositEventNearHoldLimitWkpTask(WkpDsl wkpDsl) {
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "depositNearHoldLimit",
+            KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC,
+            DepositEvent.class,
+            evt -> isProfileNearHoldLimit(evt.getProfileId()),
+            this::depositEventToNearHoldLimitTaskParamProvider
         );
     }
 
@@ -102,11 +117,15 @@ public class DepositEventHandlingConfiguration {
 
     private boolean profileHasExcessMoney(Long profileId, SiteCurrency depositCurrency) {
         try {
-            return !getExcessMoney.execute(profileId, depositCurrency).isEmpty();
+            return getExcessMoney.execute(profileId, depositCurrency).isPresent();
         } catch (Exception ex) {
             log.error("Unable to check excess-money for profile {}: {}", profileId, ex.getMessage(), ex);
             return false;
         }
+    }
+
+    private boolean isProfileNearHoldLimit(Long profileId) {
+        return nearHoldLimit.isProfileNearHoldLimit(profileId);
     }
 
     private UUID eventIdProviderWkp(DepositEvent event) {
@@ -117,9 +136,17 @@ public class DepositEventHandlingConfiguration {
         return UUID.nameUUIDFromBytes(("excess-money-deposit-" + event.getStepId()).getBytes());
     }
 
+    private UUID nearHoldLimitEventIdProviderWkp(DepositEvent event) {
+        return UUID.nameUUIDFromBytes(("near-hold-limit-deposit-" + event.getStepId()).getBytes());
+    }
+
     private ExcessMoneyCheckCommand getExcessMoneyCheckCommandFromDepositEvent(DepositEvent event) {
         SiteCurrency excessMoneyCheckCommandCurrency = event.getTarget().getAmount().getCurrency();
         return new ExcessMoneyCheckCommand(event.getProfileId(), excessMoneyCheckCommandCurrency, event.getCreationTime());
+    }
+
+    private NearHoldLimitCommand getNearHoldLimitCommandFromDepositEvent(DepositEvent event) {
+        return new NearHoldLimitCommand(event.getProfileId());
     }
 
     private WkpTwTaskParams<Object> depositEventToExcessMoneyTaskParamProvider(DepositEvent event) {
@@ -127,6 +154,15 @@ public class DepositEventHandlingConfiguration {
             .taskType(TaskType.EXCESS_MONEY_CHECK.name())
             .uniqueId(excessMoneyEventIdProviderWkp(event))
             .taskPayload(getExcessMoneyCheckCommandFromDepositEvent(event))
+            .build();
+    }
+
+    private WkpTwTaskParams<Object> depositEventToNearHoldLimitTaskParamProvider(DepositEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.NEAR_HOLD_LIMIT.name())
+            .uniqueId(nearHoldLimitEventIdProviderWkp(event))
+            .taskPayload(getNearHoldLimitCommandFromDepositEvent(event))
+            .delay(Duration.ofDays(1L)) // 24 hours
             .build();
     }
 

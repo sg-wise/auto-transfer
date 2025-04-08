@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.config;
 import com.google.common.base.Preconditions;
 import com.transferwise.autotransfer.config.notification.restricted.McaRestrictedNotificationTemplate;
 import com.transferwise.autotransfer.config.notification.warning.HoldLimitBreachedNotificationTemplate;
+import com.transferwise.autotransfer.config.notification.warning.NearHoldLimitNotificationTemplate;
 import com.transferwise.autotransfer.infrastructure.service.limits.LimitProvider;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
@@ -48,6 +49,9 @@ public class ExcessMoneyRefundRule {
     @NonNull
     private McaRestrictedNotificationTemplate mcaRestrictedNotificationTemplate;
 
+    // Configuration for the notification to be sent to customers when they are close to the hold limit
+    private NearHoldLimitNotificationConfig nearHoldLimitNotificationConfig;
+
     // For customer notification about their excess balance and upcoming auto refund. The schedule of this email is controlled by excessMoneyNotificationIntervals
     private String excessMoneyNotificationId;
 
@@ -91,6 +95,17 @@ public class ExcessMoneyRefundRule {
             IMMEDIATE,
             POST_BUFFER_PERIOD
         }
+    }
+
+    @Data
+    @AllArgsConstructor
+    public static class NearHoldLimitNotificationConfig {
+        @NonNull
+        private NearHoldLimitNotificationTemplate nearHoldLimitNotificationTemplate;
+        @NonNull
+        private Duration timeBeforeResendingNotification;
+        @NonNull
+        private BigDecimal nearLimitThresholdFactor;
     }
 
     public static ExcessMoneyRefundRuleBuilder builder() {
