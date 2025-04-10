@@ -1,5 +1,15 @@
 * @transferwise/apac-india
 
+src/**/com/transferwise/autotransfer/config/                                                                    @transferwise/apac-india @transferwise/apac-mature-markets
+src/**/com/transferwise/autotransfer/config/notification/**/                                                    @transferwise/apac-mature-markets
+src/**/com/transferwise/autotransfer/infrastructure/**/                                                         @transferwise/apac-india @transferwise/apac-mature-markets
+src/**/com/transferwise/autotransfer/model/**/                                                                  @transferwise/apac-india @transferwise/apac-mature-markets
+src/**/com/transferwise/autotransfer/persistence/**/                                                            @transferwise/apac-india @transferwise/apac-mature-markets
+src/**/com/transferwise/autotransfer/tasks/**/                                                                  @transferwise/apac-india @transferwise/apac-mature-markets
+src/test/groovy/com/transferwise/autotransfer/infrastructure/**/                                                @transferwise/apac-india @transferwise/apac-mature-markets
+src/test/groovy/com/transferwise/autotransfer/integration/**/                                                   @transferwise/apac-india @transferwise/apac-mature-markets
+src/test/groovy/com/transferwise/autotransfer/tasks/**/                                                         @transferwise/apac-india @transferwise/apac-mature-markets
+
 # Deposit no order flow
 src/main/java/com/transferwise/autotransfer/api/DepositIssueController.java                                     @transferwise/gbp-team @transferwise/currencies-platform
 src/main/java/com/transferwise/autotransfer/infrastructure/pipeline/BalanceTopupNotPossibleException.java       @transferwise/gbp-team @transferwise/currencies-platform
