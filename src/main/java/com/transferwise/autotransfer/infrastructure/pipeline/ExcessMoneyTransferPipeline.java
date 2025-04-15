@@ -25,9 +25,12 @@ import com.transferwise.tasks.ITasksService;
 import com.transferwise.tasks.TaskDataSerializer;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
+import com.wise.balance.interfaces.query.BalancesQuery;
 import com.wise.balance.interfaces.response.AccountResponse;
+import com.wise.balance.interfaces.vo.BalanceTypeValue;
 import com.wise.balance.interfaces.vo.MoneyValue;
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue;
+import com.wise.balance.interfaces.vo.v4.BalanceValue;
 import ee.tw.rate.core.RateException;
 import ee.tw.rate.core.SimpleRateClient;
 import java.math.BigDecimal;
@@ -296,9 +299,16 @@ public class ExcessMoneyTransferPipeline {
         BigDecimal quoteFee = getQuoteFee(quote);
 
         // Check whether we can use the balance of the deposit currency
-        Optional<AccountResponse> accountResponse = balanceClient.getActiveAccount(profile.getId());
-        Map<SiteCurrency, MoneyValue> balanceMap = accountResponse.get().getBalances().stream()
-            .collect(Collectors.toMap(balance -> balance.getAmount().getCurrency(), BalanceWithBankDetailsValue::getAmount));
+        BalancesQuery getProfilePrimaryBalances = BalancesQuery.builder()
+            .types(List.of(BalanceTypeValue.STANDARD))
+            .primaryStandardOnly(true)
+            .includeHidden(false)
+            .build();
+
+        List<BalanceValue> allProfileBalances = balanceClient.getProfileBalances(profile.getId(), getProfilePrimaryBalances);
+        Map<SiteCurrency, MoneyValue> balanceMap = allProfileBalances.stream().filter(balanceValue -> List.of("NOT_INVESTED", "UNKNOWN").contains(balanceValue.getInvestmentState())).collect(Collectors.toMap(
+                BalanceValue::getCurrency, BalanceValue::getAmount));
+
         MoneyValue depositCurrencyBalance = balanceMap.get(excessMoney.getCurrency());
         MoneyValue balanceAfterFee = getBalanceAfterFee(excessMoney, quoteFee, depositCurrencyBalance);
         if (balanceAfterFee.getValue().compareTo(excessMoney.getValue()) > 0) {
@@ -388,7 +398,7 @@ public class ExcessMoneyTransferPipeline {
     private BigDecimal formatMoneyForSlack(BigDecimal bd) {
         return bd.setScale(2, RoundingMode.UP);
     }
-    
+
     private void scheduleExcessMoneyTransferCheckTask(Long transferId, Long excessMoneyProfileId, SiteCurrency depositCurrency) {
         log.info("[ExcessMoneyTransferPipeline] Scheduling EXCESS_MONEY_TRANSFER_CHECK task 1 day from now for transferId {}, profileId {}", transferId, excessMoneyProfileId);
 
