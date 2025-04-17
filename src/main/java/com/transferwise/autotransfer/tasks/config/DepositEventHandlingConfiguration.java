@@ -3,8 +3,10 @@ package com.transferwise.autotransfer.tasks.config;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.config.NearHoldLimit;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
+import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.ShouldStartJpyLimitTrackingActivity;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.model.NearHoldLimitCommand;
+import com.transferwise.autotransfer.model.jpydefaultholdinglimitnotif.StartJpyLimitTrackingActivityCommand;
 import com.transferwise.autotransfer.receiveonly.tasks.AutoTransferCreatedEventReplayProcessor;
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
@@ -37,6 +39,7 @@ public class DepositEventHandlingConfiguration {
     private final TaskConfigurationHelper taskConfigurationHelper;
     private final GetExcessMoney getExcessMoney;
     private final NearHoldLimit nearHoldLimit;
+    private final ShouldStartJpyLimitTrackingActivity shouldStartJpyLimitTrackingActivity;
 
     public final ITaskRetryPolicy receiveOnlyDepositProcessingRetryPolicy =
         new ExponentialTaskRetryPolicy().setDelay(Duration.ofSeconds(15))
@@ -79,6 +82,18 @@ public class DepositEventHandlingConfiguration {
             DepositEvent.class,
             this::shouldProcessDepositEvent,
             this::depositEventToReceiveOnlyTaskParamProvider
+        );
+    }
+
+    @Bean
+    public MessageBucket<String, byte[]> depositEventToStartJpyLimitTrackingActivityWkpTask(WkpDsl wkpDsl) {
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "depositEventToStartJpyLimitTrackingActivity",
+            KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC,
+            DepositEvent.class,
+            evt -> shouldStartJpyLimitTrackingActivity.execute(evt.getProfileId()),
+            this::depositEventToStartJpyLimitTrackingActivityParamProvider
         );
     }
 
@@ -171,6 +186,16 @@ public class DepositEventHandlingConfiguration {
             .taskType(TaskType.RECEIVE_ONLY_DEPOSIT.name())
             .uniqueId(eventIdProviderWkp(event))
             .taskPayload(event)
+            .build();
+    }
+
+    private WkpTwTaskParams<Object> depositEventToStartJpyLimitTrackingActivityParamProvider(DepositEvent event) {
+        StartJpyLimitTrackingActivityCommand command = new StartJpyLimitTrackingActivityCommand(event.getProfileId(), event.getCreationTime(), event.getTransactionId(), event.getStepId());
+
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.START_JPY_LIMIT_ACTIVITY_TRACKING.name())
+            .uniqueId(UUID.nameUUIDFromBytes(("deposit-start-jpy-limit-limit-activity-tracking" + event.getStepId()).getBytes()))
+            .taskPayload(command)
             .build();
     }
 }

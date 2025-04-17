@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.client.mmruleexecutor;
 
-import java.math.BigDecimal;
+import com.transferwise.autotransfer.model.Money;
 
 public interface InternalMmRuleExecutorClient {
-    BigDecimal getProfileLimit(Long profileId, String limitKey);
+    Money getProfileLimit(Long profileId, String limitKey);
 }

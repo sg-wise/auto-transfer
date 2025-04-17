@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.service.limits;
 
 import com.transferwise.autotransfer.client.mmruleexecutor.InternalMmRuleExecutorClient;
+import com.transferwise.autotransfer.model.Money;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import com.wise.mmruleexecutor.limits.interfaces.model.LimitKey;
@@ -13,7 +14,7 @@ import java.util.Optional;
 @Slf4j
 @Component
 public class JapanLimitProvider implements LimitProvider {
-    private static final BigDecimal DEFAULT_JPY_HOLDING_LIMIT = BigDecimal.valueOf(1_000_000);
+    public static final BigDecimal DEFAULT_JPY_HOLDING_LIMIT = BigDecimal.valueOf(1_000_000);
     private static final BigDecimal TARGET_BALANCE_PERCENTAGE = BigDecimal.valueOf(0.99);
 
     private final InternalMmRuleExecutorClient internalMmRuleExecutorClient;
@@ -29,9 +30,9 @@ public class JapanLimitProvider implements LimitProvider {
 
     @Override
     public BigDecimal getLimitAmount(Profile profile) {
-        Optional<BigDecimal> maybeLimitAmount = Optional.ofNullable(internalMmRuleExecutorClient.getProfileLimit(profile.getId(), LimitKey.HOLD_JPY_LIMITS.name()));
-        log.info("[JapanLimitProvider] Successfully obtain limit amount: {} limit amount: {}", maybeLimitAmount.isPresent(), maybeLimitAmount.orElse(BigDecimal.valueOf(1_000_000)));
-        return maybeLimitAmount.orElse(DEFAULT_JPY_HOLDING_LIMIT);
+        Optional<Money> maybeLimitAmount = Optional.ofNullable(internalMmRuleExecutorClient.getProfileLimit(profile.getId(), LimitKey.HOLD_JPY_LIMITS.name()));
+        log.info("[JapanLimitProvider] Successfully obtain limit amount: {} limit amount: {}", maybeLimitAmount.isPresent(), maybeLimitAmount.map(Money::amount).orElse(DEFAULT_JPY_HOLDING_LIMIT));
+        return maybeLimitAmount.map(Money::amount).orElse(DEFAULT_JPY_HOLDING_LIMIT);
     }
 
     @Override

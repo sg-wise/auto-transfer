@@ -11,6 +11,7 @@ import com.transferwise.autotransfer.client.depositaccount.DepositAccountClient
 import com.transferwise.autotransfer.client.feature.FeatureGateway
 import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.client.identity.IdentityClient
+import com.transferwise.autotransfer.client.mmruleexecutor.InternalMmRuleExecutorClient
 import com.transferwise.autotransfer.client.ninjas.NinjasClient
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.payin.PayinServiceClient
@@ -351,5 +352,11 @@ class TestConfiguration {
     @Primary
     AutoTransferService autoTransferServiceSpy(AutoTransferService service) {
         return spy((AutoTransferService) AopTestUtils.getTargetObject(service))
+    }
+
+    @Bean
+    @Primary
+    InternalMmRuleExecutorClient InternalMmRuleExecutorClientSpy() {
+        return mock(InternalMmRuleExecutorClient.class)
     }
 }

@@ -10,6 +10,7 @@ import com.transferwise.autotransfer.client.deactivation.DeactivationClient
 import com.transferwise.autotransfer.client.depositaccount.DepositAccountClient
 import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.client.identity.IdentityClient
+import com.transferwise.autotransfer.client.mmruleexecutor.InternalMmRuleExecutorClient
 import com.transferwise.autotransfer.client.ninjas.NinjasClient
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.payin.PayinServiceClient
@@ -35,6 +36,7 @@ import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimi
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.persistence.repository.NotificationLogRepository
 import com.transferwise.autotransfer.persistence.repository.ProfileReceiveOnlyAccountRepository
+import com.transferwise.autotransfer.persistence.repository.jpydefaultholdinglimitnotif.JpyDefaultHoldingLimitTrackingActivityRepository
 import com.transferwise.autotransfer.switchoff.condition.bankaccount.BankAccountMatchesConditionParameters
 import com.transferwise.autotransfer.switchoff.condition.currency.SourceCurrencyMatchesConditionParameters
 import com.transferwise.autotransfer.util.DefaultJsonConverter
@@ -231,6 +233,12 @@ class BaseIntegrationSpec extends Specification {
     @Autowired
     WkpTestService wkpTestService
 
+    @Autowired
+    InternalMmRuleExecutorClient mmRuleExecutorClient
+
+    @Autowired
+    JpyDefaultHoldingLimitTrackingActivityRepository jpyDefaultHoldingLimitTrackingActivityRepository
+
     TransferOperations transferOperations
 
     StateOperations stateOperations
@@ -271,6 +279,7 @@ class BaseIntegrationSpec extends Specification {
         profileReceiveOnlyAccountRepository.deleteAll()
         testTaskHelper.resetTasks()
         wkpTestService.clear()
+        jpyDefaultHoldingLimitTrackingActivityRepository.deleteAll()
     }
 
     def cleanup() {
@@ -304,11 +313,13 @@ class BaseIntegrationSpec extends Specification {
             excessMoneyTransferService,
             transferServiceClientV3,
             transferSelfServiceClient,
-            features
+            features,
+            mmRuleExecutorClient
         )
         rateClient.cleanup()
         autoTransferRepository.deleteAll()
         notificationLogRepository.deleteAll()
+        jpyDefaultHoldingLimitTrackingActivityRepository.deleteAll()
         testTaskHelper.resetTasks()
         wkpTestService.clear()
     }

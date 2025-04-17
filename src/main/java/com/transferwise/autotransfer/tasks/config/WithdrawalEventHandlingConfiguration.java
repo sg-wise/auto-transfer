@@ -2,8 +2,10 @@ package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
 import com.transferwise.autotransfer.infrastructure.service.StopBalanceLimitExceed;
+import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.ShouldStartJpyLimitTrackingActivity;
 import com.transferwise.autotransfer.model.BalanceLimitActivationCommand;
 import com.transferwise.autotransfer.model.StopBalanceLimitExceedCommand;
+import com.transferwise.autotransfer.model.jpydefaultholdinglimitnotif.StartJpyLimitTrackingActivityCommand;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
@@ -25,6 +27,7 @@ public class WithdrawalEventHandlingConfiguration {
     private final TaskConfigurationHelper taskConfigurationHelper;
     private final BalanceLimitService balanceLimitService;
     private final StopBalanceLimitExceed stopBalanceLimitExceed;
+    private final ShouldStartJpyLimitTrackingActivity shouldStartJpyLimitTrackingActivity;
 
     @Bean
     public MessageBucket<String, byte[]> withdrawalEventTaskToMCAActivateWkpTaskMessageHandler(WkpDsl wkpDsl) {
@@ -53,10 +56,7 @@ public class WithdrawalEventHandlingConfiguration {
             "withdrawalEventToStopBalanceLimitExcess",
             KafkaTopics.BALANCE_WITHDRAWAL_EVENT_TOPIC,
             WithdrawalEvent.class,
-            evt -> {
-                log.info("[WithdrawalEventHandlingConfiguration] withdrawal event received - step id {} txn id {} profile id {}", evt.getStepId(), evt.getTransactionId(), evt.getProfileId());
-                return stopBalanceLimitExceed.shouldStop(evt.getProfileId());
-            },
+            evt -> stopBalanceLimitExceed.shouldStop(evt.getProfileId()),
             this::withdrawalEventToStopBalanceLimitExcessParamProvider
         );
     }
@@ -66,6 +66,28 @@ public class WithdrawalEventHandlingConfiguration {
             .taskType(TaskType.STOP_BALANCE_LIMIT_EXCEED.name())
             .uniqueId(UUID.nameUUIDFromBytes(("withdrawal-to-stop-balance-limit-exceed" + event.getStepId()).getBytes()))
             .taskPayload(new StopBalanceLimitExceedCommand(event.getProfileId()))
+            .build();
+    }
+
+    @Bean
+    public MessageBucket<String, byte[]> withdrawalEventToStartJpyLimitTrackingActivityWkpTask(WkpDsl wkpDsl) {
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "withdrawalEventToStartJpyLimitTrackingActivity",
+            KafkaTopics.BALANCE_WITHDRAWAL_EVENT_TOPIC,
+            WithdrawalEvent.class,
+            event -> shouldStartJpyLimitTrackingActivity.execute(event.getProfileId()),
+            this::withdrawalEventToStartJpyLimitTrackingActivityParamProvider
+        );
+    }
+
+    private WkpTwTaskParams<Object> withdrawalEventToStartJpyLimitTrackingActivityParamProvider(WithdrawalEvent event) {
+        StartJpyLimitTrackingActivityCommand command = new StartJpyLimitTrackingActivityCommand(event.getProfileId(), event.getCreationTime(), event.getTransactionId(), event.getStepId());
+
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.START_JPY_LIMIT_ACTIVITY_TRACKING.name())
+            .uniqueId(UUID.nameUUIDFromBytes(("withdraw-start-jpy-limit-limit-tracking-activity" + event.getStepId()).getBytes()))
+            .taskPayload(command)
             .build();
     }
 }
