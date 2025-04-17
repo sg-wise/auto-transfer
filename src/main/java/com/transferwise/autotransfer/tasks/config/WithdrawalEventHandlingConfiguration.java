@@ -3,9 +3,11 @@ package com.transferwise.autotransfer.tasks.config;
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
 import com.transferwise.autotransfer.infrastructure.service.StopBalanceLimitExceed;
 import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.ShouldStartJpyLimitTrackingActivity;
+import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.ShouldStopJpyLimitTrackingActivity;
 import com.transferwise.autotransfer.model.BalanceLimitActivationCommand;
 import com.transferwise.autotransfer.model.StopBalanceLimitExceedCommand;
 import com.transferwise.autotransfer.model.jpydefaultholdinglimitnotif.StartJpyLimitTrackingActivityCommand;
+import com.transferwise.autotransfer.model.jpydefaultholdinglimitnotif.StopJpyLimitTrackingActivityCommand;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
@@ -28,6 +30,7 @@ public class WithdrawalEventHandlingConfiguration {
     private final BalanceLimitService balanceLimitService;
     private final StopBalanceLimitExceed stopBalanceLimitExceed;
     private final ShouldStartJpyLimitTrackingActivity shouldStartJpyLimitTrackingActivity;
+    private final ShouldStopJpyLimitTrackingActivity shouldStopJpyLimitTrackingActivity;
 
     @Bean
     public MessageBucket<String, byte[]> withdrawalEventTaskToMCAActivateWkpTaskMessageHandler(WkpDsl wkpDsl) {
@@ -87,6 +90,28 @@ public class WithdrawalEventHandlingConfiguration {
         return WkpTwTaskParams.builder()
             .taskType(TaskType.START_JPY_LIMIT_ACTIVITY_TRACKING.name())
             .uniqueId(UUID.nameUUIDFromBytes(("withdraw-start-jpy-limit-limit-tracking-activity" + event.getStepId()).getBytes()))
+            .taskPayload(command)
+            .build();
+    }
+
+    @Bean
+    public MessageBucket<String, byte[]> withdrawalEventToStopJpyLimitTrackingActivityWkpTask(WkpDsl wkpDsl) {
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "withdrawalEventToStopJpyLimitTrackingActivity",
+            KafkaTopics.BALANCE_WITHDRAWAL_EVENT_TOPIC,
+            WithdrawalEvent.class,
+            event -> shouldStopJpyLimitTrackingActivity.execute(event.getProfileId()),
+            this::withdrawalEventToStopJpyLimitTrackingActivityParamProvider
+        );
+    }
+
+    private WkpTwTaskParams<Object> withdrawalEventToStopJpyLimitTrackingActivityParamProvider(WithdrawalEvent event) {
+        StopJpyLimitTrackingActivityCommand command = new StopJpyLimitTrackingActivityCommand(event.getProfileId(), event.getCreationTime());
+
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.STOP_JPY_LIMIT_ACTIVITY_TRACKING.name())
+            .uniqueId(UUID.nameUUIDFromBytes(("withdraw-stop-jpy-limit-limit-tracking-activity" + event.getStepId()).getBytes()))
             .taskPayload(command)
             .build();
     }
