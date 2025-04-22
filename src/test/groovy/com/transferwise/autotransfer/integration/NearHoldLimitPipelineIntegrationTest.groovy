@@ -48,7 +48,6 @@ class NearHoldLimitPipelineIntegrationTest extends BaseIntegrationSpec {
             doReturn(getAvailableFundsResponse(new MoneyValue(AVAILABLE_FUNDS_CLOSE_TO_LIMIT, LIMIT_CURRENCY)))
                 .when(balanceClient).getAvailableFunds(PROFILE_ID, availableFundsQuery)
             mockSingaporeLimitProviderResponse()
-            doReturn(true).when(features).assignForProfile("NEAR_HOLD_LIMIT_NOTIFICATION_ENABLED", profile.id)
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
         and:
@@ -73,7 +72,6 @@ class NearHoldLimitPipelineIntegrationTest extends BaseIntegrationSpec {
                 .thenReturn(getAvailableFundsResponse(new MoneyValue(AVAILABLE_FUNDS_CLOSE_TO_LIMIT, LIMIT_CURRENCY)))
                 .thenReturn(getAvailableFundsResponse(new MoneyValue(AVAILABLE_FUNDS_ABOVE_LIMIT, LIMIT_CURRENCY)))
             mockSingaporeLimitProviderResponse()
-            doReturn(true).when(features).assignForProfile("NEAR_HOLD_LIMIT_NOTIFICATION_ENABLED", profile.id)
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
         and:

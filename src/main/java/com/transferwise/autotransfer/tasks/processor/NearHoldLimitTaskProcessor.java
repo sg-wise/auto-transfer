@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.tasks.processor;
 
 import com.google.common.base.Preconditions;
-import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
@@ -36,14 +35,12 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class NearHoldLimitTaskProcessor implements ISyncTaskProcessor {
 
-    private static final String NEAR_HOLD_LIMIT_NOTIFICATION_ENABLED = "NEAR_HOLD_LIMIT_NOTIFICATION_ENABLED";
     private final NearHoldLimit nearHoldLimit;
     private final GetMoneyHeld getMoneyHeld;
     private final INotificationServiceClient notificationClient;
     @Qualifier("cached")
     private final ProfileClient profileClient;
     private final NotificationLogService notificationLogService;
-    private final Features features;
 
     private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 
@@ -88,8 +85,7 @@ public class NearHoldLimitTaskProcessor implements ISyncTaskProcessor {
 
         CreateMessageCommand nearLimitNotificationCommand = buildNotificationCommandForNearHoldLimit(maybeNotificationTemplate.get(), profile, moneyHeldLimit);
         boolean wasNotifiedLessThanAMonthAgo = wasNotifiedLessThanAMonthAgo(profile.getId(), nearLimitNotificationCommand.getNotificationId());
-        boolean featureEnabled = features.assignForProfile(NEAR_HOLD_LIMIT_NOTIFICATION_ENABLED, profile.getId());
-        if (!wasNotifiedLessThanAMonthAgo && featureEnabled) {
+        if (!wasNotifiedLessThanAMonthAgo) {
             notificationClient.sendNotification(nearLimitNotificationCommand);
             notificationLogService.log(profile, nearLimitNotificationCommand.getNotificationId());
         }

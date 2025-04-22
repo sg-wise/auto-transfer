@@ -22,3 +22,20 @@ src/test/groovy/com/transferwise/autotransfer/infrastructure/pipeline/DepositIss
 # TransferEstimates
 src/**/com/transferwise/autotransfer/transferestimates/**/                                                      @transferwise/east-asia-currencies @transferwise/asia-currencies
 src/**/com/transferwise/autotransfer/transferestimates/**/jpn/**/                                               @transferwise/east-asia-currencies
+
+# MCA Limit Configuration
+src/main/java/com/transferwise/autotransfer/config/BalancesExcessMoneyConfiguration.java                        @transferwise/apac-mature-markets
+
+# MCA Limit Notifications
+src/main/java/com/transferwise/autotransfer/config/notification/**/*                                            @transferwise/apac-mature-markets
+src/main/java/com/transferwise/autotransfer/infrastructure/service/NotificationLogService.java                  @transferwise/apac-mature-markets
+src/main/java/com/transferwise/autotransfer/persistence/model/NotificationLog.java                              @transferwise/apac-mature-markets
+src/main/java/com/transferwise/autotransfer/persistence/repository/NotificationLogRepository.java               @transferwise/apac-mature-markets
+
+# Near hold Limit
+src/main/java/com/transferwise/autotransfer/config/NearHoldLimit.java                                           @transferwise/apac-mature-markets
+src/main/java/com/transferwise/autotransfer/model/NearHoldLimitCommand.java                                     @transferwise/apac-mature-markets
+src/main/java/com/transferwise/autotransfer/tasks/handler/NearHoldLimitTaskHandler.java                         @transferwise/apac-mature-markets
+src/main/java/com/transferwise/autotransfer/tasks/processor/NearHoldLimitTaskProcessor.java                     @transferwise/apac-mature-markets
+src/test/groovy/com/transferwise/autotransfer/integration/NearHoldLimitPipelineIntegrationTest.groovy           @transferwise/apac-mature-markets
+src/test/groovy/com/transferwise/autotransfer/tasks/processor/NearHoldLimitTaskProcessorTest.groovy             @transferwise/apac-mature-markets

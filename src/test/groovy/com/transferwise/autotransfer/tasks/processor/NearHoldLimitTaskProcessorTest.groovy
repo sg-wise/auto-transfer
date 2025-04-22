@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.tasks.processor
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.profile.ProfileClientException
@@ -43,10 +42,9 @@ class NearHoldLimitTaskProcessorTest extends Specification {
     private INotificationServiceClient notificationClient = Mock(INotificationServiceClient)
     private ProfileClient profileClient = Mock(ProfileClient)
     private NotificationLogService notificationLogService = Mock(NotificationLogService)
-    private Features features = Mock(Features)
 
     def setup() {
-        processor = new NearHoldLimitTaskProcessor(nearHoldLimit, getMoneyHeld, notificationClient, profileClient, notificationLogService, features)
+        processor = new NearHoldLimitTaskProcessor(nearHoldLimit, getMoneyHeld, notificationClient, profileClient, notificationLogService)
     }
 
     def "NearHoldLimitTask sends notification when no log is found"() {
@@ -67,32 +65,8 @@ class NearHoldLimitTaskProcessorTest extends Specification {
             1 * getMoneyHeld.getMoneyHeld(profile, true) >> maybeMoneyHeldLimit
             1 * nearHoldLimit.isProfileNearHoldLimit(maybeMoneyHeldLimit, maybeNearLimitRefundRule) >> true
             1 * notificationLogService.getLatestLog(profileId, _ as String) >> Optional.empty()
-            1 * features.assignForProfile("NEAR_HOLD_LIMIT_NOTIFICATION_ENABLED", profileId) >> true
             1 * notificationClient.sendNotification(_)
             1 * notificationLogService.log(profile, _ as String) >> Mock(NotificationLog)
-    }
-
-    def "NearHoldLimitTask sends no notification when feature is turned off"() {
-        given:
-            def profileId = 1L
-            def userId = 1L
-            def command = new NearHoldLimitCommand(profileId)
-            byte[] commandBytes = mapper.writeValueAsBytes(command)
-            def task = new Task(type: "NEAR_HOLD_LIMIT", data: commandBytes)
-            def maybeMoneyHeldLimit = mockMoneyHeldLimit()
-            def maybeNearLimitRefundRule = mockExcessMoneyRefundRule()
-            Profile profile = mockSgpProfile(profileId, userId)
-        when:
-            processor.process(task)
-        then:
-            1 * profileClient.getProfileById(profileId) >> profile
-            1 * nearHoldLimit.getApplicableNearLimitRefundRule(profile) >> maybeNearLimitRefundRule
-            1 * getMoneyHeld.getMoneyHeld(profile, true) >> maybeMoneyHeldLimit
-            1 * nearHoldLimit.isProfileNearHoldLimit(maybeMoneyHeldLimit, maybeNearLimitRefundRule) >> true
-            1 * notificationLogService.getLatestLog(profileId, _ as String) >> Optional.empty()
-            1 * features.assignForProfile("NEAR_HOLD_LIMIT_NOTIFICATION_ENABLED", profileId) >> false
-            0 * notificationClient.sendNotification(_)
-            0 * notificationLogService.log(profile, _ as String)
     }
 
     def "NearHoldLimitTask sends notification when log is more than 1 month old"() {
@@ -120,7 +94,6 @@ class NearHoldLimitTaskProcessorTest extends Specification {
             1 * getMoneyHeld.getMoneyHeld(profile, true) >> maybeMoneyHeldLimit
             1 * nearHoldLimit.isProfileNearHoldLimit(maybeMoneyHeldLimit, maybeNearLimitRefundRule) >> true
             1 * notificationLogService.getLatestLog(profileId, _ as String) >> Optional.of(notificationLog)
-            1 * features.assignForProfile("NEAR_HOLD_LIMIT_NOTIFICATION_ENABLED", profileId) >> true
             numberOfNotifications * notificationClient.sendNotification(_)
             numberOfNotifications * notificationLogService.log(profile, _ as String) >> Mock(NotificationLog)
         where:
@@ -146,7 +119,6 @@ class NearHoldLimitTaskProcessorTest extends Specification {
             1 * nearHoldLimit.getApplicableNearLimitRefundRule(profile) >> maybeNearLimitRefundRule
             1 * getMoneyHeld.getMoneyHeld(profile, true) >> maybeMoneyHeldLimit
             1 * nearHoldLimit.isProfileNearHoldLimit(maybeMoneyHeldLimit, maybeNearLimitRefundRule) >> false
-            0 * features.assignForProfile(*_)
             0 * notificationClient.sendNotification(_)
             0 * notificationLogService.log(*_)
     }
@@ -167,7 +139,6 @@ class NearHoldLimitTaskProcessorTest extends Specification {
             1 * nearHoldLimit.getApplicableNearLimitRefundRule(profile) >> maybeNearLimitRefundRule
             1 * getMoneyHeld.getMoneyHeld(profile, true) >> Optional.empty()
             0 * nearHoldLimit.isProfileNearHoldLimit(*_)
-            0 * features.assignForProfile(*_)
             0 * notificationClient.sendNotification(_)
             0 * notificationLogService.log(*_)
     }
@@ -187,7 +158,6 @@ class NearHoldLimitTaskProcessorTest extends Specification {
             1 * nearHoldLimit.getApplicableNearLimitRefundRule(profile) >> Optional.empty()
             0 * getMoneyHeld.getMoneyHeld(profile, true)
             0 * nearHoldLimit.isProfileNearHoldLimit(*_)
-            0 * features.assignForProfile(*_)
             0 * notificationClient.sendNotification(_)
             0 * notificationLogService.log(*_)
     }
@@ -207,7 +177,6 @@ class NearHoldLimitTaskProcessorTest extends Specification {
             0 * getMoneyHeld.getMoneyHeld(*_)
             0 * nearHoldLimit.isProfileNearHoldLimit(maybeMoneyHeldLimit)
             0 * notificationClient.sendNotification(_)
-            0 * features.assignForProfile(*_)
             result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.COMMIT_AND_RETRY
     }
 
