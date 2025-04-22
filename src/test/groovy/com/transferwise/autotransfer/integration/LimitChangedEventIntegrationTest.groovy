@@ -2,10 +2,13 @@ package com.transferwise.autotransfer.integration
 
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.model.ExcessMoney
+import com.transferwise.autotransfer.model.notification.CreateMessageCommand
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
 import com.transferwise.autotransfer.utils.BalanceHelper
+import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.japan.balances.interfaces.BalanceLimitExcess
@@ -16,8 +19,14 @@ import com.wise.mmruleexecutor.limits.interfaces.model.LimitKey
 import com.wise.mmruleexecutor.limits.interfaces.model.events.LimitChangedEvent
 import com.wise.mmruleexecutor.limits.interfaces.model.events.LimitChangedType
 import groovy.util.logging.Slf4j
+import org.mockito.ArgumentCaptor
 import reactor.core.publisher.Mono
 import spock.lang.Unroll
+
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 import static com.transferwise.autotransfer.receiveonly.tasks.HandleExpiredLimitsTaskProcessor.FEATURE_FLAG_TO_SOFT_BLOCK_CUSTOMERS_FROM_INCREASING_LIMIT
 import static org.mockito.ArgumentMatchers.any
@@ -26,6 +35,15 @@ import static org.mockito.Mockito.*
 
 @Slf4j
 class LimitChangedEventIntegrationTest extends BaseIntegrationSpec {
+    def setup() {
+        Instant now = Instant.parse("2025-01-01T10:00:00Z")
+        ClockHolder.setClock(Clock.fixed(now, ZoneId.of("Asia/Tokyo")))
+    }
+
+    def cleanup() {
+        ClockHolder.setClock(Clock.systemUTC())
+    }
+
     @Unroll
     def "LimitChangedEvent is received, we fire off a HANDLE_LIMIT_CHANGED task, a EXCESS_MONEY_CHECK task, and a RECURRING_EXCESS_MONEY_CHECK task if needed"(Boolean hasExcessMoney) {
         given:
@@ -37,12 +55,18 @@ class LimitChangedEventIntegrationTest extends BaseIntegrationSpec {
 
             def balanceQuery = BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()
 
+            Instant now = Instant.now(ClockHolder.getClock())
+            Instant twoDaysAgo = now.minus(2, ChronoUnit.DAYS)
+
             def limitChangedEvent = LimitChangedEvent.builder()
                 .limitKey(LimitKey.HOLD_JPY_LIMITS.name())
                 .type(LimitChangedType.EXPIRED)
                 .profileId(profileId)
                 .eventUuid(UUID.randomUUID().toString())
                 .currency(SiteCurrency.JPY)
+                .oldLimitValue(BigDecimal.valueOf(1_000_001L))
+                .oldLimitDateCreated(twoDaysAgo)
+                .changedDateTime(now)
                 .build()
 
             doReturn(aJPProfile).when(profileClient).getProfileById(eq(profileId))
@@ -52,8 +76,10 @@ class LimitChangedEventIntegrationTest extends BaseIntegrationSpec {
             doReturn(Mono.empty()).when(japanVerificationServiceClientSpy).getActiveBalanceLimitExcessForProfile(profileId)
             doReturn(Mono.just(BalanceLimitExcess.builder().id(1L).build())).when(japanVerificationServiceClientSpy).startBalanceLimitExcessForProfile(eq(profileId), any(), any())
 
-            doReturn(hasExcessMoney).when(getExcessMoney).exists(eq(profileId))
+            def excessMoney = new ExcessMoney(null, null, null, aJPProfile)
+            doReturn(hasExcessMoney ? Optional.of(excessMoney) : Optional.empty()).when(getExcessMoney).execute(eq(profileId))
             doReturn(true).when(features).saveAssignmentForProfile(FEATURE_FLAG_TO_SOFT_BLOCK_CUSTOMERS_FROM_INCREASING_LIMIT, profileId, true)
+            doNothing().when(notificationServiceClient).sendNotification(any())
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.LIMIT_CHANGED_EVENT, limitChangedEvent.eventUuid, limitChangedEvent)
         then:
@@ -65,6 +91,18 @@ class LimitChangedEventIntegrationTest extends BaseIntegrationSpec {
 
             // We turn on the feature flag only when the profile has excess money
             verify(features, times(hasExcessMoney ? 1 : 0)).saveAssignmentForProfile(FEATURE_FLAG_TO_SOFT_BLOCK_CUSTOMERS_FROM_INCREASING_LIMIT, profileId, true) || true
+
+            // We send notification only when the profile has excess money
+            ArgumentCaptor<CreateMessageCommand> captor = ArgumentCaptor.forClass(CreateMessageCommand)
+            verify(notificationServiceClient, times(hasExcessMoney ? 1 : 0)).sendNotification(captor.capture()) || true
+
+            if (hasExcessMoney) {
+                CreateMessageCommand capturedCommand = captor.getValue()
+                def payload = (Map) capturedCommand.getPayload()
+                assert payload.get("locale") == aJPProfile.getAddress().getCountryIso2Code()
+                assert payload.get("limit_set_days") == "2"
+                assert payload.get("limit_set_amount") == "1,000,001"
+            }
 
             List<Task> excessMoneyCheckTasks = testTaskHelper.getTasks(TaskType.EXCESS_MONEY_CHECK.name(), null)
             assert excessMoneyCheckTasks.size() == 1
@@ -81,6 +119,9 @@ class LimitChangedEventIntegrationTest extends BaseIntegrationSpec {
     def "Generally same as 1st case except profile already has Balance Limit Excess, hence no RECURRING_EXCESS_MONEY_CHECK is fired"() {
         given:
             testTaskHelper.resetTasks()
+
+            Instant now = Instant.now(ClockHolder.getClock())
+
             def profileId = 1L
             def aJPProfile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.JP])
 
@@ -92,6 +133,9 @@ class LimitChangedEventIntegrationTest extends BaseIntegrationSpec {
                 .profileId(profileId)
                 .eventUuid(UUID.randomUUID().toString())
                 .currency(SiteCurrency.JPY)
+                .oldLimitValue(BigDecimal.valueOf(1_000_001L))
+                .oldLimitDateCreated(now.minus(2, ChronoUnit.DAYS))
+                .changedDateTime(now)
                 .build()
 
             doReturn(aJPProfile).when(profileClient).getProfileById(eq(profileId))
@@ -126,12 +170,17 @@ class LimitChangedEventIntegrationTest extends BaseIntegrationSpec {
 
             def balanceQuery = BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()
 
+            Instant now = Instant.now(ClockHolder.getClock())
+
             def limitChangedEvent = LimitChangedEvent.builder()
                 .limitKey(LimitKey.HOLD_JPY_LIMITS.name())
                 .type(LimitChangedType.EXPIRED)
                 .profileId(profileId)
                 .eventUuid(UUID.randomUUID().toString())
                 .currency(SiteCurrency.JPY)
+                .oldLimitValue(BigDecimal.valueOf(1_000_001L))
+                .oldLimitDateCreated(now.minus(2, ChronoUnit.DAYS))
+                .changedDateTime(now)
                 .build()
 
             doReturn(aJPProfile).when(profileClient).getProfileById(eq(profileId))
@@ -164,12 +213,17 @@ class LimitChangedEventIntegrationTest extends BaseIntegrationSpec {
 
             def profileId = 1L
 
+            Instant now = Instant.now(ClockHolder.getClock())
+
             def limitChangedEvent = LimitChangedEvent.builder()
                 .limitKey(LimitKey.PIX_LIMIT_PERSONAL_DAYTIME.name())
                 .type(LimitChangedType.EXPIRED)
                 .profileId(profileId)
                 .eventUuid(UUID.randomUUID().toString())
                 .currency(SiteCurrency.JPY)
+                .oldLimitValue(BigDecimal.valueOf(1_000_001L))
+                .oldLimitDateCreated(now.minus(2, ChronoUnit.DAYS))
+                .changedDateTime(now)
                 .build()
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.LIMIT_CHANGED_EVENT, limitChangedEvent.eventUuid, limitChangedEvent)

@@ -4,7 +4,6 @@ import com.transferwise.autotransfer.model.HandleExpiredLimitsPayload;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.wise.kafka.processor.api.MessageBucket;
 import com.wise.kafka.processor.api.dsl.WkpDsl;
 import com.wise.mmruleexecutor.limits.interfaces.model.LimitKey;
@@ -13,7 +12,6 @@ import com.wise.mmruleexecutor.limits.interfaces.model.events.LimitChangedType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.time.Instant;
 import java.util.UUID;
 
 @Configuration
@@ -48,7 +46,9 @@ public class LimitChangedEventHandlingConfiguration {
         return HandleExpiredLimitsPayload.builder()
             .profileId(event.getProfileId())
             .currency(event.getCurrency())
-            .limitExpirationTime(Instant.now(ClockHolder.getClock()))
+            .expiredLimitValue(event.getOldLimitValue())
+            .expiredLimitCreationTime(event.getOldLimitDateCreated())
+            .expiredLimitExpirationTime(event.getChangedDateTime())
             .limitKey(LimitKey.valueOf(event.getLimitKey()))
             .build();
     }

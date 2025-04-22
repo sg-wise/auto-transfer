@@ -1,13 +1,17 @@
 package com.transferwise.autotransfer.receiveonly.tasks;
 
 import com.transferwise.autotransfer.client.feature.Features;
+import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
+import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.model.HandleExpiredLimitsPayload;
+import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.tasks.ITasksService;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor;
@@ -15,7 +19,16 @@ import com.wise.mmruleexecutor.limits.interfaces.model.LimitKey;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.text.DecimalFormat;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -24,15 +37,21 @@ public class HandleExpiredLimitsTaskProcessor implements ISyncTaskProcessor {
     private final ITasksService tasksService;
     private final GetExcessMoney getExcessMoney;
     private final Features features;
+    private final INotificationServiceClient iNotificationServiceClient;
 
     private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
+    private final DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("MMMM dd, yyyy");
+    private final ZoneId zoneId = ZoneId.of("Asia/Tokyo");
+    private final DecimalFormat decimalFormatter = new DecimalFormat("#,###");
 
     public static final String FEATURE_FLAG_TO_SOFT_BLOCK_CUSTOMERS_FROM_INCREASING_LIMIT = "softblock_jpn_cst_increase_limit";
+    public static final String EXCESS_WHEN_LIMIT_RESET_NOTIFICATION_ID = "jpy-default-limit-reset-excess";
 
-    public HandleExpiredLimitsTaskProcessor(ITasksService tasksService, GetExcessMoney getExcessMoney, Features features) {
+    public HandleExpiredLimitsTaskProcessor(ITasksService tasksService, GetExcessMoney getExcessMoney, Features features, INotificationServiceClient iNotificationServiceClient) {
         this.tasksService = tasksService;
         this.getExcessMoney = getExcessMoney;
         this.features = features;
+        this.iNotificationServiceClient = iNotificationServiceClient;
     }
 
     @Override
@@ -50,8 +69,14 @@ public class HandleExpiredLimitsTaskProcessor implements ISyncTaskProcessor {
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
         }
 
-        startExcessMoneyCheckTask(payload.profileId(), payload.currency(), payload.limitExpirationTime());
-        turnOnSoftBlockIfExcessMoneyExists(payload.profileId());
+        startExcessMoneyCheckTask(payload.profileId(), payload.currency(), payload.expiredLimitExpirationTime());
+
+        Optional<ExcessMoney> maybeExcessMoney = getExcessMoney.execute(payload.profileId());
+        if (maybeExcessMoney.isPresent()) {
+            ExcessMoney excessMoney = maybeExcessMoney.get();
+            turnOnSoftBlock(payload.profileId());
+            notifyCustomer(excessMoney.getProfile(), payload.expiredLimitCreationTime(), payload.expiredLimitExpirationTime(), payload.expiredLimitValue());
+        }
 
         return new ISyncTaskProcessor.ProcessResult().setResultCode(ISyncTaskProcessor.ProcessResult.ResultCode.DONE);
     }
@@ -74,12 +99,24 @@ public class HandleExpiredLimitsTaskProcessor implements ISyncTaskProcessor {
         );
     }
 
-    private void turnOnSoftBlockIfExcessMoneyExists(Long profileId) {
-        log.info("[HandleExpiredLimitsTaskProcessor] Checking if we need to turn on soft block for profile id: {}", profileId);
-
-        if (!getExcessMoney.exists(profileId)) return;
-
+    private void turnOnSoftBlock(Long profileId) {
         boolean isEnabled = features.saveAssignmentForProfile(FEATURE_FLAG_TO_SOFT_BLOCK_CUSTOMERS_FROM_INCREASING_LIMIT, profileId, true);
         log.info("[HandleExpiredLimitsTaskProcessor] softblock turned {} for profile id {}", isEnabled ? "on" : "off", profileId);
+    }
+
+    private void notifyCustomer(Profile profile, Instant oldLimitCreationDate, Instant limitExpirationDate, BigDecimal oldLimitAmount) {
+        CreateMessageCommand createMessageCommand = CreateMessageCommand.builder()
+            .notificationId(EXCESS_WHEN_LIMIT_RESET_NOTIFICATION_ID)
+            .profileId(profile.getId())
+            .payload(
+                Map.of(
+                    "locale", profile.getAddress().getCountryIso2Code(),
+                    "limit_set_date", dateTimeFormatter.format(ZonedDateTime.ofInstant(oldLimitCreationDate, zoneId)),
+                    "limit_set_amount", decimalFormatter.format(oldLimitAmount.setScale(0, RoundingMode.UP)),
+                    "limit_set_days", decimalFormatter.format(Math.ceil(Duration.between(oldLimitCreationDate, limitExpirationDate).toDays()))
+                )
+            )
+            .build();
+        iNotificationServiceClient.sendNotification(createMessageCommand);
     }
 }
