@@ -429,7 +429,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             logPrefix, params.getBankTransactionId(), params.getCurrency(), params.getSenderProfileId(), reason);
     }
 
-    public void eligibleBalanceRecipientForAutoTransfer(DepositIssueParams params) throws BalanceTopupNotPossibleException{
+    public void eligibleBalanceRecipientForAutoTransfer(DepositIssueParams params) throws BalanceTopupNotPossibleException {
         SiteCurrency currency = SiteCurrency.valueOf(params.getCurrency());
         if (globalSwitchOffService.isOff(new AutoTransferSwitchOffContext(currency, params.getBankAccountId()))) {
             log.info("[global-switch-off] BankAccountId {} and Currency {} is turned off, skipping processing for transferId: {}; bankTransactionId: {}.",
@@ -441,7 +441,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         eligibleBalanceRecipientForAutoTransfer(params, profile, currency, amount.doubleValue());
     }
 
-    private long eligibleBalanceRecipientForAutoTransfer(DepositIssueParams params, Profile profile, SiteCurrency currency, Double amount) throws BalanceTopupNotPossibleException{
+    private long eligibleBalanceRecipientForAutoTransfer(DepositIssueParams params, Profile profile, SiteCurrency currency, Double amount) throws BalanceTopupNotPossibleException {
 
         if (!params.getLinkAsLossRefund() && isUserDeactivated(deactivationClient.getUserState(profile.getUserId()))) {
             metricsTemplate.registerDepositIssueCounter(USER_NOT_ACTIVE);
@@ -463,7 +463,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return sourceCurrency;
     }
 
-    private PublicTransferDto createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, Long bankAccountId, boolean linkAsLossRefund) throws BalanceTopupNotPossibleException{
+    private PublicTransferDto createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, Long bankAccountId, boolean linkAsLossRefund) throws BalanceTopupNotPossibleException {
         SiteCurrency targetCurrency = getTargetCurrency(currency, bankAccountId);
         QuoteType quoteType = !linkAsLossRefund || currency != targetCurrency ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation
         QuoteClient.QuoteResponse quoteResponse;
@@ -506,7 +506,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return publicTransferClient.createTransfer(command, eventId);
     }
 
-    private void validateQuoteAmountFeeRatio(QuoteClient.QuoteResponse quoteResponse, BigDecimal amount) throws BalanceTopupNotPossibleException{
+    private void validateQuoteAmountFeeRatio(QuoteClient.QuoteResponse quoteResponse, BigDecimal amount) throws BalanceTopupNotPossibleException {
         BigDecimal totalFee = quoteResponse.getPaymentOptions().stream()
             .filter(po -> po.getPayIn().equals(PAYIN_CHANNEL))
             .map(po -> po.getFee().getTotal()).findFirst()
@@ -572,17 +572,20 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private Optional<Long> getBalanceRecipientIfAvailable(Profile profile, SiteCurrency currency, Double amount) {
         if (isResidentInCountryAndWithoutExcessAccount(profile, Country.SG)) {
-            log.info("[DEPO NO ORDER] Forced {} refund for Singaporean customer profile {}", currency, profile.getId());
+            log.info("[DEPO NO ORDER] Forced {} refund for Singaporean customer profile {}, as it exceeded regulatory limit defined in SingaporeLimitProvider",
+                currency, profile.getId());
             return empty();
         }
 
         if (isResidentInCountryAndWithoutExcessAccount(profile, Country.MY)) {
-            log.info("[DEPO NO ORDER] Forced {} refund for Malaysian customer profile {}", currency, profile.getId());
+            log.info("[DEPO NO ORDER] Forced {} refund for Malaysian customer profile {}, as it exceeded regulatory limit defined in MalaysiaExcessMoneyRefundRule",
+                currency, profile.getId());
             return empty();
         }
 
         if (!isJpyDepoNoOrderTopUpAllowed(profile, currency, amount)) {
-            log.info("[JPY DEPO NO ORDER] Forced JPY refund for amount {}. profile {}", amount, profile.getId());
+            log.info("[JPY DEPO NO ORDER] Forced JPY refund for amount {}. profile {}, as it exceeded regulatory limit defined in JapanLimitProvider",
+                amount, profile.getId());
             return empty();
         }
 
