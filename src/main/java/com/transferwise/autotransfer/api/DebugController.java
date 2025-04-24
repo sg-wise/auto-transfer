@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.api;
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
 import com.transferwise.autotransfer.config.security.policy.backoffice.DebugDevPolicy;
 import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
+import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.SendJpyDefaultHoldingLimitNotif;
 import com.transferwise.autotransfer.receiveonly.tasks.IndiaReceiveOnlyProfileHandler;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -40,6 +42,7 @@ public class DebugController {
     private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
     private final SelfServiceClient selfServiceClient;
     private final MmRuleExecutorClient mmRuleExecutorClient;
+    private final SendJpyDefaultHoldingLimitNotif sendJpyDefaultHoldingLimitNotif;
 
     // temporary endpoint added to retrigger processing a deposit event
     @PostMapping(path = "/auto-transfer-receive-only-deposit-event", consumes = "application/json")
@@ -92,5 +95,14 @@ public class DebugController {
         ProfileLimit profileLimit = mmRuleExecutorClient.getProfileLimit(query).block();
         log.info("Profile limit for profileId: {} and limitKey: {} is: {}", profileId, limitKey, profileLimit);
         return ResponseEntity.ok(profileLimit);
+    }
+
+    @PostMapping(path = "/jpy-limit-2-month-notification/{profileId}/send")
+    @SecurityPolicy(anyOf = {
+        @AllOf(SouthEastAsiaDevPolicy.class)
+    })
+    public ResponseEntity sendJpyDefaultHoldingLimitNotif(@PathVariable Long profileId, @RequestParam Instant expiryTime) {
+        sendJpyDefaultHoldingLimitNotif.execute(profileId, expiryTime);
+        return ResponseEntity.ok("Notification sent");
     }
 }

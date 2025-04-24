@@ -45,6 +45,7 @@ public class JpyDefaultHoldingLimitTrackingActivity {
     public enum stopReason {
         // Can potentially allow for other stop use cases here in the future e.g. address changed
         NEW_EVENT_OCCURRED,
-        BALANCE_UNDER_LIMIT
+        BALANCE_UNDER_LIMIT,
+        LIMIT_RESET_DEFAULT
     }
 }

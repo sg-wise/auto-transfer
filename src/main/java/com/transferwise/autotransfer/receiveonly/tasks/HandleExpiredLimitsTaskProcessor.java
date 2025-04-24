@@ -7,8 +7,11 @@ import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.model.HandleExpiredLimitsPayload;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
+import com.transferwise.autotransfer.persistence.model.jpydefaultholdinglimitnotif.JpyDefaultHoldingLimitTrackingActivity;
+import com.transferwise.autotransfer.persistence.repository.jpydefaultholdinglimitnotif.JpyDefaultHoldingLimitTrackingActivityRepository;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
@@ -31,6 +34,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.transferwise.autotransfer.persistence.model.jpydefaultholdinglimitnotif.JpyDefaultHoldingLimitTrackingActivity.stopReason.LIMIT_RESET_DEFAULT;
+
 @Slf4j
 @Service
 public class HandleExpiredLimitsTaskProcessor implements ISyncTaskProcessor {
@@ -38,6 +43,7 @@ public class HandleExpiredLimitsTaskProcessor implements ISyncTaskProcessor {
     private final GetExcessMoney getExcessMoney;
     private final Features features;
     private final INotificationServiceClient iNotificationServiceClient;
+    private final JpyDefaultHoldingLimitTrackingActivityRepository repository;
 
     private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
     private final DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("MMMM dd, yyyy");
@@ -47,11 +53,12 @@ public class HandleExpiredLimitsTaskProcessor implements ISyncTaskProcessor {
     public static final String FEATURE_FLAG_TO_SOFT_BLOCK_CUSTOMERS_FROM_INCREASING_LIMIT = "softblock_jpn_cst_increase_limit";
     public static final String EXCESS_WHEN_LIMIT_RESET_NOTIFICATION_ID = "jpy-default-limit-reset-excess";
 
-    public HandleExpiredLimitsTaskProcessor(ITasksService tasksService, GetExcessMoney getExcessMoney, Features features, INotificationServiceClient iNotificationServiceClient) {
+    public HandleExpiredLimitsTaskProcessor(ITasksService tasksService, GetExcessMoney getExcessMoney, Features features, INotificationServiceClient iNotificationServiceClient, JpyDefaultHoldingLimitTrackingActivityRepository repository) {
         this.tasksService = tasksService;
         this.getExcessMoney = getExcessMoney;
         this.features = features;
         this.iNotificationServiceClient = iNotificationServiceClient;
+        this.repository = repository;
     }
 
     @Override
@@ -70,7 +77,8 @@ public class HandleExpiredLimitsTaskProcessor implements ISyncTaskProcessor {
         }
 
         startExcessMoneyCheckTask(payload.profileId(), payload.currency(), payload.expiredLimitExpirationTime());
-
+        updateJpyDefaultHoldingLimitTrackingActivity(payload.profileId());
+        
         Optional<ExcessMoney> maybeExcessMoney = getExcessMoney.execute(payload.profileId());
         if (maybeExcessMoney.isPresent()) {
             ExcessMoney excessMoney = maybeExcessMoney.get();
@@ -118,5 +126,14 @@ public class HandleExpiredLimitsTaskProcessor implements ISyncTaskProcessor {
             )
             .build();
         iNotificationServiceClient.sendNotification(createMessageCommand);
+    }
+
+    private void updateJpyDefaultHoldingLimitTrackingActivity(Long profileId) {
+        JpyDefaultHoldingLimitTrackingActivity activity = repository.findLatestNotStoppedActivity(profileId);
+        if (activity != null) {
+            activity.setStopReason(LIMIT_RESET_DEFAULT.name());
+            activity.setStoppedAt(ClockHolder.getClock().instant());
+            repository.save(activity);
+        }
     }
 }
