@@ -34,6 +34,7 @@ import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExces
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
+import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository
 import com.transferwise.autotransfer.persistence.repository.NotificationLogRepository
 import com.transferwise.autotransfer.persistence.repository.ProfileReceiveOnlyAccountRepository
 import com.transferwise.autotransfer.persistence.repository.jpydefaultholdinglimitnotif.JpyDefaultHoldingLimitTrackingActivityRepository
@@ -60,6 +61,10 @@ import com.wise.kafka.processor.test.WkpTestService
 import ee.tw.ss.transfer.TransferSelfServiceClient
 import groovy.transform.TypeChecked
 import groovy.util.logging.Slf4j
+import java.time.Clock
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.concurrent.TimeUnit
 import org.awaitility.Awaitility
 import org.junit.Rule
 import org.mockito.Mockito
@@ -68,12 +73,6 @@ import org.mockito.junit.MockitoRule
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import spock.lang.Specification
-
-import java.time.Clock
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.util.concurrent.TimeUnit
-
 import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.mock
 
@@ -187,6 +186,9 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     NotificationLogRepository notificationLogRepository
+
+    @Autowired
+    LaunchpadTaskRepository launchpadTaskRepository
 
     @Autowired
     InternalVerificationClient verificationClient
@@ -320,6 +322,7 @@ class BaseIntegrationSpec extends Specification {
         autoTransferRepository.deleteAll()
         notificationLogRepository.deleteAll()
         jpyDefaultHoldingLimitTrackingActivityRepository.deleteAll()
+        launchpadTaskRepository.deleteAll()
         testTaskHelper.resetTasks()
         wkpTestService.clear()
     }

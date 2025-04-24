@@ -211,6 +211,7 @@ dependencies {
 
     implementation('com.transferwise:self-service-client')
     implementation('com.transferwise:self-service-interface')
+    implementation 'com.wise.service.task:task-client-starter'
 
     implementation 'com.wise.service.mm-rule-executor:mm-rule-executor-client-starter'
     implementation 'com.wise.service.mm-rule-executor:mm-rule-executor-interfaces'
@@ -284,6 +285,7 @@ dependencies {
     testImplementation "com.transferwise.common:tw-entrypoints"
     testImplementation "com.wise.common.security:wise-security-test-utils"
     testImplementation "com.wise.kafka:wise-kafka-processor-test-starter"
+    testImplementation 'com.wise.service.task:task-client-starter::tests'
 
     // Required for instantiating beans related to spring security
     implementation 'jakarta.xml.bind:jakarta.xml.bind-api'

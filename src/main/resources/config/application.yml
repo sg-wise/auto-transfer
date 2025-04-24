@@ -176,6 +176,11 @@ wise:
       enabled: true
     spiffe:
       enabled: true
+  task-client:
+    kafka:
+      enabled: true
+      clientId: ${spring.application.name}
+      bootstrapServers: ${spring.kafka.bootstrap-servers}
   kafka-processor:
     core:
       kafka:

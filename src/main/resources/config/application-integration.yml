@@ -20,6 +20,8 @@ wise:
           partitions: 1
         - name: balance.investments.invested.balance.investment.state.change
           partitions: 1
+  task-client:
+    baseUrl: http://localhost:${wiremock.server.port}
 
 transferwise.account-details.baseUri: "http://localhost:${wiremock.server.port}/account-details"
 transferwise.asia-gateway.baseUri: "http://localhost:${wiremock.server.port}/asia-gateway"

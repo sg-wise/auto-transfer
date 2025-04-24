@@ -26,7 +26,12 @@ import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
-import com.transferwise.autotransfer.infrastructure.service.*
+import com.transferwise.autotransfer.infrastructure.service.AutoTransferService
+import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
+import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules
+import com.transferwise.autotransfer.infrastructure.service.MCADeactivationLogService
+import com.transferwise.autotransfer.infrastructure.service.MCADeactivationService
+import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService
 import com.transferwise.autotransfer.infrastructure.service.common.BalanceService
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService
 import com.transferwise.autotransfer.infrastructure.service.common.RateService
@@ -50,6 +55,7 @@ import com.transferwise.transfer.client.v3.TransferServiceClientV3
 import ee.tw.rate.core.SimpleRateClient
 import ee.tw.ss.transfer.TransferSelfServiceClient
 import groovy.util.logging.Slf4j
+import javax.sql.DataSource
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -58,9 +64,6 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Primary
 import org.springframework.context.annotation.Profile
 import org.springframework.test.util.AopTestUtils
-
-import javax.sql.DataSource
-
 import static org.mockito.Mockito.mock
 import static org.mockito.Mockito.spy
 
