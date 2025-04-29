@@ -39,3 +39,7 @@ src/main/java/com/transferwise/autotransfer/tasks/handler/NearHoldLimitTaskHandl
 src/main/java/com/transferwise/autotransfer/tasks/processor/NearHoldLimitTaskProcessor.java                     @transferwise/apac-mature-markets
 src/test/groovy/com/transferwise/autotransfer/integration/NearHoldLimitPipelineIntegrationTest.groovy           @transferwise/apac-mature-markets
 src/test/groovy/com/transferwise/autotransfer/tasks/processor/NearHoldLimitTaskProcessorTest.groovy             @transferwise/apac-mature-markets
+
+# Hold Limit Exceeded
+src/main/java/com/transferwise/autotransfer/infrastructure/service/holdlimitexceeded                            @transferwise/apac-mature-markets
+src/test/groovy/com/transferwise/autotransfer/infrastructure/service/holdlimitexceeded                          @transferwise/apac-mature-markets

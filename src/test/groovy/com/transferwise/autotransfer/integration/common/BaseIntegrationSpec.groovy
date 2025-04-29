@@ -24,14 +24,17 @@ import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.config.GetMoneyHeld
+import com.transferwise.autotransfer.infrastructure.pipeline.CompleteHoldLimitRemediation
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
+import com.transferwise.autotransfer.infrastructure.pipeline.StartHoldLimitRemediation
 import com.transferwise.autotransfer.infrastructure.service.AutoTransferService
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 import com.transferwise.autotransfer.infrastructure.service.MCADeactivationLogService
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository
@@ -201,6 +204,15 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     ExcessMoneyCheckPipeline excessMoneyCheckPipeline
+
+    @Autowired
+    StartHoldLimitRemediation startHoldLimitRemediation
+
+    @Autowired
+    CompleteHoldLimitRemediation completeHoldLimitRemediation
+
+    @Autowired
+    LaunchpadTaskRecordService launchpadTaskRecordService
 
     @Autowired
     ExcessMoneyTransferService excessMoneyTransferService

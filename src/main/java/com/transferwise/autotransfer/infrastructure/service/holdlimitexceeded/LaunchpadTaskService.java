@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.infrastructure.service;
+package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded;
 
 import static com.wise.service.task.interfaces.TaskResourceType.HOLD_LIMIT_EXCEEDED;
 
@@ -11,23 +11,31 @@ import com.wise.service.task.interfaces.command.TaskResourceCommand;
 import com.wise.service.task.interfaces.command.save_task.collect_excess_money_transfer_recipient.SaveCollectExcessMoneyTransferRecipientCommand;
 import java.time.Instant;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 @Service
 @AllArgsConstructor
+@Slf4j
 public class LaunchpadTaskService {
 
     private final LaunchpadTaskRecordService launchpadTaskRecordService;
     private final TaskServiceClient taskServiceClient;
 
+   public LaunchpadTask getLaunchpadTask(Long launchpadTaskId) {
+       return launchpadTaskRecordService.getLaunchpadTaskById(launchpadTaskId);
+   }
+
     public void openLaunchpadTask(Long profileId, Long balanceReservationId, Money launchpadTaskAmount, Long transferId) {
         LaunchpadTask launchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId);
+        log.info("LaunchpadTask opened: {} for profile {}", launchpadTask.getId(), profileId);
         taskServiceClient.saveTask(getNewTaskCommand(launchpadTask.getId(), launchpadTask.getCreatedAt(), profileId, launchpadTaskAmount, transferId));
     }
 
-    public void closeLaunchpadTask(Long launchpadTaskId, Long profileId, Money launchpadTaskAmount, Long transferId) {
+    public void closeLaunchpadTask(Long launchpadTaskId) {
         LaunchpadTask launchpadTask = launchpadTaskRecordService.markLaunchpadTaskEntryAsClosed(launchpadTaskId);
-        taskServiceClient.saveTask(getCompleteTaskCommand(launchpadTaskId, launchpadTask.getCreatedAt(), launchpadTask.getClosedAt(), profileId, launchpadTaskAmount, transferId));
+        log.info("LaunchpadTask closed: {} for profile {}", launchpadTaskId, launchpadTask.getProfileId());
+        taskServiceClient.saveTask(getCompleteTaskCommand(launchpadTaskId, launchpadTask.getCreatedAt(), launchpadTask.getClosedAt(), launchpadTask.getProfileId()));
     }
 
     private SaveCollectExcessMoneyTransferRecipientCommand getNewTaskCommand(Long launchpadTaskId, Instant createdAt, Long profileId, Money launchpadTaskAmount,
@@ -50,8 +58,7 @@ public class LaunchpadTaskService {
         );
     }
 
-    private SaveCollectExcessMoneyTransferRecipientCommand getCompleteTaskCommand(Long launchpadTaskId, Instant createdAt, Instant closedAt, Long profileId,
-        Money launchpadTaskAmount, Long transferId) {
+    private SaveCollectExcessMoneyTransferRecipientCommand getCompleteTaskCommand(Long launchpadTaskId, Instant createdAt, Instant closedAt, Long profileId) {
         return new SaveCollectExcessMoneyTransferRecipientCommand(
             new TaskResourceCommand(
                 HOLD_LIMIT_EXCEEDED,
@@ -65,8 +72,8 @@ public class LaunchpadTaskService {
             ),
             TaskStatus.COMPLETED,
             closedAt,
-            launchpadTaskAmount,
-            transferId
+            null,
+            null
         );
     }
 

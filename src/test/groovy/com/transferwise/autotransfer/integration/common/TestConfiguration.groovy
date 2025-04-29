@@ -24,8 +24,10 @@ import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
+import com.transferwise.autotransfer.infrastructure.pipeline.CompleteHoldLimitRemediation
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
+import com.transferwise.autotransfer.infrastructure.pipeline.StartHoldLimitRemediation
 import com.transferwise.autotransfer.infrastructure.service.AutoTransferService
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules
@@ -38,6 +40,7 @@ import com.transferwise.autotransfer.infrastructure.service.common.RateService
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.service.messaging.notification.SlackNotificationService
 import com.transferwise.common.systemoption.domain.ISystemOptionService
@@ -343,6 +346,24 @@ class TestConfiguration {
     @Primary
     ExcessMoneyCheckPipeline mockExcessMoneyCheckPipeline() {
         return spy(ExcessMoneyCheckPipeline.class)
+    }
+
+    @Bean
+    @Primary
+    StartHoldLimitRemediation mockStartHoldLimitRemediation() {
+        return mock(StartHoldLimitRemediation.class)
+    }
+
+    @Bean
+    @Primary
+    CompleteHoldLimitRemediation mockCompleteHoldLimitRemediation() {
+        return mock(CompleteHoldLimitRemediation.class)
+    }
+
+    @Bean
+    @Primary
+    LaunchpadTaskRecordService mockLaunchpadTaskRecordService() {
+        return mock(LaunchpadTaskRecordService.class)
     }
 
     @Bean

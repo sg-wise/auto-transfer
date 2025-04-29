@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.integration
 
-import com.transferwise.autotransfer.infrastructure.service.LaunchpadTaskRecordService
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import java.time.temporal.ChronoUnit
 import spock.lang.Unroll
@@ -33,7 +33,7 @@ class LaunchpadTaskRecordServiceIntSpec extends BaseIntegrationSpec {
     }
 
     @Unroll
-    def "updateLaunchpadTaskEntry works as expected"() {
+    def "markLaunchpadTaskEntryAsClosed works as expected"() {
         given:
             Long profileId = 2L
             Long balanceReservationId = reservationId
@@ -76,5 +76,19 @@ class LaunchpadTaskRecordServiceIntSpec extends BaseIntegrationSpec {
             launchpadTasks.get(0).getCreatedAt().truncatedTo(ChronoUnit.MILLIS) == addedLaunchpadTaskId2.getCreatedAt().truncatedTo(ChronoUnit.MILLIS)
             launchpadTasks.get(0).getClosedAt() == null
             closedLaunchpadTaskId1.closedAt != null
+    }
+
+    def "getLaunchpadTaskById works as expected"() {
+        given:
+            Long profileId = 2L
+            Long balanceReservationId = 3L
+        when:
+            def addedLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId)
+        then:
+            var launchpadTask = launchpadTaskRecordService.getLaunchpadTaskById(addedLaunchpadTask.getId())
+            launchpadTask.id == addedLaunchpadTask.id
+            launchpadTask.profileId == addedLaunchpadTask.profileId
+            launchpadTask.balanceReservationId == addedLaunchpadTask.balanceReservationId
+            launchpadTask.createdAt.truncatedTo(ChronoUnit.MILLIS) == addedLaunchpadTask.createdAt.truncatedTo(ChronoUnit.MILLIS)
     }
 }

@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.infrastructure.service;
+package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded;
 
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
 import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository;
@@ -24,6 +24,10 @@ public class LaunchpadTaskRecordService {
         task.setClosedAt(Instant.now());
         repository.save(task);
         return task;
+    }
+
+    public LaunchpadTask getLaunchpadTaskById(Long launchpadTaskId) {
+        return repository.findLaunchpadTaskById(launchpadTaskId);
     }
 
     public List<LaunchpadTask> getAllOpenLaunchpadTaskForProfileId(Long profileId) {

@@ -1,4 +1,5 @@
-package com.transferwise.autotransfer.infrastructure.service
+package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded
+
 
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask
 import com.transferwise.fx.payment.SiteCurrency
@@ -9,6 +10,7 @@ import com.wise.service.task.interfaces.TaskStatus
 import com.wise.service.task.interfaces.command.save_task.collect_excess_money_transfer_recipient.SaveCollectExcessMoneyTransferRecipientCommand
 import java.time.Instant
 import spock.lang.Specification
+import spock.lang.Unroll
 
 class LaunchpadTaskServiceSpec extends Specification {
 
@@ -18,6 +20,22 @@ class LaunchpadTaskServiceSpec extends Specification {
 
     def setup() {
         launchpadTaskService = new LaunchpadTaskService(launchpadTaskRecordService, taskServiceClient)
+    }
+
+    @Unroll
+    def "getLaunchpadTask works as expected"() {
+        given:
+            Long launchpadTaskId = 1L
+            Long profileId = 2L
+            Long balanceReservationId = reservationId
+            LaunchpadTask launchpadTask = aLaunchpadTask(launchpadTaskId, profileId, balanceReservationId, Instant.now().minusSeconds(20), Instant.now(), null)
+        when:
+            def returnedLaunchpadTask = launchpadTaskService.getLaunchpadTask(launchpadTaskId)
+        then:
+            1 * launchpadTaskRecordService.getLaunchpadTaskById(launchpadTaskId) >> launchpadTask
+            returnedLaunchpadTask.getBalanceReservationId() == balanceReservationId
+        where:
+            reservationId << [3L, null]
     }
 
     def "openLaunchpadTask works as expected"() {
@@ -51,11 +69,9 @@ class LaunchpadTaskServiceSpec extends Specification {
             Long launchpadTaskId = 1L
             Long profileId = 2L
             Long balanceReservationId = 3L
-            Money launchpadTaskAmount = new Money(SiteCurrency.MYR, BigDecimal.TEN)
-            Long transferId = 4L
             LaunchpadTask launchpadTask = aLaunchpadTask(launchpadTaskId, profileId, balanceReservationId, Instant.now().minusSeconds(20), Instant.now(), Instant.now())
         when:
-            launchpadTaskService.closeLaunchpadTask(launchpadTaskId, profileId, launchpadTaskAmount, transferId)
+            launchpadTaskService.closeLaunchpadTask(launchpadTaskId)
         then:
             1 * launchpadTaskRecordService.markLaunchpadTaskEntryAsClosed(launchpadTaskId) >> launchpadTask
             1 * taskServiceClient.saveTask({
@@ -67,8 +83,8 @@ class LaunchpadTaskServiceSpec extends Specification {
                 it.status == TaskStatus.COMPLETED
                 it.assignee.profileId == Optional.of(profileId)
                 it.completedOn == launchpadTask.closedAt
-                it.money == launchpadTaskAmount
-                it.transferId == transferId
+                it.money == null
+                it.transferId == null
             } as SaveCollectExcessMoneyTransferRecipientCommand)
     }
 
