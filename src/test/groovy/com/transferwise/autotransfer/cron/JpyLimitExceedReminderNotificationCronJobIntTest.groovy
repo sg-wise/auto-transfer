@@ -29,7 +29,7 @@ class JpyLimitExceedReminderNotificationCronJobIntTest extends BaseIntegrationSp
                 JpyDefaultHoldingLimitTrackingActivity
                     .builder()
                     .userProfileId(1L)
-                    .startedAt(Instant.now().minus(60, ChronoUnit.DAYS))
+                    .startedAt(Instant.now().minus(63, ChronoUnit.DAYS))
                     .build()
             )
 
@@ -57,7 +57,7 @@ class JpyLimitExceedReminderNotificationCronJobIntTest extends BaseIntegrationSp
                 JpyDefaultHoldingLimitTrackingActivity
                     .builder()
                     .userProfileId(1L)
-                    .startedAt(Instant.now().minus(60, ChronoUnit.DAYS))
+                    .startedAt(Instant.now().minus(63, ChronoUnit.DAYS))
                     .build()
             )
 
