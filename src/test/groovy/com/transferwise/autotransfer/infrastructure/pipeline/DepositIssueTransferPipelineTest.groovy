@@ -244,7 +244,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                 it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
             } as CreateMessageCommand)
         where:
-            currency << [AED, BDT, CLP, CRC, EGP, HKD, GEL, IDR, ILS, INR, JPY, KES, MXN, LKR, NGN, NPR, MAD, MYR, PEN, PKR, RUB, THB, UAH, VND, ZAR, CNY, BRL]
+            currency << [AED, BDT, BRL, CLP, CNY, CRC, EGP, GEL, HKD, IDR, INR, JPY, KES, LKR, MAD, MXN, MYR, NGN, NPR, PEN, PKR, RUB, THB, UAH, VND, ZAR]
     }
 
     def "auto refund amount to sender account when credit to balance for JPY above 1M is not allowed"() {

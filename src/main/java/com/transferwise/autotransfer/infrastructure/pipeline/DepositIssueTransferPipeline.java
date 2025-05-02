@@ -103,8 +103,8 @@ import static java.util.Optional.of;
 public class DepositIssueTransferPipeline implements AutoTransferPipeline<DepositIssueParams> {
 
     private static final List<SiteCurrency> CURRENCIES_WITH_FORCED_REFUND = ImmutableList.of(
-        AED, BDT, CLP, CRC, EGP, HKD, GEL, IDR, ILS, INR, KES, MXN, LKR,
-        NGN, NPR, MAD, MYR, PEN, PKR, RUB, THB, UAH, VND, ZAR, CNY, BRL);
+        AED, BDT, BRL, CLP, CNY, CRC, EGP, GEL, HKD, IDR, INR, KES, LKR,
+        MAD, MXN, MYR, NGN, NPR, PEN, PKR, RUB, THB, UAH, VND, ZAR);
 
     private static final String ACTOR = "auto-transfer";
     private static final String RECIPIENT_NAME = "Wise";
