@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.model;
+package com.transferwise.autotransfer.model.holdlimitexceeded;
 
 import jakarta.validation.constraints.NotNull;
 

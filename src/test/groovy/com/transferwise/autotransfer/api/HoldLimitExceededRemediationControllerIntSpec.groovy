@@ -2,8 +2,8 @@ package com.transferwise.autotransfer.api
 
 import com.transferwise.autotransfer.config.security.Roles
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
-import com.transferwise.autotransfer.model.CompleteHoldLimitRemediationCommand
-import com.transferwise.autotransfer.model.StartHoldLimitRemediationCommand
+import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand
+import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask
 import com.transferwise.autotransfer.util.DefaultJsonConverter
 import com.transferwise.common.baseutils.jackson.JsonConverter

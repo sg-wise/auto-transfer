@@ -4,8 +4,8 @@ import com.transferwise.autotransfer.config.security.policy.backoffice.HoldLimit
 import com.transferwise.autotransfer.infrastructure.pipeline.CompleteHoldLimitRemediation;
 import com.transferwise.autotransfer.infrastructure.pipeline.StartHoldLimitRemediation;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
-import com.transferwise.autotransfer.model.CompleteHoldLimitRemediationCommand;
-import com.transferwise.autotransfer.model.StartHoldLimitRemediationCommand;
+import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand;
+import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
 import com.wise.common.security.annotations.SecurityPolicy;
 import java.util.List;

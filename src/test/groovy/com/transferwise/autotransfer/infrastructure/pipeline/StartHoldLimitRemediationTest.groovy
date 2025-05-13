@@ -2,21 +2,23 @@ package com.transferwise.autotransfer.infrastructure.pipeline
 
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskService
-import com.transferwise.autotransfer.model.StartHoldLimitRemediationCommand
+import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
+import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.fx.payment.SiteCurrency
-import com.wise.service.task.interfaces.Money
+import com.transferwise.tasks.ITasksService
+import com.transferwise.tasks.TaskDataSerializer
 import spock.lang.Specification
 import spock.lang.Unroll
 
 class StartHoldLimitRemediationTest extends Specification {
 
     StartHoldLimitRemediation startHoldLimitRemediation
-    LaunchpadTaskService launchpadTaskService = Mock()
     AsiaGatewayClient asiaGatewayClient = Mock()
+    ITasksService tasksService = Mock()
+    TaskDataSerializer taskDataSerializer = Mock()
 
     def setup() {
-        startHoldLimitRemediation = new StartHoldLimitRemediation(launchpadTaskService, asiaGatewayClient)
+        startHoldLimitRemediation = new StartHoldLimitRemediation(asiaGatewayClient, taskDataSerializer, tasksService)
     }
 
     def "pipeline works as expected when external account already exists"() {
@@ -31,7 +33,9 @@ class StartHoldLimitRemediationTest extends Specification {
             startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
         then:
             1 * asiaGatewayClient.getExcessMoneyAccount(profileId) >> new ExcessMoneyAccountModel(userProfileId: profileId, recipientId: externalAccountRecipientId)
-            0 * launchpadTaskService.openLaunchpadTask(profileId, null, new Money(launchpadTaskAmountCurrency, launchpadTaskAmountValue), transferId)
+            0 * tasksService.addTask({ task ->
+                task.getType().equals(TaskType.OPEN_LAUNCHPAD_TASK.name())
+            })
     }
 
     @Unroll
@@ -47,7 +51,9 @@ class StartHoldLimitRemediationTest extends Specification {
             startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
         then:
             1 * asiaGatewayClient.getExcessMoneyAccount(profileId) >> null
-            1 * launchpadTaskService.openLaunchpadTask(profileId, null, new Money(launchpadTaskAmountCurrency, launchpadTaskAmountValue), transferId)
+            1 * tasksService.addTask({ task ->
+                task.getType().equals(TaskType.OPEN_LAUNCHPAD_TASK.name())
+            })
         where:
             makeBalanceReservation << [true, false]
     }
