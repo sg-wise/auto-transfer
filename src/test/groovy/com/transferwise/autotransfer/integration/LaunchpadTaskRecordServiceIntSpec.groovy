@@ -91,4 +91,25 @@ class LaunchpadTaskRecordServiceIntSpec extends BaseIntegrationSpec {
             launchpadTask.balanceReservationId == addedLaunchpadTask.balanceReservationId
             launchpadTask.createdAt.truncatedTo(ChronoUnit.MILLIS) == addedLaunchpadTask.createdAt.truncatedTo(ChronoUnit.MILLIS)
     }
+
+    def "getLaunchpadTaskByBalanceReservationId works as expected if launchpadTask exists"() {
+        given:
+            Long profileId = 2L
+            Long balanceReservationId = 3L
+        when:
+            def addedLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId)
+        then:
+            var launchpadTask = launchpadTaskRecordService.getLaunchpadTaskByBalanceReservationId(addedLaunchpadTask.getBalanceReservationId())
+            launchpadTask.get().id == addedLaunchpadTask.id
+            launchpadTask.get().profileId == addedLaunchpadTask.profileId
+            launchpadTask.get().balanceReservationId == addedLaunchpadTask.balanceReservationId
+            launchpadTask.get().createdAt.truncatedTo(ChronoUnit.MILLIS) == addedLaunchpadTask.createdAt.truncatedTo(ChronoUnit.MILLIS)
+    }
+
+    def "getLaunchpadTaskByBalanceReservationId works as expected if launchpadTask  does not exist"() {
+        when:
+            var launchpadTask = launchpadTaskRecordService.getLaunchpadTaskByBalanceReservationId(3L)
+        then:
+            launchpadTask.isEmpty()
+    }
 }

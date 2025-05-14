@@ -40,6 +40,7 @@ import com.transferwise.autotransfer.infrastructure.service.common.RateService
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.service.messaging.notification.SlackNotificationService
@@ -350,15 +351,16 @@ class TestConfiguration {
 
     @Bean
     @Primary
-    StartHoldLimitRemediation mockStartHoldLimitRemediation() {
-        return mock(StartHoldLimitRemediation.class)
+    CompleteHoldLimitRemediation mockCompleteHoldLimitRemediation() {
+        return mock(CompleteHoldLimitRemediation.class)
     }
 
     @Bean
     @Primary
-    CompleteHoldLimitRemediation mockCompleteHoldLimitRemediation() {
-        return mock(CompleteHoldLimitRemediation.class)
+    CreateBalanceReservation mockCreateBalanceReservation() {
+        return mock(CreateBalanceReservation.class)
     }
+
 
     @Bean
     @Primary

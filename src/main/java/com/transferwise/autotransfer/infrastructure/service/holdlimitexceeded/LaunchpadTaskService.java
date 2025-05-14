@@ -27,7 +27,7 @@ public class LaunchpadTaskService {
    }
 
     public void openLaunchpadTask(Long profileId, Long balanceReservationId, Money launchpadTaskAmount, Long transferId) {
-        LaunchpadTask launchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId);
+        LaunchpadTask launchpadTask = getLaunchpadTaskEntry(profileId, balanceReservationId);
         log.info("LaunchpadTask opened: {} for profile {}", launchpadTask.getId(), profileId);
         taskServiceClient.saveTask(getNewTaskCommand(launchpadTask.getId(), launchpadTask.getCreatedAt(), profileId, launchpadTaskAmount, transferId));
     }
@@ -36,6 +36,11 @@ public class LaunchpadTaskService {
         LaunchpadTask launchpadTask = launchpadTaskRecordService.markLaunchpadTaskEntryAsClosed(launchpadTaskId);
         log.info("LaunchpadTask closed: {} for profile {}", launchpadTaskId, launchpadTask.getProfileId());
         taskServiceClient.saveTask(getCompleteTaskCommand(launchpadTaskId, launchpadTask.getCreatedAt(), launchpadTask.getClosedAt(), launchpadTask.getProfileId()));
+    }
+
+    private LaunchpadTask getLaunchpadTaskEntry(Long profileId, Long balanceReservationId) {
+        return launchpadTaskRecordService.getLaunchpadTaskByBalanceReservationId(balanceReservationId)
+            .orElseGet(() -> launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId));
     }
 
     private SaveCollectExcessMoneyTransferRecipientCommand getNewTaskCommand(Long launchpadTaskId, Instant createdAt, Long profileId, Money launchpadTaskAmount,

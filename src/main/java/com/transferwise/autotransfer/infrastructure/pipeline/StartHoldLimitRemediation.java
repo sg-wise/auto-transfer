@@ -2,9 +2,7 @@ package com.transferwise.autotransfer.infrastructure.pipeline;
 
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
-import com.transferwise.autotransfer.config.ExcessMoneyRefundRule.RefundTime;
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskService;
-import com.transferwise.autotransfer.model.ExcessMoneyTransferEvent;
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation;
 import com.transferwise.autotransfer.model.holdlimitexceeded.OpenLaunchpadTaskCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.tasks.TaskType;
@@ -14,12 +12,10 @@ import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
 import com.wise.service.task.interfaces.Money;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -28,13 +24,18 @@ import org.springframework.stereotype.Component;
 public class StartHoldLimitRemediation {
 
     private final AsiaGatewayClient asiaGatewayClient;
+    private final CreateBalanceReservation createBalanceReservation;
     private final ITaskDataSerializer taskDataSerializer;
     private final ITasksService tasksService;
 
     public void execute(StartHoldLimitRemediationCommand command) {
 
-        Long  balanceReservationId = createBalanceReservation(command.profileId(), command.launchpadTaskAmountValue(),
-            command.launchpadTaskAmountCurrency());
+        Long balanceReservationId = createBalanceReservation.reserve(command.profileId(),
+                command.depositEventBalanceId(),
+                command.depositEventGroupId(),
+                command.launchpadTaskAmountCurrency(),
+                command.launchpadTaskAmountValue(),
+                command.reservationUUID());
 
         ExcessMoneyAccountModel externalAccount = asiaGatewayClient.getExcessMoneyAccount(command.profileId());
 
@@ -46,11 +47,6 @@ public class StartHoldLimitRemediation {
 
         createLaunchpadTask(command.profileId(), balanceReservationId,
             new Money(command.launchpadTaskAmountCurrency(), command.launchpadTaskAmountValue()), command.transferId());
-    }
-
-
-    private Long createBalanceReservation(Long profileId, BigDecimal reservationAmount, SiteCurrency reservationCurrency) {
-        return null;
     }
 
     private void createTransferFromBalance(Long profileId, BigDecimal amount, SiteCurrency transferCurrency, Long recipientId) {

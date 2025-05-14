@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.persistence.repository;
 
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
@@ -10,6 +11,8 @@ public interface LaunchpadTaskRepository extends CrudRepository<LaunchpadTask, L
 
     LaunchpadTask findLaunchpadTaskById(Long id);
 
+    Optional<LaunchpadTask> findLaunchpadTaskByBalanceReservationId(Long balanceReservationId);
+
     @Query(
         "SELECT * " +
             "FROM launchpad_task task " +
@@ -17,4 +20,5 @@ public interface LaunchpadTaskRepository extends CrudRepository<LaunchpadTask, L
             "AND task.closed_at IS NULL"
     )
     List<LaunchpadTask> findOpenLaunchpadTaskByProfileId(@Param("profileId") Long profileId);
+
 }

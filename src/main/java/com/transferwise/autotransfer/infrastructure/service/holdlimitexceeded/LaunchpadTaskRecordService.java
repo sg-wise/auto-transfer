@@ -4,6 +4,7 @@ import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
 import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -28,6 +29,10 @@ public class LaunchpadTaskRecordService {
 
     public LaunchpadTask getLaunchpadTaskById(Long launchpadTaskId) {
         return repository.findLaunchpadTaskById(launchpadTaskId);
+    }
+
+    public Optional<LaunchpadTask> getLaunchpadTaskByBalanceReservationId(Long balanceReservationId) {
+        return repository.findLaunchpadTaskByBalanceReservationId(balanceReservationId);
     }
 
     public List<LaunchpadTask> getAllOpenLaunchpadTaskForProfileId(Long profileId) {

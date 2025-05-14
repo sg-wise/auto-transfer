@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.integration
 
 import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.account.interfaces.v2.AccountDetailsType
+import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.deactivation.model.DeactivationState
 import com.transferwise.autotransfer.client.deactivation.model.DeactivationUserState
 import com.transferwise.autotransfer.client.quote.QuoteClient
@@ -19,7 +20,6 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
 import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
-
 import java.time.Instant
 
 class TestFixtures {
@@ -126,5 +126,9 @@ class TestFixtures {
     def static aReceiveOnlyAccountRequest(String name, SiteCurrency currency, AccountDetailsType accountDetailsType) {
         return new CreateReceiveOnlyAccountRequest(name,
             currency.name(), accountDetailsType.name(), Map.of("accountNumber", "1234567890", "bankCode", "1234"))
+    }
+
+    def static aExcessMoneyRefundAccount(profileId) {
+        new ExcessMoneyAccountModel(userProfileId: profileId, recipientId: TEST_RECIPIENT_ID)
     }
 }

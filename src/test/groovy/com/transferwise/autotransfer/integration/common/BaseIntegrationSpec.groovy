@@ -34,6 +34,7 @@ import com.transferwise.autotransfer.infrastructure.service.MCADeactivationLogSe
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
@@ -210,6 +211,9 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     CompleteHoldLimitRemediation completeHoldLimitRemediation
+
+    @Autowired
+    CreateBalanceReservation createBalanceReservation
 
     @Autowired
     LaunchpadTaskRecordService launchpadTaskRecordService

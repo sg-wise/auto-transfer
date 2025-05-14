@@ -38,6 +38,7 @@ class LaunchpadTaskServiceSpec extends Specification {
             reservationId << [3L, null]
     }
 
+    @Unroll
     def "openLaunchpadTask works as expected"() {
         given:
             Long launchpadTaskId = 1L
@@ -46,10 +47,13 @@ class LaunchpadTaskServiceSpec extends Specification {
             Money launchpadTaskAmount = new Money(SiteCurrency.MYR, BigDecimal.TEN)
             Long transferId = 4L
             LaunchpadTask launchpadTask = aNewLaunchpadTask(launchpadTaskId, profileId, balanceReservationId, Instant.now())
+            Optional<LaunchpadTask> existingTask = taskExists ? Optional.of(launchpadTask) : Optional.empty() as Optional<LaunchpadTask>
+            Long shouldCreateNewTask = taskExists ? 0L : 1L
         when:
             launchpadTaskService.openLaunchpadTask(profileId, balanceReservationId, launchpadTaskAmount, transferId)
         then:
-            1 * launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId) >> launchpadTask
+            1 * launchpadTaskRecordService.getLaunchpadTaskByBalanceReservationId(balanceReservationId) >> existingTask
+            shouldCreateNewTask * launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId) >> launchpadTask
             1 * taskServiceClient.saveTask({
                 it instanceof SaveCollectExcessMoneyTransferRecipientCommand
                 it.resource.id == "1"
@@ -62,6 +66,8 @@ class LaunchpadTaskServiceSpec extends Specification {
                 it.money == launchpadTaskAmount
                 it.transferId == transferId
             } as SaveCollectExcessMoneyTransferRecipientCommand)
+        where:
+            taskExists << [true, false]
     }
 
     def "closeLaunchpadTask works as expected"() {
