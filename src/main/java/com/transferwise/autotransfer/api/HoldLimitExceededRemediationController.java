@@ -1,12 +1,14 @@
 package com.transferwise.autotransfer.api;
 
-import com.transferwise.autotransfer.config.security.policy.backoffice.HoldLimitExceededRemediationPolicy;
+import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
+import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayPolicy;
 import com.transferwise.autotransfer.infrastructure.pipeline.CompleteHoldLimitRemediation;
 import com.transferwise.autotransfer.infrastructure.pipeline.StartHoldLimitRemediation;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
+import com.wise.common.security.annotations.AllOf;
 import com.wise.common.security.annotations.SecurityPolicy;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +35,9 @@ public class HoldLimitExceededRemediationController {
     @Autowired
     private LaunchpadTaskRecordService launchpadTaskRecordService;
 
-    @SecurityPolicy(HoldLimitExceededRemediationPolicy.class)
+    @SecurityPolicy(anyOf = {
+        @AllOf(SouthEastAsiaDevPolicy.class)
+    })
     @PostMapping(path = "/v1/manual/remediation/start", consumes = "application/json")
     public void startRemediation(@RequestBody StartHoldLimitRemediationCommand taskCommand) {
         try {
@@ -48,8 +52,11 @@ public class HoldLimitExceededRemediationController {
         }
     }
 
-    @SecurityPolicy(HoldLimitExceededRemediationPolicy.class)
-    @PostMapping(path = "/v1/manual/remediation/complete", consumes = "application/json")
+    @SecurityPolicy(anyOf = {
+        @AllOf(SouthEastAsiaDevPolicy.class),
+        @AllOf(AsiaGatewayPolicy.class)
+    })
+    @PostMapping(path = {"/v1/manual/remediation/complete", "/v1/internal/remediation/complete"}, consumes = "application/json")
     public void completeRemediation(@RequestBody CompleteHoldLimitRemediationCommand taskCommand) {
         try {
             completeHoldLimitRemediation.execute(taskCommand);
@@ -60,7 +67,9 @@ public class HoldLimitExceededRemediationController {
         }
     }
 
-    @SecurityPolicy(HoldLimitExceededRemediationPolicy.class)
+    @SecurityPolicy(anyOf = {
+        @AllOf(SouthEastAsiaDevPolicy.class)
+    })
     @GetMapping(path = "/v1/profile/{profileId}/getOpenLaunchpadTasks")
     public ResponseEntity<List<LaunchpadTask>> getOpenLaunchpadTasksForProfile(@PathVariable Long profileId) {
         try {

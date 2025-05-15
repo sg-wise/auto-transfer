@@ -14,6 +14,7 @@ import com.transferwise.fx.payment.SiteCurrency
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
+import static org.mockito.Mockito.reset
 import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
 import static org.mockito.Mockito.when
@@ -21,6 +22,10 @@ import static org.mockito.Mockito.when
 class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
 
     JsonConverter jsonConverter = DefaultJsonConverter.instance()
+
+    def setup() {
+        reset(completeHoldLimitRemediation)
+    }
 
     def "manual startRemediation endpoint processes OpenLaunchpadTaskCommand for actors with correct roles"() {
         given:
@@ -46,6 +51,18 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
         expect:
             webTestClient.post()
                 .uri("hold-limit-exceeded/v1/manual/remediation/complete").bodyValue(completeHoldLimitRemediationCommand)
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
+                .exchange()
+                .expectStatus().isOk()
+            verify(completeHoldLimitRemediation, times(1)).execute(completeHoldLimitRemediationCommand)
+    }
+
+    def "internal completeRemediation endpoint processes CloseLaunchpadTaskCommand for actors with correct roles"() {
+        given:
+            def completeHoldLimitRemediationCommand = new CompleteHoldLimitRemediationCommand(10L)
+        expect:
+            webTestClient.post()
+                .uri("hold-limit-exceeded/v1/internal/remediation/complete").bodyValue(completeHoldLimitRemediationCommand)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
