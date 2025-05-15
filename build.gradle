@@ -217,6 +217,7 @@ dependencies {
     implementation 'com.wise.service.mm-rule-executor:mm-rule-executor-interfaces'
 
     implementation("com.wise.service.capability-hub:capability-hub-client-starter")
+    implementation 'com.wise.urn:urn'
 
     // TW Deps
     implementation "com.transferwise.common:tw-graceful-shutdown"

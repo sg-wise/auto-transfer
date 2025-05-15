@@ -1,6 +1,8 @@
 package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded
 
-
+import com.transferwise.autotransfer.client.notification.INotificationServiceClient
+import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService
+import com.transferwise.autotransfer.model.notification.CreateMessageCommand
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.service.task.client.TaskServiceClient
@@ -17,9 +19,11 @@ class LaunchpadTaskServiceSpec extends Specification {
     LaunchpadTaskService launchpadTaskService
     LaunchpadTaskRecordService launchpadTaskRecordService = Mock()
     TaskServiceClient taskServiceClient = Mock()
+    NotificationHandlerService notificationHandlerService = Mock()
+    INotificationServiceClient notificationClient = Mock(INotificationServiceClient)
 
     def setup() {
-        launchpadTaskService = new LaunchpadTaskService(launchpadTaskRecordService, taskServiceClient)
+        launchpadTaskService = new LaunchpadTaskService(launchpadTaskRecordService, taskServiceClient, notificationHandlerService, notificationClient)
     }
 
     @Unroll
@@ -49,6 +53,7 @@ class LaunchpadTaskServiceSpec extends Specification {
             LaunchpadTask launchpadTask = aNewLaunchpadTask(launchpadTaskId, profileId, balanceReservationId, Instant.now())
             Optional<LaunchpadTask> existingTask = taskExists ? Optional.of(launchpadTask) : Optional.empty() as Optional<LaunchpadTask>
             Long shouldCreateNewTask = taskExists ? 0L : 1L
+            def command = CreateMessageCommand.builder().id("1231").notificationId("myr-limit-transfer-requires-action").build()
         when:
             launchpadTaskService.openLaunchpadTask(profileId, balanceReservationId, launchpadTaskAmount, transferId)
         then:
@@ -66,6 +71,8 @@ class LaunchpadTaskServiceSpec extends Specification {
                 it.money == launchpadTaskAmount
                 it.transferId == transferId
             } as SaveCollectExcessMoneyTransferRecipientCommand)
+            1 * notificationHandlerService.buildNotificationCommandForBalanceReservation(profileId, launchpadTaskId, launchpadTaskAmount.getAmount(), launchpadTaskAmount.getCurrency()) >> command
+            1 * notificationClient.sendNotification(command)
         where:
             taskExists << [true, false]
     }

@@ -88,7 +88,6 @@ class NotificationHandlerServiceTest extends Specification {
             Country.JP     | false
     }
 
-
     @Unroll
     def "SetExternalAccountOrUseAssetsToAvoidMcaRestriction notification commands are built as expected"() {
         given:
@@ -157,5 +156,20 @@ class NotificationHandlerServiceTest extends Specification {
             Country.SG     | SiteCurrency.SGD | false
             Country.MY     | SiteCurrency.MYR | false
             Country.JP     | SiteCurrency.JPY | false
+    }
+
+    def "ActionRequiredToReleaseReservation notification commands are built as expected"() {
+        given:
+            def profileId = 10L
+            def launchpadTaskId = 11L
+            def reservationAmount = BigDecimal.TEN
+            def reservationCurrency = SiteCurrency.MYR
+        when:
+            def command = notificationHandlerService.buildNotificationCommandForBalanceReservation(profileId, launchpadTaskId, reservationAmount, reservationCurrency)
+        then:
+            command.notificationId == "myr-limit-transfer-requires-action"
+            String.valueOf(command.payload.action_urn) == "urn:wise:dynamic-flow?=path=%2Fv1%2Fprofiles%2F10%2Fhold-limit-remediation%2Fflow%3FlaunchpadTaskId%3D11"
+            command.payload.transfer_amount == reservationAmount.toString()
+            command.payload.transfer_currency == reservationCurrency.toString()
     }
 }
