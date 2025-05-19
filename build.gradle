@@ -160,6 +160,7 @@ dependencies {
     // TW Services
     implementation "com.transferwise:deposit-account-api"
     implementation 'com.transferwise:balance-interfaces'
+    implementation("com.transferwise:balance-client-starter")
 
     implementation "com.transferwise:balance-interfaces"
     implementation "com.transferwise:balance-investments-api:10.0.5"
@@ -208,6 +209,10 @@ dependencies {
 
     implementation 'com.transferwise:transfer-service-client-v3-starter'
     implementation 'com.transferwise:transfer-service-interface'
+
+    implementation 'com.transferwise.payin:client'
+    runtimeOnly 'com.transferwise.payin:web-client-spring-boot-starter'
+    testImplementation 'com.transferwise.payin:web-client-spring-boot-starter::tests'
 
     implementation('com.transferwise:self-service-client')
     implementation('com.transferwise:self-service-interface')

@@ -1,0 +1,37 @@
+package com.transferwise.autotransfer.integration
+
+import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.model.holdlimitexceeded.OpenLaunchpadTaskCommand
+import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.fx.payment.SiteCurrency
+import com.wise.service.task.interfaces.Money
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.argThat
+import static org.mockito.Mockito.doNothing
+import static org.mockito.Mockito.verify
+
+class OpenLaunchpadTaskIntegrationTest extends BaseIntegrationSpec {
+
+    def "Verify full pipeline works for OpenLaunchpadTaskCommand"() {
+        given:
+            def profileId = 11L
+            def reservationId = 3L
+            def amount = BigDecimal.TEN
+            def currency = SiteCurrency.MYR
+        and:
+            doNothing().when(taskServiceClient).saveTask(any())
+            doNothing().when(notificationServiceClient).sendNotification(any())
+        when:
+            testTaskHelper.submitTask(TaskType.OPEN_LAUNCHPAD_TASK.name(),
+                null,
+                new OpenLaunchpadTaskCommand(profileId, reservationId, new Money(currency, amount), null))
+        then:
+            testTaskHelper.waitForTaskToFinish(TaskType.OPEN_LAUNCHPAD_TASK.name(), null)
+        and:
+            verify(taskServiceClient).saveTask(any())
+            verify(notificationServiceClient).sendNotification(argThat { it ->
+                it.notificationId == "myr-limit-transfer-requires-action"
+            })
+            launchpadTaskRepository.findLaunchpadTaskByBalanceReservationId(reservationId).get().getProfileId() == profileId
+    }
+}

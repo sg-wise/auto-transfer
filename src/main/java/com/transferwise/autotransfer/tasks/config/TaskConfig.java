@@ -11,6 +11,7 @@ import com.transferwise.autotransfer.tasks.handler.ExcessMoneyTransferTaskHandle
 import com.transferwise.autotransfer.tasks.handler.MissingExcessMoneyRecipientNotificationTaskHandler;
 import com.transferwise.autotransfer.tasks.handler.OpenLaunchpadTaskTaskHandler;
 import com.transferwise.autotransfer.tasks.handler.RecurringExcessMoneyCheckTaskHandler;
+import com.transferwise.autotransfer.tasks.handler.TransferFromBalanceReservationTaskHandler;
 import com.transferwise.autotransfer.tasks.processor.BalanceLimitActivationTaskProcessor;
 import com.transferwise.autotransfer.tasks.processor.BankDetailsPaymentRejectedTaskProcessor;
 import com.transferwise.autotransfer.tasks.processor.CloseLaunchpadTaskTaskProcessor;
@@ -22,12 +23,18 @@ import com.transferwise.autotransfer.tasks.processor.ExcessMoneyTransferTaskProc
 import com.transferwise.autotransfer.tasks.processor.MissingExcessMoneyRecipientNotificationTaskProcessor;
 import com.transferwise.autotransfer.tasks.processor.OpenLaunchpadTaskTaskProcessor;
 import com.transferwise.autotransfer.tasks.processor.RecurringExcessMoneyCheckTaskProcessor;
+import com.transferwise.autotransfer.tasks.processor.TransferFromBalanceReservationTaskProcessor;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class TaskConfig {
+
+    @Bean
+    ITaskHandler transferFromBalanceReservationTaskHandler(TransferFromBalanceReservationTaskProcessor processor) {
+        return new TransferFromBalanceReservationTaskHandler(processor);
+    }
 
     @Bean
     ITaskHandler closeLaunchpadTaskTaskHandler(CloseLaunchpadTaskTaskProcessor processor) {

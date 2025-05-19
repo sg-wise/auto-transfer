@@ -24,10 +24,11 @@ import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.config.GetMoneyHeld
-import com.transferwise.autotransfer.infrastructure.pipeline.CompleteHoldLimitRemediation
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
-import com.transferwise.autotransfer.infrastructure.pipeline.StartHoldLimitRemediation
+import com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded.CompleteHoldLimitRemediation
+import com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded.CreateTransferFromBalanceReservation
+import com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded.StartHoldLimitRemediation
 import com.transferwise.autotransfer.infrastructure.service.AutoTransferService
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 import com.transferwise.autotransfer.infrastructure.service.MCADeactivationLogService
@@ -36,6 +37,7 @@ import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExces
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskService
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository
@@ -62,6 +64,7 @@ import com.transferwise.transfer.client.v3.TransferServiceClientV3
 import com.transferwise.transfer.client.v3.operations.StateOperations
 import com.transferwise.transfer.client.v3.operations.TransferOperations
 import com.wise.kafka.processor.test.WkpTestService
+import com.wise.service.task.client.TaskServiceClient
 import ee.tw.ss.transfer.TransferSelfServiceClient
 import groovy.transform.TypeChecked
 import groovy.util.logging.Slf4j
@@ -186,6 +189,9 @@ class BaseIntegrationSpec extends Specification {
     DeactivationClient deactivationClient
 
     @Autowired
+    TaskServiceClient taskServiceClient
+
+    @Autowired
     AutoTransferRepository autoTransferRepository
 
     @Autowired
@@ -214,6 +220,12 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     CreateBalanceReservation createBalanceReservation
+
+    @Autowired
+    CreateTransferFromBalanceReservation createTransferFromBalanceReservation
+
+    @Autowired
+    LaunchpadTaskService launchpadTaskService
 
     @Autowired
     LaunchpadTaskRecordService launchpadTaskRecordService
@@ -332,7 +344,8 @@ class BaseIntegrationSpec extends Specification {
             transferServiceClientV3,
             transferSelfServiceClient,
             features,
-            mmRuleExecutorClient
+            mmRuleExecutorClient,
+            taskServiceClient
         )
         rateClient.cleanup()
         autoTransferRepository.deleteAll()

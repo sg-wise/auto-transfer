@@ -1,17 +1,16 @@
-package com.transferwise.autotransfer.infrastructure.pipeline;
+package com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded;
 
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation;
+import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.OpenLaunchpadTaskCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.common.baseutils.clock.ClockHolder;
-import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
 import com.wise.service.task.interfaces.Money;
-import java.math.BigDecimal;
 import java.time.ZonedDateTime;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -40,8 +39,7 @@ public class StartHoldLimitRemediation {
         ExcessMoneyAccountModel externalAccount = asiaGatewayClient.getExcessMoneyAccount(command.profileId());
 
         if (externalAccount != null) {
-            createTransferFromBalance(command.profileId(), command.launchpadTaskAmountValue(), command.launchpadTaskAmountCurrency(),
-                externalAccount.getRecipientId());
+            scheduleTransfer(command.profileId(), externalAccount.getRecipientId(), balanceReservationId);
             return;
         }
 
@@ -49,7 +47,21 @@ public class StartHoldLimitRemediation {
             new Money(command.launchpadTaskAmountCurrency(), command.launchpadTaskAmountValue()), command.transferId());
     }
 
-    private void createTransferFromBalance(Long profileId, BigDecimal amount, SiteCurrency transferCurrency, Long recipientId) {
+
+    private void scheduleTransfer(Long profileId, Long recipientId, Long balanceReservationId) {
+
+        ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
+        TransferFromBalanceReservationCommand data = new TransferFromBalanceReservationCommand(profileId, recipientId, balanceReservationId);
+
+        UUID taskId = UUID.randomUUID();
+        log.info("[StartHoldLimitRemediation] Scheduling TRANSFER_FROM_BALANCE_RESERVATION task {}", taskId);
+
+        tasksService.addTask(new ITasksService
+            .AddTaskRequest()
+            .setTaskId(taskId)
+            .setData(taskDataSerializer.serializeToJson(data))
+            .setType(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name())
+            .setRunAfterTime(now));
     }
 
     private void createLaunchpadTask(Long profileId, Long balanceReservationId, Money transferAmount, Long transferId) {

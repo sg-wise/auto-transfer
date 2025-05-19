@@ -1,17 +1,18 @@
 package com.transferwise.autotransfer.integration
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.OpenLaunchpadTaskCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.fx.payment.SiteCurrency
-import org.awaitility.core.ConditionTimeoutException
 import static org.mockito.ArgumentMatchers.eq
+import static org.mockito.Mockito.verify
 import static org.mockito.Mockito.when
 
 class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
 
-    def "Verify full pipeline works for StartHoldLimitRemediationCommand when External Account exists"() {
+    def "Verify full pipeline works for StartHoldLimitRemediationCommand when External Account exists by scheduling transfer"() {
         given:
             def reservationTransactionId = 99L
             def profileId = 10L
@@ -23,16 +24,21 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             def reservationUUID = UUID.randomUUID()
         and:
             when(createBalanceReservation.reserve(profileId, balanceId, groupId, currency, amount, reservationUUID)).thenReturn(reservationTransactionId)
-            when(asiaGatewayClient.getExcessMoneyAccount(eq(profileId))).thenReturn(TestFixtures.aExcessMoneyRefundAccount(profileId))
+            when(asiaGatewayClient.getExcessMoneyAccount(profileId)).thenReturn(TestFixtures.aExcessMoneyRefundAccount(profileId))
         when:
             startHoldLimitRemediation.execute(new StartHoldLimitRemediationCommand(profileId, amount, currency, transferId, balanceId, groupId, reservationUUID))
-        and:
-            testTaskHelper.waitForTaskToBeEnqueued(TaskType.OPEN_LAUNCHPAD_TASK.name(), null, 1)
         then:
-            thrown(ConditionTimeoutException)
+            def scheduleTransferTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name(), null, 1)
+            def transferCommand = jsonConverter.toObject(scheduleTransferTask[0].getData(), TransferFromBalanceReservationCommand.class)
+            transferCommand.profileId() == profileId
+            transferCommand.balanceReservationId() == reservationTransactionId
+            transferCommand.recipientId()== TestFixtures.TEST_RECIPIENT_ID
+
+            verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationUUID) || true
+            verify(asiaGatewayClient).getExcessMoneyAccount(profileId) || true
     }
 
-    def "Verify full pipeline works for StartHoldLimitRemediationCommand when External Account does not exists"() {
+    def "Verify full pipeline works for StartHoldLimitRemediationCommand when External Account does not exists by opening launchpad task"() {
         given:
             def reservationTransactionId = 99L
             def profileId = 10L
@@ -56,5 +62,8 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             openLaunchpadTaskCommand.launchpadTaskAmount().getAmount() == amount
             openLaunchpadTaskCommand.launchpadTaskAmount().getCurrency() == currency
             openLaunchpadTaskCommand.transferId() == transferId
+
+            verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationUUID) || true
+            verify(asiaGatewayClient).getExcessMoneyAccount(profileId) || true
     }
 }

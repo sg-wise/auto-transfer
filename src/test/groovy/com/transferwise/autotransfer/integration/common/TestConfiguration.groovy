@@ -24,10 +24,8 @@ import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
-import com.transferwise.autotransfer.infrastructure.pipeline.CompleteHoldLimitRemediation
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
-import com.transferwise.autotransfer.infrastructure.pipeline.StartHoldLimitRemediation
 import com.transferwise.autotransfer.infrastructure.service.AutoTransferService
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 import com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules
@@ -43,6 +41,7 @@ import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExces
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
+import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository
 import com.transferwise.autotransfer.service.messaging.notification.SlackNotificationService
 import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.deliveryestimator.api.client.DeliveryEstimatorClient
@@ -56,6 +55,7 @@ import com.transferwise.tasks.test.TestTasksService
 import com.transferwise.tasks.test.dao.ITestTaskDao
 import com.transferwise.tasks.test.dao.PostgresTestTaskDao
 import com.transferwise.transfer.client.v3.TransferServiceClientV3
+import com.wise.service.task.client.TaskServiceClient
 import ee.tw.rate.core.SimpleRateClient
 import ee.tw.ss.transfer.TransferSelfServiceClient
 import groovy.util.logging.Slf4j
@@ -105,13 +105,13 @@ class TestConfiguration {
     @Bean
     @Primary
     @Qualifier("non-cached")
-    BalanceClient balanceClient() {
+    BalanceClient mockBalanceClient() {
         return mock(BalanceClient.class)
     }
 
     @Bean
     BalanceService balanceService() {
-        return new BalanceService(balanceClient(), rateService())
+        return new BalanceService(mockBalanceClient(), rateService())
     }
 
     @Bean
@@ -188,6 +188,12 @@ class TestConfiguration {
     @Primary
     PublicTransferClient publicTransferClient() {
         return mock(PublicTransferClient.class)
+    }
+
+    @Bean
+    @Primary
+    TaskServiceClient mockTaskServiceClient() {
+        return mock(TaskServiceClient.class)
     }
 
     @Bean
@@ -328,7 +334,7 @@ class TestConfiguration {
                                                 MCADeactivationLogService mcaDeactivationLogService,
                                                 GetExcessMoney getExcessMoney) {
         return spy(new BalanceLimitService(profileClient(),
-            balanceClient(),
+            mockBalanceClient(),
             mcaDeactivationService,
             notificationHandlerService,
             notificationServiceClient(),
@@ -351,21 +357,14 @@ class TestConfiguration {
 
     @Bean
     @Primary
-    CompleteHoldLimitRemediation mockCompleteHoldLimitRemediation() {
-        return mock(CompleteHoldLimitRemediation.class)
-    }
-
-    @Bean
-    @Primary
     CreateBalanceReservation mockCreateBalanceReservation() {
         return mock(CreateBalanceReservation.class)
     }
 
-
     @Bean
     @Primary
-    LaunchpadTaskRecordService mockLaunchpadTaskRecordService() {
-        return mock(LaunchpadTaskRecordService.class)
+    LaunchpadTaskRecordService mockLaunchpadTaskRecordService(LaunchpadTaskRepository repository) {
+        return new LaunchpadTaskRecordService(repository)
     }
 
     @Bean

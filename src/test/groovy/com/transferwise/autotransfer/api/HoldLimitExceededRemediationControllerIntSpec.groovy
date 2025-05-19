@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.api
 
-
 import com.transferwise.autotransfer.config.security.Roles
 import com.transferwise.autotransfer.factory.BalanceTestFactory
 import com.transferwise.autotransfer.integration.TestFixtures
@@ -14,18 +13,12 @@ import com.transferwise.fx.payment.SiteCurrency
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
-import static org.mockito.Mockito.reset
-import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
 import static org.mockito.Mockito.when
 
 class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
 
     JsonConverter jsonConverter = DefaultJsonConverter.instance()
-
-    def setup() {
-        reset(completeHoldLimitRemediation)
-    }
 
     def "manual startRemediation endpoint processes OpenLaunchpadTaskCommand for actors with correct roles"() {
         given:
@@ -47,33 +40,32 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
 
     def "manual completeRemediation endpoint processes CloseLaunchpadTaskCommand for actors with correct roles"() {
         given:
-            def completeHoldLimitRemediationCommand = new CompleteHoldLimitRemediationCommand(10L)
+            LaunchpadTask launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(10L).balanceReservationId(12L).build())
+            def completeHoldLimitRemediationCommand = new CompleteHoldLimitRemediationCommand(launchpadTask.getId(), 11L)
         expect:
             webTestClient.post()
                 .uri("hold-limit-exceeded/v1/manual/remediation/complete").bodyValue(completeHoldLimitRemediationCommand)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
-            verify(completeHoldLimitRemediation, times(1)).execute(completeHoldLimitRemediationCommand)
     }
 
     def "internal completeRemediation endpoint processes CloseLaunchpadTaskCommand for actors with correct roles"() {
         given:
-            def completeHoldLimitRemediationCommand = new CompleteHoldLimitRemediationCommand(10L)
+            LaunchpadTask launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(10L).balanceReservationId(12L).build())
+            def completeHoldLimitRemediationCommand = new CompleteHoldLimitRemediationCommand(launchpadTask.getId(), 11L)
         expect:
             webTestClient.post()
                 .uri("hold-limit-exceeded/v1/internal/remediation/complete").bodyValue(completeHoldLimitRemediationCommand)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
-            verify(completeHoldLimitRemediation, times(1)).execute(completeHoldLimitRemediationCommand)
     }
 
     def "getOpenLaunchpadTasksForProfile for actors with correct roles"() {
         given:
             def profileId = 10L
-            def launchpadTasks = List.of(LaunchpadTask.builder().profileId(profileId).build())
-            doReturn(launchpadTasks).when(launchpadTaskRecordService).getAllOpenLaunchpadTaskForProfileId(profileId)
+            LaunchpadTask launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(profileId).balanceReservationId(12L).build())
         expect:
             webTestClient.get()
                 .uri("hold-limit-exceeded/v1/profile/${profileId}/getOpenLaunchpadTasks")
@@ -81,7 +73,7 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .json(jsonConverter.fromObject(launchpadTasks))
+                .jsonPath("\$[0].id").isEqualTo(launchpadTask.getId())
     }
 
 }

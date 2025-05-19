@@ -21,7 +21,7 @@ public class PayinClientConfiguration {
     private final WebClientBuilderFactory webClientBuilderFactory;
     private final HttpClientBuilderFactory httpClientBuilderFactory;
 
-    @Bean(name = "payinServiceWebClient")
+    @Bean(name = "customPayinServiceWebClient")
     public WebClient payinServiceWebClient() {
         HttpClient httpClient = httpClientBuilderFactory.builder("payinService", ServiceClientUsage.FOR_INTERNAL_CALLS)
             .connectTimeout(Duration.ofMillis(500))

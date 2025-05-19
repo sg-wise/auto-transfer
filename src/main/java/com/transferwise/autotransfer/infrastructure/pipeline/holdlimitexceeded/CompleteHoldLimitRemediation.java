@@ -1,15 +1,14 @@
-package com.transferwise.autotransfer.infrastructure.pipeline;
+package com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded;
 
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskService;
+import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.CloseLaunchpadTaskCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand;
-import com.transferwise.autotransfer.model.holdlimitexceeded.OpenLaunchpadTaskCommand;
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
-import com.wise.service.task.interfaces.Money;
 import java.time.ZonedDateTime;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -28,11 +27,24 @@ public class CompleteHoldLimitRemediation {
     public void execute(CompleteHoldLimitRemediationCommand command) {
 
         LaunchpadTask launchpadTask = launchpadTaskService.getLaunchpadTask(command.launchpadTaskId());
-        createTransferFromBalanceReservation(launchpadTask);
+        scheduleTransfer(launchpadTask.getProfileId(), launchpadTask.getBalanceReservationId(), command.recipientId());
         closeLaunchpadTask(launchpadTask.getId());
     }
 
-    private void createTransferFromBalanceReservation(LaunchpadTask launchpadTask) {
+    private void scheduleTransfer(Long profileId, Long balanceReservationId, Long recipientId) {
+
+        ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
+        TransferFromBalanceReservationCommand data = new TransferFromBalanceReservationCommand(profileId, recipientId, balanceReservationId);
+
+        UUID taskId = UUID.randomUUID();
+        log.info("[CompleteHoldLimitRemediation] Scheduling TRANSFER_FROM_BALANCE_RESERVATION task {}", taskId);
+
+        tasksService.addTask(new ITasksService
+            .AddTaskRequest()
+            .setTaskId(taskId)
+            .setData(taskDataSerializer.serializeToJson(data))
+            .setType(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name())
+            .setRunAfterTime(now));
     }
 
     private void closeLaunchpadTask(Long launchpadTaskId) {
@@ -50,5 +62,4 @@ public class CompleteHoldLimitRemediation {
             .setType(TaskType.CLOSE_LAUNCHPAD_TASK.name())
             .setRunAfterTime(now));
     }
-
 }

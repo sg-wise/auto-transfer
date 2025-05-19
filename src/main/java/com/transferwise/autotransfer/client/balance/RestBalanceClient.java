@@ -48,6 +48,8 @@ public class RestBalanceClient implements BalanceClient {
     @Qualifier("balanceWebClient")
     private final WebClient webClient;
     private final ServiceCallManager serviceCallManager;
+    private final com.wise.balance.client.BalanceClient balanceClient;
+
 
     @Retryable(value = {Exception.class})
     public Mono<EligibilityResponse> getBorderlessEligibility(Long profileId) {
@@ -193,5 +195,10 @@ public class RestBalanceClient implements BalanceClient {
                     .blockOptional()
                     .orElse(null)
             );
+    }
+
+    @Override
+    public WithdrawalResponse getBalanceReservation(Long balanceReservationId) {
+        return (WithdrawalResponse) balanceClient.getTransactionById(balanceReservationId).block();
     }
 }

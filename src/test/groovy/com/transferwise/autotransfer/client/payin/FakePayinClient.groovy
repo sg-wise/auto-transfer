@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.client.payin
 import com.transferwise.payin.interfaces.attempt.AttemptType
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
 import com.transferwise.payin.interfaces.attempt.ResponseStatus
+import com.transferwise.payin.interfaces.balance.ReservedBalancePayinRequest
 
 class FakePayinClient implements PayinServiceClient {
 
@@ -14,4 +15,9 @@ class FakePayinClient implements PayinServiceClient {
 				.errorCode(null)
 				.build())
 	}
+
+    @Override
+    Void processReservedBalancePayin(Long profileId, ReservedBalancePayinRequest request) {
+        return null
+    }
 }

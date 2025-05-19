@@ -8,7 +8,8 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeType
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
 
 class TransferFactory {
-    static TransferDto aTransfer(String quoteId = "quote-1", sourceCcy = SiteCurrency.GBP.name(), targetCcy = SiteCurrency.USD.name(), targetAccount = 1L, transferAttributes = null, originalRecipient = null) {
+
+    static TransferDto aTransfer(String quoteId = "quote-1", sourceCcy = SiteCurrency.GBP.name(), targetCcy = SiteCurrency.USD.name(), targetAccount = 1L, transferAttributes = null, originalRecipient = null, externalReferences = Set.of()) {
         new TransferDto(
             id: 1,
             sourceCurrency: sourceCcy,
@@ -19,7 +20,8 @@ class TransferFactory {
             profileId: targetAccount,
             attributes: transferAttributes,
             quoteUuid: quoteId,
-            originalRecipient: originalRecipient
+            originalRecipient: originalRecipient,
+            externalReferences: externalReferences
         )
     }
 

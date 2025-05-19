@@ -2,8 +2,8 @@ package com.transferwise.autotransfer.api;
 
 import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayPolicy;
-import com.transferwise.autotransfer.infrastructure.pipeline.CompleteHoldLimitRemediation;
-import com.transferwise.autotransfer.infrastructure.pipeline.StartHoldLimitRemediation;
+import com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded.CompleteHoldLimitRemediation;
+import com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded.StartHoldLimitRemediation;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;

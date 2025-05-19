@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.factory
 
-
+import com.transferwise.account.interfaces.v2.Account
+import com.transferwise.account.interfaces.v2.Name
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.balance.interfaces.vo.MoneyValue
@@ -46,4 +47,17 @@ class AccountFactory {
 			bankDetails: []
 		])
 	}
+
+    static anAccount(Long profileId, SiteCurrency currency) {
+        new Account([
+            creatorId      : 1L,
+            profileId      : profileId,
+            name           : new Name([fullName: "flying lotus"]),
+            currency       : currency.getAlpha3Code(),
+            type           : "IndianLocal",
+            legalEntityType: "PERSON",
+            ownedByCustomer: true,
+            details        : [accountNumber: "1111111111", ifscCode: "HDFC0000001"]
+        ])
+    }
 }

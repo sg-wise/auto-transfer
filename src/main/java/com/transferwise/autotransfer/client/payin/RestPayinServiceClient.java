@@ -4,6 +4,7 @@ import com.transferwise.common.servicecomms.ServiceCallManager;
 import com.transferwise.payin.interfaces.attempt.AttemptType;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptRequest;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
+import com.transferwise.payin.interfaces.balance.ReservedBalancePayinRequest;
 import java.time.Duration;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -24,11 +25,13 @@ public class RestPayinServiceClient implements PayinServiceClient {
   private static final Duration TIMEOUT = Duration.ofSeconds(6);
   private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
 
-  @Qualifier("payinServiceWebClient")
+  @Qualifier("customPayinServiceWebClient")
   private final WebClient webClient;
   private final ServiceCallManager serviceCallManager;
+  private final com.transferwise.payin.client.PayinServiceClient payinServiceClient;
 
-  @Override
+
+    @Override
   @Retryable(value = {Exception.class})
   public Optional<PaymentAttemptResponse> makePayment(Long transferId) {
     var req = new PaymentAttemptRequest();
@@ -53,4 +56,10 @@ public class RestPayinServiceClient implements PayinServiceClient {
                 .blockOptional()
         );
   }
+
+    @Override
+    @Retryable(value = {Exception.class})
+    public Void processReservedBalancePayin(Long profileId, ReservedBalancePayinRequest request) {
+        return payinServiceClient.processReservedBalancePayin(profileId, request).block();
+    }
 }

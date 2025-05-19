@@ -4,6 +4,7 @@ import com.transferwise.autotransfer.client.notification.INotificationServiceCli
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask
+import com.transferwise.autotransfer.utils.LaunchpadTaskFactory
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.service.task.client.TaskServiceClient
 import com.wise.service.task.interfaces.Money
@@ -32,7 +33,7 @@ class LaunchpadTaskServiceSpec extends Specification {
             Long launchpadTaskId = 1L
             Long profileId = 2L
             Long balanceReservationId = reservationId
-            LaunchpadTask launchpadTask = aLaunchpadTask(launchpadTaskId, profileId, balanceReservationId, Instant.now().minusSeconds(20), Instant.now(), null)
+            LaunchpadTask launchpadTask = LaunchpadTaskFactory.aLaunchpadTask(launchpadTaskId, profileId, balanceReservationId, Instant.now().minusSeconds(20), Instant.now(), null)
         when:
             def returnedLaunchpadTask = launchpadTaskService.getLaunchpadTask(launchpadTaskId)
         then:
@@ -50,7 +51,7 @@ class LaunchpadTaskServiceSpec extends Specification {
             Long balanceReservationId = 3L
             Money launchpadTaskAmount = new Money(SiteCurrency.MYR, BigDecimal.TEN)
             Long transferId = 4L
-            LaunchpadTask launchpadTask = aNewLaunchpadTask(launchpadTaskId, profileId, balanceReservationId, Instant.now())
+            LaunchpadTask launchpadTask = LaunchpadTaskFactory.aNewLaunchpadTask(launchpadTaskId, profileId, balanceReservationId, Instant.now())
             Optional<LaunchpadTask> existingTask = taskExists ? Optional.of(launchpadTask) : Optional.empty() as Optional<LaunchpadTask>
             Long shouldCreateNewTask = taskExists ? 0L : 1L
             def command = CreateMessageCommand.builder().id("1231").notificationId("myr-limit-transfer-requires-action").build()
@@ -82,7 +83,7 @@ class LaunchpadTaskServiceSpec extends Specification {
             Long launchpadTaskId = 1L
             Long profileId = 2L
             Long balanceReservationId = 3L
-            LaunchpadTask launchpadTask = aLaunchpadTask(launchpadTaskId, profileId, balanceReservationId, Instant.now().minusSeconds(20), Instant.now(), Instant.now())
+            LaunchpadTask launchpadTask = LaunchpadTaskFactory.aLaunchpadTask(launchpadTaskId, profileId, balanceReservationId, Instant.now().minusSeconds(20), Instant.now(), Instant.now())
         when:
             launchpadTaskService.closeLaunchpadTask(launchpadTaskId)
         then:
@@ -101,17 +102,6 @@ class LaunchpadTaskServiceSpec extends Specification {
             } as SaveCollectExcessMoneyTransferRecipientCommand)
     }
 
-    private static aNewLaunchpadTask(Long launchpadTaskId, Long profileId, Long balanceReservationId, Instant createdAt) {
-        return aLaunchpadTask(launchpadTaskId, profileId, balanceReservationId, createdAt, createdAt, null)
-    }
 
-    private static aLaunchpadTask(Long launchpadTaskId, Long profileId, Long balanceReservationId, Instant createdAt, Instant updatedAt, Instant closedAt) {
-        return LaunchpadTask.builder().id(launchpadTaskId)
-            .profileId(profileId)
-            .balanceReservationId(balanceReservationId)
-            .createdAt(createdAt)
-            .updatedAt(updatedAt)
-            .closedAt(closedAt)
-            .build()
-    }
+
 }

@@ -31,4 +31,6 @@ public interface BalanceClient {
     AvailableFundsResponse getAvailableFunds(Long profileId, GetAvailableFundsQuery query);
 
     WithdrawalResponse createWithdrawal(Long profileId, UUID idempotenceUUID, CreateWithdrawalCommand withdrawalCommand);
+
+    WithdrawalResponse getBalanceReservation(Long balanceReservationId);
 }

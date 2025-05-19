@@ -62,4 +62,10 @@ public class CachedRestBalanceClient implements BalanceClient {
     public WithdrawalResponse createWithdrawal(Long profileId, UUID idempotenceUUID, CreateWithdrawalCommand withdrawalCommand) {
         return balanceClient.createWithdrawal(profileId, idempotenceUUID, withdrawalCommand);
     }
+
+    @Override
+    @Cacheable(value = "getBalanceReservation")
+    public WithdrawalResponse getBalanceReservation(Long balanceReservationId) {
+        return balanceClient.getBalanceReservation(balanceReservationId);
+    }
 }
