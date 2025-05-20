@@ -9,11 +9,12 @@ import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
-import java.time.ZonedDateTime;
-import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+
+import java.time.ZonedDateTime;
+import java.util.UUID;
 
 @Component
 @Slf4j

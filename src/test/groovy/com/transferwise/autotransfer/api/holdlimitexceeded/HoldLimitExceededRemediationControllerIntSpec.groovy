@@ -1,7 +1,9 @@
-package com.transferwise.autotransfer.api
+package com.transferwise.autotransfer.api.holdlimitexceeded
 
 import com.transferwise.autotransfer.config.security.Roles
+import com.transferwise.autotransfer.config.security.Services
 import com.transferwise.autotransfer.factory.BalanceTestFactory
+import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationDto
@@ -9,7 +11,11 @@ import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemed
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask
 import com.transferwise.autotransfer.util.DefaultJsonConverter
 import com.transferwise.common.baseutils.jackson.JsonConverter
+import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
+import com.wise.balance.interfaces.vo.MoneyValue
+import org.springframework.http.HttpStatusCode
+
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
@@ -46,7 +52,7 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
             doReturn(TestFixtures.aExcessMoneyRefundAccount(PROFILE_ID)).when(asiaGatewayClient).getExcessMoneyAccount(PROFILE_ID)
         expect:
             webTestClient.post()
-                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/complete").bodyValue(completeHoldLimitRemediationDto)
+                .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/complete").bodyValue(completeHoldLimitRemediationDto)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
@@ -57,11 +63,52 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
             LaunchpadTask launchpadTask1 = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(PROFILE_ID).balanceReservationId(1L).build())
         expect:
             webTestClient.get()
-                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/openedTasks")
+                .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/openedTasks")
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("\$[0].id").isEqualTo(launchpadTask1.getId())
+    }
+
+    def "get task returns NO CONTENT 204 when launchpad task id doesn't exist"() {
+        expect:
+            webTestClient.get()
+                .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/context/tasks/100")
+                .headers(spiffeAuthMocking.headersFor(Services.ASIA_GATEWAY).rest())
+                .exchange()
+                .expectStatus().isEqualTo(HttpStatusCode.valueOf(204))
+    }
+
+    def "get task returns FORBIDDEN 403 when querying for task owned by another profile id"() {
+        given:
+            LaunchpadTask launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(PROFILE_ID + 1).balanceReservationId(12L).build())
+        expect:
+            webTestClient.get()
+                .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/context/tasks/" + launchpadTask.id)
+                .headers(spiffeAuthMocking.headersFor(Services.ASIA_GATEWAY).rest())
+                .exchange()
+                .expectStatus().isEqualTo(HttpStatusCode.valueOf(403))
+    }
+
+    def "get task returns 200 with correct task when querying for task owned by profile"() {
+        given:
+            MoneyValue deposit = new MoneyValue(BigDecimal.ONE, SiteCurrency.MYR)
+            LaunchpadTask launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(PROFILE_ID).balanceReservationId(12L).build())
+            doReturn(ProfileFactory.aProfileWithProperties(country: Country.MY)).when(profileClient).getProfileById(PROFILE_ID)
+            doReturn(BalanceTestFactory.aWithdrawalResponse(deposit.value, deposit.currency, 1000L)).when(balanceClient).getBalanceReservation(launchpadTask.balanceReservationId)
+        expect:
+            webTestClient.get()
+                .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/context/tasks/" + launchpadTask.id)
+                .headers(spiffeAuthMocking.headersFor(Services.ASIA_GATEWAY).rest())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath('launchpadTaskId').isEqualTo(launchpadTask.getId())
+                .jsonPath('profileId').isEqualTo(PROFILE_ID)
+                .jsonPath('$.reserved.value').isEqualTo(deposit.value.toString())
+                .jsonPath('$.reserved.currency').isEqualTo(deposit.currency.alpha3Code)
+                .jsonPath('$.limit.value').isEqualTo(20000)
+                .jsonPath('$.limit.currency').isEqualTo(SiteCurrency.MYR.alpha3Code)
     }
 }
