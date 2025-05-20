@@ -24,6 +24,7 @@ import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.config.GetMoneyHeld
+import com.transferwise.autotransfer.infrastructure.pipeline.CompleteHoldLimitRemediationOrchestrator
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded.CompleteHoldLimitRemediation
@@ -211,6 +212,9 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     ExcessMoneyCheckPipeline excessMoneyCheckPipeline
+
+    @Autowired
+    CompleteHoldLimitRemediationOrchestrator completeHoldLimitRemediationOrchestrator
 
     @Autowired
     StartHoldLimitRemediation startHoldLimitRemediation

@@ -2,10 +2,10 @@ package com.transferwise.autotransfer.api;
 
 import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayPolicy;
-import com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded.CompleteHoldLimitRemediation;
+import com.transferwise.autotransfer.infrastructure.pipeline.CompleteHoldLimitRemediationOrchestrator;
 import com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded.StartHoldLimitRemediation;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
-import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand;
+import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationDto;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
 import com.wise.common.security.annotations.AllOf;
@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping(path = {"hold-limit-exceeded"})
+@RequestMapping(path = {"/v1/profiles/{profileId}/hold-limit-remediation"})
 @Slf4j
 public class HoldLimitExceededRemediationController {
 
@@ -30,7 +30,7 @@ public class HoldLimitExceededRemediationController {
     private StartHoldLimitRemediation startHoldLimitRemediation;
 
     @Autowired
-    private CompleteHoldLimitRemediation completeHoldLimitRemediation;
+    private CompleteHoldLimitRemediationOrchestrator completeHoldLimitRemediationOrchestrator;
 
     @Autowired
     private LaunchpadTaskRecordService launchpadTaskRecordService;
@@ -38,13 +38,13 @@ public class HoldLimitExceededRemediationController {
     @SecurityPolicy(anyOf = {
         @AllOf(SouthEastAsiaDevPolicy.class)
     })
-    @PostMapping(path = "/v1/manual/remediation/start", consumes = "application/json")
-    public void startRemediation(@RequestBody StartHoldLimitRemediationCommand taskCommand) {
+    @PostMapping(path = "/start", consumes = "application/json")
+    public void startRemediation(@RequestBody StartHoldLimitRemediationCommand taskCommand, @PathVariable Long profileId) {
         try {
             startHoldLimitRemediation.execute(taskCommand);
         } catch (Exception e) {
-            log.error("[LaunchpadTaskController] Error while opening launchpad task for profileId: {}, amount: {}, currency: {}, transferId: {}",
-                taskCommand.profileId(),
+            log.error("[HoldLimitExceededRemediationController] Error while opening launchpad task for profileId: {}, amount: {}, currency: {}, transferId: {}",
+                profileId,
                 taskCommand.launchpadTaskAmountValue(),
                 taskCommand.launchpadTaskAmountCurrency(),
                 taskCommand.transferId(), e);
@@ -56,13 +56,13 @@ public class HoldLimitExceededRemediationController {
         @AllOf(SouthEastAsiaDevPolicy.class),
         @AllOf(AsiaGatewayPolicy.class)
     })
-    @PostMapping(path = {"/v1/manual/remediation/complete", "/v1/internal/remediation/complete"}, consumes = "application/json")
-    public void completeRemediation(@RequestBody CompleteHoldLimitRemediationCommand taskCommand) {
+    @PostMapping(path = {"/complete" }, consumes = "application/json")
+    public void completeRemediation(@RequestBody CompleteHoldLimitRemediationDto taskCommand, @PathVariable Long profileId) {
         try {
-            completeHoldLimitRemediation.execute(taskCommand);
+            completeHoldLimitRemediationOrchestrator.execute(profileId, taskCommand.recipientId(), taskCommand.launchpadTaskId());
         } catch (Exception e) {
-            log.error("[LaunchpadTaskController] Error while closing launchpad task {}",
-                taskCommand.launchpadTaskId(), e);
+            log.error("[HoldLimitExceededRemediationController] Error while closing launchpad tasks for profile {}",
+                profileId, e);
             throw e;
         }
     }
@@ -70,13 +70,13 @@ public class HoldLimitExceededRemediationController {
     @SecurityPolicy(anyOf = {
         @AllOf(SouthEastAsiaDevPolicy.class)
     })
-    @GetMapping(path = "/v1/profile/{profileId}/getOpenLaunchpadTasks")
+    @GetMapping(path = "/openedTasks")
     public ResponseEntity<List<LaunchpadTask>> getOpenLaunchpadTasksForProfile(@PathVariable Long profileId) {
         try {
             List<LaunchpadTask> response = launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(profileId);
             return ResponseEntity.ok(response);
         } catch (Exception e) {
-            log.error("[LaunchpadTaskController] Error while fetching open launchpad tasks for profileId: {}", profileId, e);
+            log.error("[HoldLimitExceededRemediationController] Error while fetching open launchpad tasks for profileId: {}", profileId, e);
             throw e;
         }
     }

@@ -6,9 +6,6 @@ import com.transferwise.autotransfer.model.holdlimitexceeded.CloseLaunchpadTaskC
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask
 import com.transferwise.autotransfer.tasks.TaskType
-import com.transferwise.autotransfer.utils.LaunchpadTaskFactory
-import java.time.Instant
-import static org.mockito.Mockito.when
 
 class CompleteHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
 
