@@ -32,8 +32,8 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
             def reservationTransactionId = 99L
             def amount = BigDecimal.TEN
             def currency = SiteCurrency.MYR
-            def reservationUUID = UUID.randomUUID()
-            def command = new StartHoldLimitRemediationCommand(PROFILE_ID, amount, currency, 5L, 88L, 77L, reservationUUID)
+            Long reservationIdempotencyId = 66L
+            def command = new StartHoldLimitRemediationCommand(PROFILE_ID, amount, currency, 5L, 88L, 77L, reservationIdempotencyId)
             when(balanceClient.createWithdrawal(eq(PROFILE_ID), any(), any())).thenReturn(BalanceTestFactory.aWithdrawalResponse(amount, currency, reservationTransactionId))
             when(asiaGatewayClient.getExcessMoneyAccount(eq(PROFILE_ID))).thenReturn(TestFixtures.aExcessMoneyRefundAccount(PROFILE_ID))
         expect:
@@ -111,4 +111,5 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
                 .jsonPath('$.limit.value').isEqualTo(20000)
                 .jsonPath('$.limit.currency').isEqualTo(SiteCurrency.MYR.alpha3Code)
     }
+
 }

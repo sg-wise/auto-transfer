@@ -34,12 +34,12 @@ class StartHoldLimitRemediationTest extends Specification {
             Long balanceId = 88L
             Long groupId = 77L
             Long balanceReservationId = 99L
-            UUID reservationUUID = UUID.randomUUID()
-            def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationUUID)
+            Long reservationIdempotencyId = 66L
+            def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId)
         when:
             startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
         then:
-            1 * createBalanceReservation.reserve(profileId, balanceId, groupId, launchpadTaskAmountCurrency, launchpadTaskAmountValue, reservationUUID) >> balanceReservationId
+            1 * createBalanceReservation.reserve(profileId, balanceId, groupId, launchpadTaskAmountCurrency, launchpadTaskAmountValue, reservationIdempotencyId) >> balanceReservationId
             1 * asiaGatewayClient.getExcessMoneyAccount(profileId) >> new ExcessMoneyAccountModel(userProfileId: profileId, recipientId: externalAccountRecipientId)
             1 * tasksService.addTask({ task ->
                 task.getType().equals(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name())
@@ -59,12 +59,12 @@ class StartHoldLimitRemediationTest extends Specification {
             Long balanceId = 88L
             Long groupId = 77L
             Long balanceReservationId = 99L
-            UUID reservationUUID = UUID.randomUUID()
-            def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationUUID)
+            Long reservationIdempotencyId = 66L
+            def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId)
         when:
             startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
         then:
-            1 * createBalanceReservation.reserve(profileId, balanceId, groupId, launchpadTaskAmountCurrency, launchpadTaskAmountValue, reservationUUID) >> balanceReservationId
+            1 * createBalanceReservation.reserve(profileId, balanceId, groupId, launchpadTaskAmountCurrency, launchpadTaskAmountValue, reservationIdempotencyId) >> balanceReservationId
             1 * asiaGatewayClient.getExcessMoneyAccount(profileId) >> null
             0 * tasksService.addTask({ task ->
                 task.getType().equals(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name())

@@ -24,9 +24,9 @@ class CreateBalanceReservationSpec extends Specification {
             Long depositEventBalanceId = 1L
             Long depositEventGroupId = 2L
             Long reservationTransactionId = 10L
-            UUID reservationUUID = UUID.randomUUID()
+            Long reservationIdempotencyId = 66L
         when:
-            def result = createBalanceReservation.reserve(profileId, depositEventBalanceId, depositEventGroupId, currency, amount, reservationUUID)
+            def result = createBalanceReservation.reserve(profileId, depositEventBalanceId, depositEventGroupId, currency, amount, reservationIdempotencyId)
         then:
             1 * balanceClient.createWithdrawal(profileId, _, _) >> { args ->
                 CreateWithdrawalCommand command = args[2] as CreateWithdrawalCommand
@@ -48,9 +48,9 @@ class CreateBalanceReservationSpec extends Specification {
             SiteCurrency currency = SiteCurrency.MYR
             Long depositEventBalanceId = 1L
             Long depositEventGroupId = 2L
-            UUID reservationUUID = UUID.randomUUID()
+            Long reservationIdempotencyId = 66L
         when:
-            createBalanceReservation.reserve(profileId, depositEventBalanceId, depositEventGroupId, currency, amount, reservationUUID)
+            createBalanceReservation.reserve(profileId, depositEventBalanceId, depositEventGroupId, currency, amount, reservationIdempotencyId)
         then:
             1 * balanceClient.createWithdrawal(profileId, _, _) >> { throw new RuntimeException("Error") }
             thrown(BalanceReservationFailedException)

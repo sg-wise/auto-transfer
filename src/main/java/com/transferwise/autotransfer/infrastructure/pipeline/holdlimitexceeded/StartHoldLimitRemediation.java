@@ -34,7 +34,7 @@ public class StartHoldLimitRemediation {
                 command.depositEventGroupId(),
                 command.launchpadTaskAmountCurrency(),
                 command.launchpadTaskAmountValue(),
-                command.reservationUUID());
+                command.reservationIdempotencyId());
 
         ExcessMoneyAccountModel externalAccount = asiaGatewayClient.getExcessMoneyAccount(command.profileId());
 

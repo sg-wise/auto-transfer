@@ -24,9 +24,9 @@ public class CreateBalanceReservation {
     @Qualifier("non-cached")
     private final BalanceClient balanceClient;
 
-    public Long reserve(Long profileId, Long depositEventBalanceId, Long depositEventGroupId, SiteCurrency reservationCurrency, BigDecimal reservationAmount, UUID idempotenceUUID) {
+    public Long reserve(Long profileId, Long depositEventBalanceId, Long depositEventGroupId, SiteCurrency reservationCurrency, BigDecimal reservationAmount, Long reservationIdempotencyId) {
         CreateWithdrawalCommand reservationCommand = buildReservationCommand(profileId, depositEventBalanceId, depositEventGroupId, reservationAmount, reservationCurrency);
-        UUID reservationUUID = UUID.nameUUIDFromBytes(("auto-transfer-balance-withdrawal-" + idempotenceUUID.toString()).getBytes());
+        UUID reservationUUID = UUID.nameUUIDFromBytes(("auto-transfer-balance-withdrawal-" + reservationIdempotencyId.toString()).getBytes());
         try {
             return balanceClient.createWithdrawal(profileId, reservationUUID, reservationCommand).getId();
         } catch (Exception e) {

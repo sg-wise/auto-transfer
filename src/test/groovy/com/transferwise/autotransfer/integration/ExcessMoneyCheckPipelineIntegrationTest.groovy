@@ -76,13 +76,18 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
         and: "refund transfer is created & funded"
             doReturn(9999L).when(publicTransferClient).createTransfer(any(), any(), any(), any(), any(), any(), any())
             doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(9999L))
+        and: "check feature flag assigned or now"
+            doReturn(false).when(features).assignForProfile(eq("myr-hold-limit-remediation-rollout-enabled"), eq(profileId))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
         and: "f.MYR refunds at EOD, excess money transfer task will be queued"
             def excessMoneyCheckPipelineTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
             testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), WkpTwTaskParams.WKP_SUB_TYPE, 1)
+        and:
+            def startHoldLimitRemediationTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.START_HOLD_LIMIT_REMEDIATION.name(), null, 1)
+            startHoldLimitRemediationTask.size() == 0
         then:
-            noExceptionThrown()
+            thrown(ConditionTimeoutException)
             excessMoneyCheckPipelineTask[0].getData() == jsonConverter.fromObjectToBytes(new ExcessMoneyCheckCommand(depositEvent.getProfileId(), depositEvent.getTarget().getAmount().getCurrency(), depositEvent.getCreationTime()))
     }
 

@@ -1,11 +1,14 @@
 package com.transferwise.autotransfer.tasks.config;
 
+import static com.transferwise.autotransfer.tasks.TaskType.REPLAY_AUTO_TRANSFER_CREATED_EVENT;
+
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.config.NearHoldLimit;
-import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
+import com.transferwise.autotransfer.infrastructure.service.HoldLimitExcessMoneyEligibilityService;
 import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.ShouldStartJpyLimitTrackingActivity;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.model.NearHoldLimitCommand;
+import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.model.jpydefaultholdinglimitnotif.StartJpyLimitTrackingActivityCommand;
 import com.transferwise.autotransfer.receiveonly.tasks.AutoTransferCreatedEventReplayProcessor;
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor;
@@ -18,26 +21,26 @@ import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
 import com.transferwise.tasks.handler.interfaces.ITaskRetryPolicy;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
+import com.wise.balance.interfaces.vo.BalanceLedgerEntryValue;
 import com.wise.kafka.processor.api.MessageBucket;
 import com.wise.kafka.processor.api.dsl.WkpDsl;
+import java.time.Duration;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.time.Duration;
-import java.util.UUID;
-
-import static com.transferwise.autotransfer.tasks.TaskType.REPLAY_AUTO_TRANSFER_CREATED_EVENT;
-
 @Slf4j
 @Configuration
 @RequiredArgsConstructor
 public class DepositEventHandlingConfiguration {
 
+    private static final String TRANSFER_CHANNEL = "TRANSFER";
+
     private final TaskConfigurationHelper taskConfigurationHelper;
-    private final GetExcessMoney getExcessMoney;
+    private final HoldLimitExcessMoneyEligibilityService holdLimitExcessMoneyEligibilityService;
     private final NearHoldLimit nearHoldLimit;
     private final ShouldStartJpyLimitTrackingActivity shouldStartJpyLimitTrackingActivity;
 
@@ -56,8 +59,20 @@ public class DepositEventHandlingConfiguration {
             "depositExcessMoney",
             KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC,
             DepositEvent.class,
-            evt -> profileHasExcessMoney(evt.getProfileId(), evt.getTarget().getAmount().getCurrency()),
+            evt -> holdLimitExcessMoneyEligibilityService.isDepositEligibleForExcessMoneyCheck(evt.getProfileId(), evt.getTarget().getAmount().getCurrency()),
             this::depositEventToExcessMoneyTaskParamProvider
+        );
+    }
+
+    @Bean
+    public MessageBucket<String, byte[]> depositEventToHoldLimitRemediationWkpTask(WkpDsl wkpDsl) {
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "depositHoldLimitExceeded",
+            KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC,
+            DepositEvent.class,
+            evt -> holdLimitExcessMoneyEligibilityService.isDepositEligibleForHoldLimitRemediation(evt.getProfileId(), evt.getTarget().getAmount().getCurrency()),
+            this::depositEventToHoldLimitRemediationTaskParamProvider
         );
     }
 
@@ -130,15 +145,6 @@ public class DepositEventHandlingConfiguration {
         }
     }
 
-    private boolean profileHasExcessMoney(Long profileId, SiteCurrency depositCurrency) {
-        try {
-            return getExcessMoney.execute(profileId, depositCurrency).isPresent();
-        } catch (Exception ex) {
-            log.error("Unable to check excess-money for profile {}: {}", profileId, ex.getMessage(), ex);
-            return false;
-        }
-    }
-
     private boolean isProfileNearHoldLimit(Long profileId) {
         return nearHoldLimit.isProfileNearHoldLimit(profileId);
     }
@@ -151,6 +157,10 @@ public class DepositEventHandlingConfiguration {
         return UUID.nameUUIDFromBytes(("excess-money-deposit-" + event.getStepId()).getBytes());
     }
 
+    private UUID holdLimitRemediationIdProviderWkp(DepositEvent event) {
+        return UUID.nameUUIDFromBytes(("hold-limit-remediation-" + event.getStepId()).getBytes());
+    }
+
     private UUID nearHoldLimitEventIdProviderWkp(DepositEvent event) {
         return UUID.nameUUIDFromBytes(("near-hold-limit-deposit-" + event.getStepId()).getBytes());
     }
@@ -158,6 +168,21 @@ public class DepositEventHandlingConfiguration {
     private ExcessMoneyCheckCommand getExcessMoneyCheckCommandFromDepositEvent(DepositEvent event) {
         SiteCurrency excessMoneyCheckCommandCurrency = event.getTarget().getAmount().getCurrency();
         return new ExcessMoneyCheckCommand(event.getProfileId(), excessMoneyCheckCommandCurrency, event.getCreationTime());
+    }
+
+    private StartHoldLimitRemediationCommand getStartHoldLimitRemediationCommandFromDepositEvent(DepositEvent event) {
+        BalanceLedgerEntryValue target = event.getTarget() instanceof BalanceLedgerEntryValue
+            ? (BalanceLedgerEntryValue) event.getTarget()
+            : null;
+
+        return new StartHoldLimitRemediationCommand(
+            event.getProfileId(),
+            event.getTarget().getAmount().getValue(),
+            event.getTarget().getAmount().getCurrency(),
+            TRANSFER_CHANNEL.equals(event.getChannel().getName()) ? Long.valueOf(event.getChannel().getReferenceId()) : null,
+            target != null ? target.getBalanceId() : null,
+            target != null ? target.getGroupId() : null,
+            event.getTransactionId());
     }
 
     private NearHoldLimitCommand getNearHoldLimitCommandFromDepositEvent(DepositEvent event) {
@@ -169,6 +194,14 @@ public class DepositEventHandlingConfiguration {
             .taskType(TaskType.EXCESS_MONEY_CHECK.name())
             .uniqueId(excessMoneyEventIdProviderWkp(event))
             .taskPayload(getExcessMoneyCheckCommandFromDepositEvent(event))
+            .build();
+    }
+
+    private WkpTwTaskParams<Object> depositEventToHoldLimitRemediationTaskParamProvider(DepositEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.START_HOLD_LIMIT_REMEDIATION.name())
+            .uniqueId(holdLimitRemediationIdProviderWkp(event))
+            .taskPayload(getStartHoldLimitRemediationCommandFromDepositEvent(event))
             .build();
     }
 
