@@ -7,6 +7,7 @@ import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.La
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
 import java.util.List;
+import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -40,8 +41,8 @@ public class CompleteHoldLimitRemediationOrchestrator {
             log.warn("[CompleteHoldLimitRemediationOrchestrator] No excess money account found for profileId: {}", profileId);
             return false;
         }
-        if (excessMoneyAccount.getRecipientId() != recipientId) {
-            log.warn("[CompleteHoldLimitRemediationOrchestrator] Given recipient Id is not the external account for the profile: {}", profileId);
+        if (!excessMoneyAccount.getRecipientId().equals(recipientId)) {
+            log.warn("[CompleteHoldLimitRemediationOrchestrator] External Account recipient: {}.Given recipient Id {} is not the external account for the profile: {}", excessMoneyAccount.getRecipientId(), recipientId, profileId);
             return false;
         }
         return true;
@@ -49,7 +50,9 @@ public class CompleteHoldLimitRemediationOrchestrator {
 
     private void closeAllOpenTasksForProfile(Long profileId, Long recipientId) {
         List<LaunchpadTask> openLaunchpadTasksForProfile = launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(profileId);
-        log.info("[CompleteHoldLimitRemediationOrchestrator] Given recipient: {} is External Account for profileId: {}, closing {} tasks for profile.", recipientId, profileId, openLaunchpadTasksForProfile);
+        log.info("[CompleteHoldLimitRemediationOrchestrator] Given recipient: {} is External Account for profileId: {}, closing {} tasks for profile.",
+            recipientId, profileId,
+            openLaunchpadTasksForProfile.stream().map(LaunchpadTask::getId).collect(Collectors.toList()));
         for (LaunchpadTask launchpadTask : openLaunchpadTasksForProfile) {
             completeHoldLimitRemediation.execute(new CompleteHoldLimitRemediationCommand(launchpadTask.getId(), recipientId));
         }
