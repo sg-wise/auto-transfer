@@ -17,6 +17,7 @@ import reactor.core.publisher.Mono;
 public class RestAsiaGatewayClient implements AsiaGatewayClient {
 
     private static final String GET_ACCOUNT_URL = "/v1/profiles/{profileId}/excess-money-account";
+    private static final String DELETE_ACCOUNT_URL = "/v1/profiles/{profileId}/excess-money-account";
     private static final Duration TIMEOUT = Duration.ofSeconds(6);
     private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
 
@@ -42,6 +43,23 @@ public class RestAsiaGatewayClient implements AsiaGatewayClient {
                     .onErrorMap(AsiaGatewayClientException::new)
                     .blockOptional()
                     .orElse(null)
+            );
+    }
+
+    public void deleteExcessMoneyAccount(Long profileId) {
+        log.info("Deleting excess money account for profile {}", profileId);
+        serviceCallManager.createServiceCall()
+            .timeout(TIMEOUT)
+            .perTryTimeout(PER_TRY_TIMEOUT)
+            .asIdempotent(true)
+            .endpointName("deleteExcessMoneyAccount")
+            .toContext()
+            .execute(
+                () -> webClient.delete().uri(DELETE_ACCOUNT_URL, profileId)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .bodyToMono(Void.class)
+                    .block()
             );
     }
 }

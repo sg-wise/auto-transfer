@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.api.holdlimitexceeded
 
 import com.transferwise.autotransfer.config.security.Roles
 import com.transferwise.autotransfer.config.security.Services
+import com.transferwise.autotransfer.factory.AccountFactory
 import com.transferwise.autotransfer.factory.BalanceTestFactory
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.TestFixtures
@@ -36,6 +37,8 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
             def command = new StartHoldLimitRemediationCommand(PROFILE_ID, amount, currency, 5L, 88L, 77L, reservationIdempotencyId)
             when(balanceClient.createWithdrawal(eq(PROFILE_ID), any(), any())).thenReturn(BalanceTestFactory.aWithdrawalResponse(amount, currency, reservationTransactionId))
             when(asiaGatewayClient.getExcessMoneyAccount(eq(PROFILE_ID))).thenReturn(TestFixtures.aExcessMoneyRefundAccount(PROFILE_ID))
+            when(accountDetailsClient.getAccount(TestFixtures.TEST_RECIPIENT_ID)).thenReturn(AccountFactory.anAccount(PROFILE_ID, SiteCurrency.MYR))
+            when(profileClient.getProfileById(PROFILE_ID)).thenReturn(ProfileFactory.aProfileWithProperties(profileId: PROFILE_ID, country: Country.MY))
         expect:
             webTestClient.post()
                 .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/start").bodyValue(command)

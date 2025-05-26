@@ -1,17 +1,28 @@
 package com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded;
 
+import com.transferwise.account.interfaces.v2.Account;
+import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
+import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
+import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService;
+import com.transferwise.autotransfer.infrastructure.service.common.ProfileService;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation;
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.OpenLaunchpadTaskCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.common.baseutils.clock.ClockHolder;
+import com.transferwise.common.domain.Country;
+import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
 import com.wise.service.task.interfaces.Money;
 import java.time.ZonedDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,9 +34,15 @@ import org.springframework.stereotype.Component;
 public class StartHoldLimitRemediation {
 
     private final AsiaGatewayClient asiaGatewayClient;
+    private final AccountDetailsClient accountDetailsClient;
+    private final NotificationHandlerService notificationHandlerService;
+    private final INotificationServiceClient notificationServiceClient;
+    private final ProfileService profileService;
     private final CreateBalanceReservation createBalanceReservation;
     private final ITaskDataSerializer taskDataSerializer;
     private final ITasksService tasksService;
+
+    private static final Map<Country, List<SiteCurrency>> VALID_CURRENCIES_FOR_PROFILE_COUNTRY = Map.of(Country.MY, List.of(SiteCurrency.MYR));
 
     public void execute(StartHoldLimitRemediationCommand command) {
 
@@ -38,15 +55,45 @@ public class StartHoldLimitRemediation {
 
         ExcessMoneyAccountModel externalAccount = asiaGatewayClient.getExcessMoneyAccount(command.profileId());
 
-        if (externalAccount != null) {
+        if(externalAccount == null) {
+            createLaunchpadTask(command.profileId(), balanceReservationId,
+                new Money(command.launchpadTaskAmountCurrency(), command.launchpadTaskAmountValue()), command.transferId());
+            return;
+        }
+
+        if (isValidExternalAccountForProfile(externalAccount)) {
             scheduleTransfer(command.profileId(), externalAccount.getRecipientId(), balanceReservationId);
             return;
         }
 
+        processInvalidExternalAccountForProfile(externalAccount);
         createLaunchpadTask(command.profileId(), balanceReservationId,
             new Money(command.launchpadTaskAmountCurrency(), command.launchpadTaskAmountValue()), command.transferId());
+
     }
 
+    private boolean isValidExternalAccountForProfile(ExcessMoneyAccountModel externalAccount) {
+        Profile profile = profileService.getProfileById(externalAccount.getUserProfileId());
+
+        Optional<Country> profileCountry = Country.findByIso3Code(profile.getAddress().getCountryIso3Code());
+        if (profileCountry.isPresent() && VALID_CURRENCIES_FOR_PROFILE_COUNTRY.containsKey(profileCountry.get())) {
+            SiteCurrency recipientCurrency = externalAccountCurrency(externalAccount);
+            List<SiteCurrency> validCurrencies = VALID_CURRENCIES_FOR_PROFILE_COUNTRY.get(profileCountry.get());
+            return recipientCurrency != null && validCurrencies.contains(recipientCurrency);
+        }
+        return profileCountry.isPresent();
+    }
+
+    private SiteCurrency externalAccountCurrency(ExcessMoneyAccountModel externalAccount) {
+        Account externalAccountRecipient = accountDetailsClient.getAccount(externalAccount.getRecipientId());
+        return SiteCurrency.valueOf(externalAccountRecipient.getCurrency());
+    }
+
+    private void processInvalidExternalAccountForProfile(ExcessMoneyAccountModel externalAccount) {
+        SiteCurrency recipientCurrency = externalAccountCurrency(externalAccount);
+        asiaGatewayClient.deleteExcessMoneyAccount(externalAccount.getUserProfileId());
+        notificationServiceClient.sendNotification(notificationHandlerService.buildNotificationCommandForDeletingInvalidExternalAccount(externalAccount.getUserProfileId(), recipientCurrency));
+    }
 
     private void scheduleTransfer(Long profileId, Long recipientId, Long balanceReservationId) {
 

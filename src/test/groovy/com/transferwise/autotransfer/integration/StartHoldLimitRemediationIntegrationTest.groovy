@@ -1,13 +1,21 @@
 package com.transferwise.autotransfer.integration
 
+import com.transferwise.autotransfer.factory.AccountFactory
+import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.OpenLaunchpadTaskCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.ArgumentMatchers.argThat
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.reset
+import static org.mockito.Mockito.doNothing
+import static org.mockito.Mockito.never
+import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
 import static org.mockito.Mockito.when
 
@@ -27,9 +35,13 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             def balanceId = 88L
             def groupId = 77L
             def reservationIdempotencyId = 66L
+            def excessAccount = TestFixtures.aExcessMoneyRefundAccount(profileId)
+            def excessAccountRecipient = AccountFactory.anAccount(profileId, SiteCurrency.MYR)
         and:
             when(createBalanceReservation.reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId)).thenReturn(reservationTransactionId)
             when(asiaGatewayClient.getExcessMoneyAccount(profileId)).thenReturn(TestFixtures.aExcessMoneyRefundAccount(profileId))
+            when(profileClient.getProfileById(profileId)).thenReturn(ProfileFactory.aProfileWithProperties(profileId: profileId, country: Country.MY))
+            when(accountDetailsClient.getAccount(excessAccount.getRecipientId())).thenReturn(excessAccountRecipient)
         when:
             startHoldLimitRemediation.execute(new StartHoldLimitRemediationCommand(profileId, amount, currency, transferId, balanceId, groupId, reservationIdempotencyId))
         then:
@@ -41,6 +53,9 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
 
             verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId) || true
             verify(asiaGatewayClient).getExcessMoneyAccount(profileId) || true
+            verify(accountDetailsClient).getAccount(excessAccount.getRecipientId()) || true
+            verify(profileClient).getProfileById(profileId) || true
+            verify(asiaGatewayClient, never()).deleteExcessMoneyAccount(profileId) || true
     }
 
     def "Verify full pipeline works for StartHoldLimitRemediationCommand when External Account does not exists by opening launchpad task"() {
@@ -71,4 +86,44 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId) || true
             verify(asiaGatewayClient).getExcessMoneyAccount(profileId) || true
     }
+
+    def "Verify full pipeline works for StartHoldLimitRemediationCommand when External Account is not valid by deleting EA and opening launchpad task"() {
+        given:
+            def reservationTransactionId = 99L
+            def profileId = 10L
+            def amount = BigDecimal.TEN
+            def currency = SiteCurrency.MYR
+            def transferId = 5L
+            def balanceId = 88L
+            def groupId = 77L
+            def reservationIdempotencyId = 66L
+            def excessAccount = TestFixtures.aExcessMoneyRefundAccount(profileId)
+            def excessAccountRecipient = AccountFactory.anAccount(profileId, SiteCurrency.SGD)
+        and:
+            when(createBalanceReservation.reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId)).thenReturn(reservationTransactionId)
+            when(asiaGatewayClient.getExcessMoneyAccount(profileId)).thenReturn(excessAccount)
+            when(profileClient.getProfileById(profileId)).thenReturn(ProfileFactory.aProfileWithProperties(profileId: profileId, country: Country.MY))
+            when(accountDetailsClient.getAccount(excessAccount.getRecipientId())).thenReturn(excessAccountRecipient)
+            doNothing().when(asiaGatewayClient).deleteExcessMoneyAccount(profileId)
+            doNothing().when(notificationServiceClient).sendNotification(any())
+        when:
+            startHoldLimitRemediation.execute(new StartHoldLimitRemediationCommand(profileId, amount, currency, transferId, balanceId, groupId, reservationIdempotencyId))
+        then:
+            def openLaunchpadTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.OPEN_LAUNCHPAD_TASK.name(), null, 1)
+            noExceptionThrown()
+            def openLaunchpadTaskCommand = jsonConverter.toObject(openLaunchpadTask[0].getData(), OpenLaunchpadTaskCommand.class)
+            openLaunchpadTaskCommand.profileId() == profileId
+            openLaunchpadTaskCommand.balanceReservationId() == reservationTransactionId
+            openLaunchpadTaskCommand.launchpadTaskAmount().getAmount() == amount
+            openLaunchpadTaskCommand.launchpadTaskAmount().getCurrency() == currency
+            openLaunchpadTaskCommand.transferId() == transferId
+
+            verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId) || true
+            verify(asiaGatewayClient).getExcessMoneyAccount(profileId) || true
+            verify(accountDetailsClient, times(2)).getAccount(excessAccount.getRecipientId()) || true
+            verify(profileClient).getProfileById(profileId) || true
+            verify(asiaGatewayClient).deleteExcessMoneyAccount(profileId) || true
+            verify(notificationServiceClient).sendNotification(argThat { it ->
+                it.notificationId == "myr-limit-external-account-deleted"
+            })    }
 }

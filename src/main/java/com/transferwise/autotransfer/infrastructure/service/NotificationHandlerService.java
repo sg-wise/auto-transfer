@@ -9,6 +9,7 @@ import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import java.math.BigDecimal;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -54,6 +55,18 @@ public class NotificationHandlerService {
 
         return CreateMessageCommand.builder()
             .notificationId(notification.notificationId())
+            .id(UUID.randomUUID().toString())
+            .profileId(profileId)
+            .payload(notification.payload())
+            .build();
+    }
+
+    public CreateMessageCommand buildNotificationCommandForDeletingInvalidExternalAccount(Long profileId, SiteCurrency externalAccountCurrency) {
+        String notificationId = "myr-limit-external-account-deleted";
+        Notification notification = new Notification(notificationId, Map.of("account_currency", externalAccountCurrency.getCode()));
+
+        return CreateMessageCommand.builder()
+            .notificationId(notificationId)
             .id(UUID.randomUUID().toString())
             .profileId(profileId)
             .payload(notification.payload())
