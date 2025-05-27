@@ -5,6 +5,7 @@ import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient
 import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.balance.BalanceClient
+import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeClient
 import com.transferwise.autotransfer.client.bss.BssClient
 import com.transferwise.autotransfer.client.deactivation.DeactivationClient
 import com.transferwise.autotransfer.client.depositaccount.DepositAccountClient
@@ -122,6 +123,9 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     BalanceClient balanceClient
+
+    @Autowired
+    BalanceBackofficeClient balanceBackofficeClient
 
     @Autowired
     BssClient bssClient

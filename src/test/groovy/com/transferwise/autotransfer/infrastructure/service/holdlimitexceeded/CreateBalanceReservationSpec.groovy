@@ -1,19 +1,20 @@
 package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded
 
-import com.transferwise.autotransfer.client.balance.BalanceClient
-import com.transferwise.autotransfer.factory.BalanceTestFactory
+
+import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeClient
+import com.transferwise.autotransfer.client.balancebackoffice.ReservationRequest
+import com.transferwise.autotransfer.factory.BalanceBackofficeTestFactory
 import com.transferwise.fx.payment.SiteCurrency
-import com.wise.balance.interfaces.command.CreateWithdrawalCommand
 import com.wise.balance.interfaces.vo.MoneyValue
 import spock.lang.Specification
 
 class CreateBalanceReservationSpec extends Specification {
 
     CreateBalanceReservation createBalanceReservation
-    BalanceClient balanceClient = Mock()
+    BalanceBackofficeClient backofficeClient = Mock()
 
     def setup() {
-        createBalanceReservation = new CreateBalanceReservation(balanceClient)
+        createBalanceReservation = new CreateBalanceReservation(backofficeClient)
     }
 
     def "reserve works correctly"() {
@@ -28,15 +29,14 @@ class CreateBalanceReservationSpec extends Specification {
         when:
             def result = createBalanceReservation.reserve(profileId, depositEventBalanceId, depositEventGroupId, currency, amount, reservationIdempotencyId)
         then:
-            1 * balanceClient.createWithdrawal(profileId, _, _) >> { args ->
-                CreateWithdrawalCommand command = args[2] as CreateWithdrawalCommand
-                assert command.amount == Optional.of(new MoneyValue(amount, currency))
+            1 * backofficeClient.createReservation(profileId, _, _) >> { args ->
+                ReservationRequest command = args[1] as ReservationRequest
+                assert command.amount == new MoneyValue(amount, currency)
                 assert command.allowedBalanceIds.size() == 1
                 assert command.allowedBalanceIds[0] == depositEventBalanceId
-                assert command.allowedSources.size() == 1
-                assert command.allowedSources[0] == currency
+                assert command.allowedSources.size() == 0
 
-                return BalanceTestFactory.aWithdrawalResponse(amount, currency, reservationTransactionId)
+                return BalanceBackofficeTestFactory.aReservationResponse(amount, currency, reservationTransactionId)
             }
             result == reservationTransactionId
     }
@@ -52,7 +52,7 @@ class CreateBalanceReservationSpec extends Specification {
         when:
             createBalanceReservation.reserve(profileId, depositEventBalanceId, depositEventGroupId, currency, amount, reservationIdempotencyId)
         then:
-            1 * balanceClient.createWithdrawal(profileId, _, _) >> { throw new RuntimeException("Error") }
+            1 * backofficeClient.createReservation(profileId, _, _) >> { throw new RuntimeException("Error") }
             thrown(BalanceReservationFailedException)
     }
 }

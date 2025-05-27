@@ -124,6 +124,7 @@ transferwise.ninja.baseUri: http://ninjas.envoy.tw.ee:10101
 transferwise.quote.baseUri: http://quote.envoy.tw.ee:10101
 transferwise.profile.baseUri: http://profile.envoy.tw.ee:10101
 transferwise.balance.baseUri: http://balance.envoy.tw.ee:10101
+transferwise.balance-backoffice.baseUri: http://balance-backoffice.envoy.tw.ee:10101
 transferwise.public-transfer.baseUri: http://public-transfer.envoy.tw.ee:10101
 transferwise.transfer.baseUri: http://transfer.envoy.tw.ee:10101
 transferwise.self-service.baseUri: http://self-service.envoy.tw.ee:10101
