@@ -53,7 +53,6 @@ public class BalancesExcessMoneyConfiguration {
         ProfileService profileService,
         BalanceService balanceService,
         RateService rateService,
-        Features features,
         GetExcessMoneyRefundRule getExcessMoneyRefundRule
     ) {
 
@@ -61,7 +60,6 @@ public class BalancesExcessMoneyConfiguration {
             profileService,
             balanceService,
             rateService,
-            features,
             getExcessMoneyRefundRule
         );
     }

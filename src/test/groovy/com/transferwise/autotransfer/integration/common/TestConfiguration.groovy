@@ -323,7 +323,6 @@ class TestConfiguration {
             profileService(),
             balanceService(),
             rateService(),
-            features,
             mockGetExcessMoneyRefundRule(null, features))
         )
     }

@@ -44,13 +44,12 @@ class GetExcessMoneyTest extends Specification {
             new ProfileService(profileClient),
             new BalanceService(balanceClient, rateService),
             rateService,
-            featureServiceClient,
             getExcessMoneyRefundRule
         )
     }
 
     @Unroll
-    def "excess money condition service return the excess money for Singapore profiles with an excess of money"() {
+    def "GetExcessMoney return the excess money for Singapore profiles with an excess of money"() {
         given:
             def balanceValues = [
                 BalanceHelper.makeBalanceValue(BigDecimal.valueOf(6000), SiteCurrency.EUR, true, true), // 18_000 SGD
@@ -75,7 +74,7 @@ class GetExcessMoneyTest extends Specification {
             excessMoney.excessAmount.value == BigDecimal.valueOf(1210) // (6_000 SGD over limit + 50 SGD buffer) * 0.2 = 1_210 EUR
     }
 
-    def "excess money condition service return the excess money for Singapore profiles with an excess of money - duplicate WP profiles present"() {
+    def "getExcessMoney return the excess money for Singapore profiles with an excess of money - duplicate WP profiles present"() {
         given:
             // This balance has 15k limit
             def balanceValues = [
@@ -113,7 +112,7 @@ class GetExcessMoneyTest extends Specification {
             excessMoney.excessAmount.value == BigDecimal.valueOf(710) // (3500 SGD over limit + 50 SGD buffer) * 0.2 = 710 EUR
     }
 
-    def "excess money condition service return the excess money for TigerBroker profiles with an excess of money - duplicate WP profiles present"() {
+    def "getExcessMoney return the excess money for TigerBroker profiles with an excess of money - duplicate WP profiles present"() {
         given:
             // This balance has 5k limit
             def balanceValues = [
@@ -145,7 +144,7 @@ class GetExcessMoneyTest extends Specification {
             excessMoney.excessAmount.value == BigDecimal.valueOf(310) // (1500 SGD over limit + 50 SGD buffer) * 0.2 = 310 EUR
     }
 
-    def "excess money condition service return empty for profiles without a cash balance"() {
+    def "getExcessMoney return empty for profiles without a cash balance"() {
         given:
             balanceClient.getProfileBalances(*_) >> []
         when:
@@ -160,7 +159,7 @@ class GetExcessMoneyTest extends Specification {
     }
 
     @Unroll
-    def "excess money condition service return empty for Singapore profiles without an excess of money"() {
+    def "getExcessMoney return empty for Singapore profiles without an excess of money"() {
         given:
             def balanceValues = [
                 BalanceHelper.makeBalanceValue(BigDecimal.valueOf(eurBalance), SiteCurrency.EUR, true, true), // 3000 SGD
@@ -188,7 +187,7 @@ class GetExcessMoneyTest extends Specification {
     }
 
     @Unroll
-    def "excess money condition service return excess money for Singapore profiles with an excess of money including jars"() {
+    def "getExcessMoney return excess money for Singapore profiles with an excess of money including jars"() {
         given:
             def balanceValues = [
                 BalanceHelper.makeBalanceValue(BigDecimal.valueOf(2000), SiteCurrency.EUR, true, true), // 6000 SGD
@@ -216,7 +215,7 @@ class GetExcessMoneyTest extends Specification {
     }
 
     @Unroll
-    def "excess money condition service return null for Singapore profiles with only jars balances under limit"() {
+    def "getExcessMoney return null for Singapore profiles with only jars balances under limit"() {
         given:
             def balanceValues = [
                 BalanceHelper.makeBalanceValue(BigDecimal.valueOf(eurBalance), SiteCurrency.EUR, true, false, true), // 1500 SGD (Jars)
@@ -246,7 +245,7 @@ class GetExcessMoneyTest extends Specification {
             true           | 2000       | 4000       | 12000
     }
 
-    def "excess money condition service return excess money for Singapore profiles with only jars balances over limit"() {
+    def "getExcessMoney return excess money for Singapore profiles with only jars balances over limit"() {
         given:
             // All balances are jars.
             def balanceValues = [
@@ -272,7 +271,7 @@ class GetExcessMoneyTest extends Specification {
             excessMoney.isEmpty()
     }
 
-    def "excess money condition service doesn't check limit for non-Singapore profiles"() {
+    def "getExcessMoney doesn't check limit for non-Singapore profiles"() {
         given:
             profileClient.getProfileById(10) >> ProfileFactory.aProfileWithProperties([country: Country.GB])
             getExcessMoneyRefundRule.getApplicableRule(_) >> Optional.empty()
@@ -286,7 +285,7 @@ class GetExcessMoneyTest extends Specification {
             excessMoney.isEmpty()
     }
 
-    def "excess money condition service excludes investment balances"() {
+    def "getExcessMoney excludes investment balances"() {
         given:
             def balanceValues = [
                 BalanceHelper.makeBalanceValue(BigDecimal.valueOf(500), SiteCurrency.EUR, true, true), // 1500 SGD
@@ -312,7 +311,7 @@ class GetExcessMoneyTest extends Specification {
             excessMoney.isEmpty()
     }
 
-    def "excess money condition service return the excess money + triggered rule for Malaysian profiles with an excess of money"() {
+    def "getExcessMoney return the excess money + triggered rule for Malaysian profiles with an excess of money"() {
         given:
             def balanceValues = [
                 BalanceHelper.makeBalanceValue(BigDecimal.valueOf(3000), SiteCurrency.EUR, true, true), // ~ 15000 MYR

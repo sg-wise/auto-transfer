@@ -30,7 +30,6 @@ public class GetExcessMoney {
     private final ProfileService profileService;
     private final BalanceService balanceService;
     private final RateService rateService;
-    private final Features features;
     private final GetExcessMoneyRefundRule getExcessMoneyRefundRule;
 
     public static final Set<String> CUMULATIVE_AGGREGATION_PARTNERS = Set.of("tigerbrokers-cards");
@@ -65,41 +64,6 @@ public class GetExcessMoney {
     }
 
     private Optional<ExcessMoney> getExcessMoneyForDeposits(ExcessMoneyRefundRule config, Profile profile, SiteCurrency depositCurrency) {
-        if (config.isCheckDuplicatePartnerPersonalProfiles()
-            && profile instanceof PersonalProfile personalProfile) {
-            List<PersonalProfile> duplicateProfiles = profileService.getDuplicateProfiles(personalProfile, config.getProfileCountry())
-                .stream().filter(p -> isApplicableBasedOnFeatureLock(config, p.getId())).toList();
-
-            if (!duplicateProfiles.isEmpty()) {
-                log.info("[EXCESS MONEY] For profile {} found duplicate profiles {}", profile.getId(),
-                    duplicateProfiles.stream().map(Profile::getId).map(Object::toString).collect(Collectors.joining(",")));
-                Optional<BigDecimal> balanceAmount = balanceService.getTotalCashBalanceValue(profile.getId(), config.getLimitCurrency())
-                    .map(MoneyValue::getValue);
-
-                Optional<BigDecimal> duplicateProfileBalanceAmount =
-                    profile.getCreatorClientId() != null && CUMULATIVE_AGGREGATION_PARTNERS.contains(profile.getCreatorClientId())
-                        ? getSmallestNonPartnerBalanceAmount(duplicateProfiles, config)
-                        : getPartnerProfileBalanceAmount(duplicateProfiles, config);
-
-                if (duplicateProfileBalanceAmount.isPresent()) {
-
-                    BigDecimal totalCashBalance = balanceAmount.orElse(BigDecimal.ZERO).add(duplicateProfileBalanceAmount.orElse(BigDecimal.ZERO));
-
-                    if (totalCashBalance.compareTo(config.getLimitAmount(profile)) <= 0) {
-                        return Optional.empty();
-                    }
-
-                    BigDecimal excessMoney = totalCashBalance.subtract(config.getTargetBalanceAmountAfterExcessRefund(profile));
-
-                    BigDecimal excessMoneyInDepositCurrency = excessMoney.multiply(rateService.getRate(config.getLimitCurrency(), depositCurrency));
-
-                    log.info("[EXCESS MONEY] Excess money of {} {} for profile {} created with aggregated balance", excessMoneyInDepositCurrency, depositCurrency, profile.getId());
-
-                    //TODO: Turn on excess money aggregation refunds after testing
-                }
-            }
-        }
-
         Optional<ExcessMoney> excessMoneyInLimitCurrencyOptional = getExcessMoneyInLimitCurrency(config, profile);
         if (excessMoneyInLimitCurrencyOptional.isEmpty()) {
             return Optional.empty();
@@ -128,46 +92,5 @@ public class GetExcessMoney {
 
         BigDecimal excessMoney = totalCashBalanceValue.getValue().subtract(config.getTargetBalanceAmountAfterExcessRefund(profile));
         return Optional.of(new ExcessMoney(config, new MoneyValue(excessMoney, config.getLimitCurrency()), new MoneyValue(excessMoney, config.getLimitCurrency()), profile));
-    }
-
-    private Optional<BigDecimal> getSmallestNonPartnerBalanceAmount(List<PersonalProfile> duplicateProfiles, ExcessMoneyRefundRule config) {
-        return duplicateProfiles.stream()
-            .filter(p -> p.getCreatorClientId() == null ||
-                (p.getCreatorClientId() != null && !CUMULATIVE_AGGREGATION_PARTNERS.contains(p.getCreatorClientId())))
-            .map(p -> balanceService.getTotalCashBalanceValue(p.getId(), config.getLimitCurrency()))
-            .flatMap(Optional::stream)
-            .map(MoneyValue::getValue)
-            .min(Comparator.naturalOrder());
-    }
-
-    private Optional<BigDecimal> getPartnerProfileBalanceAmount(List<PersonalProfile> duplicateProfiles, ExcessMoneyRefundRule config) {
-        Optional<PersonalProfile> partnerProfile = duplicateProfiles.stream()
-            .filter(p -> p.getCreatorClientId() != null && CUMULATIVE_AGGREGATION_PARTNERS.contains(p.getCreatorClientId()))
-            .findFirst();
-
-        return partnerProfile.flatMap(personalProfile ->
-            balanceService.getTotalCashBalanceValue(personalProfile.getId(), config.getLimitCurrency()).map(MoneyValue::getValue));
-    }
-
-    private boolean isApplicableBasedOnFeatureLock(ExcessMoneyRefundRule refundRule, Long profileId) {
-        if (refundRule.getExcludeProfilesWithFeature().isPresent() &&
-            isFeatureEnabledForProfile(refundRule.getExcludeProfilesWithFeature().get(), profileId)) {
-            return false;
-        }
-
-        if (refundRule.getIncludeProfilesWithFeature().isPresent()) {
-            return isFeatureEnabledForProfile(refundRule.getIncludeProfilesWithFeature().get(), profileId);
-        }
-
-        return true;
-    }
-
-    private boolean isFeatureEnabledForProfile(String featureName, Long profileId) {
-        try {
-            return features.isEnabledForProfile(featureName, profileId);
-        } catch (Exception ex) {
-            log.error("Error getting feature assignment for feature={} and profile={}. Returning not assigned.", featureName, profileId, ex);
-            return false;
-        }
     }
 }
