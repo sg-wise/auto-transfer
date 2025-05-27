@@ -13,6 +13,7 @@ import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.query.BalancesQuery
 import com.wise.balance.interfaces.vo.BalanceLedgerEntryValue
 import com.wise.balance.interfaces.vo.BalanceTypeValue
+import java.time.LocalDateTime
 import org.awaitility.core.ConditionTimeoutException
 import spock.lang.Unroll
 import static org.mockito.ArgumentMatchers.eq
@@ -25,75 +26,155 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
 
     def "Verify StartHoldLimitRemediationTask queued for a qualifying Deposit Event"() {
         given:
-        def profileId = 125L
-        def depositEvent = EventFactory.aDepositEvent()
-        depositEvent.setProfileId(profileId)
-        def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: Country.MY)
+            def profileId = 125L
+            def depositEvent = EventFactory.aDepositEvent()
+            depositEvent.setProfileId(profileId)
+            def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: Country.MY)
         and: "profile is Malaysian"
-        doReturn(profile).when(profileClient).getProfileById(profileId)
+            doReturn(profile).when(profileClient).getProfileById(profileId)
         and: "total balance is over the MYR limit"
-        doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000L), SiteCurrency.MYR))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+            doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000L), SiteCurrency.MYR))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "convert to MYR"
-        rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
+            rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
         and: "rollout feature flag is enabled"
-        doReturn(true).when(features).assignForProfile(eq("myr-hold-limit-remediation-rollout-enabled"), eq(profileId))
+            doReturn(true).when(features).assignForProfile(eq("myr-hold-limit-remediation-rollout-enabled"), eq(profileId))
         when:
-        wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
         and: "schedule startHoldLimitRemediationTask"
-        def startHoldLimitRemediationTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.START_HOLD_LIMIT_REMEDIATION.name(), null, 1)
+            def startHoldLimitRemediationTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.START_HOLD_LIMIT_REMEDIATION.name(), null, 1)
         and: "excessMoneyTask is not scheduled"
-        def excessMoneyTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
-        excessMoneyTask.size() == 0
+            def excessMoneyTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
+            excessMoneyTask.size() == 0
         then:
-        thrown(ConditionTimeoutException) // Waiting for the excess_money_check task to be scheduled
-        def startHoldLimitRemediationCommand = jsonConverter.toObject(startHoldLimitRemediationTask[0].getData(), StartHoldLimitRemediationCommand.class)
+            thrown(ConditionTimeoutException) // Waiting for the excess_money_check task to be scheduled
+            def startHoldLimitRemediationCommand = jsonConverter.toObject(startHoldLimitRemediationTask[0].getData(), StartHoldLimitRemediationCommand.class)
 
-        startHoldLimitRemediationCommand.profileId() == profileId
-        startHoldLimitRemediationCommand.launchpadTaskAmountValue() == depositEvent.getTarget().getAmount().getValue()
-        startHoldLimitRemediationCommand.launchpadTaskAmountCurrency() == depositEvent.getTarget().getAmount().getCurrency()
-        startHoldLimitRemediationCommand.transferId() == Long.valueOf(depositEvent.getChannel().getReferenceId())
-        BalanceLedgerEntryValue balanceLedgerEntryValue = (BalanceLedgerEntryValue) depositEvent.getTarget()
-        startHoldLimitRemediationCommand.depositEventBalanceId() == balanceLedgerEntryValue.getBalanceId()
-        startHoldLimitRemediationCommand.depositEventGroupId() == balanceLedgerEntryValue.getGroupId()
-        startHoldLimitRemediationCommand.reservationIdempotencyId() == depositEvent.getTransactionId()
+            startHoldLimitRemediationCommand.profileId() == profileId
+            startHoldLimitRemediationCommand.launchpadTaskAmountValue() == depositEvent.getTarget().getAmount().getValue()
+            startHoldLimitRemediationCommand.launchpadTaskAmountCurrency() == depositEvent.getTarget().getAmount().getCurrency()
+            startHoldLimitRemediationCommand.transferId() == Long.valueOf(depositEvent.getChannel().getReferenceId())
+            BalanceLedgerEntryValue balanceLedgerEntryValue = (BalanceLedgerEntryValue) depositEvent.getTarget()
+            startHoldLimitRemediationCommand.depositEventBalanceId() == balanceLedgerEntryValue.getBalanceId()
+            startHoldLimitRemediationCommand.depositEventGroupId() == balanceLedgerEntryValue.getGroupId()
+            startHoldLimitRemediationCommand.reservationIdempotencyId() == "deposit-event-" + depositEvent.getTransactionId()
     }
 
     @Unroll
     def "Verify StartHoldLimitRemediationTask not queued for a unqualifying Deposit Event: #description"() {
         given:
-        def profileId = 125L
-        def depositEvent = EventFactory.aDepositEvent()
-        depositEvent.setProfileId(profileId)
-        def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: addressCountry)
+            def profileId = 125L
+            def depositEvent = EventFactory.aDepositEvent()
+            depositEvent.setProfileId(profileId)
+            def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: addressCountry)
         and:
-        doReturn(profile).when(profileClient).getProfileById(profileId)
+            doReturn(profile).when(profileClient).getProfileById(profileId)
         and:
-        doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(balanceAmount), SiteCurrency.MYR))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+            doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(balanceAmount), SiteCurrency.MYR))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and:
-        rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
-        rateClient.addRate(SiteCurrency.MYR, SiteCurrency.SGD, 1.0)
+            rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
+            rateClient.addRate(SiteCurrency.MYR, SiteCurrency.SGD, 1.0)
         and:
-        doReturn(featureEnabled).when(features).assignForProfile(eq("myr-hold-limit-remediation-rollout-enabled"), eq(profileId))
+            doReturn(featureEnabled).when(features).assignForProfile(eq("myr-hold-limit-remediation-rollout-enabled"), eq(profileId))
         when:
-        wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
         and: "schedule startHoldLimitRemediationTask"
-        testTaskHelper.waitForTaskToBeEnqueued(TaskType.START_HOLD_LIMIT_REMEDIATION.name(), null, 1)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.START_HOLD_LIMIT_REMEDIATION.name(), null, 1)
         and: "excessMoneyTask is scheduled when the profile is eligible for excess money check"
-        if (shouldExcessMoneyTask) {
-            def excessMoneyTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
-            excessMoneyTask.size() == 1
-        } else {
+            if (shouldExcessMoneyTask) {
+                def excessMoneyTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
+                excessMoneyTask.size() == 1
+            } else {
+                def excessMoneyTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
+                excessMoneyTask.size() == 0
+            }
+        then: "startHoldLimitRemediationTask is not scheduled"
+            thrown(ConditionTimeoutException) // Waiting for the start_hold_limit_remediation task to be scheduled
+        where:
+            description                     | addressCountry | balanceAmount | featureEnabled || shouldExcessMoneyTask
+            "profile country has no limits" | Country.IN     | 25000L        | true           || false
+            "balance is below the limit"    | Country.MY     | 19000L        | true           || false
+            "feature flag is disabled"      | Country.MY     | 25000L        | false          || true
+            "profile country is not MY"     | Country.SG     | 25000L        | true           || true
+    }
+
+    def "Verify StartHoldLimitRemediationTask queued for a qualifying Profile Updated Event"() {
+        given:
+            def profileId = 125L
+            def profileUpdatedEvent = EventFactory.aProfileUpdatedEvent()
+            def oldProfile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.IN, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
+            def newProfile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.MY, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
+            profileUpdatedEvent.setOldProfile(oldProfile)
+            profileUpdatedEvent.setNewProfile(newProfile)
+            profileUpdatedEvent.setUpdatedPropertyNames(List.of("address.country"))
+        and: "profile is Malaysian"
+            doReturn(newProfile).when(profileClient).getProfileById(newProfile.getId())
+        and: "total balance is over the MYR limit"
+            doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000L), SiteCurrency.MYR))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+        and: "convert to MYR"
+            rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
+        and: "rollout feature flag is enabled"
+            doReturn(true).when(features).isEnabledForProfile(eq("myr-hold-limit-remediation-rollout-enabled"), eq(profileId))
+        when:
+            wkpTestService.sendJsonMessage(KafkaTopics.PROFILE_UPDATED, profileUpdatedEvent.newProfile.id, profileUpdatedEvent)
+        and: "schedule startHoldLimitRemediationTask"
+            def startHoldLimitRemediationTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.START_HOLD_LIMIT_REMEDIATION.name(), null, 1)
+        and: "excessMoneyTask is not scheduled"
             def excessMoneyTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
             excessMoneyTask.size() == 0
-        }
+        then:
+            thrown(ConditionTimeoutException) // Waiting for the excess_money_check task to be scheduled
+            def startHoldLimitRemediationCommand = jsonConverter.toObject(startHoldLimitRemediationTask[0].getData(), StartHoldLimitRemediationCommand.class)
+
+            startHoldLimitRemediationCommand.profileId() == profileId
+            startHoldLimitRemediationCommand.launchpadTaskAmountValue() == BigDecimal.valueOf(5100L) // Assuming the MYR limit is 20000 (excess money after transfer is 19900 - for fx fluctuation) and the balance is 25000
+            startHoldLimitRemediationCommand.launchpadTaskAmountCurrency() == SiteCurrency.MYR // based on new country
+            startHoldLimitRemediationCommand.transferId() == null
+            startHoldLimitRemediationCommand.depositEventBalanceId() == null
+            startHoldLimitRemediationCommand.depositEventGroupId() == null
+            startHoldLimitRemediationCommand.reservationIdempotencyId() == "profile-update-event-" + profileId + profileUpdatedEvent.getNewProfile().getUpdatedAt()
+    }
+
+    @Unroll
+    def "Verify StartHoldLimitRemediationTask not queued for a unqualifying Profile Updated Event: #description"() {
+        given:
+            def profileId = 125L
+            def profileUpdatedEvent = EventFactory.aProfileUpdatedEvent()
+            def oldProfile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.IN, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
+            def newProfile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.MY, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
+            profileUpdatedEvent.setOldProfile(oldProfile)
+            profileUpdatedEvent.setNewProfile(newProfile)
+            profileUpdatedEvent.setUpdatedPropertyNames(List.of("address.country"))
+        and:
+            doReturn(newProfile).when(profileClient).getProfileById(profileId)
+        and:
+            doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(balanceAmount), SiteCurrency.MYR))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+        and:
+            rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
+            rateClient.addRate(SiteCurrency.MYR, SiteCurrency.SGD, 1.0)
+        and:
+            doReturn(featureEnabled).when(features).isEnabledForProfile(eq("myr-hold-limit-remediation-rollout-enabled"), eq(profileId))
+        when:
+            wkpTestService.sendJsonMessage(KafkaTopics.PROFILE_UPDATED, profileUpdatedEvent.newProfile.id, profileUpdatedEvent)
+        and: "schedule startHoldLimitRemediationTask"
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.START_HOLD_LIMIT_REMEDIATION.name(), null, 1)
+        and: "excessMoneyTask is scheduled when the profile is eligible for excess money check"
+            if (shouldExcessMoneyTask) {
+                def excessMoneyTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
+                excessMoneyTask.size() == 1
+            } else {
+                def excessMoneyTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
+                excessMoneyTask.size() == 0
+            }
         then: "startHoldLimitRemediationTask is not scheduled"
-        thrown(ConditionTimeoutException) // Waiting for the start_hold_limit_remediation task to be scheduled
+            thrown(ConditionTimeoutException) // Waiting for the start_hold_limit_remediation task to be scheduled
         where:
-        description                     | addressCountry | balanceAmount | featureEnabled || shouldExcessMoneyTask
-        "profile country has no limits" | Country.IN     | 25000L        | true           || false
-        "balance is below the limit"    | Country.MY     | 19000L        | true           || false
-        "feature flag is disabled"      | Country.MY     | 25000L        | false          || true
-        "profile country is not MY"     | Country.SG     | 25000L        | true           || true
+            description                              | updatedField      | newAddressCountry | balanceAmount | featureEnabled || shouldExcessMoneyTask
+            "updated field not address"              | "other.field"     | Country.MY        | 25000L        | true           || false
+            "address change to non limit country"    | "address.country" | Country.GB        | 25000L        | true           || false
+            "address change not to MY"               | "address.country" | Country.SG        | 25000L        | true           || true
+            "feature flag not enabled - above limit" | "address.country" | Country.MY        | 25000L        | false          || true
+            "feature flag not enabled - below limit" | "address.country" | Country.MY        | 19000L        | false          || true
+            "balance below limit"                    | "address.country" | Country.MY        | 19000L        | true           || false
     }
 
 }

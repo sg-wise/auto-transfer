@@ -263,7 +263,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             doReturn(aMalaysianProfile(profileId)).when(profileClient).getProfileById(eq(profileId))
             doReturn(true).when(features).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(profileId))
             doReturn(true).when(features).isEnabledForProfile(eq(ExcessMoneyCheckPipeline.MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), eq(profileId))
-            doReturn(featureEnabled).when(features).assignForProfile(eq("profile_updated_event_immediate_deactivation_triggered"), eq(profileId))
+            doReturn(false).when(features).isEnabledForProfile(eq("myr-hold-limit-remediation-rollout-enabled"), eq(profileId))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(profileId)
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "refund recipient has not been created"
@@ -278,10 +278,9 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             tasks
             tasks[0].getData() == jsonConverter.fromObjectToBytes(new MissingExcessMoneyRecipientNotificationEvent(profileId, profileId, currency, shouldshouldDeactivateImmediately))
         where:
-            oldCountry | newCountry | currency         | profileEligibleForshouldDeactivateImmediately | featureEnabled | shouldshouldDeactivateImmediately
-            Country.SG | Country.MY | SiteCurrency.MYR | true                                          | true           | true
-            Country.SG | Country.MY | SiteCurrency.MYR | true                                          | false          | false
-            Country.SG | Country.MY | SiteCurrency.MYR | false                                         | true           | false
+            oldCountry | newCountry | currency         | profileEligibleForshouldDeactivateImmediately  | shouldshouldDeactivateImmediately
+            Country.SG | Country.MY | SiteCurrency.MYR | true                                           | true
+            Country.SG | Country.MY | SiteCurrency.MYR | false                                          | false
     }
 
     def aMalaysianProfile(profileId) {

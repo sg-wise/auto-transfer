@@ -34,9 +34,9 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             def transferId = 5L
             def balanceId = 88L
             def groupId = 77L
-            def reservationIdempotencyId = 66L
             def excessAccount = TestFixtures.aExcessMoneyRefundAccount(profileId)
             def excessAccountRecipient = AccountFactory.anAccount(profileId, SiteCurrency.MYR)
+            String reservationIdempotencyId = "abcd"
         and:
             when(createBalanceReservation.reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId)).thenReturn(reservationTransactionId)
             when(asiaGatewayClient.getExcessMoneyAccount(profileId)).thenReturn(TestFixtures.aExcessMoneyRefundAccount(profileId))
@@ -67,7 +67,7 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             def transferId = 5L
             def balanceId = 88L
             def groupId = 77L
-            def reservationIdempotencyId = 66L
+            String reservationIdempotencyId = "abcd"
         and:
             when(createBalanceReservation.reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId)).thenReturn(reservationTransactionId)
             when(asiaGatewayClient.getExcessMoneyAccount(eq(profileId))).thenReturn(null)
@@ -96,7 +96,7 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             def transferId = 5L
             def balanceId = 88L
             def groupId = 77L
-            def reservationIdempotencyId = 66L
+            String reservationIdempotencyId = "abcd"
             def excessAccount = TestFixtures.aExcessMoneyRefundAccount(profileId)
             def excessAccountRecipient = AccountFactory.anAccount(profileId, SiteCurrency.SGD)
         and:

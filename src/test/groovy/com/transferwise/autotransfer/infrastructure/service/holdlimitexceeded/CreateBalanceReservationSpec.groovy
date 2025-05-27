@@ -24,7 +24,7 @@ class CreateBalanceReservationSpec extends Specification {
             Long depositEventBalanceId = 1L
             Long depositEventGroupId = 2L
             Long reservationTransactionId = 10L
-            Long reservationIdempotencyId = 66L
+            String reservationIdempotencyId = "abcd"
         when:
             def result = createBalanceReservation.reserve(profileId, depositEventBalanceId, depositEventGroupId, currency, amount, reservationIdempotencyId)
         then:
@@ -48,7 +48,7 @@ class CreateBalanceReservationSpec extends Specification {
             SiteCurrency currency = SiteCurrency.MYR
             Long depositEventBalanceId = 1L
             Long depositEventGroupId = 2L
-            Long reservationIdempotencyId = 66L
+            String reservationIdempotencyId = "abcd"
         when:
             createBalanceReservation.reserve(profileId, depositEventBalanceId, depositEventGroupId, currency, amount, reservationIdempotencyId)
         then:

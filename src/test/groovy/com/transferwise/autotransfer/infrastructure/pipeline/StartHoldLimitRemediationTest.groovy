@@ -45,7 +45,7 @@ class StartHoldLimitRemediationTest extends Specification {
             Long balanceId = 88L
             Long groupId = 77L
             Long balanceReservationId = 99L
-            Long reservationIdempotencyId = 66L
+            String reservationIdempotencyId = "abcd"
             def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId)
         when:
             startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
@@ -74,7 +74,7 @@ class StartHoldLimitRemediationTest extends Specification {
             Long balanceId = 88L
             Long groupId = 77L
             Long balanceReservationId = 99L
-            Long reservationIdempotencyId = 66L
+            String reservationIdempotencyId = "abcd"
             def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId)
         when:
             startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
@@ -104,7 +104,7 @@ class StartHoldLimitRemediationTest extends Specification {
             Long balanceId = 88L
             Long groupId = 77L
             Long balanceReservationId = 99L
-            Long reservationIdempotencyId = 66L
+            String reservationIdempotencyId = "abcd"
             def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId)
             def command = CreateMessageCommand.builder().id("1231").notificationId("myr-limit-external-account-deleted").profileId(profileId).build()
         when:

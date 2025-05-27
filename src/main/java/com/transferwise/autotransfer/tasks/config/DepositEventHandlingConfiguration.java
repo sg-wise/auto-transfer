@@ -175,6 +175,8 @@ public class DepositEventHandlingConfiguration {
             ? (BalanceLedgerEntryValue) event.getTarget()
             : null;
 
+        String reservationIdempotencyId = "deposit-event-" + event.getTransactionId();
+
         return new StartHoldLimitRemediationCommand(
             event.getProfileId(),
             event.getTarget().getAmount().getValue(),
@@ -182,7 +184,7 @@ public class DepositEventHandlingConfiguration {
             TRANSFER_CHANNEL.equals(event.getChannel().getName()) ? Long.valueOf(event.getChannel().getReferenceId()) : null,
             target != null ? target.getBalanceId() : null,
             target != null ? target.getGroupId() : null,
-            event.getTransactionId());
+            reservationIdempotencyId);
     }
 
     private NearHoldLimitCommand getNearHoldLimitCommandFromDepositEvent(DepositEvent event) {

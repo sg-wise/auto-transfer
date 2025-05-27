@@ -3,7 +3,10 @@ package com.transferwise.autotransfer.infrastructure.service;
 import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoney;
+import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.profile.interfaces.ProfileUpdatedEvent;
+import java.util.List;
 import java.util.Optional;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,7 +23,7 @@ public class HoldLimitExcessMoneyEligibilityService {
     private final Features features;
 
     public boolean isDepositEligibleForExcessMoneyCheck(Long profileId, SiteCurrency depositCurrency) {
-        Optional<ExcessMoney> excessMoney =getExcessMoney.execute(profileId, depositCurrency);
+        Optional<ExcessMoney> excessMoney = getExcessMoney.execute(profileId, depositCurrency);
         return excessMoney.stream().anyMatch(money -> !isMyrHoldLimitRolledOutToCustomer(profileId, money));
     }
 
