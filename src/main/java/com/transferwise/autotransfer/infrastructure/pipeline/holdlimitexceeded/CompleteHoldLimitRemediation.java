@@ -26,7 +26,6 @@ public class CompleteHoldLimitRemediation {
     private final ITasksService tasksService;
 
     public void execute(CompleteHoldLimitRemediationCommand command) {
-
         LaunchpadTask launchpadTask = launchpadTaskService.getLaunchpadTask(command.launchpadTaskId());
         scheduleTransfer(launchpadTask.getProfileId(), launchpadTask.getBalanceReservationId(), command.recipientId());
         closeLaunchpadTask(launchpadTask.getId());
@@ -38,7 +37,7 @@ public class CompleteHoldLimitRemediation {
         TransferFromBalanceReservationCommand data = new TransferFromBalanceReservationCommand(profileId, recipientId, balanceReservationId);
 
         UUID taskId = UUID.randomUUID();
-        log.info("[CompleteHoldLimitRemediation] Scheduling TRANSFER_FROM_BALANCE_RESERVATION task {}", taskId);
+        log.info("[CompleteHoldLimitRemediation] Scheduling TRANSFER_FROM_BALANCE_RESERVATION task {} for profileId {}", taskId, profileId);
 
         tasksService.addTask(new ITasksService
             .AddTaskRequest()
@@ -54,7 +53,7 @@ public class CompleteHoldLimitRemediation {
         CloseLaunchpadTaskCommand data = new CloseLaunchpadTaskCommand(launchpadTaskId);
 
         UUID taskId = UUID.randomUUID();
-        log.info("[CompleteHoldLimitRemediation] Scheduling CLOSE_LAUNCHPAD_TASK task {}", taskId);
+        log.info("[CompleteHoldLimitRemediation] Scheduling CLOSE_LAUNCHPAD_TASK task {} for launcpadTaskId {}", taskId, launchpadTaskId);
 
         tasksService.addTask(new ITasksService
             .AddTaskRequest()

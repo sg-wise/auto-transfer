@@ -35,14 +35,14 @@ public class LaunchpadTaskService {
 
     public void openLaunchpadTask(Long profileId, Long balanceReservationId, Money launchpadTaskAmount, Long transferId) {
         LaunchpadTask launchpadTask = getLaunchpadTaskEntry(profileId, balanceReservationId);
-        log.info("LaunchpadTask opened: {} for profile {}", launchpadTask.getId(), profileId);
+        log.info("[openLaunchpadTask] LaunchpadTask opened: {} for profile {}", launchpadTask.getId(), profileId);
         taskServiceClient.saveTask(getNewTaskCommand(launchpadTask.getId(), launchpadTask.getCreatedAt(), profileId, launchpadTaskAmount, transferId));
         notifyCustomerToActionOnBalanceReservation(profileId, launchpadTask.getId(), launchpadTaskAmount.getAmount(), launchpadTaskAmount.getCurrency());
    }
 
     public void closeLaunchpadTask(Long launchpadTaskId) {
         LaunchpadTask launchpadTask = launchpadTaskRecordService.markLaunchpadTaskEntryAsClosed(launchpadTaskId);
-        log.info("LaunchpadTask closed: {} for profile {}", launchpadTaskId, launchpadTask.getProfileId());
+        log.info("[closeLaunchpadTask] LaunchpadTask closed: {} for profile {}", launchpadTaskId, launchpadTask.getProfileId());
         taskServiceClient.saveTask(getCompleteTaskCommand(launchpadTaskId, launchpadTask.getCreatedAt(), launchpadTask.getClosedAt(), launchpadTask.getProfileId()));
     }
 

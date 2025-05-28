@@ -24,8 +24,9 @@ public class OpenLaunchpadTaskTaskProcessor implements ISyncTaskProcessor {
     public ProcessResult process(ITask iTask) {
         Task task = (Task) iTask;
         try {
-            log.info("[OpenLaunchpadTaskTaskProcessor] processing OpenLaunchpadTaskCommand");
             OpenLaunchpadTaskCommand command = jsonConverter.toObject(task.getData(), OpenLaunchpadTaskCommand.class);
+            log.info("[OpenLaunchpadTaskTaskProcessor] processing OpenLaunchpadTaskCommand for profileId: {} and reservationId: {}",
+            command.profileId(), command.balanceReservationId());
             launchpadTaskService.openLaunchpadTask(
                 command.profileId(),
                 command.balanceReservationId(),

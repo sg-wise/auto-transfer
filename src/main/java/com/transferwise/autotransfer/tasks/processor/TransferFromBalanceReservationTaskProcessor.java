@@ -24,9 +24,10 @@ public class TransferFromBalanceReservationTaskProcessor implements ISyncTaskPro
     public ProcessResult process(ITask iTask) {
         Task task = (Task) iTask;
         try {
-            log.info("[TransferFromBalanceReservationTaskProcessor] processing TransferFromBalanceReservationCommand");
             TransferFromBalanceReservationCommand transferCommand = jsonConverter.toObject(task.getData(),
                 TransferFromBalanceReservationCommand.class);
+            log.info("[TransferFromBalanceReservationTaskProcessor] processing TransferFromBalanceReservationCommand for profileId: {}",
+                transferCommand.profileId());
             createTransferFromBalanceReservation.execute(
                 transferCommand.profileId(),
                 transferCommand.recipientId(),

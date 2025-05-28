@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 public class CreateBalanceReservation {
 
     private static final String RESERVATION_REASON = "HOLD_LIMIT_REMEDIATION";
+    private static final String TICKER_URL = "https://transferwise.atlassian.net/browse/AMAT-1528";
 
     private final BalanceBackofficeClient balanceBackofficeClient;
 
@@ -38,13 +39,13 @@ public class CreateBalanceReservation {
             .overdraftAllowed(false)
             .ignoreConversionFee(false)
             .reason(RESERVATION_REASON)
-            .ticketUrl(null) // TODO(rxhea): confirm
+            .ticketUrl(TICKER_URL)
             .allowedSources(List.of())
             .disallowedSources(List.of())
             .allowedBalanceIds(allowedBalanceId)
             .groupId(depositEventGroupId)
-            .productName(null) // TODO(rxhea): confirm
-            .productReferenceId(null) // TODO(rxhea): confirm
+            .productName(null)
+            .productReferenceId(null)
             .build();
     }
 

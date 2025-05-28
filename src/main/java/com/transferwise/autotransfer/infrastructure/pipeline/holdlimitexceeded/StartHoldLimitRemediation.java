@@ -62,6 +62,8 @@ public class StartHoldLimitRemediation {
         }
 
         if (isValidExternalAccountForProfile(externalAccount)) {
+            log.info("[StartHoldLimitRemediation] Valid external account found for profile {}, scheduling transfer to recipient {}",
+                command.profileId(), externalAccount.getRecipientId());
             scheduleTransfer(command.profileId(), externalAccount.getRecipientId(), balanceReservationId);
             return;
         }
@@ -91,6 +93,9 @@ public class StartHoldLimitRemediation {
 
     private void processInvalidExternalAccountForProfile(ExcessMoneyAccountModel externalAccount) {
         SiteCurrency recipientCurrency = externalAccountCurrency(externalAccount);
+        log.info("[StartHoldLimitRemediation] Invalid external account {} found for profile {}, in currency {}, "
+                + "deleting excess money account and notifying customer",
+            externalAccount.getRecipientId(), externalAccount.getUserProfileId(), recipientCurrency);
         asiaGatewayClient.deleteExcessMoneyAccount(externalAccount.getUserProfileId());
         notificationServiceClient.sendNotification(notificationHandlerService.buildNotificationCommandForDeletingInvalidExternalAccount(externalAccount.getUserProfileId(), recipientCurrency));
     }
@@ -117,7 +122,7 @@ public class StartHoldLimitRemediation {
         OpenLaunchpadTaskCommand data = new OpenLaunchpadTaskCommand(profileId, balanceReservationId, transferAmount, transferId);
 
         UUID taskId = UUID.randomUUID();
-        log.info("[StartHoldLimitRemediation] Scheduling OPEN_LAUNCHPAD_TASK task {}", taskId);
+        log.info("[StartHoldLimitRemediation] Scheduling OPEN_LAUNCHPAD_TASK task {} for profile {}", taskId, profileId);
 
         tasksService.addTask(new ITasksService
             .AddTaskRequest()

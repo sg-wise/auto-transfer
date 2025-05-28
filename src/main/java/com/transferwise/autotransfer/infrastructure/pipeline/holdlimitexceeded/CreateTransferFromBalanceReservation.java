@@ -49,10 +49,13 @@ public class CreateTransferFromBalanceReservation {
     public void execute(Long profileId, Long recipientId, Long balanceReservationId) {
         WithdrawalResponse response = balanceClient.getBalanceReservation(balanceReservationId);
         TransferDto transfer = setupTransfer(profileId, recipientId, response.getAmount().getValue(), response.getAmount().getCurrency());
+        log.info("[CreateTransferFromBalanceReservation] Created transfer: {} for profileId: {}", transfer.getId(), profileId);
         String transferPayinSessionId = getPayinSessionId(transfer);
         if (transferPayinSessionId == null) {
             throw new TransferSetupFailedException("Payin session ID not found for transferId: " + transfer.getId());
         }
+        log.info("[CreateTransferFromBalanceReservation] Processing Payin to transfer {}, with sessionId {} for profileId {} using balanceReservation {}",
+            transfer.getId(), transferPayinSessionId, profileId, balanceReservationId);
         payingWithBalanceReservation(profileId, transferPayinSessionId, balanceReservationId);
     }
 
