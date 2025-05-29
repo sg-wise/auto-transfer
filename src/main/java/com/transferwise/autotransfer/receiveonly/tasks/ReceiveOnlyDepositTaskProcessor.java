@@ -98,6 +98,11 @@ public class ReceiveOnlyDepositTaskProcessor implements ISyncTaskProcessor {
 
     public ProcessResult processInternal(DepositEvent depositEvent, ITask task) {
         var profileId = depositEvent.getProfileId();
+        if (!balanceClient.isProfileReceiveOnlyEligible(profileId)) {
+            // Adding redundant check here as we let the twTask to be created when balance client check fails
+            log.info("Profile is not a receive only profile. Marking task as DONE");
+            return DONE;
+        }
 
         if (features.isEnabledForProfile(SKIP_AUTO_TRANSFER_FOR_PROFILE, profileId)) {
             log.info("Skip processing of deposit event as profile {} is assigned to feature {}", profileId, SKIP_AUTO_TRANSFER_FOR_PROFILE);
