@@ -95,7 +95,7 @@ class CreateTransferFromBalanceReservationIntegrationTest extends BaseIntegratio
             doReturn(profile).when(profileClient).getProfileById(eq(profileId))
             doReturn(quote).when(quoteClient).newQuote(any(), any(), any(), any(), any())
             doReturn(transferId).when(publicTransferClient).createTransfer(any(), any(), any(), any(), any(), any(), any())
-            doThrow(new TransferClientException("test exception")).when(transferClient).findById(transferId)
+            doThrow(new TransferClientException(new RuntimeException("test exception"))).when(transferClient).findById(transferId)
         when:
             testTaskHelper.submitTask(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name(),
                     null,

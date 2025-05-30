@@ -7,6 +7,4 @@ public class TransferClientException extends ClientException {
 		super(e);
 		this.originatorException = e;
 	}
-
-	public TransferClientException(String message) { super(message); }
 }

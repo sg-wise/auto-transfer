@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
+import com.transferwise.autotransfer.client.ClientException
 import com.transferwise.autotransfer.client.accountdetails.FakeAccountDetailsClient
 import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
@@ -20,6 +21,7 @@ import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.sepa.SepaClient
 import com.transferwise.autotransfer.client.transfer.FakePublicTransferClient
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient
+import com.transferwise.autotransfer.client.transfer.TransferClientException
 import com.transferwise.autotransfer.factory.AccountFactory
 import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.factory.EventFactory
@@ -373,11 +375,12 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
             def ex = thrown(Exception)
-            def expectedMessage = isTransitiveException ? '504 504 Internal error' : 'An error occurred'
-            ex.getMessage() == expectedMessage
+            ex.getMessage() == (isTransitiveException
+                ? 'org.springframework.web.reactive.function.client.WebClientResponseException$GatewayTimeout: 504 504 Internal error'
+                : 'An error occurred')
 
             (isTransitiveException ? 1 : 2) * publicTransferClient.createTransfer(_ as TransferCreationCommand, _ as UUID)
-                >> { throw transferClientException }
+                >> { throw new TransferClientException(transferClientException) }
                 >> { throw new RuntimeException('An error occurred') }
         where:
             isTransitiveException | transferClientException

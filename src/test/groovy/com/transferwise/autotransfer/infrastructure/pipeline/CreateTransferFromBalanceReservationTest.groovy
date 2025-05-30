@@ -194,7 +194,7 @@ class CreateTransferFromBalanceReservationTest extends Specification {
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
                 return transferId
             }
-            1 * transferClient.findById(transferId) >> {throw new TransferClientException("test exception")}
+            1 * transferClient.findById(transferId) >> {throw new TransferClientException(new RuntimeException("test exception"))}
             0 * payinServiceClient.processReservedBalancePayin(profileId, _ as ReservedBalancePayinRequest)
             thrown(TransferClientException)
     }

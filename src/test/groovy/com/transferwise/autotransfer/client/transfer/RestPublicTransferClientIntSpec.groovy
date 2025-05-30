@@ -1,17 +1,15 @@
 package com.transferwise.autotransfer.client.transfer
 
 import com.github.tomakehurst.wiremock.WireMockServer
+import com.transferwise.autotransfer.client.ClientException
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
-import com.transferwise.common.mapper.DefaultJsonConverter
-import com.transferwise.common.baseutils.jackson.JsonConverter
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.publictransfer.api.TransferAttribute
 import com.transferwise.publictransfer.api.TransferCreationCommand
 import com.transferwise.publictransfer.api.TransferMetadata
 import com.transferwise.transfer.api.entity.TransferAttributeDto
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.reactive.function.client.WebClientResponseException
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.INITIATION_FLOW
@@ -48,6 +46,24 @@ class RestPublicTransferClientIntSpec extends BaseIntegrationSpec {
         then:
             result
             result == response
+    }
+
+    def "createTransfer throws wrapped exception upon error"() {
+        given:
+            def transferCreationCommand = aTransferCreationCommand()
+            def idempotenceId = UUID.randomUUID()
+        and:
+            wireMockServer
+                .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/internal/v2/transfers/"))
+                    .withRequestBody(equalToJson(jsonConverter.fromObject(transferCreationCommand)))
+                    .withHeader("X-idempotence-uuid", equalTo(idempotenceId.toString()))
+                    .willReturn(serverError()))
+        when:
+            transferClient.createTransfer(transferCreationCommand, idempotenceId)
+        then:
+            def ex = thrown(ClientException)
+            ex.getCause() instanceof WebClientResponseException.InternalServerError
+            ex.isTransient()
     }
 
     def "createTransferAttribute calls the correct endpoint with the correct payload"() {

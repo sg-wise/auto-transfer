@@ -1,14 +1,15 @@
 package com.transferwise.autotransfer.client;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 @Slf4j
 public class ClientException extends RuntimeException {
+
 	protected String clientName = "EXTERNAL_CLIENT";
 	protected Throwable originatorException;
-	@Nullable
-	protected int errorCode;
 	@Nullable
 	protected String info;
 
@@ -32,4 +33,12 @@ public class ClientException extends RuntimeException {
 	public String getLocalizedMessage() {
 		return originatorException.getLocalizedMessage();
 	}
+
+    public final boolean isTransient() {
+        if (!(originatorException instanceof WebClientResponseException ex)) {
+            return false;
+        }
+
+        return ex.getStatusCode().is5xxServerError() || ex.getStatusCode().isSameCodeAs(HttpStatus.TOO_MANY_REQUESTS);
+    }
 }

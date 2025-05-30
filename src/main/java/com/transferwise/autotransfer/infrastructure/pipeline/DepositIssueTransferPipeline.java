@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.infrastructure.pipeline;
 import com.google.common.collect.ImmutableList;
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.account.interfaces.v2.parameters.EmptyAccount;
+import com.transferwise.autotransfer.client.ClientException;
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient;
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
@@ -48,7 +49,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
-import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import java.math.BigDecimal;
 import java.util.HashSet;
@@ -70,7 +70,6 @@ import static com.transferwise.fx.payment.SiteCurrency.EUR;
 import static com.transferwise.fx.payment.SiteCurrency.GEL;
 import static com.transferwise.fx.payment.SiteCurrency.HKD;
 import static com.transferwise.fx.payment.SiteCurrency.IDR;
-import static com.transferwise.fx.payment.SiteCurrency.ILS;
 import static com.transferwise.fx.payment.SiteCurrency.INR;
 import static com.transferwise.fx.payment.SiteCurrency.JPY;
 import static com.transferwise.fx.payment.SiteCurrency.KES;
@@ -94,7 +93,6 @@ import static com.transferwise.transfer.api.entity.enums.TransferAttributeType.T
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.BALANCE_INCOMING_DEPOSIT;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.OPS_TRANSFER;
 import static com.transferwise.transfer.api.entity.enums.TransferAttributeValue.TRANSACTION_REFUND;
-import static java.lang.String.format;
 import static java.util.Optional.empty;
 import static java.util.Optional.of;
 
@@ -470,28 +468,28 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         try {
             quoteResponse = quoteClient.newQuoteWithRecipient(currency, targetCurrency, amount, profile, recipientId, quoteType, QuoteClient.ConfigurationOverrides.noOverrides());
             validateQuoteAmountFeeRatio(quoteResponse, amount);
-        } catch (Exception e) {
-            if (isNotTransientException(e)) {
-                throw new BalanceTopupNotPossibleException(format("new quote request failed with '%s'", e.getMessage()));
-            } else {
+        } catch (RuntimeException e) {
+            if (isTransientException(e)) {
                 throw e;
+            } else {
+                throw new BalanceTopupNotPossibleException("new quote request failed with '%s'".formatted(e.getMessage()));
             }
         }
         log.info("[DEPO NO ORDER] Quote id: {}", quoteResponse.getId());
         try {
             TransferCreationCommand command = createTransferCommand(quoteResponse.getId(), recipientId, profile.getUserId(), true);
             return publicTransferClient.createTransfer(command, eventId);
-        } catch (Exception e) {
-            if (isNotTransientException(e)) {
-                throw new BalanceTopupNotPossibleException(format("balance transfer creation failed with '%s'", e.getMessage()));
-            } else {
+        } catch (RuntimeException e) {
+            if (isTransientException(e)) {
                 throw e;
+            } else {
+                throw new BalanceTopupNotPossibleException("balance transfer creation failed with '%s'".formatted(e.getMessage()));
             }
         }
     }
 
-    private boolean isNotTransientException(Exception ex) {
-        return !(ex instanceof WebClientResponseException wcre && wcre.getStatusCode().is5xxServerError());
+    private boolean isTransientException(RuntimeException ex) {
+        return ex instanceof ClientException clientException && clientException.isTransient();
     }
 
     private PublicTransferDto createRefundTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, Long bankAccountId) {

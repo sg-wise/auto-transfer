@@ -1,8 +1,11 @@
 package com.transferwise.autotransfer.integration
 
+import com.transferwise.autotransfer.client.ClientException
+import com.transferwise.autotransfer.client.quote.QuoteClientException
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.model.DepositIssueParams
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
 import com.transferwise.fx.payment.SiteCurrency
@@ -10,8 +13,12 @@ import com.transferwise.linking.LinkingServiceMessagingQueue
 import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.SenderIdentificationMethod
 import com.wise.linkstate.interfaces.legacy.event.CreateLinksCommand
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.web.reactive.function.client.WebClientResponseException
 
 import java.time.Duration
 import java.time.temporal.ChronoUnit
@@ -21,6 +28,9 @@ import static org.mockito.ArgumentMatchers.*
 import static org.mockito.Mockito.*
 
 class DepositIssuePipelineIntegrationTest extends BaseIntegrationSpec {
+
+    @Autowired
+    private DepositIssueTransferPipeline depositIssueTransferPipeline
 
 	def "Verify random deposit refunded with new transfer" () {
 		given: "DepositIssueFound event with RANDOM_DEPOSIT and NOT_APPLICABLE identificationMethod"
@@ -81,6 +91,33 @@ class DepositIssuePipelineIntegrationTest extends BaseIntegrationSpec {
 		and:
 			verify(notificationServiceClient, times(1)).sendNotification(argThat{ it -> it.notificationId == DepositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE})
 	}
+
+    def "Transient exceptions are left to be handled by task processor"() {
+        given:
+            def event = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderAsa().build()
+            def params = DepositIssueParams.from(event)
+        and:
+            doReturn(TestFixtures.aPersonalProfile()).when(profileClient).getProfileById(eq(event.getSenderProfileId()))
+            doReturn([]).when(ninjasClient).getUserTags(anyLong())
+            doReturn(TestFixtures.aDeactivationUserState()).when(deactivationClient).getUserState(anyLong())
+
+            doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse())).when(balanceClient).getActiveAccount(anyLong())
+
+            def ex = WebClientResponseException.create(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "An error occurred",
+                new HttpHeaders(),
+                new byte[] {},
+                null,
+                null
+            )
+            def clientException = new QuoteClientException(ex)
+            doThrow(clientException).when(quoteClient).newQuoteWithRecipient(any(), any(), any(), any(), any(), any(), any())
+        when:
+            depositIssueTransferPipeline.process(params, 1, 123)
+        then:
+            thrown(ClientException)
+    }
 
 	def initializeSecurityContext() {
 		Authentication mockAuth = Mock(Authentication)

@@ -1,16 +1,19 @@
 package com.transferwise.autotransfer.client.quote
 
 import com.github.tomakehurst.wiremock.WireMockServer
+import com.transferwise.autotransfer.client.ClientException
 import com.transferwise.autotransfer.factory.QuoteResponseFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.wise.balance.interfaces.vo.MoneyValue
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.web.reactive.function.client.WebClientResponseException
 
 import static com.github.tomakehurst.wiremock.client.WireMock.created
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson
 import static com.github.tomakehurst.wiremock.client.WireMock.post
+import static com.github.tomakehurst.wiremock.client.WireMock.serverError
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import static com.google.common.net.HttpHeaders.CONTENT_TYPE
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE
@@ -67,5 +70,37 @@ class RestQuoteClientIntSpec extends BaseIntegrationSpec {
         then:
             response.getId() == "quote-uuid"
             noExceptionThrown()
+    }
+
+    def "newQuoteWithRecipient throws wrapped exception upon error"() {
+        given:
+            def profile = new PersonalProfile(userId: 123L, id: 999L)
+            def recipientId = 420L
+            def quoteType = QuoteClient.QuoteType.REGULAR
+            def configOverrides = QuoteClient.ConfigurationOverrides.noOverrides()
+            def source = new MoneyValue(BigDecimal.valueOf(100.12), SiteCurrency.USD)
+            def target = new MoneyValue(BigDecimal.valueOf(7000.34), SiteCurrency.INR)
+        and:
+            wireMockServer
+                .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/internal/v2/quotes/"))
+                    .withRequestBody(equalToJson("""
+                                {
+                                    "user": ${profile.userId},
+                                    "profile": ${profile.id},
+                                    "sourceCurrency": "${source.currency.name()}",
+                                    "targetCurrency": "${target.currency.name()}",
+                                    "sourceAmount": ${source.value.toPlainString()},
+                                    "targetAccount": ${recipientId},
+                                    "type": "${quoteType.name()}",
+                                    "amountLimits": ${configOverrides.hasAmountLimits}
+                                }
+                            """.toString().trim()))
+                    .willReturn(serverError()))
+        when:
+            client.newQuoteWithRecipient(source.getCurrency(), target.getCurrency(), source.getValue(), profile, recipientId, quoteType, configOverrides)
+        then:
+            def ex = thrown(ClientException)
+            ex.getCause() instanceof WebClientResponseException.InternalServerError
+            ex.isTransient()
     }
 }
