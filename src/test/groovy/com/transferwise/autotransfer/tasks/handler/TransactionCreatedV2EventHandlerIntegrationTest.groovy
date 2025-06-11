@@ -11,8 +11,8 @@ import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.tasks.config.TransactionCreatedV2EventHandlingConfiguration
 import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
 import com.transferwise.bankstatements.events.TransactionCreatedV2
-import com.transferwise.common.domain.TransferMethod
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.ninjas.interfaces.payout.enums.TransferMethod
 import com.wise.linkstate.interfaces.legacy.LegacyConfidenceDegree
 import com.wise.linkstate.interfaces.legacy.LegacyLinkType
 import com.wise.linkstate.interfaces.legacy.ProposedBy

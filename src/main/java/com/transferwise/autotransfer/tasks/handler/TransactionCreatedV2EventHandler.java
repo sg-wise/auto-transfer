@@ -6,7 +6,7 @@ import com.transferwise.autotransfer.persistence.model.BalanceDepositWithdrawal;
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository;
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient;
 import com.transferwise.bankstatements.events.TransactionCreatedV2;
-import com.transferwise.common.domain.TransferMethod;
+import com.transferwise.ninjas.interfaces.payout.enums.TransferMethod;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

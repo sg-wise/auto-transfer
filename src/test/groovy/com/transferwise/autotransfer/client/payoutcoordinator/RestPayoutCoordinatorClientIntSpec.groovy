@@ -1,8 +1,8 @@
 package com.transferwise.autotransfer.client.payoutcoordinator
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
-import com.transferwise.common.domain.TransferMethod
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.ninjas.interfaces.payout.enums.TransferMethod
 import org.springframework.beans.factory.annotation.Autowired
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*
