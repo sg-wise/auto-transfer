@@ -7,7 +7,8 @@ import com.transferwise.autotransfer.factory.BalanceTestFactory
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
-import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationDto
+import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommandDto
+import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitRemediationMethod
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask
 import com.transferwise.autotransfer.util.DefaultJsonConverter
@@ -51,7 +52,7 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
         given:
             def recipientId = 5L
             LaunchpadTask launchpadTask1 = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(PROFILE_ID).balanceReservationId(1L).build())
-            def completeHoldLimitRemediationDto = new CompleteHoldLimitRemediationDto(launchpadTask1.getId(), recipientId)
+            def completeHoldLimitRemediationDto = new CompleteHoldLimitRemediationCommandDto(HoldLimitRemediationMethod.EXCESS_MONEY_ACCOUNT, launchpadTask1.getId(), recipientId, null)
             doReturn(TestFixtures.aExcessMoneyRefundAccount(PROFILE_ID)).when(asiaGatewayClient).getExcessMoneyAccount(PROFILE_ID)
         expect:
             webTestClient.post()

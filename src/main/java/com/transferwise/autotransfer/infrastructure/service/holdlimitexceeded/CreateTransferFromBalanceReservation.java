@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded;
+package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded;
 
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
@@ -19,10 +19,12 @@ import com.transferwise.transfer.api.entity.TransferDto;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.response.WithdrawalResponse;
+
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -92,7 +94,7 @@ public class CreateTransferFromBalanceReservation {
     }
 
     private QuoteResponse getQuote(BigDecimal sourceAmount, SiteCurrency sourceCurrency, SiteCurrency recipientCurrency, Profile profile,
-        ConfigurationOverrides configurationOverrides) {
+                                   ConfigurationOverrides configurationOverrides) {
         return quoteClient.newQuote(
             sourceCurrency,
             recipientCurrency,

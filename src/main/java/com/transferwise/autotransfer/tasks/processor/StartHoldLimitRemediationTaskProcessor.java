@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.tasks.processor;
 
-import com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded.StartHoldLimitRemediation;
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.StartHoldLimitRemediation;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.common.baseutils.jackson.JsonConverter;

@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
-import com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded.CompleteHoldLimitRemediation
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CompleteHoldLimitRemediation
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskService
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand
 import com.transferwise.autotransfer.tasks.TaskType

@@ -2,11 +2,12 @@ package com.transferwise.autotransfer.api.holdlimitexceeded;
 
 import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayPolicy;
-import com.transferwise.autotransfer.infrastructure.pipeline.CompleteHoldLimitRemediationOrchestrator;
-import com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded.StartHoldLimitRemediation;
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CompleteHoldLimitRemediationCommandValidator;
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CompleteHoldLimitRemediationOrchestrator;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.GetHoldLimitRemediationContext;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
-import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationDto;
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.StartHoldLimitRemediation;
+import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommandDto;
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitRemediationContextResponse;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
@@ -37,6 +38,8 @@ public class HoldLimitExceededRemediationController {
     private LaunchpadTaskRecordService launchpadTaskRecordService;
     @Autowired
     private GetHoldLimitRemediationContext getHoldLimitRemediationContext;
+    @Autowired
+    private CompleteHoldLimitRemediationCommandValidator commandValidator;
 
     @SecurityPolicy(anyOf = {
         @AllOf(SouthEastAsiaDevPolicy.class)
@@ -60,9 +63,10 @@ public class HoldLimitExceededRemediationController {
         @AllOf(AsiaGatewayPolicy.class)
     })
     @PostMapping(path = {"/complete"}, consumes = "application/json")
-    public void completeRemediation(@RequestBody CompleteHoldLimitRemediationDto taskCommand, @PathVariable Long profileId) {
+    public void completeRemediation(@RequestBody CompleteHoldLimitRemediationCommandDto commandDto, @PathVariable Long profileId) {
         try {
-            completeHoldLimitRemediationOrchestrator.execute(profileId, taskCommand.recipientId(), taskCommand.launchpadTaskId());
+            commandValidator.execute(commandDto);
+            completeHoldLimitRemediationOrchestrator.execute(commandDto.holdLimitRemediationMethod(), profileId, commandDto.recipientId(), commandDto.launchpadTaskId());
         } catch (Exception e) {
             log.error("[HoldLimitExceededRemediationController] Error while closing launchpad tasks for profile {}",
                 profileId, e);

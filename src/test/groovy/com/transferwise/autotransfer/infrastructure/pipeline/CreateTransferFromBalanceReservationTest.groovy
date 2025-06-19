@@ -5,35 +5,27 @@ import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.payin.PayinServiceClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
-import com.transferwise.autotransfer.client.quote.QuoteClientException
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClientException
 import com.transferwise.autotransfer.factory.AccountFactory
 import com.transferwise.autotransfer.factory.BalanceTestFactory
 import com.transferwise.autotransfer.factory.QuoteResponseFactory
-import com.transferwise.autotransfer.factory.TransferFactory
-import com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded.CreateTransferFromBalanceReservation
-import com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded.TransferSetupFailedException
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateTransferFromBalanceReservation
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.TransferSetupFailedException
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService
-import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.payin.interfaces.balance.ReservedBalancePayinRequest
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.publictransfer.api.TransferAttribute
-import com.transferwise.transfer.api.RequestStateName
 import com.transferwise.transfer.api.entity.ExternalReferenceDto
-import com.transferwise.transfer.api.entity.TransferDto
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
-import com.wise.balance.interfaces.response.WithdrawalResponse
 import com.wise.balance.interfaces.vo.MoneyValue
-import com.wise.balance.interfaces.vo.TransactionStateValue
-import com.wise.balance.interfaces.vo.TransactionTypeValue
 import spock.lang.Specification
-import com.transferwise.account.interfaces.v2.Name
+
 import static com.transferwise.autotransfer.factory.TransferFactory.aTransfer
 
 class CreateTransferFromBalanceReservationTest extends Specification {
@@ -135,7 +127,7 @@ class CreateTransferFromBalanceReservationTest extends Specification {
             createTransferFromBalanceReservation.execute(profileId, recipientId, balanceReservationId)
         then:
             1 * balanceClient.getBalanceReservation(balanceReservationId) >> BalanceTestFactory.aWithdrawalResponse(amount, currency, balanceReservationId)
-            1 * accountDetailsClient.getAccount(recipientId) >>recipientAccount
+            1 * accountDetailsClient.getAccount(recipientId) >> recipientAccount
             1 * profileService.getProfileById(profileId) >> profile
             1 * quoteClient.newQuote(currency, SiteCurrency.valueOf(recipientAccount.getCurrency()), amount, _, _) >> { args ->
                 PersonalProfile commandProfile = args[3] as PersonalProfile
@@ -177,7 +169,7 @@ class CreateTransferFromBalanceReservationTest extends Specification {
             createTransferFromBalanceReservation.execute(profileId, recipientId, balanceReservationId)
         then:
             1 * balanceClient.getBalanceReservation(balanceReservationId) >> BalanceTestFactory.aWithdrawalResponse(amount, currency, balanceReservationId)
-            1 * accountDetailsClient.getAccount(recipientId) >>recipientAccount
+            1 * accountDetailsClient.getAccount(recipientId) >> recipientAccount
             1 * profileService.getProfileById(profileId) >> profile
             1 * quoteClient.newQuote(currency, SiteCurrency.valueOf(recipientAccount.getCurrency()), amount, _, _) >> { args ->
                 PersonalProfile commandProfile = args[3] as PersonalProfile
@@ -194,7 +186,7 @@ class CreateTransferFromBalanceReservationTest extends Specification {
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
                 return transferId
             }
-            1 * transferClient.findById(transferId) >> {throw new TransferClientException(new RuntimeException("test exception"))}
+            1 * transferClient.findById(transferId) >> { throw new TransferClientException(new RuntimeException("test exception")) }
             0 * payinServiceClient.processReservedBalancePayin(profileId, _ as ReservedBalancePayinRequest)
             thrown(TransferClientException)
     }
@@ -220,7 +212,7 @@ class CreateTransferFromBalanceReservationTest extends Specification {
             createTransferFromBalanceReservation.execute(profileId, recipientId, balanceReservationId)
         then:
             1 * balanceClient.getBalanceReservation(balanceReservationId) >> BalanceTestFactory.aWithdrawalResponse(amount, currency, balanceReservationId)
-            1 * accountDetailsClient.getAccount(recipientId) >>recipientAccount
+            1 * accountDetailsClient.getAccount(recipientId) >> recipientAccount
             1 * profileService.getProfileById(profileId) >> profile
             1 * quoteClient.newQuote(currency, SiteCurrency.valueOf(recipientAccount.getCurrency()), amount, _, _) >> { args ->
                 PersonalProfile commandProfile = args[3] as PersonalProfile

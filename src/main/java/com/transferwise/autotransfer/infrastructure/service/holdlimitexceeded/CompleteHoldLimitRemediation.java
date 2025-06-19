@@ -1,6 +1,5 @@
-package com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded;
+package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded;
 
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskService;
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.CloseLaunchpadTaskCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand;

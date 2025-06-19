@@ -6,7 +6,7 @@ import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.factory.AccountFactory
 import com.transferwise.autotransfer.factory.ProfileFactory
-import com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded.StartHoldLimitRemediation
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.StartHoldLimitRemediation
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation
@@ -111,7 +111,7 @@ class StartHoldLimitRemediationTest extends Specification {
             startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
         then:
             1 * createBalanceReservation.reserve(profileId, balanceId, groupId, launchpadTaskAmountCurrency, launchpadTaskAmountValue, reservationIdempotencyId) >> balanceReservationId
-            1 * asiaGatewayClient.getExcessMoneyAccount(profileId) >>  new ExcessMoneyAccountModel(userProfileId: profileId, recipientId: externalAccountRecipientId)
+            1 * asiaGatewayClient.getExcessMoneyAccount(profileId) >> new ExcessMoneyAccountModel(userProfileId: profileId, recipientId: externalAccountRecipientId)
             1 * profileService.getProfileById(profileId) >> ProfileFactory.aProfileWithProperties(profileId: profileId, country: Country.MY)
             2 * accountDetailsClient.getAccount(externalAccountRecipientId) >> AccountFactory.anAccount(profileId, SiteCurrency.SGD)
             1 * asiaGatewayClient.deleteExcessMoneyAccount(profileId)

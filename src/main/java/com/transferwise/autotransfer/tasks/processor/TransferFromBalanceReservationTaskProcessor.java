@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.tasks.processor;
 
-import com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded.CreateTransferFromBalanceReservation;
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateTransferFromBalanceReservation;
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.common.baseutils.jackson.JsonConverter;

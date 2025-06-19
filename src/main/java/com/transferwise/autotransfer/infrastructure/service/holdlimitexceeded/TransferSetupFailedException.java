@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.infrastructure.pipeline.holdlimitexceeded;
+package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded;
 
 public class TransferSetupFailedException extends RuntimeException {
     public TransferSetupFailedException(String message) {
