@@ -65,10 +65,8 @@ public class ExcessMoneyCheckController {
         }
     }
 
-    @SecurityPolicy(anyOf = {
-        @AllOf(AsiaGatewayPolicy.class),
-        @AllOf(SouthEastAsiaDevPolicy.class)
-    })
+    // Removed engineer access to this endpoint, we should not be withdrawing excess money from profiles manually on behalf of customers
+    @SecurityPolicy(AsiaGatewayPolicy.class)
     @PostMapping(path = "/transfer", consumes = "application/json")
     public HttpStatus transfer(@RequestBody ExcessMoneyAccountModel model) {
         try {

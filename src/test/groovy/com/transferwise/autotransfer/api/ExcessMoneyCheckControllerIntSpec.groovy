@@ -38,6 +38,7 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
             verify(excessMoneyCheckPipeline, times(1)).process(any(), any(), any(), any(), any())
     }
 
+    // Removed engineer access to this endpoint, we should not be withdrawing excess money from profiles manually on behalf of customers
     def "excess money transfer endpoint schedules transfer task for actors with correct roles"() {
         expect:
             webTestClient.post()
@@ -46,8 +47,8 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
                 recipientId: 22L))
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
-                .expectStatus().isOk()
-            verify(excessMoneyTransferService, times(1)).scheduleExcessMoneyTransferTask(any(), any())
+                .expectStatus().isForbidden()
+            verify(excessMoneyTransferService, times(0)).scheduleExcessMoneyTransferTask(any(), any())
     }
 
     def "excess money transfer endpoint schedules transfer task for incoming request from authorised service"() {

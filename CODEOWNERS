@@ -25,6 +25,7 @@ src/**/com/transferwise/autotransfer/transferestimates/**/jpn/**/               
 
 # MCA Limit Configuration
 src/main/java/com/transferwise/autotransfer/config/BalancesExcessMoneyConfiguration.java                        @transferwise/apac-mature-markets
+src/main/java/com/transferwise/autotransfer/api/ExcessMoneyCheckController.java                                 @transferwise/apac-mature-markets
 
 # MCA Limit Notifications
 src/main/java/com/transferwise/autotransfer/config/notification/**/*                                            @transferwise/apac-mature-markets
