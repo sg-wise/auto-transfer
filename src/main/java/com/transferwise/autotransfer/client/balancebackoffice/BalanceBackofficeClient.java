@@ -6,4 +6,5 @@ public interface BalanceBackofficeClient {
 
     ReservationResponse createReservation(Long profileId, ReservationRequest createReservationCommand, UUID idempotenceUUID);
 
+    void releaseReservation(Long profileId, Long balanceTransactionId);
 }

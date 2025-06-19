@@ -6,6 +6,6 @@ public record CompleteHoldLimitRemediationCommandDto(
     @NotNull HoldLimitRemediationMethod holdLimitRemediationMethod,
     Long launchpadTaskId,
     Long recipientId,
-    String paymentId
+    String depositPaymentId
 ) {
 }

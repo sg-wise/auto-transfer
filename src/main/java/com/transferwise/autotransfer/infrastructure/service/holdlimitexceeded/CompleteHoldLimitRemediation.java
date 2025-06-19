@@ -1,5 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded;
 
+import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeClient;
+import com.transferwise.autotransfer.client.bankdetailspayment.BankDetailsPaymentClient;
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.CloseLaunchpadTaskCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand;
@@ -13,7 +15,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.time.ZonedDateTime;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Component
 @Slf4j
@@ -23,15 +27,50 @@ public class CompleteHoldLimitRemediation {
     private final LaunchpadTaskService launchpadTaskService;
     private final ITaskDataSerializer taskDataSerializer;
     private final ITasksService tasksService;
+    private final LaunchpadTaskRecordService launchpadTaskRecordService;
+    private final BalanceBackofficeClient balanceBackofficeClient;
+    private final BankDetailsPaymentClient bankDetailsPaymentClient;
 
     public void execute(CompleteHoldLimitRemediationCommand command) {
-        LaunchpadTask launchpadTask = launchpadTaskService.getLaunchpadTask(command.launchpadTaskId());
-        scheduleTransfer(launchpadTask.getProfileId(), launchpadTask.getBalanceReservationId(), command.recipientId());
+        switch (command.method()) {
+            case ONE_TIME_REFUND_TO_SPECIFIED_RECIPIENT:
+                closeLaunchPadTaskAndScheduleATransfer(command.launchpadTaskId(), command.recipientId());
+                break;
+            case EXCESS_MONEY_ACCOUNT:
+                closeAllOpenLaunchpadTasksAndScheduleTransfers(command.profileId(), command.recipientId());
+                break;
+            case REFUND_TO_SENDER:
+                // We want to (in order)
+                // 1. Release the reservation
+                // 2. Create the payment return with the unreserved funds
+                // 3. Close the launchpad task
+                LaunchpadTask launchpadTask = launchpadTaskRecordService.getLaunchpadTaskById(command.launchpadTaskId());
+                balanceBackofficeClient.releaseReservation(command.profileId(), launchpadTask.getBalanceReservationId());
+
+                bankDetailsPaymentClient.createPaymentReturn(command.depositPaymentId(), command.profileId());
+
+                closeLaunchpadTask(command.launchpadTaskId());
+                break;
+        }
+    }
+
+    private void closeAllOpenLaunchpadTasksAndScheduleTransfers(Long profileId, Long recipientId) {
+        List<LaunchpadTask> openLaunchpadTasksForProfile = launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(profileId);
+        log.info("[CompleteHoldLimitRemediationOrchestrator] Given recipient: {} is External Account for profileId: {}, closing {} tasks for profile.",
+            recipientId, profileId,
+            openLaunchpadTasksForProfile.stream().map(LaunchpadTask::getId).collect(Collectors.toList()));
+        for (LaunchpadTask launchpadTask : openLaunchpadTasksForProfile) {
+            closeLaunchPadTaskAndScheduleATransfer(launchpadTask.getId(), recipientId);
+        }
+    }
+
+    private void closeLaunchPadTaskAndScheduleATransfer(Long launchpadTaskId, Long recipientId) {
+        LaunchpadTask launchpadTask = launchpadTaskService.getLaunchpadTask(launchpadTaskId);
+        scheduleTransfer(launchpadTask.getProfileId(), launchpadTask.getBalanceReservationId(), recipientId);
         closeLaunchpadTask(launchpadTask.getId());
     }
 
     private void scheduleTransfer(Long profileId, Long balanceReservationId, Long recipientId) {
-
         ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
         TransferFromBalanceReservationCommand data = new TransferFromBalanceReservationCommand(profileId, recipientId, balanceReservationId);
 
@@ -47,7 +86,6 @@ public class CompleteHoldLimitRemediation {
     }
 
     private void closeLaunchpadTask(Long launchpadTaskId) {
-
         ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
         CloseLaunchpadTaskCommand data = new CloseLaunchpadTaskCommand(launchpadTaskId);
 

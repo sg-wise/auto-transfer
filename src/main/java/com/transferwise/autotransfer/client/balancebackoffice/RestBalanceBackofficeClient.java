@@ -1,14 +1,14 @@
 package com.transferwise.autotransfer.client.balancebackoffice;
 
 import com.transferwise.common.servicecomms.ServiceCallManager;
-import java.time.Duration;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.time.Duration;
+import java.util.UUID;
 
 @Component
 @Qualifier("non-cached")
@@ -17,6 +17,7 @@ public class RestBalanceBackofficeClient implements BalanceBackofficeClient {
 
     private static final String IDEMPOTENCE_UUID_HEADER_FIELD = "X-idempotence-uuid";
     private static final String CREATE_BALANCE_RESERVATION_ENDPOINT = "/v1/profiles/{profileId}/reservations";
+    private static final String RELEASE_BALANCE_RESERVATION_ENDPOINT = "/v1/profiles/{profileId}/reservations/{balanceTransactionId}";
 
     private static final Duration TIMEOUT = Duration.ofSeconds(6);
     private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
@@ -27,12 +28,12 @@ public class RestBalanceBackofficeClient implements BalanceBackofficeClient {
 
     @Override
     public ReservationResponse createReservation(Long profileId,
-        ReservationRequest reservationRequest, UUID idempotenceUUID) {
+                                                 ReservationRequest reservationRequest, UUID idempotenceUUID) {
         return serviceCallManager.createServiceCall()
             .timeout(TIMEOUT)
             .endpointName("createReservation")
             .perTryTimeout(PER_TRY_TIMEOUT)
-            .asIdempotent(false)
+            .asIdempotent(true)
             .toContext()
             .execute(
                 () -> webClient.post().uri(CREATE_BALANCE_RESERVATION_ENDPOINT, profileId)
@@ -48,6 +49,23 @@ public class RestBalanceBackofficeClient implements BalanceBackofficeClient {
                     .onErrorMap(BalanceBackofficeClientException::new)
                     .blockOptional()
                     .orElse(null)
+            );
+    }
+
+    @Override
+    public void releaseReservation(Long profileId, Long balanceReservationId) {
+        serviceCallManager.createServiceCall()
+            .timeout(TIMEOUT)
+            .endpointName("releaseReservation")
+            .perTryTimeout(PER_TRY_TIMEOUT)
+            .asIdempotent(true)
+            .toContext()
+            .execute(
+                () -> webClient.delete().uri(RELEASE_BALANCE_RESERVATION_ENDPOINT, profileId, balanceReservationId)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .bodyToMono(Void.class)
+                    .block()
             );
     }
 }

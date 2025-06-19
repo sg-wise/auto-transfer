@@ -46,6 +46,7 @@ transferwise.deactivation.baseUri: "http://localhost:${wiremock.server.port}/dea
 manual-linker.url: "http://localhost:${wiremock.server.port}/manual-linker"
 transferwise.discount-client.baseUrl: "http://localhost:${wiremock.server.port}"
 transferwise.verification-service.baseUri: "http://localhost:${wiremock.server.port}/verification-service"
+transferwise.bank-details-payment.baseUri: "http://localhost:${wiremock.server.port}/bank-details-payment"
 
 ENV_DATASOURCE_URL: jdbc:postgresql://localhost:15432/autotransferdb
 ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer

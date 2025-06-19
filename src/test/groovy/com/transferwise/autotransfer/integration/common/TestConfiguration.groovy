@@ -147,12 +147,6 @@ class TestConfiguration {
 
     @Bean
     @Primary
-    BalanceBackofficeClient mockBalanceBackofficeClient() {
-        return mock(BalanceBackofficeClient.class)
-    }
-
-    @Bean
-    @Primary
     PayinServiceClient payinServiceClient() {
         return mock(PayinServiceClient.class)
     }

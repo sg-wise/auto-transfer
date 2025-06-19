@@ -25,7 +25,7 @@ import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.config.GetMoneyHeld
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CompleteHoldLimitRemediationOrchestrator
+
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CompleteHoldLimitRemediation
@@ -219,9 +219,6 @@ class BaseIntegrationSpec extends Specification {
     ExcessMoneyCheckPipeline excessMoneyCheckPipeline
 
     @Autowired
-    CompleteHoldLimitRemediationOrchestrator completeHoldLimitRemediationOrchestrator
-
-    @Autowired
     StartHoldLimitRemediation startHoldLimitRemediation
 
     @Autowired
@@ -366,6 +363,7 @@ class BaseIntegrationSpec extends Specification {
         launchpadTaskRepository.deleteAll()
         testTaskHelper.resetTasks()
         wkpTestService.clear()
+        testTasksService.reset()
     }
 
     def setClock(int day, int month, int year, int hour, int minute, ZoneId zone) {
