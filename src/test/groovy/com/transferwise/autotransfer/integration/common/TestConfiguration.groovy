@@ -41,6 +41,7 @@ import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExces
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService
+import com.transferwise.autotransfer.infrastructure.service.limits.MalaysiaLimitProvider
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository
 import com.transferwise.autotransfer.service.messaging.notification.SlackNotificationService
@@ -304,7 +305,7 @@ class TestConfiguration {
     SingaporeLimitProvider mockSingaporeLimitProvider() {
         return mock(SingaporeLimitProvider.class)
     }
-
+    
     @Bean
     @Primary
     GetExcessMoneyRefundRule mockGetExcessMoneyRefundRule(SingaporeLimitProvider singaporeLimitProvider, Features features) {

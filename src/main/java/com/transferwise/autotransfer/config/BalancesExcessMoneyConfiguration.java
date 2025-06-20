@@ -11,12 +11,11 @@ import com.transferwise.autotransfer.infrastructure.service.common.ProfileServic
 import com.transferwise.autotransfer.infrastructure.service.common.RateService;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule;
-import com.transferwise.autotransfer.infrastructure.service.limits.DefaultLimitProvider;
 import com.transferwise.autotransfer.infrastructure.service.limits.JapanLimitProvider;
 import com.transferwise.autotransfer.infrastructure.service.limits.LimitProvider;
+import com.transferwise.autotransfer.infrastructure.service.limits.MalaysiaLimitProvider;
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider;
 import com.transferwise.common.domain.Country;
-import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.ProfileType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,11 +36,12 @@ public class BalancesExcessMoneyConfiguration {
     public GetExcessMoneyRefundRule getExcessMoneyRefundRule(
         Features features,
         SingaporeLimitProvider singaporeLimitProvider,
-        JapanLimitProvider japanLimitProvider
+        JapanLimitProvider japanLimitProvider,
+        MalaysiaLimitProvider malaysiaLimitProvider
     ) {
         var excessMoneyLimitRules = Set.of(
             getSingaporeExcessMoneyRefundRule(singaporeLimitProvider),
-            getMalaysiaExcessMoneyRefundRule(),
+            getMalaysiaExcessMoneyRefundRule(malaysiaLimitProvider),
             getJapanExcessMoneyRefundRule(japanLimitProvider)
         );
 
@@ -88,13 +88,13 @@ public class BalancesExcessMoneyConfiguration {
     }
 
     @Bean
-    public static ExcessMoneyRefundRule getMalaysiaExcessMoneyRefundRule() {
+    public static ExcessMoneyRefundRule getMalaysiaExcessMoneyRefundRule(LimitProvider malaysiaLimitProvider) {
         // For Malaysia CST cannot cross 20k RM at any point
         // owner: #apac-mature-markets-public
         return ExcessMoneyRefundRule.builder()
             .profileCountry(Country.MY)
             .profileTypes(Set.of(ProfileType.PERSONAL))
-            .limitProvider(new DefaultLimitProvider(BigDecimal.valueOf(20_000), SiteCurrency.MYR, BigDecimal.valueOf(19_900)))
+            .limitProvider(malaysiaLimitProvider)
             .refundTime(RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Kuala_Lumpur")))
             .holdLimitBreachedNotificationTemplate(new SetExternalAccountToAvoidMcaRestriction())
             .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
