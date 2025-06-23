@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.service.messaging.transfer;
 
 import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
+import com.transferwise.common.baseutils.UuidUtils;
 import com.transferwise.transfer.api.CancelInitiatedMessage;
 import com.transferwise.transfer.api.TransferServiceMessage;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,6 @@ public class AsyncTransferClient {
 	}
 
 	private void sendMessage(String topic, TransferServiceMessage event) {
-		kafkaHelper.sendTransactionalJsonMessage(topic, event, event.getTransferId().toString());
+		kafkaHelper.sendTransactionalJsonMessage(topic, event, event.getTransferId().toString(), UuidUtils.generatePrefixCombUuid());
 	}
 }

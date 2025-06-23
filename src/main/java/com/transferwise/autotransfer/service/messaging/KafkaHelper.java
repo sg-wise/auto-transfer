@@ -26,4 +26,14 @@ public class KafkaHelper implements IKafkaHelper {
     public void sendTransactionalJsonMessage(String topic, Object value, String key) {
         transactionalKafkaMessageSender.sendMessage(tkmsMessageFactory.createJsonMessage(value).setTopic(topic).setKey(key));
     }
+
+    @Override
+    public void sendTransactionalJsonMessage(String topic, Object value, String key, UUID uuid) {
+        transactionalKafkaMessageSender.sendMessage(
+            tkmsMessageFactory.createJsonMessage(value)
+                .setTopic(topic)
+                .setKey(key)
+                .addUuidHeader(uuid)
+        );
+    }
 }
