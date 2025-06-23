@@ -35,8 +35,9 @@ public class RestBankDetailsPaymentClient implements BankDetailsPaymentClient {
             .execute(() ->
                 webClient.post()
                     .uri("/v1/payments/{paymentId}/returns", paymentId)
-                    .bodyValue(command)
+                    .contentType(MediaType.APPLICATION_JSON)
                     .accept(MediaType.APPLICATION_JSON)
+                    .bodyValue(command)
                     .retrieve()
                     .bodyToMono(PaymentReturn.class)
                     .onErrorResume(
