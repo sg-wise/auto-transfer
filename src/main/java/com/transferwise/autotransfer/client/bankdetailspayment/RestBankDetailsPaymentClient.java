@@ -36,7 +36,6 @@ public class RestBankDetailsPaymentClient implements BankDetailsPaymentClient {
                 webClient.post()
                     .uri("/v1/payments/{paymentId}/returns", paymentId)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .accept(MediaType.APPLICATION_JSON)
                     .bodyValue(command)
                     .retrieve()
                     .bodyToMono(PaymentReturn.class)
@@ -45,6 +44,12 @@ public class RestBankDetailsPaymentClient implements BankDetailsPaymentClient {
                         t -> {
                             log.error("Payment return failed because payment {} could not be found", paymentId, t);
                             return Mono.empty();
+                        })
+                    .onErrorResume(
+                        t -> t instanceof WebClientResponseException.BadRequest,
+                        t -> {
+                            log.error("Payment return failed because payment {} could not be found", paymentId, t);
+                            return Mono.error(t);
                         }
                     )
                     .blockOptional()
