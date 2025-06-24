@@ -34,7 +34,8 @@ class RestTransferClientIntSpec extends BaseIntegrationSpec {
 								"transferId": ${transferId},
 								"actor": "auto-transfer",
 								"refundRecipientId": null,
-								"stateChangeReason": null
+								"stateChangeReason": null,
+								"uuid": null
 							}
 							""".toString().trim()))
 							.willReturn(okForContentType(APPLICATION_JSON_VALUE, """{ "transferId": 99, "newState": "CANCEL_INITIATED"}""")))

@@ -11,12 +11,14 @@ import com.transferwise.autotransfer.utils.ExcessMoneyStub
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Address
+import com.transferwise.profile.interfaces.BusinessProfile
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.ProfileType
 import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.balance.interfaces.vo.MoneyValue
 import spock.lang.Specification
 import spock.lang.Unroll
+
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForJapan
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForSingapore
 import static com.transferwise.autotransfer.persistence.model.MCADeactivationLog.activationStatus.ACTIVATE
@@ -43,14 +45,8 @@ class BalanceLimitServiceSpec extends Specification {
     def "performDeactivationIfEligible deactivates when it's supposed to #profileCountry-#profileType-Balance ACTIVE-Logs ACTIVE/DEACTIVE"() {
         given:
             def profileId = 5
-            def profile = new PersonalProfile(
-                id: profileId,
-                userId: 3L,
-                address: new Address(
-                    1L, "", "", profileCountry.countryISO2code(), "", "", ""
-                ),
-                type: profileType
-            )
+            def address = new Address(1L, "", "", profileCountry.countryISO2code(), "", "", "")
+            def profile = profileBuilder.id(profileId).userId(3L).address(address).build()
             def excessMoney = ExcessMoneyStub.build(profile)
             def hasExternalAccount = false
 
@@ -66,25 +62,19 @@ class BalanceLimitServiceSpec extends Specification {
             1 * balanceLimitService.notificationHandlerService.buildNotificationCommandForMcaRestricted(excessMoney, hasExternalAccount) >> command
             1 * balanceLimitService.notificationClient.sendNotification(command)
         where:
-            profileCountry | profileType
-            Country.SG     | ProfileType.PERSONAL
-            Country.MY     | ProfileType.PERSONAL
-            Country.JP     | ProfileType.PERSONAL
-            Country.JP     | ProfileType.BUSINESS
+            profileCountry | profileBuilder                               | profileType
+            Country.SG     | new PersonalProfile.PersonalProfileBuilder() | ProfileType.PERSONAL
+            Country.MY     | new PersonalProfile.PersonalProfileBuilder() | ProfileType.PERSONAL
+            Country.JP     | new PersonalProfile.PersonalProfileBuilder() | ProfileType.PERSONAL
+            Country.JP     | new BusinessProfile.BusinessProfileBuilder() | ProfileType.BUSINESS
     }
 
     @Unroll
     def "performDeactivationIfEligible does NOT deactivate when it's not supposed to - no exception thrown"() {
         given:
             def profileId = 5
-            def profile = new PersonalProfile(
-                id: profileId,
-                userId: 3L,
-                address: new Address(
-                    1L, "", "", profileCountry.countryISO2code(), "", "", ""
-                ),
-                type: profileType
-            )
+            def address = new Address(1L, "", "", profileCountry.countryISO2code(), "", "", "")
+            def profile = profileBuilder.id(profileId).userId(3L).address(address).build()
             def excessMoney = ExcessMoneyStub.build(profile)
             def hasExternalAccount = false
         and:
@@ -104,10 +94,10 @@ class BalanceLimitServiceSpec extends Specification {
 
             noExceptionThrown()
         where:
-            profileCountry | profileType          | balanceActive
-            Country.SG     | ProfileType.PERSONAL | false
-            Country.SG     | ProfileType.BUSINESS | true
-            Country.MY     | ProfileType.BUSINESS | true
+            profileCountry | profileBuilder                               | balanceActive
+            Country.SG     | new PersonalProfile.PersonalProfileBuilder() | false
+            Country.SG     | new BusinessProfile.BusinessProfileBuilder() | true
+            Country.MY     | new BusinessProfile.BusinessProfileBuilder() | true
     }
 
     @Unroll
@@ -137,14 +127,8 @@ class BalanceLimitServiceSpec extends Specification {
     def "shouldMcaActivate works correctly"() {
         given:
             def profileId = testProfileId
-            def profile = profileExists ? new PersonalProfile(
-                id: profileId,
-                userId: 3L,
-                address: new Address(
-                    1L, "", "", profileCountry.countryISO2code(), "", "", ""
-                ),
-                type: profileType
-            ) : null
+            def address = new Address(1L, "", "", profileCountry.countryISO2code(), "", "", "")
+            def profile = profileExists ? profileBuilder.id(profileId).address(address).build() : null
         and:
             balanceLimitService.mcaDeactivationLogService.latestLogIsDeactivate(profileId) >> logIsDeactivated
         and:
@@ -163,24 +147,24 @@ class BalanceLimitServiceSpec extends Specification {
         then:
             assert check == expectedSuccess
         where:
-            profileExists | testProfileId | profileCountry | profileType          | logIsDeactivated | accountResponseExists | accountResponseActive | hasExcessMoney | expectedSuccess
-            true          | 5L            | Country.SG     | ProfileType.PERSONAL | true             | true                  | false                 | false          | true
-            true          | 5L            | Country.MY     | ProfileType.PERSONAL | true             | true                  | false                 | false          | true
-            true          | 5L            | Country.JP     | ProfileType.PERSONAL | true             | true                  | false                 | false          | true
-            true          | 5L            | Country.JP     | ProfileType.BUSINESS | true             | true                  | false                 | false          | true
+            profileExists | testProfileId | profileCountry | profileBuilder                               | logIsDeactivated | accountResponseExists | accountResponseActive | hasExcessMoney | expectedSuccess
+            true          | 5L            | Country.SG     | new PersonalProfile.PersonalProfileBuilder() | true             | true                  | false                 | false          | true
+            true          | 5L            | Country.MY     | new PersonalProfile.PersonalProfileBuilder() | true             | true                  | false                 | false          | true
+            true          | 5L            | Country.JP     | new PersonalProfile.PersonalProfileBuilder() | true             | true                  | false                 | false          | true
+            true          | 5L            | Country.JP     | new BusinessProfile.BusinessProfileBuilder() | true             | true                  | false                 | false          | true
 //			// Below are cases where we should not activate
 //			// where there is a variation in at least one criteria from the success cases
-            false         | 5L            | Country.SG     | ProfileType.PERSONAL | true             | true                  | false                 | false          | false
-            false         | null          | Country.SG     | ProfileType.PERSONAL | true             | true                  | false                 | false          | false
-            true          | 5L            | Country.SG     | ProfileType.PERSONAL | false            | true                  | false                 | false          | false
-            true          | 5L            | Country.SG     | ProfileType.PERSONAL | true             | false                 | false                 | false          | false
-            true          | 5L            | Country.SG     | ProfileType.PERSONAL | true             | true                  | true                  | false          | false
-            true          | 5L            | Country.SG     | ProfileType.PERSONAL | true             | true                  | false                 | true           | false
+            false         | 5L            | Country.SG     | new PersonalProfile.PersonalProfileBuilder() | true             | true                  | false                 | false          | false
+            false         | null          | Country.SG     | new PersonalProfile.PersonalProfileBuilder() | true             | true                  | false                 | false          | false
+            true          | 5L            | Country.SG     | new PersonalProfile.PersonalProfileBuilder() | false            | true                  | false                 | false          | false
+            true          | 5L            | Country.SG     | new PersonalProfile.PersonalProfileBuilder() | true             | false                 | false                 | false          | false
+            true          | 5L            | Country.SG     | new PersonalProfile.PersonalProfileBuilder() | true             | true                  | true                  | false          | false
+            true          | 5L            | Country.SG     | new PersonalProfile.PersonalProfileBuilder() | true             | true                  | false                 | true           | false
 //			// Below are cases where a deactivation occurred but the deactivation is not applicable anymore
-            true          | 5L            | Country.SG     | ProfileType.BUSINESS | true             | true                  | false                 | false          | true
-            true          | 5L            | Country.MY     | ProfileType.BUSINESS | true             | true                  | false                 | true           | true
-            true          | 5L            | Country.GB     | ProfileType.PERSONAL | true             | true                  | false                 | true           | true
-            true          | 5L            | Country.GB     | ProfileType.PERSONAL | true             | true                  | false                 | false          | true
+            true          | 5L            | Country.SG     | new BusinessProfile.BusinessProfileBuilder() | true             | true                  | false                 | false          | true
+            true          | 5L            | Country.MY     | new BusinessProfile.BusinessProfileBuilder() | true             | true                  | false                 | true           | true
+            true          | 5L            | Country.GB     | new PersonalProfile.PersonalProfileBuilder() | true             | true                  | false                 | true           | true
+            true          | 5L            | Country.GB     | new PersonalProfile.PersonalProfileBuilder() | true             | true                  | false                 | false          | true
     }
 
     def "performDeactivation deactivates profile"() {
