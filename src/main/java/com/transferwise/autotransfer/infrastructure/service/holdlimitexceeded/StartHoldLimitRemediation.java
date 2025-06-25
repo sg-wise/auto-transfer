@@ -18,16 +18,15 @@ import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
 import com.wise.service.task.interfaces.Money;
+import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
 
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-
-import lombok.AllArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
@@ -62,21 +61,21 @@ public class StartHoldLimitRemediation {
             return;
         }
 
-        if (isValidExternalAccountForProfile(externalAccount)) {
+        Profile profile = profileService.getProfileById(externalAccount.getUserProfileId());
+        if (isValidExternalAccountForProfile(profile, externalAccount)) {
             log.info("[StartHoldLimitRemediation] Valid external account found for profile {}, scheduling transfer to recipient {}",
                 command.profileId(), externalAccount.getRecipientId());
             scheduleTransfer(command.profileId(), externalAccount.getRecipientId(), balanceReservationId);
             return;
         }
 
-        processInvalidExternalAccountForProfile(externalAccount);
+        processInvalidExternalAccountForProfile(profile, externalAccount);
         createLaunchpadTask(command.profileId(), balanceReservationId,
             new Money(command.launchpadTaskAmountCurrency(), command.launchpadTaskAmountValue()), command.transferId());
 
     }
 
-    private boolean isValidExternalAccountForProfile(ExcessMoneyAccountModel externalAccount) {
-        Profile profile = profileService.getProfileById(externalAccount.getUserProfileId());
+    private boolean isValidExternalAccountForProfile(Profile profile, ExcessMoneyAccountModel externalAccount) {
 
         Optional<Country> profileCountry = Country.findByIso3Code(profile.getAddress().getCountryIso3Code());
         if (profileCountry.isPresent() && VALID_CURRENCIES_FOR_PROFILE_COUNTRY.containsKey(profileCountry.get())) {
@@ -92,13 +91,14 @@ public class StartHoldLimitRemediation {
         return SiteCurrency.valueOf(externalAccountRecipient.getCurrency());
     }
 
-    private void processInvalidExternalAccountForProfile(ExcessMoneyAccountModel externalAccount) {
+    private void processInvalidExternalAccountForProfile(Profile profile, ExcessMoneyAccountModel externalAccount) {
         SiteCurrency recipientCurrency = externalAccountCurrency(externalAccount);
         log.info("[StartHoldLimitRemediation] Invalid external account {} found for profile {}, in currency {}, "
                 + "deleting excess money account and notifying customer",
             externalAccount.getRecipientId(), externalAccount.getUserProfileId(), recipientCurrency);
         asiaGatewayClient.deleteExcessMoneyAccount(externalAccount.getUserProfileId());
-        notificationServiceClient.sendNotification(notificationHandlerService.buildNotificationCommandForDeletingInvalidExternalAccount(externalAccount.getUserProfileId(), recipientCurrency));
+
+        notificationServiceClient.sendNotification(notificationHandlerService.buildNotificationCommandForDeletingInvalidExternalAccount(externalAccount.getUserProfileId(), profile.getUserId(), recipientCurrency));
     }
 
     private void scheduleTransfer(Long profileId, Long recipientId, Long balanceReservationId) {

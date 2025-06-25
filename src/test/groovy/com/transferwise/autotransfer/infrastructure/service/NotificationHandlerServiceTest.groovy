@@ -28,7 +28,7 @@ class NotificationHandlerServiceTest extends Specification {
             def profile = new PersonalProfile(
                 id: 1L,
                 userId: 2L,
-                address: new Address(1L,"", "", profileCountry.countryISO2code(), "", "", ""),
+                address: new Address(1L, "", "", profileCountry.countryISO2code(), "", "", ""),
                 type: ProfileType.PERSONAL
             )
             def moneyValueInDepositCurrency = new MoneyValue(BigDecimal.valueOf(7.00), SiteCurrency.USD)
@@ -60,20 +60,20 @@ class NotificationHandlerServiceTest extends Specification {
     def "SetExternalAccountToRestoreMca notification commands are built as expected"() {
         given:
             def profile = new PersonalProfile(
-                    id: 1L,
-                    userId: 2L,
-                    address: new Address(1L, "", "", profileCountry.countryISO2code(), "", "", ""),
-                    type: ProfileType.PERSONAL
+                id: 1L,
+                userId: 2L,
+                address: new Address(1L, "", "", profileCountry.countryISO2code(), "", "", ""),
+                type: ProfileType.PERSONAL
             )
             def moneyValueInDepositCurrency = new MoneyValue(BigDecimal.valueOf(7.00), SiteCurrency.USD)
             def moneyValueInLimitCurrency = new MoneyValue(BigDecimal.valueOf(9.99), SiteCurrency.SGD)
             def rule = ExcessMoneyRefundRule.builder()
-                    .profileCountry(profileCountry)
-                    .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
-                    .limitProvider(new DefaultLimitProvider(new BigDecimal(5000), SiteCurrency.SGD))
-                    .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
-                    .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
-                    .build()
+                .profileCountry(profileCountry)
+                .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
+                .limitProvider(new DefaultLimitProvider(new BigDecimal(5000), SiteCurrency.SGD))
+                .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
+                .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
+                .build()
         and:
             def excessMoney = new ExcessMoney(rule, moneyValueInDepositCurrency, moneyValueInLimitCurrency, profile)
         when:
@@ -127,21 +127,21 @@ class NotificationHandlerServiceTest extends Specification {
     def "SetExternalAccountToAvoidMcaRestriction notification commands are built as expected"() {
         given:
             def profile = new PersonalProfile(
-                    id: 1L,
-                    userId: 2L,
-                    address: new Address(1L, "", "", profileCountry.countryISO2code(), "", "", ""),
-                    type: ProfileType.PERSONAL
+                id: 1L,
+                userId: 2L,
+                address: new Address(1L, "", "", profileCountry.countryISO2code(), "", "", ""),
+                type: ProfileType.PERSONAL
             )
             def moneyValueInDepositCurrency = new MoneyValue(BigDecimal.valueOf(9.99), limitCurrency)
             def moneyValueInLimitCurrency = new MoneyValue(BigDecimal.valueOf(9.99), limitCurrency)
             def rule = ExcessMoneyRefundRule.builder()
-                    .profileCountry(profileCountry)
-                    .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
-                    .limitProvider(new DefaultLimitProvider(new BigDecimal(5000), limitCurrency))
-                    .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
-                    .holdLimitBreachedNotificationTemplate(new SetExternalAccountToAvoidMcaRestriction())
-                    .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
-                    .build()
+                .profileCountry(profileCountry)
+                .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
+                .limitProvider(new DefaultLimitProvider(new BigDecimal(5000), limitCurrency))
+                .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
+                .holdLimitBreachedNotificationTemplate(new SetExternalAccountToAvoidMcaRestriction())
+                .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
+                .build()
         and:
             def excessMoney = new ExcessMoney(rule, moneyValueInDepositCurrency, moneyValueInLimitCurrency, profile)
         when:
@@ -161,15 +161,17 @@ class NotificationHandlerServiceTest extends Specification {
     def "ActionRequiredToReleaseReservation notification commands are built as expected"() {
         given:
             def profileId = 10L
+            def userId = 11L
             def launchpadTaskId = 11L
             def reservationAmount = BigDecimal.TEN
             def reservationCurrency = SiteCurrency.MYR
         when:
-            def command = notificationHandlerService.buildNotificationCommandForBalanceReservation(profileId, launchpadTaskId, reservationAmount, reservationCurrency)
+            def command = notificationHandlerService.buildNotificationCommandForBalanceReservation(profileId, userId, launchpadTaskId, reservationAmount, reservationCurrency)
         then:
             command.notificationId == "myr-limit-transfer-requires-action"
             String.valueOf(command.payload.action_urn) == "urn:wise:dynamic-flow?=path=%2Fv1%2Fprofiles%2F10%2Fhold-limit-remediation%2Fflow%3FlaunchpadTaskId%3D11"
             command.payload.transfer_amount == reservationAmount.toString()
             command.payload.transfer_currency == reservationCurrency.toString()
+            command.userId == userId
     }
 }

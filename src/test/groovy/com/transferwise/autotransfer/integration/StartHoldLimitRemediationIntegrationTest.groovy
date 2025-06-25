@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when
 
 class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
 
-    def setup(){
+    def setup() {
         reset(createBalanceReservation)
     }
 
@@ -49,7 +49,7 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             def transferCommand = jsonConverter.toObject(scheduleTransferTask[0].getData(), TransferFromBalanceReservationCommand.class)
             transferCommand.profileId() == profileId
             transferCommand.balanceReservationId() == reservationTransactionId
-            transferCommand.recipientId()== TestFixtures.TEST_RECIPIENT_ID
+            transferCommand.recipientId() == TestFixtures.TEST_RECIPIENT_ID
 
             verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId) || true
             verify(asiaGatewayClient).getExcessMoneyAccount(profileId) || true
@@ -121,9 +121,10 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId) || true
             verify(asiaGatewayClient).getExcessMoneyAccount(profileId) || true
             verify(accountDetailsClient, times(2)).getAccount(excessAccount.getRecipientId()) || true
-            verify(profileClient).getProfileById(profileId) || true
+            verify(profileClient, times(2)).getProfileById(profileId) || true
             verify(asiaGatewayClient).deleteExcessMoneyAccount(profileId) || true
             verify(notificationServiceClient).sendNotification(argThat { it ->
                 it.notificationId == "myr-limit-external-account-deleted"
-            })    }
+            })
+    }
 }

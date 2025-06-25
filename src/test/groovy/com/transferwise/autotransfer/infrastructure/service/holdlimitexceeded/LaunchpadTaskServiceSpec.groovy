@@ -1,19 +1,23 @@
 package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded
 
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
+import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService
+import com.transferwise.autotransfer.infrastructure.service.common.ProfileService
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask
 import com.transferwise.autotransfer.utils.LaunchpadTaskFactory
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.profile.interfaces.Profile
 import com.wise.service.task.client.TaskServiceClient
 import com.wise.service.task.interfaces.Money
 import com.wise.service.task.interfaces.TaskResourceType
 import com.wise.service.task.interfaces.TaskStatus
 import com.wise.service.task.interfaces.command.save_task.collect_excess_money_transfer_recipient.SaveCollectExcessMoneyTransferRecipientCommand
-import java.time.Instant
 import spock.lang.Specification
 import spock.lang.Unroll
+
+import java.time.Instant
 
 class LaunchpadTaskServiceSpec extends Specification {
 
@@ -22,9 +26,10 @@ class LaunchpadTaskServiceSpec extends Specification {
     TaskServiceClient taskServiceClient = Mock()
     NotificationHandlerService notificationHandlerService = Mock()
     INotificationServiceClient notificationClient = Mock(INotificationServiceClient)
+    ProfileService profileService = Mock(ProfileService)
 
     def setup() {
-        launchpadTaskService = new LaunchpadTaskService(launchpadTaskRecordService, taskServiceClient, notificationHandlerService, notificationClient)
+        launchpadTaskService = new LaunchpadTaskService(launchpadTaskRecordService, taskServiceClient, notificationHandlerService, notificationClient, profileService)
     }
 
     @Unroll
@@ -51,6 +56,8 @@ class LaunchpadTaskServiceSpec extends Specification {
             Long balanceReservationId = 3L
             Money launchpadTaskAmount = new Money(SiteCurrency.MYR, BigDecimal.TEN)
             Long transferId = 4L
+
+            Profile profile = ProfileFactory.aProfileWithProperties([id: profileId])
             LaunchpadTask launchpadTask = LaunchpadTaskFactory.aNewLaunchpadTask(launchpadTaskId, profileId, balanceReservationId, Instant.now())
             Optional<LaunchpadTask> existingTask = taskExists ? Optional.of(launchpadTask) : Optional.empty() as Optional<LaunchpadTask>
             Long shouldCreateNewTask = taskExists ? 0L : 1L
@@ -58,6 +65,7 @@ class LaunchpadTaskServiceSpec extends Specification {
         when:
             launchpadTaskService.openLaunchpadTask(profileId, balanceReservationId, launchpadTaskAmount, transferId)
         then:
+            1 * profileService.getProfileById(profileId) >> profile
             1 * launchpadTaskRecordService.getLaunchpadTaskByBalanceReservationId(balanceReservationId) >> existingTask
             shouldCreateNewTask * launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId) >> launchpadTask
             1 * taskServiceClient.saveTask({
@@ -72,7 +80,7 @@ class LaunchpadTaskServiceSpec extends Specification {
                 it.money == launchpadTaskAmount
                 it.transferId == transferId
             } as SaveCollectExcessMoneyTransferRecipientCommand)
-            1 * notificationHandlerService.buildNotificationCommandForBalanceReservation(profileId, launchpadTaskId, launchpadTaskAmount.getAmount(), launchpadTaskAmount.getCurrency()) >> command
+            1 * notificationHandlerService.buildNotificationCommandForBalanceReservation(profileId, profile.getUserId(), launchpadTaskId, launchpadTaskAmount.getAmount(), launchpadTaskAmount.getCurrency()) >> command
             1 * notificationClient.sendNotification(command)
         where:
             taskExists << [true, false]
@@ -101,7 +109,5 @@ class LaunchpadTaskServiceSpec extends Specification {
                 it.transferId == null
             } as SaveCollectExcessMoneyTransferRecipientCommand)
     }
-
-
 
 }

@@ -1,19 +1,19 @@
 package com.transferwise.autotransfer.infrastructure.service;
 
-import com.transferwise.autotransfer.config.notification.holdlimitexceeded.ActionRequiredToReleaseReservation;
-import com.transferwise.autotransfer.config.notification.warning.HoldLimitBreachedNotificationTemplate;
-import com.transferwise.autotransfer.config.notification.restricted.McaRestrictedNotificationTemplate;
 import com.transferwise.autotransfer.config.notification.Notification;
+import com.transferwise.autotransfer.config.notification.holdlimitexceeded.ActionRequiredToReleaseReservation;
+import com.transferwise.autotransfer.config.notification.restricted.McaRestrictedNotificationTemplate;
+import com.transferwise.autotransfer.config.notification.warning.HoldLimitBreachedNotificationTemplate;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
-import java.math.BigDecimal;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -50,24 +50,26 @@ public class NotificationHandlerService {
             .build();
     }
 
-    public CreateMessageCommand buildNotificationCommandForBalanceReservation(Long profileId, Long launchpadTaskId, BigDecimal reservationAmount, SiteCurrency reservationCurrency) {
+    public CreateMessageCommand buildNotificationCommandForBalanceReservation(Long profileId, Long userId, Long launchpadTaskId, BigDecimal reservationAmount, SiteCurrency reservationCurrency) {
         Notification notification = new ActionRequiredToReleaseReservation().fillWith(profileId, launchpadTaskId, reservationAmount, reservationCurrency);
 
         return CreateMessageCommand.builder()
             .notificationId(notification.notificationId())
             .id(UUID.randomUUID().toString())
             .profileId(profileId)
+            .userId(userId)
             .payload(notification.payload())
             .build();
     }
 
-    public CreateMessageCommand buildNotificationCommandForDeletingInvalidExternalAccount(Long profileId, SiteCurrency externalAccountCurrency) {
+    public CreateMessageCommand buildNotificationCommandForDeletingInvalidExternalAccount(Long profileId, Long userId, SiteCurrency externalAccountCurrency) {
         String notificationId = "myr-limit-external-account-deleted";
         Notification notification = new Notification(notificationId, Map.of("account_currency", externalAccountCurrency.getCode()));
 
         return CreateMessageCommand.builder()
             .notificationId(notificationId)
             .id(UUID.randomUUID().toString())
+            .userId(userId)
             .profileId(profileId)
             .payload(notification.payload())
             .build();

@@ -2,9 +2,11 @@ package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded;
 
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService;
+import com.transferwise.autotransfer.infrastructure.service.common.ProfileService;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.profile.interfaces.Profile;
 import com.wise.service.task.client.TaskServiceClient;
 import com.wise.service.task.interfaces.Money;
 import com.wise.service.task.interfaces.TaskAssignee;
@@ -29,16 +31,18 @@ public class LaunchpadTaskService {
     private final TaskServiceClient taskServiceClient;
     private final NotificationHandlerService notificationHandlerService;
     private final INotificationServiceClient notificationClient;
+    private final ProfileService profileService;
 
     public LaunchpadTask getLaunchpadTask(Long launchpadTaskId) {
         return launchpadTaskRecordService.getLaunchpadTaskById(launchpadTaskId);
     }
 
     public void openLaunchpadTask(Long profileId, Long balanceReservationId, Money launchpadTaskAmount, Long transferId) {
+        Profile profile = profileService.getProfileById(profileId);
         LaunchpadTask launchpadTask = getLaunchpadTaskEntry(profileId, balanceReservationId);
         log.info("[openLaunchpadTask] LaunchpadTask opened: {} for profile {}", launchpadTask.getId(), profileId);
         taskServiceClient.saveTask(getNewTaskCommand(launchpadTask.getId(), launchpadTask.getCreatedAt(), profileId, launchpadTaskAmount, transferId));
-        notifyCustomerToActionOnBalanceReservation(profileId, launchpadTask.getId(), launchpadTaskAmount.getAmount(), launchpadTaskAmount.getCurrency());
+        notifyCustomerToActionOnBalanceReservation(profileId, profile.getUserId(), launchpadTask.getId(), launchpadTaskAmount.getAmount(), launchpadTaskAmount.getCurrency());
     }
 
     public void closeLaunchpadTask(Long launchpadTaskId) {
@@ -91,8 +95,8 @@ public class LaunchpadTaskService {
         );
     }
 
-    private void notifyCustomerToActionOnBalanceReservation(Long profileId, Long launchpadTaskId, BigDecimal reservationAmount, SiteCurrency reservationCurrency) {
-        CreateMessageCommand command = notificationHandlerService.buildNotificationCommandForBalanceReservation(profileId, launchpadTaskId, reservationAmount, reservationCurrency);
+    private void notifyCustomerToActionOnBalanceReservation(Long profileId, Long userId, Long launchpadTaskId, BigDecimal reservationAmount, SiteCurrency reservationCurrency) {
+        CreateMessageCommand command = notificationHandlerService.buildNotificationCommandForBalanceReservation(profileId, userId, launchpadTaskId, reservationAmount, reservationCurrency);
         log.info("[openLaunchpadTask] Sending email on balance reservation {} with id {} for profile {}", command.getNotificationId(), command.getId(), profileId);
         notificationClient.sendNotification(command);
     }
