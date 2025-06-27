@@ -170,8 +170,8 @@ class NotificationHandlerServiceTest extends Specification {
         then:
             command.notificationId == "myr-limit-transfer-requires-action"
             String.valueOf(command.payload.action_urn) == "urn:wise:dynamic-flow?=path=%2Fv1%2Fprofiles%2F10%2Fhold-limit-remediation%2Fflow%3FlaunchpadTaskId%3D11"
-            command.payload.transfer_amount == reservationAmount.toString()
-            command.payload.transfer_currency == reservationCurrency.toString()
+            command.payload.transfer.target.amount == reservationAmount.toString()
+            command.payload.transfer.target.currency == reservationCurrency.toString()
             command.userId == userId
     }
 }

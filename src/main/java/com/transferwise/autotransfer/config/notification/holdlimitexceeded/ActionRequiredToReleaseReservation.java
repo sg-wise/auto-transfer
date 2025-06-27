@@ -6,11 +6,12 @@ import com.transferwise.fx.payment.SiteCurrency;
 import com.wise.urn.Platform;
 import com.wise.urn.URN;
 import com.wise.urn.domain.dynamicFlow.DynamicFlowUrnFactory;
-import java.math.BigDecimal;
-import java.util.Map;
 import org.springframework.web.util.UriComponentsBuilder;
 
-public class ActionRequiredToReleaseReservation implements HoldLimitExceededBalanceReservationNotificationTemplate{
+import java.math.BigDecimal;
+import java.util.Map;
+
+public class ActionRequiredToReleaseReservation implements HoldLimitExceededBalanceReservationNotificationTemplate {
 
     private static final String notificationId = "myr-limit-transfer-requires-action";
 
@@ -24,11 +25,13 @@ public class ActionRequiredToReleaseReservation implements HoldLimitExceededBala
             notificationId,
             Map.of(
                 "action_urn", urn,
-                "transfer_amount", formatter.twoDecimalPoint(reservationAmount),
-                "transfer_currency", reservationCurrency.getAlpha3Code()
-            )
-        );
-
+                "transfer", Map.of(
+                    "target", Map.of(
+                        "amount", formatter.twoDecimalPoint(reservationAmount),
+                        "currency", reservationCurrency.getCode()
+                    )
+                )
+            ));
     }
 
     private URN getUrn(Platform platform, Long profileId, String id) {
