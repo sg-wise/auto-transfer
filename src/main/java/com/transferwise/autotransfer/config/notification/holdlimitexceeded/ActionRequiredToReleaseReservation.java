@@ -24,7 +24,7 @@ public class ActionRequiredToReleaseReservation implements HoldLimitExceededBala
         return new Notification(
             notificationId,
             Map.of(
-                "action_urn", urn,
+                "action_urn", urn.toString(),
                 "transfer", Map.of(
                     "target", Map.of(
                         "amount", formatter.twoDecimalPoint(reservationAmount),
