@@ -17,7 +17,7 @@ public class ActionRequiredToReleaseReservation implements HoldLimitExceededBala
 
     @Override
     public Notification fillWith(Long profileId, Long launchpadTaskId, BigDecimal reservationAmount, SiteCurrency reservationCurrency) {
-        NumberFormatter formatter = new NumberFormatter();
+        NumberFormatter formatter = new NumberFormatter(false);
 
         URN urn = getUrn(Platform.web(), profileId, launchpadTaskId.toString());
 

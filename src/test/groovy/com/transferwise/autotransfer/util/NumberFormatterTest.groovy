@@ -12,10 +12,23 @@ class NumberFormatterTest extends Specification {
         expect:
             roundNumberFormatter.twoDecimalPoint(input) == expectedOutput
         where:
-            input                      || expectedOutput
-            BigDecimal.ONE             || "1"
-            BigDecimal.valueOf(1.234)  || "1.24"
-            BigDecimal.valueOf(-1)     || "-1"
-            BigDecimal.valueOf(-1.234) || "-1.24"
+            input                        || expectedOutput
+            BigDecimal.ONE               || "1"
+            BigDecimal.valueOf(1.234)    || "1.24"
+            BigDecimal.valueOf(-1)       || "-1"
+            BigDecimal.valueOf(-1.234)   || "-1.24"
+            BigDecimal.valueOf(1000.234) || "1,000.24"
+    }
+
+    @Unroll
+    def "Thousands shouldn't be grouped when specified"() {
+        given:
+            def roundNumberFormatter = new NumberFormatter(false)
+        expect:
+            roundNumberFormatter.twoDecimalPoint(input) == expectedOutput
+        where:
+            input                           || expectedOutput
+            BigDecimal.valueOf(1000.234)    || "1000.24"
+            BigDecimal.valueOf(1000000.234) || "1000000.24"
     }
 }
