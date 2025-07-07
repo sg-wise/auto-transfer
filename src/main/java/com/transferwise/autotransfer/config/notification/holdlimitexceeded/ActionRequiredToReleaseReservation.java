@@ -9,6 +9,8 @@ import com.wise.urn.domain.dynamicFlow.DynamicFlowUrnFactory;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 public class ActionRequiredToReleaseReservation implements HoldLimitExceededBalanceReservationNotificationTemplate {
@@ -24,7 +26,7 @@ public class ActionRequiredToReleaseReservation implements HoldLimitExceededBala
         return new Notification(
             notificationId,
             Map.of(
-                "action_urn", urn.toString(),
+                "action_urn", "https://wise.com/app-link?urn=" + URLEncoder.encode(urn.toString(), StandardCharsets.UTF_8),
                 "transfer", Map.of(
                     "target", Map.of(
                         "amount", formatter.twoDecimalPoint(reservationAmount),

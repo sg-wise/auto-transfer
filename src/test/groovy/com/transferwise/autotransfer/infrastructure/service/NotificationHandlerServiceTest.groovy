@@ -169,7 +169,7 @@ class NotificationHandlerServiceTest extends Specification {
             def command = notificationHandlerService.buildNotificationCommandForBalanceReservation(profileId, userId, launchpadTaskId, reservationAmount, reservationCurrency)
         then:
             command.notificationId == "myr-limit-transfer-requires-action"
-            command.payload.action_urn == "urn:wise:dynamic-flow?=path=%2Fv1%2Fprofiles%2F10%2Fhold-limit-remediation%2Fflow%3FlaunchpadTaskId%3D11"
+            command.payload.action_urn == "https://wise.com/app-link?urn=urn%3Awise%3Adynamic-flow%3F%3Dpath%3D%252Fv1%252Fprofiles%252F10%252Fhold-limit-remediation%252Fflow%253FlaunchpadTaskId%253D11"
             command.payload.transfer.target.amount == reservationAmount.toString()
             command.payload.transfer.target.currency == reservationCurrency.toString()
             command.userId == userId
