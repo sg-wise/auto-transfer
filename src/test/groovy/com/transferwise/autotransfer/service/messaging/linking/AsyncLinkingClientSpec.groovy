@@ -4,6 +4,7 @@ import com.transferwise.autotransfer.service.messaging.IKafkaHelper
 import com.wise.linkstate.interfaces.legacy.LegacyConfidenceDegree
 import com.wise.linkstate.interfaces.legacy.LegacyLinkType
 import com.wise.linkstate.interfaces.legacy.ProposedBy
+import com.wise.linkstate.interfaces.legacy.domain.actor.Actor
 import com.wise.linkstate.interfaces.legacy.event.CreateLinksCommand
 import spock.lang.Specification
 
@@ -12,6 +13,8 @@ import static com.transferwise.linking.LinkingServiceMessagingQueue.CREATE_LINKS
 class AsyncLinkingClientSpec extends Specification {
 	AsyncLinkingClient client
 	IKafkaHelper mockKafkaHelper
+
+    static final String AUTO_TRANSFER_ACTOR_NAME = "AUTO_TRANSFER"
 
 	def setup() {
 		mockKafkaHelper = Mock(IKafkaHelper)
@@ -30,9 +33,13 @@ class AsyncLinkingClientSpec extends Specification {
 					assert it.currency == "EUR"
 					assert it.remarks == "A remark"
 					assert it.reviewedById == expectedReviewerId
-					assert it.proposedBy == expectedProposedBy
+                    assert it.reviewedByActor.getActorType() == Actor.ActorType.SERVICE
+                    assert it.reviewedByActor.getActor() == AUTO_TRANSFER_ACTOR_NAME
+                    assert it.proposedBy == expectedProposedBy
 					assert it.proposedById == expectedProposedById
-					assert it.amountConfidence == LegacyConfidenceDegree.GREEN
+                    assert it.proposedByActor.getActorType() == Actor.ActorType.SERVICE
+                    assert it.proposedByActor.getActor() == AUTO_TRANSFER_ACTOR_NAME
+                    assert it.amountConfidence == LegacyConfidenceDegree.GREEN
 					assert it.referenceConfidence == expectedNameAndRefConfidence
 					assert it.nameConfidence == expectedNameAndRefConfidence
 					assert it.dateConfidence == LegacyConfidenceDegree.GREEN
@@ -64,8 +71,12 @@ class AsyncLinkingClientSpec extends Specification {
 					assert it.currency == "EUR"
 					assert it.remarks == "Auto-linked by auto-transfer"
 					assert it.reviewedById == AsyncLinkingClient.DEFAULT_REVIEWER_ID
-					assert it.proposedBy == ProposedBy.MANUAL
+                    assert it.reviewedByActor.getActorType() == Actor.ActorType.SERVICE
+                    assert it.reviewedByActor.getActor() == AUTO_TRANSFER_ACTOR_NAME
+                    assert it.proposedBy == ProposedBy.MANUAL
 					assert it.proposedById == null
+                    assert it.proposedByActor.getActorType() == Actor.ActorType.SERVICE
+                    assert it.proposedByActor.getActor() == AUTO_TRANSFER_ACTOR_NAME
 					assert it.amountConfidence == LegacyConfidenceDegree.GREEN
 					assert it.referenceConfidence == null
 					assert it.nameConfidence == null

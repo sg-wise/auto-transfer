@@ -5,6 +5,9 @@ import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
 import com.wise.linkstate.interfaces.legacy.LegacyConfidenceDegree;
 import com.wise.linkstate.interfaces.legacy.LegacyLinkType;
 import com.wise.linkstate.interfaces.legacy.ProposedBy;
+import com.wise.linkstate.interfaces.legacy.domain.actor.Actor;
+import com.wise.linkstate.interfaces.legacy.domain.actor.Actor.ActorType;
+import com.wise.linkstate.interfaces.legacy.domain.actor.Actor.ServiceActorName;
 import com.wise.linkstate.interfaces.legacy.event.CreateLinksCommand;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,8 +43,10 @@ public class AsyncLinkingClient {
 				.currency(currency)
 				.remarks(remark)
 				.reviewedById(reviewerIdOrDefault)
-				.proposedBy(proposedBy)
+                .reviewedByActor(new Actor(ActorType.SERVICE, ServiceActorName.AUTO_TRANSFER.toString()))
+                .proposedBy(proposedBy)
 				.proposedById(!confirm ? reviewerIdOrDefault : null) // if link is not confirmed, proposedById is used instead of reviewedById
+                .proposedByActor(new Actor(ActorType.SERVICE, ServiceActorName.AUTO_TRANSFER.toString()))
 				.amountConfidence(LegacyConfidenceDegree.GREEN)
 				.referenceConfidence(nameAndRefConfidence)
 				.nameConfidence(nameAndRefConfidence)
@@ -61,8 +66,10 @@ public class AsyncLinkingClient {
 				.currency(currency)
 				.remarks("Auto-linked by " + EVENT_SENDER_NAME)
 				.reviewedById(DEFAULT_REVIEWER_ID)
-				.proposedBy(ProposedBy.MANUAL)
-				.amountConfidence(LegacyConfidenceDegree.GREEN)
+                .reviewedByActor(new Actor(ActorType.SERVICE, ServiceActorName.AUTO_TRANSFER.toString()))
+                .proposedBy(ProposedBy.MANUAL)
+                .proposedByActor(new Actor(ActorType.SERVICE, ServiceActorName.AUTO_TRANSFER.toString()))
+                .amountConfidence(LegacyConfidenceDegree.GREEN)
 				.linksTo(Collections.singletonList(CreateLinksCommand.LinkTo.builder()
 						.objectId(poiId)
 						.linkedAmount(amount)
