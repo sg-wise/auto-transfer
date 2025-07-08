@@ -1,6 +1,24 @@
+ENV_DATASOURCE_URL: jdbc:postgresql://autotransfer.cjkywqoy8a4z.eu-central-1.rds.amazonaws.com/db_autotransfer
+ENV_DATASOURCE_FLYWAY_USERNAME: autotransfer_flyway
+ENV_DATASOURCE_SERVICE_USERNAME: autotransfer
+
 ENV_RATE_LIVE_URL: http://rate-live.envoy.tw.ee:10101
 ENV_RATE_HISTORICAL_URL: http://rate-historical.envoy.tw.ee:10101
 
 ENV_NOTIFICATIONS_ENVIRONMENT: DEVELOPMENT
 
 ENV_SLACK_NOTIFICATION_ENABLED: false
+
+ENV_ROLLBAR_ACCESS_TOKEN: 3716f57d13034070ae50f31331aa5017
+ENV_ROLLBAR_ACCESS_ENVIRONMENT: sandbox
+ENV_ROLLBAR_NOTIFY_ABOUT_DEPLOYMENT: true
+
+transferwise:
+  observability:
+    base:
+      logging:
+        rollbar:
+          access-token: ${ENV_ROLLBAR_ACCESS_TOKEN}
+          environment: ${ENV_ROLLBAR_ACCESS_ENVIRONMENT}
+          deployment-notification-enabled: ${ENV_ROLLBAR_NOTIFY_ABOUT_DEPLOYMENT}
+          threshold-filter-level: ERROR
