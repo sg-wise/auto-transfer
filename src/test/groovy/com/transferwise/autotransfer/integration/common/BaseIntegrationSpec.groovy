@@ -49,6 +49,7 @@ import com.transferwise.autotransfer.persistence.repository.ProfileReceiveOnlyAc
 import com.transferwise.autotransfer.persistence.repository.jpydefaultholdinglimitnotif.JpyDefaultHoldingLimitTrackingActivityRepository
 import com.transferwise.autotransfer.switchoff.condition.bankaccount.BankAccountMatchesConditionParameters
 import com.transferwise.autotransfer.switchoff.condition.currency.SourceCurrencyMatchesConditionParameters
+import com.transferwise.autotransfer.switchoff.condition.profileId.ProfileIdMatchesConditionParameters
 import com.transferwise.autotransfer.util.DefaultJsonConverter
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.common.baseutils.jackson.JsonConverter
@@ -306,13 +307,24 @@ class BaseIntegrationSpec extends Specification {
             .parameters(new BankAccountMatchesConditionParameters(Set.of(123L, 456L)))
             .build()
 
-        def createSwitchOffRequest = CreateSwitchOffRequest.builder()
+        def profileIdMatches =  ConditionData.builder()
+            .type("PROFILE_ID_MATCHES")
+            .parameters(new ProfileIdMatchesConditionParameters(Set.of(1000L, 1001L)))
+            .build()
+
+        def createSwitchOffRequestWithoutProfileId = CreateSwitchOffRequest.builder()
             .comment("Test switch")
             .conditions(List.of(sourceCurrencyMatches, bankAccountIdMatches))
             .build()
 
+        def createProfileSwitchOffRequest = CreateSwitchOffRequest.builder()
+            .comment("Profile Test switch")
+            .conditions(List.of(profileIdMatches))
+            .build()
+
         Actor actor = new Actor(Actor.ActorType.UNKNOWN, "PrincipalName")
-        switchOffService.create(createSwitchOffRequest, actor)
+        switchOffService.create(createSwitchOffRequestWithoutProfileId, actor)
+        switchOffService.create(createProfileSwitchOffRequest, actor)
         tkmsRegisteredMessagesCollector.clear()
         tkmsSentMessagesCollector.clear()
         profileReceiveOnlyAccountRepository.deleteAll()

@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
-import com.transferwise.autotransfer.client.ClientException
 import com.transferwise.autotransfer.client.accountdetails.FakeAccountDetailsClient
 import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
@@ -879,6 +878,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             0 * asyncLinkingClient.publishCreateLinksCommand(_)
             0 * asyncTransferClient.publishCancelInitiatedEvent(_)
             0 * kafkaNotificationClient.sendNotification(_)    }
+
 
     def "balance fallback should refund if user is deactivated and auto refundable eligibility is true"() {
         given:

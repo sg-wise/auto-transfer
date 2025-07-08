@@ -214,7 +214,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         log.info("[DEPO NO ORDER] processing message: {}", params);
 
         SiteCurrency currency = SiteCurrency.valueOf(params.getCurrency());
-        if (globalSwitchOffService.isOff(new AutoTransferSwitchOffContext(currency, params.getBankAccountId()))) {
+        if (globalSwitchOffService.isOff(new AutoTransferSwitchOffContext(currency, params.getBankAccountId(), params.getSenderProfileId()))) {
             log.info("[global-switch-off] BankAccountId {} and Currency {} is turned off, skipping processing for transferId: {}; bankTransactionId: {}.",
                 params.getBankAccountId(), params.getCurrency(), params.getTransferId(), params.getBankTransactionId());
             return;
@@ -429,7 +429,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     public void eligibleBalanceRecipientForAutoTransfer(DepositIssueParams params) throws BalanceTopupNotPossibleException {
         SiteCurrency currency = SiteCurrency.valueOf(params.getCurrency());
-        if (globalSwitchOffService.isOff(new AutoTransferSwitchOffContext(currency, params.getBankAccountId()))) {
+        if (globalSwitchOffService.isOff(new AutoTransferSwitchOffContext(currency, params.getBankAccountId(), params.getSenderProfileId()))) {
             log.info("[global-switch-off] BankAccountId {} and Currency {} is turned off, skipping processing for transferId: {}; bankTransactionId: {}.",
                 params.getBankAccountId(), params.getCurrency(), params.getTransferId(), params.getBankTransactionId());
             throw new BalanceTopupNotPossibleException("Global switch off");
