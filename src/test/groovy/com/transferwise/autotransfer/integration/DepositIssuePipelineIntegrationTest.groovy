@@ -73,7 +73,7 @@ class DepositIssuePipelineIntegrationTest extends BaseIntegrationSpec {
 			doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse())).when(balanceClient).getActiveAccount(anyLong())
 			doReturn(TestFixtures.aQuote()).when(quoteClient).newQuoteWithRecipient(any(), any(), any(), any(), any(), any(), any())
 			doReturn(TestFixtures.aTransfer()).when(publicTransferClient).createTransfer(any(), any())
-			doReturn(TestFixtures.aDeactivationUserState()).when(deactivationClient).getUserState(anyLong())
+            doReturn(TestFixtures.aDeactivationUserState()).when(deactivationClient).getUserStateV2(anyLong())
         when:
 			wkpTestService.sendJsonMessage(LinkingServiceMessagingQueue.DEPOSIT_ISSUE_FOUND, event.transferId, event)
 		and: "deposit issue task completes"
@@ -99,7 +99,7 @@ class DepositIssuePipelineIntegrationTest extends BaseIntegrationSpec {
         and:
             doReturn(TestFixtures.aPersonalProfile()).when(profileClient).getProfileById(eq(event.getSenderProfileId()))
             doReturn([]).when(ninjasClient).getUserTags(anyLong())
-            doReturn(TestFixtures.aDeactivationUserState()).when(deactivationClient).getUserState(anyLong())
+            doReturn(TestFixtures.aDeactivationUserState()).when(deactivationClient).getUserStateV2(anyLong())
 
             doReturn(Optional.of(TestFixtures.aBorderlessAccountResponse())).when(balanceClient).getActiveAccount(anyLong())
 

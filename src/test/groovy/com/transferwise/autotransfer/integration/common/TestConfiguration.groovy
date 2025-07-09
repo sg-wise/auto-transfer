@@ -5,9 +5,7 @@ import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient
 import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.balance.BalanceClient
-import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeClient
 import com.transferwise.autotransfer.client.bss.BssClient
-import com.transferwise.autotransfer.client.deactivation.DeactivationClient
 import com.transferwise.autotransfer.client.depositaccount.DepositAccountClient
 import com.transferwise.autotransfer.client.feature.FeatureGateway
 import com.transferwise.autotransfer.client.feature.Features
@@ -41,7 +39,6 @@ import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExces
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService
-import com.transferwise.autotransfer.infrastructure.service.limits.MalaysiaLimitProvider
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository
 import com.transferwise.autotransfer.service.messaging.notification.SlackNotificationService
@@ -50,6 +47,7 @@ import com.transferwise.deliveryestimator.api.client.DeliveryEstimatorClient
 import com.transferwise.feature.apiclient.client.FeatureServiceClient
 import com.transferwise.inrorchestrator.client.InrOrchestratorClient
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
+import com.transferwise.kycp.client.v2.DeactivationClientV2
 import com.transferwise.tasks.TasksProperties
 import com.transferwise.tasks.dao.ITaskDaoDataSerializer
 import com.transferwise.tasks.test.ITestTasksService
@@ -61,7 +59,6 @@ import com.wise.service.task.client.TaskServiceClient
 import ee.tw.rate.core.SimpleRateClient
 import ee.tw.ss.transfer.TransferSelfServiceClient
 import groovy.util.logging.Slf4j
-import javax.sql.DataSource
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
@@ -70,6 +67,9 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Primary
 import org.springframework.context.annotation.Profile
 import org.springframework.test.util.AopTestUtils
+
+import javax.sql.DataSource
+
 import static org.mockito.Mockito.mock
 import static org.mockito.Mockito.spy
 
@@ -278,8 +278,8 @@ class TestConfiguration {
 
     @Bean
     @Primary
-    DeactivationClient deactivationClient() {
-        return mock(DeactivationClient.class)
+    DeactivationClientV2 deactivationClienV2Test() {
+        return mock(DeactivationClientV2.class)
     }
 
     @Bean
@@ -305,7 +305,7 @@ class TestConfiguration {
     SingaporeLimitProvider mockSingaporeLimitProvider() {
         return mock(SingaporeLimitProvider.class)
     }
-    
+
     @Bean
     @Primary
     GetExcessMoneyRefundRule mockGetExcessMoneyRefundRule(SingaporeLimitProvider singaporeLimitProvider, Features features) {

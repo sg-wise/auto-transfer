@@ -10,9 +10,6 @@ import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.bss.BssClient;
 import com.transferwise.autotransfer.client.capability.CapabilityClient;
-import com.transferwise.autotransfer.client.deactivation.DeactivationClient;
-import com.transferwise.autotransfer.client.deactivation.model.DeactivationState;
-import com.transferwise.autotransfer.client.deactivation.model.DeactivationUserState;
 import com.transferwise.autotransfer.client.depositaccount.DepositAccountClient;
 import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
@@ -35,6 +32,9 @@ import com.transferwise.autotransfer.switchoff.AutoTransferSwitchOffContext;
 import com.transferwise.autotransfer.switchoff.GlobalSwitchOffService;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.kycp.client.v2.DeactivationClientV2;
+import com.transferwise.kycp.interfaces.DeactivationState;
+import com.transferwise.kycp.interfaces.DeactivationUserStateV2;
 import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.profile.interfaces.Profile;
@@ -56,6 +56,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Objects;
 
 import static com.transferwise.autotransfer.infrastructure.service.DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink;
 import static com.transferwise.autotransfer.infrastructure.watchdog.MetricsTemplate.*;
@@ -145,6 +146,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     }};
 
     @Autowired
+    DeactivationClientV2 deactivationClient;
+
+    @Autowired
     @Qualifier("non-cached")
     BalanceClient balanceClient;
 
@@ -196,9 +200,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     @Autowired
     GlobalSwitchOffService globalSwitchOffService;
-
-    @Autowired
-    DeactivationClient deactivationClient;
 
     @Autowired
     CapabilityClient capabilityClient;
@@ -441,7 +442,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private long eligibleBalanceRecipientForAutoTransfer(DepositIssueParams params, Profile profile, SiteCurrency currency, Double amount) throws BalanceTopupNotPossibleException {
 
-        if (!params.getLinkAsLossRefund() && isUserDeactivated(deactivationClient.getUserState(profile.getUserId()))) {
+        if (!params.getLinkAsLossRefund() && isUserDeactivated(Objects.requireNonNull(deactivationClient.getUserStateV2(profile.getUserId()).block()))) {
             metricsTemplate.registerDepositIssueCounter(USER_NOT_ACTIVE);
             throw new BalanceTopupNotPossibleException("User #" + profile.getUserId() + "is not active");
         }
@@ -706,7 +707,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return command;
     }
 
-    private boolean isUserDeactivated(DeactivationUserState userState) {
+    private boolean isUserDeactivated(DeactivationUserStateV2 userState) {
         return !userState.getState().equals(DeactivationState.ACTIVE);
     }
 }

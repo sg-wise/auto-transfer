@@ -3,12 +3,12 @@ package com.transferwise.autotransfer.integration
 import com.transferwise.account.interfaces.v2.Account
 import com.transferwise.account.interfaces.v2.AccountDetailsType
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
-import com.transferwise.autotransfer.client.deactivation.model.DeactivationState
-import com.transferwise.autotransfer.client.deactivation.model.DeactivationUserState
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountRequest
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.kycp.interfaces.DeactivationState
+import com.transferwise.kycp.interfaces.DeactivationUserStateV2
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.transfer.api.RequestStateName
@@ -20,6 +20,9 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
 import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v2.BalanceWithBankDetailsValue
+import reactor.core.publisher.Mono
+
+import java.sql.Timestamp
 import java.time.Instant
 
 class TestFixtures {
@@ -40,7 +43,7 @@ class TestFixtures {
                 .email("jane.doe@example.com")
                 .firstName("Jane")
                 .lastName("Doe")
-                .build();
+                .build()
     }
 
     def static aTransfer() {
@@ -92,7 +95,7 @@ class TestFixtures {
         response.id = new Random().nextInt(1000)
         response.rate = 80
         response.createdTime = Instant.now()
-        response.paymentOptions = new ArrayList<>();
+        response.paymentOptions = new ArrayList<>()
         response.paymentOptions.add(new QuoteClient.PaymentOptionResponse(
                 sourceCurrency: sourceCurrency,
                 targetCurrency: targetCurrency,
@@ -121,7 +124,14 @@ class TestFixtures {
     }
 
 	def static aDeactivationUserState(DeactivationState state = DeactivationState.ACTIVE) {
-		DeactivationUserState.builder().state(state).build()
+        Mono.just(new DeactivationUserStateV2(
+            134L,
+            state,
+            "decision",
+            Timestamp.from(Instant.now()),
+            false,
+            null
+        ))
 	}
 
     def static aReceiveOnlyAccountRequest(String name, SiteCurrency currency, AccountDetailsType accountDetailsType) {

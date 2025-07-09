@@ -7,7 +7,6 @@ import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeClient
 import com.transferwise.autotransfer.client.bss.BssClient
-import com.transferwise.autotransfer.client.deactivation.DeactivationClient
 import com.transferwise.autotransfer.client.depositaccount.DepositAccountClient
 import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.client.identity.IdentityClient
@@ -25,12 +24,8 @@ import com.transferwise.autotransfer.client.transfer.TransferClient
 import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.config.GetMoneyHeld
-
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CompleteHoldLimitRemediation
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateTransferFromBalanceReservation
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.StartHoldLimitRemediation
 import com.transferwise.autotransfer.infrastructure.service.AutoTransferService
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
 import com.transferwise.autotransfer.infrastructure.service.HoldLimitExcessMoneyEligibilityService
@@ -41,6 +36,9 @@ import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExces
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskService
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CompleteHoldLimitRemediation
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateTransferFromBalanceReservation
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.StartHoldLimitRemediation
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository
@@ -59,6 +57,7 @@ import com.transferwise.inrorchestrator.client.InrOrchestratorClient
 import com.transferwise.japan.verification.client.JapanVerificationServiceClientV2
 import com.transferwise.kafka.tkms.test.ITkmsRegisteredMessagesCollector
 import com.transferwise.kafka.tkms.test.ITkmsSentMessagesCollector
+import com.transferwise.kycp.client.v2.DeactivationClientV2
 import com.transferwise.switchoff.condition.ConditionData
 import com.transferwise.switchoff.domain.Actor
 import com.transferwise.switchoff.domain.CreateSwitchOffRequest
@@ -72,10 +71,6 @@ import com.wise.service.task.client.TaskServiceClient
 import ee.tw.ss.transfer.TransferSelfServiceClient
 import groovy.transform.TypeChecked
 import groovy.util.logging.Slf4j
-import java.time.Clock
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.util.concurrent.TimeUnit
 import org.awaitility.Awaitility
 import org.junit.Rule
 import org.mockito.Mockito
@@ -84,6 +79,12 @@ import org.mockito.junit.MockitoRule
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import spock.lang.Specification
+
+import java.time.Clock
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.concurrent.TimeUnit
+
 import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.mock
 
@@ -193,7 +194,7 @@ class BaseIntegrationSpec extends Specification {
     SwitchOffService switchOffService
 
     @Autowired
-    DeactivationClient deactivationClient
+    DeactivationClientV2 deactivationClient
 
     @Autowired
     TaskServiceClient taskServiceClient

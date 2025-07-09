@@ -240,6 +240,10 @@ dependencies {
     implementation "org.springframework.boot:spring-boot-starter-cache"
     implementation "com.github.ben-manes.caffeine:caffeine"
 
+    // KYC-P
+    implementation 'com.transferwise:kyc-postprocessor-client'
+    implementation 'com.transferwise:kyc-postprocessor-interfaces'
+
     // Metrics and Monitoring
     implementation "com.transferwise.observability:tw-observability-base"
 

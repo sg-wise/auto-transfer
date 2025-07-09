@@ -7,9 +7,6 @@ import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.bss.BssClient
 import com.transferwise.autotransfer.client.capability.CapabilityClient
-import com.transferwise.autotransfer.client.deactivation.DeactivationClient
-import com.transferwise.autotransfer.client.deactivation.model.DeactivationState
-import com.transferwise.autotransfer.client.deactivation.model.DeactivationUserState
 import com.transferwise.autotransfer.client.depositaccount.DepositAccountClient
 import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.client.helper.TestConstantsHelper
@@ -36,6 +33,9 @@ import com.transferwise.autotransfer.switchoff.AutoTransferSwitchOffContext
 import com.transferwise.autotransfer.switchoff.GlobalSwitchOffService
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.kycp.client.v2.DeactivationClientV2
+import com.transferwise.kycp.interfaces.DeactivationState
+import com.transferwise.kycp.interfaces.DeactivationUserStateV2
 import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse
 import com.transferwise.linking.constant.DepositIssueType
 import com.transferwise.linking.constant.SenderIdentificationMethod
@@ -48,10 +48,12 @@ import com.wise.linkstate.interfaces.legacy.LegacyLinkType
 import org.apache.commons.lang3.RandomStringUtils
 import org.springframework.http.HttpHeaders
 import org.springframework.web.reactive.function.client.WebClientResponseException
+import reactor.core.publisher.Mono
 import spock.lang.Specification
 import spock.lang.Unroll
 
 import java.nio.charset.StandardCharsets
+import java.sql.Timestamp
 
 import static com.transferwise.autotransfer.client.helper.TestConstantsHelper.*
 import static com.transferwise.fx.payment.SiteCurrency.*
@@ -65,14 +67,14 @@ class DepositIssueTransferPipelineTest extends Specification {
     UserTagsService userTagsService
     DepositIssueTransferPipeline depositIssueTransferPipeline
     AsiaGatewayClient asiaGatewayClient
-    GetExcessMoneyRefundRule getExcessMoneyRefundRule;
+    GetExcessMoneyRefundRule getExcessMoneyRefundRule
     DepositAccountClient depositAccountClient
     BssClient bssClient
     ApprovedSenderClient approvedSenderClient
     DoubleApprovalService doubleApprovalService
     Features featureServiceClient
     GlobalSwitchOffService globalSwitchOffService
-    DeactivationClient deactivationClient
+    DeactivationClientV2 deactivationClient
     CapabilityClient capabilityClient
     SepaClient sepaClient
     ProfileClient profileClient
@@ -120,8 +122,13 @@ class DepositIssueTransferPipelineTest extends Specification {
         metricsTemplate = Mock(MetricsTemplate)
         depositIssueTransferPipeline.metricsTemplate = metricsTemplate
 
-        deactivationClient = Mock(DeactivationClient) {
-            getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.ACTIVE).build()
+        deactivationClient = Mock(DeactivationClientV2) {
+            getUserStateV2(_) >> Mono.just(new DeactivationUserStateV2(
+                123L,
+                DeactivationState.ACTIVE,
+                "decision",
+                new Timestamp(new Date().time),
+            ))
         }
         depositIssueTransferPipeline.deactivationClient = deactivationClient
         capabilityClient = Mock(CapabilityClient) {
@@ -356,7 +363,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             def profile = getPersonalProfile(Country.GB)
             profileClient.getProfileById(_ as Long) >> profile
 
-            deactivationClient.getUserState(profile.getId()) >> false
+            deactivationClient.getUserStateV2(profile.getId()) >> false
             capabilityClient.isCapabilityPermittedDepositToBalance(profile) >> true
             balanceClient.getActiveAccount(profile.getId()) >> Optional.of(AccountFactory.aAccountResponse())
             featureServiceClient.assignForProfile(DepositIssueTransferPipeline.SKIP_EXISTING_BALANCE_CHECK, profile.getId())
@@ -761,7 +768,12 @@ class DepositIssueTransferPipelineTest extends Specification {
 
     def "create a balance topup with ignoring fees when linked as a loss refund"() {
         given:
-            deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
+            deactivationClient.getUserStateV2(_) >> new DeactivationUserStateV2(
+                123L,
+                DeactivationState.DEACTIVATED,
+                "decision",
+                new Timestamp(new Date().time),
+            )
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder
                 .aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.MANUAL).build()
             DepositIssueParams params = DepositIssueParams.from(depositIssueFoundEvent)
@@ -873,7 +885,14 @@ class DepositIssueTransferPipelineTest extends Specification {
         when:
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
-            deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
+            deactivationClient.getUserStateV2(_) >> Mono.just(new DeactivationUserStateV2(
+                123L,
+                DeactivationState.DEACTIVATED,
+                "decision",
+                new Timestamp(new Date().time),
+                false,
+                null
+            ))
             0 * getExcessMoneyRefundRule.hasApplicableRule(_)
             0 * asyncLinkingClient.publishCreateLinksCommand(_)
             0 * asyncTransferClient.publishCancelInitiatedEvent(_)
@@ -898,7 +917,14 @@ class DepositIssueTransferPipelineTest extends Specification {
         when:
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
-            deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
+            deactivationClient.getUserStateV2(_) >> Mono.just(new DeactivationUserStateV2(
+                123L,
+                DeactivationState.DEACTIVATED,
+                "decision",
+                new Timestamp(new Date().time),
+                false,
+                null
+            ))
             0 * getExcessMoneyRefundRule.hasApplicableRule(_)
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - refund - BALANCE_FALLBACK", 1L, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -947,7 +973,15 @@ class DepositIssueTransferPipelineTest extends Specification {
         when:
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
         then:
-            deactivationClient.getUserState(_) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
+            deactivationClient.getUserStateV2(_) >> Mono.just(new DeactivationUserStateV2(
+                123L,
+                DeactivationState.DEACTIVATED,
+                "decision",
+                new Timestamp(new Date().time),
+                false,
+                null
+            ))
+
             0 * getExcessMoneyRefundRule.hasApplicableRule(_)
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
@@ -1008,7 +1042,14 @@ class DepositIssueTransferPipelineTest extends Specification {
         when:
             depositIssueTransferPipeline.eligibleBalanceRecipientForAutoTransfer(DepositIssueParams.from(depositIssueFoundEvent))
         then:
-            deactivationClient.getUserState(_ as Long) >> DeactivationUserState.builder().state(DeactivationState.DEACTIVATED).build()
+            deactivationClient.getUserStateV2(_ as Long) >> Mono.just(new DeactivationUserStateV2(
+                123L,
+                DeactivationState.DEACTIVATED,
+                "decision",
+                new Timestamp(new Date().time),
+                false,
+                null
+            ))
             def e = thrown(BalanceTopupNotPossibleException)
             e.message == "User #1is not active"
     }

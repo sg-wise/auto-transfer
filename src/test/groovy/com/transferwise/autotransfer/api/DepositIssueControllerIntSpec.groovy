@@ -1,8 +1,6 @@
 package com.transferwise.autotransfer.api
 
 import com.transferwise.account.interfaces.v2.Account
-import com.transferwise.autotransfer.client.deactivation.model.DeactivationState
-import com.transferwise.autotransfer.client.deactivation.model.DeactivationUserState
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.config.security.Roles
 import com.transferwise.autotransfer.config.security.Services
@@ -11,11 +9,16 @@ import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
 import com.transferwise.common.domain.Country
+import com.transferwise.kycp.interfaces.DeactivationState
+import com.transferwise.kycp.interfaces.DeactivationUserStateV2
 import com.transferwise.ninjas.interfaces.TagDto
 import com.transferwise.publictransfer.api.PublicTransferDto
 import org.apache.commons.lang3.RandomStringUtils
+import reactor.core.publisher.Mono
 import spock.lang.Shared
 import spock.lang.Unroll
+
+import java.sql.Timestamp
 
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.anyLong
@@ -83,17 +86,21 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
         given:
             def profile = ProfileFactory.aProfileWithProperties([id: depositIssueEvent.getSenderProfileId(), address: AddressFactory.anAddress(Country.US)])
             def problematicTags = [ new TagDto(name: "problematic-ach-nsf-loss") ]
-            def deactivationUserState = DeactivationUserState.builder()
-                .userId(profile.getUserId())
-                .state(DeactivationState.ACTIVE)
-                .build()
+            def deactivationUserState = Mono.just(new DeactivationUserStateV2(
+                134L,
+                DeactivationState.ACTIVE,
+                "decision",
+                new Timestamp(new Date().time),
+                false,
+                null
+            ))
             def recipient = new Account(id: RandomStringUtils.randomNumeric(10).toLong(), profileId: profile.getId())
             def quote = new QuoteClient.QuoteResponse(id: RandomStringUtils.randomNumeric(10), profile: profile.getId())
             def publicTransferDto = new PublicTransferDto(id: RandomStringUtils.randomNumeric(10).toLong())
             depositIssueEventParams.setLinkAsLossRefund(true)
             doReturn(profile).when(profileClient).getProfileById(depositIssueEvent.getSenderProfileId())
             doReturn(problematicTags).when(ninjasClient).getUserTags(profile.getUserId())
-            doReturn(deactivationUserState).when(deactivationClient).getUserState(profile.getUserId())
+            doReturn(deactivationUserState).when(deactivationClient).getUserStateV2(profile.getUserId())
             doReturn(recipient).when(accountDetailsClient).createEmptyAccount(any())
             doReturn(quote).when(quoteClient).newQuoteWithRecipient(any(), any(), any(), eq(profile), any(), any(), any())
             doReturn(publicTransferDto).when(publicTransferClient).createTransfer(any(), any())
