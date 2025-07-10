@@ -1,16 +1,17 @@
 package com.transferwise.autotransfer.api.holdlimitexceeded;
 
+import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
+import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
+import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
 import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayPolicy;
+import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CompleteHoldLimitRemediation;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CompleteHoldLimitRemediationCommandValidator;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.GetHoldLimitRemediationContext;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.StartHoldLimitRemediation;
-import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand;
-import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommandDto;
-import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitRemediationContextResponse;
-import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
+import com.transferwise.autotransfer.model.holdlimitexceeded.*;
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
 import com.wise.common.security.annotations.AllOf;
 import com.wise.common.security.annotations.SecurityPolicy;
@@ -42,6 +43,12 @@ public class HoldLimitExceededRemediationController {
     private GetHoldLimitRemediationContext getHoldLimitRemediationContext;
     @Autowired
     private CompleteHoldLimitRemediationCommandValidator commandValidator;
+    @Autowired
+    private AsiaGatewayClient asiaGatewayClient;
+    @Autowired
+    private NotificationHandlerService notificationHandlerService;
+    @Autowired
+    private INotificationServiceClient notificationServiceClient;
 
     @SecurityPolicy(anyOf = {
         @AllOf(SouthEastAsiaDevPolicy.class)
@@ -120,5 +127,22 @@ public class HoldLimitExceededRemediationController {
         }
 
         return ResponseEntity.ok(getHoldLimitRemediationContext.get(task, profileId));
+    }
+
+    @PostMapping(path = "/invalid-external-account/delete")
+    @SecurityPolicy(anyOf = {
+        @AllOf(SouthEastAsiaDevPolicy.class)
+    })
+    public ResponseEntity<HttpStatus> deleteInvalidExternalAccount(@PathVariable Long profileId, @RequestBody InvalidExternalAccountDto invalidExternalAccountDto) {
+        log.info("[DebugController.deleteInvalidExternalAccount] Fetch external account for profileId: {}", profileId);
+        ExcessMoneyAccountModel externalAccount = asiaGatewayClient.getExcessMoneyAccount(profileId);
+        if (externalAccount == null) {
+            return ResponseEntity.notFound().build();
+        }
+        log.info("[DebugController.deleteInvalidExternalAccount] Deleting invalid external account for profileId: {}", profileId);
+        asiaGatewayClient.deleteExcessMoneyAccount(profileId);
+        log.info("[DebugController.deleteInvalidExternalAccount] Notifying customer of deletions for profileId: {}", profileId);
+        notificationServiceClient.sendNotification(notificationHandlerService.buildNotificationCommandForDeletingInvalidExternalAccount(profileId, invalidExternalAccountDto.userId(), invalidExternalAccountDto.currency()));
+        return ResponseEntity.ok().build();
     }
 }
