@@ -35,6 +35,8 @@ import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
 
 class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
+    private static final String MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE = "missing_external_account_email_notification_feature"
+
     def BALANCE_QUERY = BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()
 
     def "Verify full pipeline for a deposit event with ExcessMoneyCommand"() {
@@ -229,7 +231,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.MYR, 1.0)
             doReturn(aMalaysianProfile(depositEvent.getProfileId())).when(profileClient).getProfileById(eq(depositEvent.getProfileId()))
             doReturn(true).when(features).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(depositEvent.getProfileId()))
-            doReturn(true).when(features).isEnabledForProfile(eq(ExcessMoneyCheckPipeline.MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), eq(depositEvent.getProfileId()))
+            doReturn(true).when(features).isEnabledForProfile(eq(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), eq(depositEvent.getProfileId()))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(depositEvent.getProfileId())
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(depositEvent.getProfileId()), eq(BALANCE_QUERY))
         and: "refund recipient has not been created"
@@ -262,7 +264,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             doReturn(profileEligibleForshouldDeactivateImmediately).when(balanceLimitService).profileEligibleForshouldDeactivateImmediately(eq(profileId))
             doReturn(aMalaysianProfile(profileId)).when(profileClient).getProfileById(eq(profileId))
             doReturn(true).when(features).isEnabledForProfile(eq("myr_mys_license_profiles"), eq(profileId))
-            doReturn(true).when(features).isEnabledForProfile(eq(ExcessMoneyCheckPipeline.MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), eq(profileId))
+            doReturn(true).when(features).isEnabledForProfile(eq(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE), eq(profileId))
             doReturn(false).when(features).isEnabledForProfile(eq("myr-hold-limit-remediation-rollout-enabled"), eq(profileId))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(profileId)
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))

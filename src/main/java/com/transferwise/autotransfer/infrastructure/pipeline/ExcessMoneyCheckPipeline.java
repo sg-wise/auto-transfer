@@ -60,8 +60,6 @@ public class ExcessMoneyCheckPipeline {
     @Autowired
     protected ITaskDataSerializer taskDataSerializer;
 
-    private static final String MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE = "missing_external_account_email_notification_feature";
-
     public void process(Long profileId, SiteCurrency currency, Instant eventTime, UUID taskId, Boolean shouldDeactivateImmediately) {
         log.info("[EXCESS MONEY] Starting task {}", taskId);
         Optional<ExcessMoneyTransfer> maybeExcessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(profileId, currency);

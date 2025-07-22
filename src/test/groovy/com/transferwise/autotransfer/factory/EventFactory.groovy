@@ -232,11 +232,11 @@ class EventFactory {
         private DepositIssueFoundEvent event
 
         static aDepositIssueFoundEventNoOrderManual() {
-            return DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.MANUAL)
+            return aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.MANUAL)
         }
 
         static aDepositIssueFoundEventNoOrderAsa() {
-            return DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT)
+            return aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT)
         }
 
         static aDepositIssueFoundEvent(DepositIssueType depositIssueType, SenderIdentificationMethod senderIdentificationMethod, Long bankAccountId = 1335L) {
@@ -362,7 +362,7 @@ class EventFactory {
     static WithdrawalEvent aWithdrawalEvent() {
         return WithdrawalEventBuilder.aWithdrawalEvent().build()
     }
-    
+
     static ExcessMoneyTransferCheckEvent aExcessMoneyTransferCheckEvent() {
         return ExcessMoneyTransferCheckEvent.builder()
                 .excessMoneyTransferId(10L)
@@ -370,7 +370,7 @@ class EventFactory {
                 .eventTriggerCurrency(SiteCurrency.SGD)
                 .build()
     }
-    
+
     static ExcessMoneyTransferFailedEvent aExcessMoneyTransferFailedEvent(SiteCurrency currency = SiteCurrency.SGD) {
         return ExcessMoneyTransferFailedEvent.builder()
                 .excessMoneyProfileId(20L)

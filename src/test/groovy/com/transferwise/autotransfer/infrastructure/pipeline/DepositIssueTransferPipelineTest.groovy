@@ -27,6 +27,7 @@ import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExces
 import com.transferwise.autotransfer.infrastructure.watchdog.MetricsTemplate
 import com.transferwise.autotransfer.model.DepositIssueParams
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
+import com.transferwise.autotransfer.service.messaging.domain.actor.Actor
 import com.transferwise.autotransfer.service.messaging.linking.AsyncLinkingClient
 import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferClient
 import com.transferwise.autotransfer.switchoff.AutoTransferSwitchOffContext
@@ -140,7 +141,11 @@ class DepositIssueTransferPipelineTest extends Specification {
         globalSwitchOffService.isOff(_) >> false
     }
 
-    private Profile getPersonalProfile(Country country) {
+    private static final Actor testActor = new Actor(Actor.ActorType.BACKOFFICE_UUID, TEST_BACKOFFICE_UUID, TEST_REVIEWER_ID)
+    private static final Actor testActorWithId1 = new Actor(Actor.ActorType.BACKOFFICE_UUID, TEST_BACKOFFICE_UUID, 1L)
+    private static final Actor autoTransferActor = Actor.createAutoTransferServiceActor()
+
+    private static Profile getPersonalProfile(Country country) {
         return PersonalProfile.builder()
             .id(TEST_PROFILE_ID)
             .userId(1L)
@@ -163,9 +168,9 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, testActor, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 
             1 * kafkaNotificationClient.sendNotification({
@@ -191,7 +196,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                 assert request.manual == (depositIssueFoundEvent.identifiedBy == SenderIdentificationMethod.MANUAL)
                 assert request.linkableObjectId == TEST_TRANSFER_ID_11
                 assert request.linkType == LegacyLinkType.RECEIVE
-                assert request.reviewerId == currentReviewerId
+                assert request.reviewerId == actor.getFxId()
                 return DoubleApprovalResponse
                     .builder()
                     .required(isDoubleApproval)
@@ -199,9 +204,9 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, currentReviewerId)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, actor)
         then:
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, expectedRemarkPrefix, currentReviewerId, confirmLink)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, expectedRemarkPrefix, actor, confirmLink)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 
             1 * kafkaNotificationClient.sendNotification({
@@ -215,11 +220,11 @@ class DepositIssueTransferPipelineTest extends Specification {
                 it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
             } as CreateMessageCommand)
         where:
-            isDoubleApproval | remarkPrefix    | expectedRemarkPrefix                                   | currentReviewerId | senderIdentificationMethod                         | confirmLink
-            true             | "prefix String" | "prefix String - Deposit no order - refund"            | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL                  | false
-            true             | ""              | "Double approval required - Deposit no order - refund" | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL                  | false
-            false            | "prefix String" | "Deposit no order - refund"                            | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL                  | true
-            false            | ""              | "Deposit no order - refund via ASA"                    | null              | SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT | true
+            isDoubleApproval | remarkPrefix    | expectedRemarkPrefix                                   | actor                                     | senderIdentificationMethod                         | confirmLink
+            true             | "prefix String" | "prefix String - Deposit no order - refund"            | testActor                                 | SenderIdentificationMethod.MANUAL                  | false
+            true             | ""              | "Double approval required - Deposit no order - refund" | testActor                                 | SenderIdentificationMethod.MANUAL                  | false
+            false            | "prefix String" | "Deposit no order - refund"                            | testActor                                 | SenderIdentificationMethod.MANUAL                  | true
+            false            | ""              | "Deposit no order - refund via ASA"                    | autoTransferActor    | SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT | true
     }
 
     @Unroll
@@ -236,10 +241,10 @@ class DepositIssueTransferPipelineTest extends Specification {
             }
             depositIssueTransferPipeline.features.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> false
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActorWithId1)
         then:
             0 * balanceClient.getActiveAccount(_ as Long)
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, currency.name(), depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, currency.name(), depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, createActor(1L, TEST_BACKOFFICE_UUID), true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
@@ -269,10 +274,10 @@ class DepositIssueTransferPipelineTest extends Specification {
             }
             depositIssueTransferPipeline.features.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActorWithId1)
         then:
             0 * balanceClient.getActiveAccount(_ as Long)
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, "JPY", depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, "JPY", depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, createActor(1L, TEST_BACKOFFICE_UUID), true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
@@ -298,7 +303,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                 assert request.manual == (depositIssueFoundEvent.identifiedBy == SenderIdentificationMethod.MANUAL)
                 assert request.linkableObjectId == TEST_TRANSFER_ID_11
                 assert request.linkType == LegacyLinkType.RECEIVE
-                assert request.reviewerId == currentReviewerId
+                assert request.reviewerId == (actor.isManualReview() ? actor.getFxId() : null)
                 assert isBalanceTopUp
                 return DoubleApprovalResponse
                     .builder()
@@ -307,9 +312,9 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, currentReviewerId)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, actor)
         then:
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, expectedRemarkPrefix + depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, currentReviewerId, !isDoubleApproval)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, expectedRemarkPrefix + depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, actor, !isDoubleApproval)
             0 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
@@ -322,11 +327,11 @@ class DepositIssueTransferPipelineTest extends Specification {
                 it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
             } as CreateMessageCommand)
         where:
-            isDoubleApproval | remarkPrefix    | expectedRemarkPrefix          | currentReviewerId | senderIdentificationMethod
-            true             | "prefix String" | "prefix String - "            | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL
-            true             | null            | "Double approval required - " | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL
-            true             | ""              | "Double approval required - " | TEST_REVIEWER_ID  | SenderIdentificationMethod.MANUAL
-            false            | "prefix String" | ""                            | null              | SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT
+            isDoubleApproval | remarkPrefix    | expectedRemarkPrefix          | actor                                   | senderIdentificationMethod
+            true             | "prefix String" | "prefix String - "            | testActor                               | SenderIdentificationMethod.MANUAL
+            true             | null            | "Double approval required - " | testActor                               | SenderIdentificationMethod.MANUAL
+            true             | ""              | "Double approval required - " | testActor                               | SenderIdentificationMethod.MANUAL
+            false            | "prefix String" | ""                            | autoTransferActor                      | SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT
     }
 
     def "auto refund amount to sender account when balance quote fee is higher than 20% of the amount"() {
@@ -342,9 +347,9 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActorWithId1)
         then:
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, createActor(1L, TEST_BACKOFFICE_UUID), true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
@@ -378,7 +383,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositIssueFoundEvent.setAmount(100.0)
             depositIssueFoundEvent.setIsAutoRefundable(true)
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActorWithId1)
         then:
             def ex = thrown(Exception)
             ex.getMessage() == (isTransitiveException
@@ -401,7 +406,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(balanceRecipient)
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActorWithId1)
         then:
             1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(EUR, EUR, _, _, balanceRecipient.recipientId, QuoteClient.QuoteType.REGULAR, QuoteClient.ConfigurationOverrides.noOverrides()) >> { throw new RuntimeException('balance quote failure') }
             1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(EUR, EUR, _, _, null, QuoteClient.QuoteType.OPS, QuoteClient.ConfigurationOverrides.noOverrides()) >> { throw new RuntimeException('ops quote failure') }
@@ -421,9 +426,9 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BREF_REFUND_REMARK, TEST_REVIEWER_ID, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BREF_REFUND_REMARK, testActor, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
@@ -444,6 +449,19 @@ class DepositIssueTransferPipelineTest extends Specification {
             true                 | 1
     }
 
+    def "approvedSenderClient saves null reviewer ID based on when actor is a service"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder
+                .aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT)
+                .withCreateApprovedSender(true)
+                .build()
+            balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
+        when:
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, autoTransferActor)
+        then:
+            1 * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, null)
+    }
+
     def "raise exception when transfer request is manual and no reviewer"() {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderManual().build()
@@ -460,7 +478,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
             userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> true
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
             thrown RuntimeException
     }
@@ -478,9 +496,9 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, testActor, true)
             0 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
@@ -514,9 +532,9 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActorWithId1)
         then:
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BREF_REFUND_REMARK, 1L, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BREF_REFUND_REMARK, createActor(1L, TEST_BACKOFFICE_UUID), true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
@@ -554,9 +572,9 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, null)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, autoTransferActor)
         then:
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK + depositIssueTransferPipeline.VIA_RANDOM_DEPO_REMARK_SEPA, null, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK + depositIssueTransferPipeline.VIA_RANDOM_DEPO_REMARK_SEPA, autoTransferActor, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
     }
 
@@ -565,9 +583,9 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActorWithId1)
         then:
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK + depositIssueTransferPipeline.VIA_ASA_REMARK, 1L, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK + depositIssueTransferPipeline.VIA_ASA_REMARK, createActor(1L, TEST_BACKOFFICE_UUID), true)
     }
 
     def "only for BRL the targetCcy is USD when bankAccountId is not Pagamentos entity, otherwise source"() {
@@ -596,11 +614,11 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActorWithId1)
         then:
             1 * getExcessMoneyRefundRule.hasApplicableRule(_ as Profile, Country.SG) >> true
             1 * asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> null
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, createActor(1L, TEST_BACKOFFICE_UUID), true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
@@ -627,9 +645,9 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActorWithId1)
         then:
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, 1L, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, createActor(1L, TEST_BACKOFFICE_UUID), true)
             0 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
@@ -667,10 +685,10 @@ class DepositIssueTransferPipelineTest extends Specification {
 
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(response)
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
             1 * depositIssueTransferPipeline.profileClient.getProfileById(_) >> getPersonalProfile(Country.JP)
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'JPY', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, 1L, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'JPY', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, testActor, true)
             0 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
@@ -697,10 +715,10 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActorWithId1)
         then:
             0 * balanceClient.getActiveAccount(_ as Long)
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, "JPY", depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, "JPY", depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, createActor(1L, TEST_BACKOFFICE_UUID), true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
@@ -729,9 +747,9 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, testActor, true)
             0 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_DEPO_NO_ORDER_BALANCE
@@ -760,9 +778,9 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, TEST_REVIEWER_ID, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, testActor, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
     }
 
@@ -782,7 +800,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositIssueTransferPipeline.quoteClient = Mock(QuoteClient)
 
         when:
-            depositIssueTransferPipeline.process(params, 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(params, 0L, testActor)
         then:
             1 * balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
             1 * depositIssueTransferPipeline.quoteClient.newQuoteWithRecipient(_, _, _, _, _, QuoteClient.QuoteType.OPS, _)
@@ -796,7 +814,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             1 * kafkaNotificationClient.sendNotification({ it.notificationId == "admin-depo-no-order-balance" })
             1 * doubleApprovalService.shouldRequireDoubleApproval(_, true) >> DoubleApprovalResponse.builder().required(false).build()
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR',
-                depositIssueFoundEvent.amount, "Deposit no order - topup", TEST_REVIEWER_ID, true)
+                depositIssueFoundEvent.amount, "Deposit no order - topup", testActor, true)
     }
 
     def "balance fallback creates a balance topup"() {
@@ -806,9 +824,9 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> true
             bssClient.getReference(_ as Long) >> Optional.of("HELLOWORLD")
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - topup - BALANCE_FALLBACK", TEST_REVIEWER_ID, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - topup - BALANCE_FALLBACK", testActor, true)
             0 * kafkaNotificationClient.sendNotification(_)
             asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
 
@@ -826,9 +844,9 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> true
             bssClient.getReference(_ as Long) >> Optional.of("HELLOWORLD")
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "D Ref topup", TEST_REVIEWER_ID, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "D Ref topup", testActor, true)
             0 * kafkaNotificationClient.sendNotification(_)
             0 * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_RECIPIENT_ID)
     }
@@ -839,9 +857,9 @@ class DepositIssueTransferPipelineTest extends Specification {
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
             depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> false
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
-            0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, DepositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
+            0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, DepositIssueTransferPipeline.BALANCE_TOPUP_REMARK, testActor,  true)
             0 * kafkaNotificationClient.sendNotification(_)
     }
 
@@ -855,9 +873,9 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> false
             depositIssueTransferPipeline.features.assignForProfile("balance-check-should-trigger-refund", TEST_PROFILE_ID) >> true
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_REVIEWER_ID)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
-            0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, TEST_REVIEWER_ID, true)
+            0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, testActor, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == "admin-no-payment-refund"
@@ -883,7 +901,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActorWithId1)
         then:
             deactivationClient.getUserStateV2(_) >> Mono.just(new DeactivationUserStateV2(
                 123L,
@@ -915,7 +933,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
             deactivationClient.getUserStateV2(_) >> Mono.just(new DeactivationUserStateV2(
                 123L,
@@ -926,7 +944,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                 null
             ))
             0 * getExcessMoneyRefundRule.hasApplicableRule(_)
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - refund - BALANCE_FALLBACK", 1L, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - refund - BALANCE_FALLBACK", testActor,  true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
@@ -944,7 +962,7 @@ class DepositIssueTransferPipelineTest extends Specification {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 5L, null)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 5L, autoTransferActor)
         then:
             0 * getExcessMoneyRefundRule.hasApplicableRule(_ as Profile, _)
     }
@@ -954,7 +972,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             globalSwitchOffService.isOff(_) >> false
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 5L, null)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 5L, autoTransferActor)
         then:
             0 * getExcessMoneyRefundRule.hasApplicableRule(_ as Profile, _)
             0 * depositIssueTransferPipeline.profileClient.getProfileById(_)
@@ -971,7 +989,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
             deactivationClient.getUserStateV2(_) >> Mono.just(new DeactivationUserStateV2(
                 123L,
@@ -983,7 +1001,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             ))
 
             0 * getExcessMoneyRefundRule.hasApplicableRule(_)
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, testActor, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
@@ -1007,11 +1025,11 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
             capabilityClient.isCapabilityPermittedDepositToBalance(_) >> false
             0 * getExcessMoneyRefundRule.hasApplicableRule(_)
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, testActor, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
@@ -1114,10 +1132,10 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .build()
             }
         when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, 1L)
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, 1L, true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK, testActor, true)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
                 it.profileId == TestConstantsHelper.TEST_PROFILE_ID
@@ -1130,5 +1148,9 @@ class DepositIssueTransferPipelineTest extends Specification {
             } as CreateMessageCommand)
         where:
             accountResponse << [Optional.of(AccountFactory.aAccountResponse()), Optional.empty()]
+    }
+
+    private static Actor createActor(Long actorId, String actorName) {
+        return new Actor(Actor.ActorType.BACKOFFICE_UUID, actorName, actorId)
     }
 }

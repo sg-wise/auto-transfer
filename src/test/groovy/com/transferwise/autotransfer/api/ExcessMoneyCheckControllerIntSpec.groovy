@@ -35,7 +35,7 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
                 .headers(getBackofficeHeaders(Roles.ROLE_TRANSFER_EXCESS_MONEY_VIEW))
                 .exchange()
                 .expectStatus().isOk()
-            verify(excessMoneyCheckPipeline, times(1)).process(any(), any(), any(), any(), any())
+            verify(excessMoneyCheckPipeline, times(1)).process(eq(excessMoneyCheckCommand.profileId()), eq(SiteCurrency.SGD), any(), any(), any())
     }
 
     // Removed engineer access to this endpoint, we should not be withdrawing excess money from profiles manually on behalf of customers

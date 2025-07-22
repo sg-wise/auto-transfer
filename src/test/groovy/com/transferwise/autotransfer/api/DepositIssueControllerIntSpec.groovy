@@ -8,6 +8,7 @@ import com.transferwise.autotransfer.factory.AddressFactory
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
+import com.transferwise.autotransfer.service.messaging.domain.actor.Actor
 import com.transferwise.common.domain.Country
 import com.transferwise.kycp.interfaces.DeactivationState
 import com.transferwise.kycp.interfaces.DeactivationUserStateV2
@@ -42,7 +43,8 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
 
     def "submitDepositIssue endpoint processes issue for actors with correct roles"() {
         given:
-            doNothing().when(depositIssueTransferPipeline).process(any(), anyLong(), anyLong())
+            def depositActor = new Actor(Actor.ActorType.BACKOFFICE_UUID, "foo", 1234L)
+            doNothing().when(depositIssueTransferPipeline).process(any(), anyLong(), eq(depositActor))
         expect:
             webTestClient.post()
                 .uri("/deposit-issues/").bodyValue(depositIssueEventParams)
@@ -50,7 +52,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody(String.class).isEqualTo("Transfer created successfully")
-            verify(depositIssueTransferPipeline, times(1)).process(any(), anyLong(), anyLong())
+            verify(depositIssueTransferPipeline, times(1)).process(any(), anyLong(), eq(depositActor))
     }
 
     def "submitDepositIssue endpoint processes issue for service actors with correct roles"() {
@@ -126,7 +128,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
 
     def "submitDepositIssue endpoint includes error message"() {
         given:
-            doThrow(new RuntimeException("Oh noes")).when(depositIssueTransferPipeline).process(any(), anyLong(), anyLong())
+            doThrow(new RuntimeException("Oh noes")).when(depositIssueTransferPipeline).process(any(), anyLong(), any())
 
         expect:
             webTestClient.post()

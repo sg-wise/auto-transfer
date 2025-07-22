@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.model.DepositIssueParams
+import com.transferwise.autotransfer.service.messaging.domain.actor.Actor
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
 import com.transferwise.fx.payment.SiteCurrency
@@ -114,7 +115,7 @@ class DepositIssuePipelineIntegrationTest extends BaseIntegrationSpec {
             def clientException = new QuoteClientException(ex)
             doThrow(clientException).when(quoteClient).newQuoteWithRecipient(any(), any(), any(), any(), any(), any(), any())
         when:
-            depositIssueTransferPipeline.process(params, 1, 123)
+            depositIssueTransferPipeline.process(params, 1, new Actor(Actor.ActorType.BACKOFFICE_UUID,"00u3lpt41i5mkJ05U011", 123L))
         then:
             thrown(ClientException)
     }

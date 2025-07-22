@@ -50,7 +50,7 @@ public class ExcessMoneyCheckController {
     @PostMapping(path = "manual/check/excessmoney", consumes = "application/json")
     public String triggerExcessMoneyCheck(@RequestBody ExcessMoneyCheckCommand checkCommand, RequestContext context) {
         try {
-            var reviewerId = SecurityUtil.getActorId(context);
+            var reviewerId = SecurityUtil.getActor(context).getFxId();
             String caller = context.getCredentials().getPrincipal().toString();
             log.info("ExcessMoneyCheckPipeline triggered via API by {} for profile {}, reviewerId {}", caller, checkCommand.profileId(), reviewerId);
             excessMoneyCheckPipeline.process(checkCommand.profileId(),

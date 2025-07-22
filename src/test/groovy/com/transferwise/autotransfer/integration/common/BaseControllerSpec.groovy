@@ -24,6 +24,7 @@ class BaseControllerSpec extends BaseIntegrationSpec {
             token.oktaId("foo")
             token.fxId(1234)
             token.primaryEmail("foo@example.com")
+            token.boId("foo")
             token.roles([permission])
         }).rest()
     }

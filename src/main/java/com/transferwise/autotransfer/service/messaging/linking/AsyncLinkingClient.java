@@ -2,12 +2,10 @@ package com.transferwise.autotransfer.service.messaging.linking;
 
 import com.google.common.collect.Lists;
 import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
+import com.transferwise.autotransfer.service.messaging.domain.actor.Actor;
 import com.wise.linkstate.interfaces.legacy.LegacyConfidenceDegree;
 import com.wise.linkstate.interfaces.legacy.LegacyLinkType;
 import com.wise.linkstate.interfaces.legacy.ProposedBy;
-import com.wise.linkstate.interfaces.legacy.domain.actor.Actor;
-import com.wise.linkstate.interfaces.legacy.domain.actor.Actor.ActorType;
-import com.wise.linkstate.interfaces.legacy.domain.actor.Actor.ServiceActorName;
 import com.wise.linkstate.interfaces.legacy.event.CreateLinksCommand;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,26 +25,27 @@ public class AsyncLinkingClient {
 	public static final String EVENT_SENDER_NAME = "auto-transfer";
 	public static final Long DEFAULT_REVIEWER_ID = 61227L;
 
-	public void publishCreateLinksCommand(Long transferId, Long transactionId, String currency, double amount, String remark, Long reviewerId, boolean confirm) {
-		Long reviewerIdOrDefault = DEFAULT_REVIEWER_ID;
-		ProposedBy proposedBy = ProposedBy.FAST_HASH_SEARCH;
-        LegacyConfidenceDegree nameAndRefConfidence = LegacyConfidenceDegree.GREEN;
-		if (reviewerId != null) {
-			proposedBy = ProposedBy.MANUAL;
-			reviewerIdOrDefault = reviewerId;
-			nameAndRefConfidence = LegacyConfidenceDegree.RED; // set name and reference confidence to RED as we don't run confidence checks here.
-		}
+	public void publishCreateLinksCommand(Long transferId, Long transactionId, String currency, double amount, String remark, Actor reviewer, boolean confirm) {
+        boolean isManualReview = reviewer.isManualReview();
+        Long effectiveReviewerId = isManualReview ? reviewer.fxId() : DEFAULT_REVIEWER_ID;
+        LegacyConfidenceDegree nameAndRefConfidence = isManualReview ?
+            LegacyConfidenceDegree.RED : LegacyConfidenceDegree.GREEN; // set name and reference confidence to RED as we don't run confidence checks here.
+        ProposedBy proposedBy = isManualReview ? ProposedBy.MANUAL : ProposedBy.FAST_HASH_SEARCH;
+        com.wise.linkstate.interfaces.legacy.domain.actor.Actor actor = new com.wise.linkstate.interfaces.legacy.domain.actor.Actor(isManualReview ?
+            com.wise.linkstate.interfaces.legacy.domain.actor.Actor.ActorType.BACKOFFICE_UUID : com.wise.linkstate.interfaces.legacy.domain.actor.Actor.ActorType.SERVICE,
+            reviewer.getActorName());
+
         CreateLinksCommand command = CreateLinksCommand.builder()
 				.eventSenderName(EVENT_SENDER_NAME)
 				.linkType(LegacyLinkType.RECEIVE)
 				.transactionId(transactionId)
 				.currency(currency)
 				.remarks(remark)
-				.reviewedById(reviewerIdOrDefault)
-                .reviewedByActor(new Actor(ActorType.SERVICE, ServiceActorName.AUTO_TRANSFER.toString()))
+				.reviewedById(effectiveReviewerId)
+                .reviewedByActor(actor)
                 .proposedBy(proposedBy)
-				.proposedById(!confirm ? reviewerIdOrDefault : null) // if link is not confirmed, proposedById is used instead of reviewedById
-                .proposedByActor(new Actor(ActorType.SERVICE, ServiceActorName.AUTO_TRANSFER.toString()))
+				.proposedById(!confirm ? effectiveReviewerId : null) // if link is not confirmed, proposedById is used instead of reviewedById
+                .proposedByActor(!confirm ? actor : null)
 				.amountConfidence(LegacyConfidenceDegree.GREEN)
 				.referenceConfidence(nameAndRefConfidence)
 				.nameConfidence(nameAndRefConfidence)
@@ -66,9 +65,9 @@ public class AsyncLinkingClient {
 				.currency(currency)
 				.remarks("Auto-linked by " + EVENT_SENDER_NAME)
 				.reviewedById(DEFAULT_REVIEWER_ID)
-                .reviewedByActor(new Actor(ActorType.SERVICE, ServiceActorName.AUTO_TRANSFER.toString()))
+                .reviewedByActor(new com.wise.linkstate.interfaces.legacy.domain.actor.Actor(com.wise.linkstate.interfaces.legacy.domain.actor.Actor.ActorType.SERVICE,
+                    com.wise.linkstate.interfaces.legacy.domain.actor.Actor.ServiceActorName.AUTO_TRANSFER.toString()))
                 .proposedBy(ProposedBy.MANUAL)
-                .proposedByActor(new Actor(ActorType.SERVICE, ServiceActorName.AUTO_TRANSFER.toString()))
                 .amountConfidence(LegacyConfidenceDegree.GREEN)
 				.linksTo(Collections.singletonList(CreateLinksCommand.LinkTo.builder()
 						.objectId(poiId)

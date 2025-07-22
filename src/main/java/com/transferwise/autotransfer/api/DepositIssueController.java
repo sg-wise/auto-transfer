@@ -38,7 +38,7 @@ public class DepositIssueController {
 	public ResponseEntity<?> submitDepositIssue(RequestContext context, @RequestBody DepositIssueParams params) {
         validateParameters(params);
 		try {
-			pipelineProcessor.process(params, 0L, SecurityUtil.getActorId(context));
+			pipelineProcessor.process(params, 0L, SecurityUtil.getActor(context));
 			return ResponseEntity.ok("Transfer created successfully");
 		} catch (Exception e) {
 			return ResponseEntity.badRequest().body(Map.of("message", e.getLocalizedMessage()));
