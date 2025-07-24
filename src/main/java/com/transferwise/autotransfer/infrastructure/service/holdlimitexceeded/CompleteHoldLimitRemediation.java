@@ -90,7 +90,7 @@ public class CompleteHoldLimitRemediation {
         CloseLaunchpadTaskCommand data = new CloseLaunchpadTaskCommand(launchpadTaskId);
 
         UUID taskId = UUID.randomUUID();
-        log.info("[CompleteHoldLimitRemediation] Scheduling CLOSE_LAUNCHPAD_TASK task {} for launcpadTaskId {}", taskId, launchpadTaskId);
+        log.info("[CompleteHoldLimitRemediation] Scheduling CLOSE_LAUNCHPAD_TASK task {} for launchpadTaskId {}", taskId, launchpadTaskId);
 
         tasksService.addTask(new ITasksService
             .AddTaskRequest()

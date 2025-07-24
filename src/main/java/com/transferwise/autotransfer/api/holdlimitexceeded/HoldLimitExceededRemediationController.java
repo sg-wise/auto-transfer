@@ -11,22 +11,24 @@ import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.Co
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.GetHoldLimitRemediationContext;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.StartHoldLimitRemediation;
+import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.*;
 import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
+import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.common.baseutils.clock.ClockHolder;
+import com.transferwise.tasks.ITaskDataSerializer;
+import com.transferwise.tasks.ITasksService;
 import com.wise.common.security.annotations.AllOf;
 import com.wise.common.security.annotations.SecurityPolicy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
+import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping(path = {"/v1/profiles/{profileId}/hold-limit-remediation"})
@@ -49,6 +51,10 @@ public class HoldLimitExceededRemediationController {
     private NotificationHandlerService notificationHandlerService;
     @Autowired
     private INotificationServiceClient notificationServiceClient;
+    @Autowired
+    private ITasksService tasksService;
+    @Autowired
+    private ITaskDataSerializer taskDataSerializer;
 
     @SecurityPolicy(anyOf = {
         @AllOf(SouthEastAsiaDevPolicy.class)
@@ -129,6 +135,20 @@ public class HoldLimitExceededRemediationController {
         return ResponseEntity.ok(getHoldLimitRemediationContext.get(task, profileId));
     }
 
+    @PostMapping(path = "/manual/transfer-from-balance-reservation")
+    @SecurityPolicy(anyOf = {
+        @AllOf(SouthEastAsiaDevPolicy.class)
+    })
+    public ResponseEntity<String> manualTransferFromBalanceReservation(@PathVariable Long profileId, @RequestParam Long recipientId, @RequestParam Long balanceReservationId) {
+        try {
+            String taskId = scheduleTransfer(profileId, recipientId, balanceReservationId);
+            return ResponseEntity.ok(taskId);
+        } catch (Exception e) {
+            log.error("[HoldLimitExceededRemediationController] Error while scheduling transfer from balance reservation for profileId: {}", profileId, e);
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
     @PostMapping(path = "/invalid-external-account/delete")
     @SecurityPolicy(anyOf = {
         @AllOf(SouthEastAsiaDevPolicy.class)
@@ -144,5 +164,21 @@ public class HoldLimitExceededRemediationController {
         log.info("[DebugController.deleteInvalidExternalAccount] Notifying customer of deletions for profileId: {}", profileId);
         notificationServiceClient.sendNotification(notificationHandlerService.buildNotificationCommandForDeletingInvalidExternalAccount(profileId, invalidExternalAccountDto.userId(), invalidExternalAccountDto.currency()));
         return ResponseEntity.ok().build();
+    }
+
+    private String scheduleTransfer(Long profileId, Long recipientId, Long balanceReservationId) {
+        ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
+        TransferFromBalanceReservationCommand data = new TransferFromBalanceReservationCommand(profileId, recipientId, balanceReservationId);
+
+        UUID taskId = UUID.randomUUID();
+        log.info("[HoldLimitExceededRemediationController] Scheduling TRANSFER_FROM_BALANCE_RESERVATION task {}", taskId);
+
+        tasksService.addTask(new ITasksService
+            .AddTaskRequest()
+            .setTaskId(taskId)
+            .setData(taskDataSerializer.serializeToJson(data))
+            .setType(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name())
+            .setRunAfterTime(now));
+        return taskId.toString();
     }
 }
