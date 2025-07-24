@@ -5,7 +5,7 @@ import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
-import com.transferwise.autotransfer.persistence.model.LaunchpadTask
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
 import com.transferwise.autotransfer.utils.LaunchpadTaskFactory
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile

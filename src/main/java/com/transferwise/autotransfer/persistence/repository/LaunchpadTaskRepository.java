@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.persistence.repository;
 
-import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jdbc.repository.query.Query;

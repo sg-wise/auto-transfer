@@ -1,21 +1,19 @@
 package com.transferwise.autotransfer.api.holdlimitexceeded
 
-import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
+
 import com.transferwise.autotransfer.config.security.Roles
 import com.transferwise.autotransfer.config.security.Services
 import com.transferwise.autotransfer.factory.AccountFactory
 import com.transferwise.autotransfer.factory.BalanceTestFactory
 import com.transferwise.autotransfer.factory.ProfileFactory
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateTransferFromBalanceReservation
 import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
-import com.transferwise.autotransfer.model.BalanceLimitActivationCommand
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommandDto
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitRemediationMethod
 import com.transferwise.autotransfer.model.holdlimitexceeded.InvalidExternalAccountDto
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
-import com.transferwise.autotransfer.persistence.model.LaunchpadTask
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.util.DefaultJsonConverter
 import com.transferwise.common.baseutils.jackson.JsonConverter

@@ -1,8 +1,10 @@
 package com.transferwise.autotransfer.persistence.repository
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
-import com.transferwise.autotransfer.persistence.model.LaunchpadTask
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason
 import org.springframework.beans.factory.annotation.Autowired
+import spock.lang.Unroll
 
 class LaunchpadTaskRepositoryIntSpec extends BaseIntegrationSpec {
 
@@ -13,7 +15,8 @@ class LaunchpadTaskRepositoryIntSpec extends BaseIntegrationSpec {
         repository.deleteAll()
     }
 
-    def "Spring data jdbc repo works"() {
+    @Unroll
+    def "Spring data jdbc repo works with closingReason: #description column"() {
         given:
             def profileId = 2L
             def balanceReservationId = 3L
@@ -30,5 +33,15 @@ class LaunchpadTaskRepositoryIntSpec extends BaseIntegrationSpec {
             createdEntry.updatedAt
             createdEntry.createdAt == createdEntry.updatedAt
             createdEntry.closedAt == null
+        when:
+            createdEntry.setClosingReason(closingReason)
+            repository.save(createdEntry)
+            def retrievedTask = repository.findById(createdEntry.id).get()
+        then:
+            retrievedTask.closingReason == closingReason
+        where:
+            description | closingReason
+            "null"      | null
+            "valid"     | LaunchpadTaskClosingReason.REFUND_TO_SENDER
     }
 }

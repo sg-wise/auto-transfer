@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.utils
 
-import com.transferwise.autotransfer.persistence.model.LaunchpadTask
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
 import java.time.Instant
 
 class LaunchpadTaskFactory {

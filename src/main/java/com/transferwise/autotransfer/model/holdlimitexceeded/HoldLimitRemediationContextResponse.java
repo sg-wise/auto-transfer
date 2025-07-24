@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.model.holdlimitexceeded;
 
-import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
 import com.wise.balance.interfaces.vo.MoneyValue;
 import lombok.AllArgsConstructor;
 import lombok.Data;

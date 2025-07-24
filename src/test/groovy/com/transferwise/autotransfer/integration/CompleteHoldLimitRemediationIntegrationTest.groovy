@@ -5,7 +5,7 @@ import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.CloseLaunchpadTaskCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitRemediationMethod
-import com.transferwise.autotransfer.persistence.model.LaunchpadTask
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.bankdetails.payment.api.command.CreatePaymentReturnCommand
 import com.transferwise.bankdetails.payment.api.dto.PaymentReturn

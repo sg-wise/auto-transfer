@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.persistence.model;
+package com.transferwise.autotransfer.persistence.model.holdlimitexceeded;
 
 import java.time.Instant;
 import lombok.AllArgsConstructor;
@@ -11,7 +11,6 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.relational.core.mapping.Column;
-import org.springframework.format.annotation.DateTimeFormat;
 
 @Getter
 @Builder(toBuilder = true)
@@ -38,4 +37,7 @@ public class LaunchpadTask {
 
     @Column
     private Instant closedAt;
+
+    @Column
+    private LaunchpadTaskClosingReason closingReason;
 }

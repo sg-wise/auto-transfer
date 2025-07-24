@@ -5,7 +5,7 @@ import com.transferwise.autotransfer.client.bankdetailspayment.BankDetailsPaymen
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.CloseLaunchpadTaskCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand;
-import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.tasks.ITaskDataSerializer;

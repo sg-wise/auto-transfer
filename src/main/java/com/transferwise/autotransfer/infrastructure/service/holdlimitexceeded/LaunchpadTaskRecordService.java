@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded;
 
-import com.transferwise.autotransfer.persistence.model.LaunchpadTask;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
 import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository;
 import java.time.Instant;
 import java.util.List;

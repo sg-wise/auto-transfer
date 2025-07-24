@@ -3,7 +3,7 @@ package com.transferwise.autotransfer.integration
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.model.holdlimitexceeded.CloseLaunchpadTaskCommand
-import com.transferwise.autotransfer.persistence.model.LaunchpadTask
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
 import com.transferwise.autotransfer.tasks.TaskType
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.Mockito.doNothing
