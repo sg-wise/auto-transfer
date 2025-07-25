@@ -2,6 +2,8 @@ package com.transferwise.autotransfer.integration
 
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason
+
 import java.time.temporal.ChronoUnit
 import spock.lang.Unroll
 
@@ -39,7 +41,7 @@ class LaunchpadTaskRecordServiceIntSpec extends BaseIntegrationSpec {
             Long balanceReservationId = reservationId
         when:
             def addedLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId)
-            def closedLaunchpadTask = launchpadTaskRecordService.markLaunchpadTaskEntryAsClosed(addedLaunchpadTask.getId())
+            def closedLaunchpadTask = launchpadTaskRecordService.markLaunchpadTaskEntryAsClosed(addedLaunchpadTask.getId(), closingReason)
         then:
             var launchpadTask = launchpadTaskRepository.findLaunchpadTaskById(addedLaunchpadTask.getId())
             launchpadTask.id == addedLaunchpadTask.getId()
@@ -53,9 +55,14 @@ class LaunchpadTaskRecordServiceIntSpec extends BaseIntegrationSpec {
             launchpadTask.updatedAt.truncatedTo(ChronoUnit.MILLIS) != addedLaunchpadTask.getUpdatedAt().truncatedTo(ChronoUnit.MILLIS)
             launchpadTask.updatedAt.truncatedTo(ChronoUnit.MILLIS) == closedLaunchpadTask.getUpdatedAt().truncatedTo(ChronoUnit.MILLIS)
             addedLaunchpadTask.closedAt == null
+            closedLaunchpadTask.closingReason == closingReason
             launchpadTask.closedAt.truncatedTo(ChronoUnit.MILLIS) == closedLaunchpadTask.getClosedAt().truncatedTo(ChronoUnit.MILLIS)
         where:
-            reservationId << [3L, null]
+            reservationId | closingReason
+            3L            | null
+            null          | LaunchpadTaskClosingReason.REFUND_TO_SENDER
+            3L            | LaunchpadTaskClosingReason.REFUND_TO_SENDER
+            null          | null
     }
 
     def "getAllOpenLaunchpadTaskForProfileId works as expected"() {
@@ -64,9 +71,9 @@ class LaunchpadTaskRecordServiceIntSpec extends BaseIntegrationSpec {
             Long balanceReservationId1 = 3L
             Long balanceReservationId2 = 6L
         when:
-            def addedLaunchpadTaskId1 =launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId1)
+            def addedLaunchpadTaskId1 = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId1)
             def addedLaunchpadTaskId2 = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId2)
-            def closedLaunchpadTaskId1 = launchpadTaskRecordService.markLaunchpadTaskEntryAsClosed(addedLaunchpadTaskId1.getId())
+            def closedLaunchpadTaskId1 = launchpadTaskRecordService.markLaunchpadTaskEntryAsClosed(addedLaunchpadTaskId1.getId(), null)
         then:
             var launchpadTasks = launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(profileId)
             launchpadTasks.size() == 1

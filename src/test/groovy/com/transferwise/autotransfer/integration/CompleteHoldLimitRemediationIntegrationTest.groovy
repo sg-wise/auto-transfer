@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.model.holdlimitexceeded.CloseLaunchpadTaskC
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitRemediationMethod
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.bankdetails.payment.api.command.CreatePaymentReturnCommand
 import com.transferwise.bankdetails.payment.api.dto.PaymentReturn
@@ -43,6 +44,7 @@ class CompleteHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             transferCommand.recipientId() == recipientId
 
             closeLaunchpadTaskCommand.launchpadTaskId() == launchpadTask.getId()
+            closeLaunchpadTaskCommand.closingReason() == LaunchpadTaskClosingReason.ONE_TIME_REFUND_TO_SPECIFIED_RECIPIENT
     }
 
     def "Verify that correct tasks are launched when CompleteHoldLimitRemediation is called with remediation method = EXCESS_MONEY_ACCOUNT"() {
@@ -71,7 +73,12 @@ class CompleteHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             testTasksService.getInterceptedNewTasks().size() == 4
 
             testTasksService.getInterceptedNewTasks().stream().filter { it -> it.type == TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name() }.toList().size() == 2
-            testTasksService.getInterceptedNewTasks().stream().filter { it -> it.type == TaskType.CLOSE_LAUNCHPAD_TASK.name() }.toList().size() == 2
+            def closeLaunchpadTask = testTasksService.getInterceptedNewTasks().stream().filter { it -> it.type == TaskType.CLOSE_LAUNCHPAD_TASK.name() }.toList()
+            closeLaunchpadTask.size() == 2
+            closeLaunchpadTask.forEach { task ->
+                def closeLaunchpadTaskCommand = jsonConverter.toObject(task.getData(), CloseLaunchpadTaskCommand.class)
+                closeLaunchpadTaskCommand.closingReason() == LaunchpadTaskClosingReason.EXCESS_MONEY_ACCOUNT
+            }
     }
 
     def "Verify that correct tasks are launched when CompleteHoldLimitRemediation is called with remediation method = REFUND_TO_SENDER"() {
@@ -112,5 +119,6 @@ class CompleteHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
 
             def closeLaunchpadTaskCommand = jsonConverter.toObject(closeLaunchpadTask[0].getData(), CloseLaunchpadTaskCommand.class)
             closeLaunchpadTaskCommand.launchpadTaskId() == launchpadTask.getId()
+            closeLaunchpadTaskCommand.closingReason() == LaunchpadTaskClosingReason.REFUND_TO_SENDER
     }
 }

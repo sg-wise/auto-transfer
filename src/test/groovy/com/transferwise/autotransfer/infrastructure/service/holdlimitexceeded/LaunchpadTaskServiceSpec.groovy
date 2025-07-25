@@ -93,9 +93,9 @@ class LaunchpadTaskServiceSpec extends Specification {
             Long balanceReservationId = 3L
             LaunchpadTask launchpadTask = LaunchpadTaskFactory.aLaunchpadTask(launchpadTaskId, profileId, balanceReservationId, Instant.now().minusSeconds(20), Instant.now(), Instant.now())
         when:
-            launchpadTaskService.closeLaunchpadTask(launchpadTaskId)
+            launchpadTaskService.closeLaunchpadTask(launchpadTaskId, null)
         then:
-            1 * launchpadTaskRecordService.markLaunchpadTaskEntryAsClosed(launchpadTaskId) >> launchpadTask
+            1 * launchpadTaskRecordService.markLaunchpadTaskEntryAsClosed(launchpadTaskId, null) >> launchpadTask
             1 * taskServiceClient.saveTask({
                 it instanceof SaveCollectExcessMoneyTransferRecipientCommand
                 it.resource.id == "1"

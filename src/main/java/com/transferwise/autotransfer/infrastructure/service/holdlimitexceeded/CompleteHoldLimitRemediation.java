@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.CloseLaunchpadTaskCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.tasks.ITaskDataSerializer;
@@ -34,22 +35,21 @@ public class CompleteHoldLimitRemediation {
     public void execute(CompleteHoldLimitRemediationCommand command) {
         switch (command.method()) {
             case ONE_TIME_REFUND_TO_SPECIFIED_RECIPIENT:
-                closeLaunchPadTaskAndScheduleATransfer(command.launchpadTaskId(), command.recipientId());
+                closeLaunchPadTaskAndScheduleATransfer(command.launchpadTaskId(), command.recipientId(), LaunchpadTaskClosingReason.ONE_TIME_REFUND_TO_SPECIFIED_RECIPIENT);
                 break;
             case EXCESS_MONEY_ACCOUNT:
                 closeAllOpenLaunchpadTasksAndScheduleTransfers(command.profileId(), command.recipientId());
                 break;
             case REFUND_TO_SENDER:
                 // We want to (in order)
-                // 1. Release the reservation
-                // 2. Create the payment return with the unreserved funds
-                // 3. Close the launchpad task
+                // 1. Close the launchpad task
+                // 2. Release the reservation
+                // 3. Create the payment return with the unreserved funds
+                closeLaunchpadTask(command.launchpadTaskId(), LaunchpadTaskClosingReason.REFUND_TO_SENDER);
                 LaunchpadTask launchpadTask = launchpadTaskRecordService.getLaunchpadTaskById(command.launchpadTaskId());
                 balanceBackofficeClient.releaseReservation(command.profileId(), launchpadTask.getBalanceReservationId());
 
                 bankDetailsPaymentClient.createPaymentReturn(command.depositPaymentId(), command.profileId());
-
-                closeLaunchpadTask(command.launchpadTaskId());
                 break;
         }
     }
@@ -60,14 +60,14 @@ public class CompleteHoldLimitRemediation {
             recipientId, profileId,
             openLaunchpadTasksForProfile.stream().map(LaunchpadTask::getId).collect(Collectors.toList()));
         for (LaunchpadTask launchpadTask : openLaunchpadTasksForProfile) {
-            closeLaunchPadTaskAndScheduleATransfer(launchpadTask.getId(), recipientId);
+            closeLaunchPadTaskAndScheduleATransfer(launchpadTask.getId(), recipientId, LaunchpadTaskClosingReason.EXCESS_MONEY_ACCOUNT);
         }
     }
 
-    private void closeLaunchPadTaskAndScheduleATransfer(Long launchpadTaskId, Long recipientId) {
+    private void closeLaunchPadTaskAndScheduleATransfer(Long launchpadTaskId, Long recipientId, LaunchpadTaskClosingReason closingReason) {
         LaunchpadTask launchpadTask = launchpadTaskService.getLaunchpadTask(launchpadTaskId);
         scheduleTransfer(launchpadTask.getProfileId(), launchpadTask.getBalanceReservationId(), recipientId);
-        closeLaunchpadTask(launchpadTask.getId());
+        closeLaunchpadTask(launchpadTask.getId(), closingReason);
     }
 
     private void scheduleTransfer(Long profileId, Long balanceReservationId, Long recipientId) {
@@ -85,9 +85,9 @@ public class CompleteHoldLimitRemediation {
             .setRunAfterTime(now));
     }
 
-    private void closeLaunchpadTask(Long launchpadTaskId) {
+    private void closeLaunchpadTask(Long launchpadTaskId, LaunchpadTaskClosingReason closingReason) {
         ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
-        CloseLaunchpadTaskCommand data = new CloseLaunchpadTaskCommand(launchpadTaskId);
+        CloseLaunchpadTaskCommand data = new CloseLaunchpadTaskCommand(launchpadTaskId, closingReason);
 
         UUID taskId = UUID.randomUUID();
         log.info("[CompleteHoldLimitRemediation] Scheduling CLOSE_LAUNCHPAD_TASK task {} for launchpadTaskId {}", taskId, launchpadTaskId);

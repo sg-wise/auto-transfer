@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded;
 
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason;
 import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository;
 import java.time.Instant;
 import java.util.List;
@@ -20,9 +21,10 @@ public class LaunchpadTaskRecordService {
         return task;
     }
 
-    public LaunchpadTask markLaunchpadTaskEntryAsClosed(Long launchpadTaskId) {
+    public LaunchpadTask markLaunchpadTaskEntryAsClosed(Long launchpadTaskId, LaunchpadTaskClosingReason closingReason) {
         LaunchpadTask task = repository.findLaunchpadTaskById(launchpadTaskId);
         task.setClosedAt(Instant.now());
+        task.setClosingReason(closingReason);
         repository.save(task);
         return task;
     }

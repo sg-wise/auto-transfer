@@ -5,6 +5,7 @@ import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerS
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import com.wise.service.task.client.TaskServiceClient;
@@ -45,8 +46,8 @@ public class LaunchpadTaskService {
         notifyCustomerToActionOnBalanceReservation(profileId, profile.getUserId(), launchpadTask.getId(), launchpadTaskAmount.getAmount(), launchpadTaskAmount.getCurrency());
     }
 
-    public void closeLaunchpadTask(Long launchpadTaskId) {
-        LaunchpadTask launchpadTask = launchpadTaskRecordService.markLaunchpadTaskEntryAsClosed(launchpadTaskId);
+    public void closeLaunchpadTask(Long launchpadTaskId, LaunchpadTaskClosingReason closingReason) {
+        LaunchpadTask launchpadTask = launchpadTaskRecordService.markLaunchpadTaskEntryAsClosed(launchpadTaskId, closingReason);
         log.info("[closeLaunchpadTask] LaunchpadTask closed: {} for profile {}", launchpadTaskId, launchpadTask.getProfileId());
         taskServiceClient.saveTask(getCompleteTaskCommand(launchpadTaskId, launchpadTask.getCreatedAt(), launchpadTask.getClosedAt(), launchpadTask.getProfileId()));
     }

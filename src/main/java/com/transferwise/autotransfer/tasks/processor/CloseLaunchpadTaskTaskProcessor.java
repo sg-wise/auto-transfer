@@ -26,7 +26,7 @@ public class CloseLaunchpadTaskTaskProcessor implements ISyncTaskProcessor {
         try {
             log.info("[CloseLaunchpadTaskTaskProcessor] processing CloseLaunchpadTaskCommand");
             CloseLaunchpadTaskCommand command = jsonConverter.toObject(task.getData(), CloseLaunchpadTaskCommand.class);
-            launchpadTaskService.closeLaunchpadTask(command.launchpadTaskId());
+            launchpadTaskService.closeLaunchpadTask(command.launchpadTaskId(), command.closingReason());
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
         } catch (Exception ex) {
             log.error("Error occurred while processing. Will commit and retry. Exception: {}", ex.getMessage(), ex);
