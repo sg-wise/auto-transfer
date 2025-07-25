@@ -12,6 +12,7 @@ import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommandDto
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitRemediationMethod
 import com.transferwise.autotransfer.model.holdlimitexceeded.InvalidExternalAccountDto
+import com.transferwise.autotransfer.model.holdlimitexceeded.ManualHoldLimitRemediationCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
 import com.transferwise.autotransfer.tasks.TaskType
@@ -121,34 +122,31 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
                 .jsonPath('$.limit.currency').isEqualTo(SiteCurrency.MYR.alpha3Code)
     }
 
-    def "manualTransferFromBalanceReservation returns 200"() {
+    def "manualHoldLimitRemediationComplete returns 200"() {
         given:
             def recipientId = 5L
             def balanceReservationId = 12L
+            def command = new ManualHoldLimitRemediationCommand(PROFILE_ID, recipientId, balanceReservationId)
+            launchpadTaskRepository.save(LaunchpadTask.builder().profileId(PROFILE_ID).balanceReservationId(balanceReservationId).build())
         expect:
-            def interceptedTaskId = null
-            testTasksService.interceptNewTasks { task ->
-                assert task.getType() == TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name()
-                interceptedTaskId = task.getTaskId().toString()
-                task.getData() == jsonConverter.fromObjectToBytes(new TransferFromBalanceReservationCommand(PROFILE_ID, recipientId, balanceReservationId))
-                true // Return true to match the task
-            }
-
-            def response  = webTestClient.post()
-                .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/manual/transfer-from-balance-reservation?recipientId=5&balanceReservationId=12")
+            webTestClient.post()
+                .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/manual/complete")
+                .bodyValue(command)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
-                .expectBody(String)
-                .returnResult()
-
-        assert response.responseBody == interceptedTaskId
     }
 
-    def "manualTransferFromBalanceReservation returns 403 when unauthorised"() {
+    def "manualHoldLimitRemediationComplete returns 403 when unauthorised"() {
+        given:
+            def recipientId = 5L
+            def balanceReservationId = 12L
+            def command = new ManualHoldLimitRemediationCommand(PROFILE_ID, recipientId, balanceReservationId)
+            launchpadTaskRepository.save(LaunchpadTask.builder().profileId(PROFILE_ID).balanceReservationId(balanceReservationId).build())
         expect:
-            def response  = webTestClient.post()
-                .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/manual/transfer-from-balance-reservation?recipientId=5&balanceReservationId=12")
+            webTestClient.post()
+                .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/manual/complete")
+                .bodyValue(command)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTH_ASIA_DEV))
                 .exchange()
                 .expectStatus().isForbidden()

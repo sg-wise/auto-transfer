@@ -38,6 +38,7 @@ import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.La
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskService
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CompleteHoldLimitRemediation
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateTransferFromBalanceReservation
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.ManualHoldLimitRemediationComplete
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.StartHoldLimitRemediation
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
@@ -225,6 +226,9 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     CompleteHoldLimitRemediation completeHoldLimitRemediation
+
+    @Autowired
+    ManualHoldLimitRemediationComplete manualHoldLimitRemediationComplete
 
     @Autowired
     CreateBalanceReservation createBalanceReservation

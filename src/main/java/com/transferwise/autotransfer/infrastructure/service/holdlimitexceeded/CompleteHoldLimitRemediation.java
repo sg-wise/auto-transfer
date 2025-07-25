@@ -42,7 +42,7 @@ public class CompleteHoldLimitRemediation {
                 break;
             case REFUND_TO_SENDER:
                 // We want to (in order)
-                // 1. Close the launchpad task
+                // 1. Close launchpad task
                 // 2. Release the reservation
                 // 3. Create the payment return with the unreserved funds
                 closeLaunchpadTask(command.launchpadTaskId(), LaunchpadTaskClosingReason.REFUND_TO_SENDER);
