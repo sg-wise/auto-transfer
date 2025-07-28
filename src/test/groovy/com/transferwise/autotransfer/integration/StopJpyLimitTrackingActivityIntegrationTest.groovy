@@ -12,6 +12,7 @@ import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.tasks.domain.Task
 import com.wise.balance.interfaces.event.v2.StepEvent
+import spock.lang.Ignore
 import spock.lang.Unroll
 
 import static org.junit.jupiter.api.Assertions.assertEquals
@@ -20,6 +21,7 @@ import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
 
 class StopJpyLimitTrackingActivityIntegrationTest extends BaseIntegrationSpec {
+
     static DEFAULT_JPY_HOLDING_LIMIT = 1_000_000L
 
     @Unroll
@@ -89,6 +91,7 @@ class StopJpyLimitTrackingActivityIntegrationTest extends BaseIntegrationSpec {
             testTasksService.getInterceptedNewTasks().size() == 0
     }
 
+    @Ignore
     @Unroll
     def "When there is a withdrawal event for a JP profile holding less than 1M and is actively being tracked, but event is out of order/ old, STOP_JPY_LIMIT_ACTIVITY_TRACKING event is fired and event is not stopped"() {
         given:

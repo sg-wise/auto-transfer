@@ -20,6 +20,9 @@ wise:
           partitions: 1
         - name: balance.investments.invested.balance.investment.state.change
           partitions: 1
+        - name: balance.transactionStep.v2.reservationRelease
+          partitions: 1
+
   task-client:
     baseUrl: http://localhost:${wiremock.server.port}
 

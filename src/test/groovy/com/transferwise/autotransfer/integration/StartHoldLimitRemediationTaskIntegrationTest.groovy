@@ -1,10 +1,11 @@
 package com.transferwise.autotransfer.integration
 
-
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.utils.BalanceHelper
@@ -13,9 +14,11 @@ import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.query.BalancesQuery
 import com.wise.balance.interfaces.vo.BalanceLedgerEntryValue
 import com.wise.balance.interfaces.vo.BalanceTypeValue
-import java.time.LocalDateTime
 import org.awaitility.core.ConditionTimeoutException
 import spock.lang.Unroll
+
+import java.time.LocalDateTime
+
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
 
@@ -23,6 +26,11 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
     // This test checks whether the StartHoldLimitRemediationTask is scheduled correctly when needed with the correct StartHoldLimitRemediationCommand.
     // The integration test checking the working of the pipeline is in StartHoldLimitRemediationIntegrationTest.
     def BALANCE_QUERY = BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()
+
+    def cleanup() {
+        testTaskHelper.resetTasks()
+        wkpTestService.clear()
+    }
 
     def "Verify StartHoldLimitRemediationTask queued for a qualifying Deposit Event"() {
         given:
@@ -177,4 +185,62 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             "balance below limit"                    | "address.country" | Country.MY        | 19000L        | true           || false
     }
 
+    def "Verify StartHoldLimitRemediationTask queued for a qualifying Reservation Release Event"() {
+        given:
+            def profileId = 125L
+            def reservationReleaseEvent = EventFactory.aReservationReleaseEvent()
+            reservationReleaseEvent.setProfileId(profileId)
+            def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: Country.MY)
+            LaunchpadTask launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(profileId).balanceReservationId(reservationReleaseEvent.transactionId).build())
+        and: "profile is Malaysian"
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+        and: "total balance is over the MYR limit"
+            doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(20001L), SiteCurrency.MYR))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+        and: "convert to MYR"
+            rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
+        when:
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_RESERVATION_RELEASE_EVENT_TOPIC, reservationReleaseEvent.stepId, reservationReleaseEvent)
+        and: "schedule startHoldLimitRemediationTask"
+            def startHoldLimitRemediationTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.START_HOLD_LIMIT_REMEDIATION.name(), null, 1)
+        then:
+            def startHoldLimitRemediationCommand = jsonConverter.toObject(startHoldLimitRemediationTask[0].getData(), StartHoldLimitRemediationCommand.class)
+
+            startHoldLimitRemediationCommand.profileId() == profileId
+            startHoldLimitRemediationCommand.launchpadTaskAmountValue() == reservationReleaseEvent.getTarget().getAmount().getValue()
+            startHoldLimitRemediationCommand.launchpadTaskAmountCurrency() == reservationReleaseEvent.getTarget().getAmount().getCurrency()
+            startHoldLimitRemediationCommand.transferId() == Long.valueOf(reservationReleaseEvent.getChannel().getReferenceId())
+            BalanceLedgerEntryValue balanceLedgerEntryValue = (BalanceLedgerEntryValue) reservationReleaseEvent.getTarget()
+            startHoldLimitRemediationCommand.depositEventBalanceId() == balanceLedgerEntryValue.getBalanceId()
+            startHoldLimitRemediationCommand.depositEventGroupId() == balanceLedgerEntryValue.getGroupId()
+            startHoldLimitRemediationCommand.reservationIdempotencyId() == "reservation-release-event-" + reservationReleaseEvent.getTransactionId()
+    }
+
+    @Unroll
+    def "Verify StartHoldLimitRemediationTask not queued for a unqualifying Reservation Release Event: #description"() {
+        given:
+            def profileId = 125L
+            def transactionId = 111L
+            def reservationReleaseEvent = EventFactory.aReservationReleaseEvent()
+            reservationReleaseEvent.setProfileId(profileId)
+            reservationReleaseEvent.setTransactionId(transactionId)
+            def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: addressCountry)
+            LaunchpadTask launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(profileId).balanceReservationId(reservationId).closingReason(reason).build())
+        and:
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+        and:
+            doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(balanceAmount), SiteCurrency.MYR))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+        and:
+            rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
+        when:
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_RESERVATION_RELEASE_EVENT_TOPIC, reservationReleaseEvent.stepId, reservationReleaseEvent)
+        and: "schedule startHoldLimitRemediationTask"
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.START_HOLD_LIMIT_REMEDIATION.name(), null, 1)
+        then: "startHoldLimitRemediationTask is not scheduled"
+            thrown(ConditionTimeoutException) // Waiting for the start_hold_limit_remediation task to be scheduled
+        where:
+            description                                  | addressCountry | balanceAmount | reservationId | reason
+            "profile country has no limits"              | Country.IN     | 20001L        | 999L          | null
+            "balance is below the limit"                 | Country.MY     | 20000L        | 999L          | null
+            "not refund to transfer reservation release" | Country.MY     | 20001L        | 111L          | LaunchpadTaskClosingReason.REFUND_TO_SENDER
+    }
 }

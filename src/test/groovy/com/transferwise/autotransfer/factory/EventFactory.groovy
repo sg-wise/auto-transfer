@@ -12,6 +12,7 @@ import com.transferwise.linking.event.DepositIssueFoundEvent
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.profile.interfaces.ProfileUpdatedEvent
 import com.wise.balance.interfaces.event.v2.DepositEvent
+import com.wise.balance.interfaces.event.v2.ReservationReleaseEvent
 import com.wise.balance.interfaces.event.v2.WithdrawalEvent
 import com.wise.balance.interfaces.vo.*
 
@@ -19,6 +20,111 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 class EventFactory {
+
+    static class ReservationReleaseEventBuilder {
+        private ReservationReleaseEvent event
+
+        static aReservationReleaseEvent() {
+            def builder = new ReservationReleaseEventBuilder()
+            builder.event = new ReservationReleaseEvent(
+                stepId: TestIdSequenceProvider.nextId,
+                transactionId: TestIdSequenceProvider.nextId,
+                accountId: TestIdSequenceProvider.nextId,
+                profileId: TestIdSequenceProvider.nextId,
+                creatorProfileId: TestIdSequenceProvider.nextId,
+                creationTime: Instant.now().plusMillis(500).truncatedTo(ChronoUnit.MILLIS),
+                channel: aChannelValue(),
+                rate: aRateValue(),
+                fee: aFeeInformationValue(),
+                source: anExternalLedgerEntryValue(),
+                target: aBalanceLedgerEntryValue(),
+                promisedAmount: amount(new BigDecimal(10), SiteCurrency.GBP)
+            )
+            return builder
+        }
+
+        static ChannelValue aChannelValue() {
+            new ChannelValue("TRANSFER", "12345")
+        }
+
+        static FeeInformationValue aFeeInformationValue() {
+            new FeeInformationValue(amount(new BigDecimal(10), SiteCurrency.GBP), amount(new BigDecimal(10), SiteCurrency.USD))
+        }
+
+        static LedgerEntryValue anExternalLedgerEntryValue() {
+            LedgerEntryValue.external(amount(new BigDecimal(10), SiteCurrency.GBP))
+        }
+
+        static RateValue aRateValue() {
+            new RateValue(BigDecimal.TEN, Instant.now().plusMillis(500).truncatedTo(ChronoUnit.MILLIS))
+        }
+
+        static MoneyValue amount(BigDecimal amount, SiteCurrency currency) {
+            new MoneyValue(amount, currency)
+        }
+
+        static LedgerEntryValue aBalanceLedgerEntryValue() {
+            LedgerEntryValue.balance(
+                amount(new BigDecimal(10), SiteCurrency.GBP),
+                1,
+                BalanceTypeValue.STANDARD.name(),
+                1,
+                LedgerTypeValue.AVAILABLE.name(),
+                amount(new BigDecimal(10), SiteCurrency.GBP),
+                amount(new BigDecimal(10), SiteCurrency.GBP),
+                amount(new BigDecimal(10), SiteCurrency.GBP)
+            )
+        }
+
+        def withChannelValue(ChannelValue channelValue) {
+            event.channel = channelValue
+            return this
+        }
+
+        def withProfileId(Long profileId) {
+            event.profileId = profileId
+            return this
+        }
+
+        def withAccountId(Long accountId) {
+            event.accountId = accountId
+            return this
+        }
+
+        def withTransactionId(Long transactionId) {
+            event.transactionId = transactionId
+            return this
+        }
+
+        def withChannelName(String name) {
+            event.channel.name = name
+            return this
+        }
+
+        def withChannelReferenceId(String channelRef) {
+            event.channel.referenceId = channelRef
+            return this
+        }
+
+        def withStepId(Long stepId) {
+            event.stepId = stepId
+            return this
+        }
+
+        def withSourceAmount(MoneyValue sourceAmount) {
+            event.source.amount = sourceAmount
+            return this
+        }
+
+        def ReservationReleaseEvent build() {
+            return event
+        }
+
+    }
+
+    static ReservationReleaseEvent aReservationReleaseEvent() {
+        return ReservationReleaseEventBuilder.aReservationReleaseEvent().build()
+    }
 
     static class InvestedBalanceInvestmentStateChangeEventBuilder {
         private InvestedBalanceInvestmentStateChangeEvent event
