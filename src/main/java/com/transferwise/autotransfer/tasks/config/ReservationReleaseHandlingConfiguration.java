@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
+import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.holdlimitexceeded.CloseLaunchpadTaskCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
@@ -9,6 +10,7 @@ import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.Launchp
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.fx.payment.SiteCurrency;
 import com.wise.balance.interfaces.event.v2.ReservationReleaseEvent;
 import com.wise.balance.interfaces.vo.BalanceLedgerEntryValue;
 import com.wise.kafka.processor.api.MessageBucket;
@@ -57,7 +59,10 @@ public class ReservationReleaseHandlingConfiguration {
 
     // HOLD LIMIT REMEDIATION
     private boolean shouldStartHoldLimitRemediation(ReservationReleaseEvent event) {
-        return getExcessMoney.exists(event.getProfileId()) && !isRefundToSenderReservationRelease(event);
+        Optional<ExcessMoney> excessMoney = getExcessMoney.execute(event.getProfileId());
+        return excessMoney.isPresent()
+            && excessMoney.get().getTriggeredRule().getLimitCurrency() == SiteCurrency.MYR
+            && !isRefundToSenderReservationRelease(event);
     }
 
     private boolean isRefundToSenderReservationRelease(ReservationReleaseEvent event) {

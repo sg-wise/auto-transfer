@@ -231,6 +231,7 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(balanceAmount), SiteCurrency.MYR))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and:
             rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
+            rateClient.addRate(SiteCurrency.MYR, SiteCurrency.SGD, 1.0)
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_RESERVATION_RELEASE_EVENT_TOPIC, reservationReleaseEvent.stepId, reservationReleaseEvent)
         and: "schedule startHoldLimitRemediationTask"
@@ -241,6 +242,7 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             description                                  | addressCountry | balanceAmount | reservationId | reason
             "profile country has no limits"              | Country.IN     | 20001L        | 999L          | null
             "balance is below the limit"                 | Country.MY     | 20000L        | 999L          | null
+            "excess balance rule is not MY"              | Country.SG     | 20001L        | 999L          | null
             "not refund to transfer reservation release" | Country.MY     | 20001L        | 111L          | LaunchpadTaskClosingReason.REFUND_TO_SENDER
     }
 }
