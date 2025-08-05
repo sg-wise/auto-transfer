@@ -89,8 +89,8 @@ class CompleteHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             def paymentReturnId = "some-payment-return-uuid-123"
             LaunchpadTask launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(profileId).balanceReservationId(reservationId).build())
 
-            def createPaymentReturnCommand = new CreatePaymentReturnCommand(profileId, ReturnReason.REGULATORY, null);
-            def paymentReturn = new PaymentReturn(paymentReturnId, paymentId, null, null, null)
+            def createPaymentReturnCommand = new CreatePaymentReturnCommand(profileId, ReturnReason.REGULATORY, null)
+            def paymentReturn = new PaymentReturn(paymentReturnId, paymentId, null, null, null, null)
 
             wireMockServer.stubFor(delete(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/${reservationId}")).willReturn(ok()))
 
