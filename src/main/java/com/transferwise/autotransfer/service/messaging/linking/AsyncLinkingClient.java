@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.service.messaging.linking;
 import com.google.common.collect.Lists;
 import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
 import com.transferwise.autotransfer.service.messaging.domain.actor.Actor;
+import com.transferwise.common.baseutils.UuidUtils;
 import com.wise.linkstate.interfaces.legacy.LegacyConfidenceDegree;
 import com.wise.linkstate.interfaces.legacy.LegacyLinkType;
 import com.wise.linkstate.interfaces.legacy.ProposedBy;
@@ -12,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.Collections;
+import java.util.UUID;
 
 import static com.transferwise.linking.LinkingServiceMessagingQueue.CREATE_LINKS_COMMAND_V1;
 
@@ -53,12 +55,22 @@ public class AsyncLinkingClient {
 				.linksTo(Lists.newArrayList(CreateLinksCommand.LinkTo.builder().objectId(transferId).linkedAmount(amount).objectAmount(amount).build()))
 				.requireOpsReview(!confirm)
 				.build();
-		sendMessage(CREATE_LINKS_COMMAND_V1, command);
+
+        UUID uuid = UuidUtils.generatePrefixCombUuid();
+        command.setMessageId(uuid.toString());
+
+        kafkaHelper.sendTransactionalJsonMessage(
+            CREATE_LINKS_COMMAND_V1,
+            command,
+            transactionId.toString(),
+            uuid
+        );
+
 		log.info("Published CreateLinksCommand {}", command);
 	}
 
 	public void publishCreateLinksCommandForPoiBounce(Long poiId, Long bankTransactionId, String currency, double amount) {
-		CreateLinksCommand command = CreateLinksCommand.builder()
+        CreateLinksCommand command = CreateLinksCommand.builder()
 				.eventSenderName(EVENT_SENDER_NAME)
 				.linkType(LegacyLinkType.BOUNCE)
 				.transactionId(bankTransactionId)
@@ -78,11 +90,15 @@ public class AsyncLinkingClient {
 				.requireOpsReview(false)
 				.build();
 
-		sendMessage(CREATE_LINKS_COMMAND_V1, command);
-		log.info("Published CreateLinksCommand {} for poiId={} and bankTransactionId={}", command, poiId, bankTransactionId);
-	}
+        UUID uuid = UuidUtils.generatePrefixCombUuid();
+        command.setMessageId(uuid.toString());
 
-	private void sendMessage(String topic, CreateLinksCommand payload) {
-		kafkaHelper.sendTransactionalJsonMessage(topic, payload);
+        kafkaHelper.sendTransactionalJsonMessage(
+            CREATE_LINKS_COMMAND_V1,
+            command,
+            bankTransactionId.toString(),
+            uuid
+        );
+		log.info("Published CreateLinksCommand {} for poiId={} and bankTransactionId={}", command, poiId, bankTransactionId);
 	}
 }

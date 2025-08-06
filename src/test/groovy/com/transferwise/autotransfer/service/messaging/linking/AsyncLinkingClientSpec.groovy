@@ -27,7 +27,7 @@ class AsyncLinkingClientSpec extends Specification {
             def reviewer = new com.transferwise.autotransfer.service.messaging.domain.actor.Actor(isServiceActor ? com.transferwise.autotransfer.service.messaging.domain.actor.Actor.ActorType.SERVICE: com.transferwise.autotransfer.service.messaging.domain.actor.Actor.ActorType.BACKOFFICE_UUID, reviewerBoId, reviewerId)
             client.publishCreateLinksCommand(11L, 100L, "EUR", 200.0, "A remark", reviewer, confirm)
         then:
-            mockKafkaHelper.sendTransactionalJsonMessage(CREATE_LINKS_COMMAND_V1, _) >> { args ->
+            mockKafkaHelper.sendTransactionalJsonMessage(CREATE_LINKS_COMMAND_V1, _, 100L, _) >> { args ->
                 with(args[1] as CreateLinksCommand) {
                     assert it.eventSenderName == "auto-transfer"
                     assert it.linkType == LegacyLinkType.RECEIVE
@@ -69,7 +69,7 @@ class AsyncLinkingClientSpec extends Specification {
 		when:
 			client.publishCreateLinksCommandForPoiBounce(11L, 100L, "EUR", 200.00)
 		then:
-			mockKafkaHelper.sendTransactionalJsonMessage(CREATE_LINKS_COMMAND_V1, _) >> { args ->
+			mockKafkaHelper.sendTransactionalJsonMessage(CREATE_LINKS_COMMAND_V1, _, 100L, _) >> { args ->
 				with(args[1] as CreateLinksCommand) {
 					assert it.eventSenderName == "auto-transfer"
 					assert it.linkType == LegacyLinkType.BOUNCE
