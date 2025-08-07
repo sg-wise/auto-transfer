@@ -179,6 +179,7 @@ dependencies {
     implementation 'com.transferwise.bank-statements:bss-interfaces'
     implementation 'com.transferwise.bank-statements:bss-grpc-client-starter'
     implementation "com.transferwise:bank-details-payment-api"
+    implementation 'com.transferwise.t4b:partners-management-client-spring'
     testImplementation(group: "com.transferwise.bank-statements", name: "bss-grpc-client-starter", classifier: "tests")
     testImplementation 'io.grpc:grpc-inprocess'  // Import InProcessChannelBuilder and InProcessServerBuilder until bss-grpc-client-starter updated
 
