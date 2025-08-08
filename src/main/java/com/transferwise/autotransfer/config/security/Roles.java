@@ -10,4 +10,5 @@ public class Roles {
     public static final String ROLE_SOUTHEAST_ASIA_DEV = "ROLE_SOUTHEAST_ASIA_DEV";
     public static final String ROLE_EDIT_SYSTEM_OPTIONS = "ROLE_EDIT_SYSTEM_OPTIONS";
     public static final String ROLE_TEAM_EAST_ASIA = "ROLE_TEAM_EAST_ASIA";
+    public static final String ROLE_TEAM_CURRENCIES_PLATFORM = "ROLE_TEAM_CURRENCIES_PLATFORM";
 }
