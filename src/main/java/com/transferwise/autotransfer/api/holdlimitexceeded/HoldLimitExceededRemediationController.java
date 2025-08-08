@@ -9,10 +9,12 @@ import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerS
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.*;
 import com.transferwise.autotransfer.model.holdlimitexceeded.*;
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason;
 import com.wise.common.security.annotations.AllOf;
 import com.wise.common.security.annotations.SecurityPolicy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.crossstore.ChangeSetPersister;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -42,6 +44,8 @@ public class HoldLimitExceededRemediationController {
     private INotificationServiceClient notificationServiceClient;
     @Autowired
     private ManualHoldLimitRemediationComplete manualHoldLimitRemediationComplete;
+    @Autowired
+    private LaunchpadTaskService launchpadTaskService;
 
 
     @SecurityPolicy(anyOf = {
@@ -152,6 +156,31 @@ public class HoldLimitExceededRemediationController {
         log.info("[DebugController.deleteInvalidExternalAccount] Notifying customer of deletions for profileId: {}", profileId);
         notificationServiceClient.sendNotification(notificationHandlerService.buildNotificationCommandForDeletingInvalidExternalAccount(profileId, invalidExternalAccountDto.userId(), invalidExternalAccountDto.currency()));
         return ResponseEntity.ok().build();
+    }
+
+    // Only use when you are sure that the task is not needed anymore and the funds for the customer have been returned.
+    @PostMapping(path = "/launchpadTask/{launchpadTaskId}/close")
+    @SecurityPolicy(anyOf = {
+        @AllOf(SouthEastAsiaDevPolicy.class)
+    })
+    public ResponseEntity<String> closeLaunchpadTask(@PathVariable Long profileId, @PathVariable Long launchpadTaskId) {
+        try {
+            LaunchpadTask launchpadTask = launchpadTaskRecordService.getLaunchpadTaskById(launchpadTaskId);
+            if (launchpadTask == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Invalid request for launchpadTask " + launchpadTaskId);
+            }
+            if (!launchpadTask.getProfileId().equals(profileId)) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("launchpadTask " + launchpadTaskId + " does not belong to profile " + profileId);
+            }
+            if( launchpadTask.getClosedAt() != null) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("launchpadTask " + launchpadTaskId + " is already closed");
+            }
+            launchpadTaskService.closeLaunchpadTask(launchpadTaskId, LaunchpadTaskClosingReason.MANUALLY_CLOSED);
+            return ResponseEntity.ok().build();
+        } catch (Exception e) {
+            log.error("[HoldLimitExceededRemediationController] Error while closing launchpad task {} for profile: {} ", launchpadTaskId, profileId, e);
+            return ResponseEntity.internalServerError().build();
+        }
     }
 
 }

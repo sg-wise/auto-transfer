@@ -15,6 +15,7 @@ import com.transferwise.autotransfer.model.holdlimitexceeded.InvalidExternalAcco
 import com.transferwise.autotransfer.model.holdlimitexceeded.ManualHoldLimitRemediationCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.util.DefaultJsonConverter
 import com.transferwise.common.baseutils.jackson.JsonConverter
@@ -22,6 +23,8 @@ import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.vo.MoneyValue
 import org.springframework.http.HttpStatusCode
+
+import java.time.Instant
 
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.eq
@@ -180,5 +183,58 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isNotFound()
+    }
+
+    def "closeLaunchpadTask endpoint returns 200"() {
+        given:
+            def launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(PROFILE_ID).balanceReservationId(99L).build())
+        expect:
+            webTestClient.post()
+                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/launchpadTask/${launchpadTask.getId()}/close")
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
+                .exchange()
+                .expectStatus().isOk()
+
+            launchpadTaskRepository.findLaunchpadTaskById(launchpadTask.getId()).closingReason == LaunchpadTaskClosingReason.MANUALLY_CLOSED
+    }
+
+    def "closeLaunchpadTask endpoint returns 404 when task not found"() {
+        expect:
+            webTestClient.post()
+                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/launchpadTask/99999/close")
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
+                .exchange()
+                .expectStatus().isNotFound()
+                .expectBody(String)
+                .isEqualTo("Invalid request for launchpadTask 99999")
+    }
+
+    def "closeLaunchpadTask endpoint returns 400 when task does not belong to profile"() {
+        given:
+            def otherProfileId = PROFILE_ID + 1
+            def launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(otherProfileId).balanceReservationId(99L).build())
+        expect:
+            webTestClient.post()
+                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/launchpadTask/${launchpadTask.getId()}/close")
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
+                .exchange()
+                .expectStatus().isBadRequest()
+    }
+
+    def "closeLaunchpadTask endpoint returns 400 when task is already closed"() {
+        given:
+            def launchpadTask = launchpadTaskRepository.save(
+                LaunchpadTask.builder()
+                    .profileId(PROFILE_ID)
+                    .balanceReservationId(99L)
+                    .closedAt(Instant.now())
+                    .build()
+            )
+        expect:
+            webTestClient.post()
+                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/launchpadTask/${launchpadTask.getId()}/close")
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
+                .exchange()
+                .expectStatus().isBadRequest()
     }
 }
