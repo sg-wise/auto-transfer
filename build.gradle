@@ -163,7 +163,7 @@ dependencies {
     implementation("com.transferwise:balance-client-starter")
 
     implementation "com.transferwise:balance-interfaces"
-    implementation "com.transferwise:balance-investments-api:10.0.5"
+    implementation "com.transferwise:balance-investments-api"
     implementation 'com.transferwise:profile-interfaces'
     implementation "com.transferwise.japan-verification-service:japan-verification-client"
     implementation "com.transferwise.account-details:account-details-interface"
