@@ -67,7 +67,9 @@ public class ReservationReleaseHandlingConfiguration {
 
     private boolean isRefundToSenderReservationRelease(ReservationReleaseEvent event) {
         Optional<LaunchpadTask> maybeLaunchpadTask = launchpadTaskRecordService.getLaunchpadTaskByBalanceReservationId(event.getTransactionId());
-        return maybeLaunchpadTask.isPresent() && (maybeLaunchpadTask.get().getClosingReason().equals(LaunchpadTaskClosingReason.REFUND_TO_SENDER));
+        return maybeLaunchpadTask.isPresent() 
+            && maybeLaunchpadTask.get().getClosingReason() != null
+            && (maybeLaunchpadTask.get().getClosingReason().equals(LaunchpadTaskClosingReason.REFUND_TO_SENDER));
     }
 
     private WkpTwTaskParams<Object> reservationReleaseEventToHoldLimitRemediationTaskParamProvider(ReservationReleaseEvent event) {
