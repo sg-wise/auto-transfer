@@ -5,7 +5,6 @@ import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient
 import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.balance.BalanceClient
-import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeClient
 import com.transferwise.autotransfer.client.bss.BssClient
 import com.transferwise.autotransfer.client.depositaccount.DepositAccountClient
 import com.transferwise.autotransfer.client.feature.Features
@@ -33,13 +32,7 @@ import com.transferwise.autotransfer.infrastructure.service.MCADeactivationLogSe
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskService
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CompleteHoldLimitRemediation
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateTransferFromBalanceReservation
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.ManualHoldLimitRemediationComplete
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.StartHoldLimitRemediation
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.*
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository
@@ -126,9 +119,6 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     BalanceClient balanceClient
-
-    @Autowired
-    BalanceBackofficeClient balanceBackofficeClient
 
     @Autowired
     BssClient bssClient
@@ -226,6 +216,9 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     CompleteHoldLimitRemediation completeHoldLimitRemediation
+
+    @Autowired
+    HoldLimitReservationRelease holdLimitReservationRelease
 
     @Autowired
     ManualHoldLimitRemediationComplete manualHoldLimitRemediationComplete

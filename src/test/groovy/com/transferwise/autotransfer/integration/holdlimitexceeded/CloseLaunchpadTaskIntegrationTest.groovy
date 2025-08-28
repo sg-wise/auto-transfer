@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.integration
+package com.transferwise.autotransfer.integration.holdlimitexceeded
 
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec

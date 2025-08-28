@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.integration
+package com.transferwise.autotransfer.integration.holdlimitexceeded
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand
@@ -98,7 +98,7 @@ class CompleteHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             def createPaymentReturnCommand = new CreatePaymentReturnCommand(profileId, ReturnReason.REGULATORY, null)
             def paymentReturn = new PaymentReturn(paymentReturnId, paymentId, null, null, null, null)
 
-            wireMockServer.stubFor(delete(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/${reservationId}")).willReturn(ok()))
+            wireMockServer.stubFor(delete(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/1")).willReturn(ok()))
 
             wireMockServer
                 .stubFor(

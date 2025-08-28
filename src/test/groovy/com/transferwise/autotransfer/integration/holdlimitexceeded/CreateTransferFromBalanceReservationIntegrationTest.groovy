@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.integration
+package com.transferwise.autotransfer.integration.holdlimitexceeded
 
 import com.transferwise.autotransfer.client.transfer.TransferClientException
 import com.transferwise.autotransfer.factory.AccountFactory

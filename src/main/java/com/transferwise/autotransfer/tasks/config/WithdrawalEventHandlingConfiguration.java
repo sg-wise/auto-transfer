@@ -2,10 +2,13 @@ package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
 import com.transferwise.autotransfer.infrastructure.service.StopBalanceLimitExceed;
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
 import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.ShouldStartJpyLimitTrackingActivity;
 import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.ShouldStopJpyLimitTrackingActivity;
 import com.transferwise.autotransfer.model.BalanceLimitActivationCommand;
 import com.transferwise.autotransfer.model.StopBalanceLimitExceedCommand;
+import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitReservationReleaseCommand;
 import com.transferwise.autotransfer.model.jpydefaultholdinglimitnotif.StartJpyLimitTrackingActivityCommand;
 import com.transferwise.autotransfer.model.jpydefaultholdinglimitnotif.StopJpyLimitTrackingActivityCommand;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
@@ -28,6 +31,8 @@ public class WithdrawalEventHandlingConfiguration {
 
     private final TaskConfigurationHelper taskConfigurationHelper;
     private final BalanceLimitService balanceLimitService;
+    private final GetExcessMoney getExcessMoney;
+    private final LaunchpadTaskRecordService launchpadTaskRecordService;
     private final StopBalanceLimitExceed stopBalanceLimitExceed;
     private final ShouldStartJpyLimitTrackingActivity shouldStartJpyLimitTrackingActivity;
     private final ShouldStopJpyLimitTrackingActivity shouldStopJpyLimitTrackingActivity;
@@ -42,6 +47,30 @@ public class WithdrawalEventHandlingConfiguration {
             evt -> balanceLimitService.shouldMcaActivate(evt.getProfileId()),
             this::withdrawalEventToMcaTaskParamProvider
         );
+    }
+
+    @Bean
+    public MessageBucket<String, byte[]> withdrawalEventTaskToHoldLimitReservationReleaseMessageHandler(WkpDsl wkpDsl) {
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "withdrawalEventToHoldLimitReservationRelease",
+            KafkaTopics.BALANCE_WITHDRAWAL_EVENT_TOPIC,
+            WithdrawalEvent.class,
+            evt -> shouldReleaseHoldLimitReservations(evt.getProfileId()),
+            this::withdrawalEventToHoldLimitReservationReleaseParamProvider
+        );
+    }
+
+    private boolean shouldReleaseHoldLimitReservations(Long profileId) {
+        return !launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(profileId).isEmpty() && !getExcessMoney.exists(profileId);
+    }
+
+    private WkpTwTaskParams<Object> withdrawalEventToHoldLimitReservationReleaseParamProvider(WithdrawalEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.HOLD_LIMIT_RESERVATION_RELEASE.name())
+            .uniqueId(UUID.nameUUIDFromBytes(("withdrawal-to-hold-limit-reservation-release-" + event.getStepId()).getBytes()))
+            .taskPayload(new HoldLimitReservationReleaseCommand(event.getProfileId(), HoldLimitReservationReleaseCommand.ReleaseReason.BELOW_HOLD_LIMIT))
+            .build();
     }
 
     private WkpTwTaskParams<Object> withdrawalEventToMcaTaskParamProvider(WithdrawalEvent event) {

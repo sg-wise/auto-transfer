@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.integration
+package com.transferwise.autotransfer.integration.holdlimitexceeded
 
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec

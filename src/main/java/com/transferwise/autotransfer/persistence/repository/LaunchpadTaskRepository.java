@@ -17,7 +17,8 @@ public interface LaunchpadTaskRepository extends CrudRepository<LaunchpadTask, L
         "SELECT * " +
             "FROM launchpad_task task " +
             "WHERE task.profile_id = :profileId " +
-            "AND task.closed_at IS NULL"
+            "AND task.closed_at IS NULL " +
+            "ORDER BY task.created_at ASC"
     )
     List<LaunchpadTask> findOpenLaunchpadTaskByProfileId(@Param("profileId") Long profileId);
 
