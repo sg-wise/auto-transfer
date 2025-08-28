@@ -74,7 +74,7 @@ public class CompleteHoldLimitRemediation {
         ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
         TransferFromBalanceReservationCommand data = new TransferFromBalanceReservationCommand(profileId, recipientId, balanceReservationId);
 
-        UUID taskId = UUID.randomUUID();
+        UUID taskId = UUID.nameUUIDFromBytes(("transfer-from-balance-reservation-" + "complete-hold-limit-remediation" + profileId + balanceReservationId + recipientId).getBytes());
         log.info("[CompleteHoldLimitRemediation] Scheduling TRANSFER_FROM_BALANCE_RESERVATION task {} for profileId {}", taskId, profileId);
 
         tasksService.addTask(new ITasksService
@@ -89,7 +89,7 @@ public class CompleteHoldLimitRemediation {
         ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
         CloseLaunchpadTaskCommand data = new CloseLaunchpadTaskCommand(launchpadTaskId, closingReason);
 
-        UUID taskId = UUID.randomUUID();
+        UUID taskId = UUID.nameUUIDFromBytes(("close-launchpad-task-" + "complete-hold-limit-remediation" + launchpadTaskId).getBytes());
         log.info("[CompleteHoldLimitRemediation] Scheduling CLOSE_LAUNCHPAD_TASK task {} for launchpadTaskId {}", taskId, launchpadTaskId);
 
         tasksService.addTask(new ITasksService

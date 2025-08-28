@@ -33,11 +33,17 @@ class CompleteHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
         when:
             completeHoldLimitRemediation.execute(command)
         then:
-            def scheduleTransferTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name(), null)
-            def closeLaunchpadTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.CLOSE_LAUNCHPAD_TASK.name(), null)
+            def scheduleTransferTasks = testTaskHelper.waitForTaskToBeEnqueued(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name(), null)
+            def closeLaunchpadTasks = testTaskHelper.waitForTaskToBeEnqueued(TaskType.CLOSE_LAUNCHPAD_TASK.name(), null)
 
-            def transferCommand = jsonConverter.toObject(scheduleTransferTask[0].getData(), TransferFromBalanceReservationCommand.class)
-            def closeLaunchpadTaskCommand = jsonConverter.toObject(closeLaunchpadTask[0].getData(), CloseLaunchpadTaskCommand.class)
+            def scheduleTransferTask = scheduleTransferTasks[0]
+            def closeLaunchpadTask = closeLaunchpadTasks[0]
+
+            scheduleTransferTask.getId().toString() == UUID.nameUUIDFromBytes(("transfer-from-balance-reservation-" + "complete-hold-limit-remediation" + profileId + reservationId + recipientId).getBytes()).toString()
+            closeLaunchpadTask.getId().toString() == UUID.nameUUIDFromBytes(("close-launchpad-task-" + "complete-hold-limit-remediation" + launchpadTask.getId()).getBytes()).toString()
+
+            def transferCommand = jsonConverter.toObject(scheduleTransferTasks[0].getData(), TransferFromBalanceReservationCommand.class)
+            def closeLaunchpadTaskCommand = jsonConverter.toObject(closeLaunchpadTasks[0].getData(), CloseLaunchpadTaskCommand.class)
 
             transferCommand.profileId() == profileId
             transferCommand.balanceReservationId() == reservationId
