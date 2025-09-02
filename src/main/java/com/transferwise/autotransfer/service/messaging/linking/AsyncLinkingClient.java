@@ -4,6 +4,7 @@ import com.google.common.collect.Lists;
 import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
 import com.transferwise.autotransfer.service.messaging.domain.actor.Actor;
 import com.transferwise.common.baseutils.UuidUtils;
+import com.wise.linkstate.interfaces.Actor.ServiceName;
 import com.wise.linkstate.interfaces.legacy.LegacyConfidenceDegree;
 import com.wise.linkstate.interfaces.legacy.LegacyLinkType;
 import com.wise.linkstate.interfaces.legacy.ProposedBy;
@@ -33,9 +34,8 @@ public class AsyncLinkingClient {
         LegacyConfidenceDegree nameAndRefConfidence = isManualReview ?
             LegacyConfidenceDegree.RED : LegacyConfidenceDegree.GREEN; // set name and reference confidence to RED as we don't run confidence checks here.
         ProposedBy proposedBy = isManualReview ? ProposedBy.MANUAL : ProposedBy.FAST_HASH_SEARCH;
-        com.wise.linkstate.interfaces.legacy.domain.actor.Actor actor = new com.wise.linkstate.interfaces.legacy.domain.actor.Actor(isManualReview ?
-            com.wise.linkstate.interfaces.legacy.domain.actor.Actor.ActorType.BACKOFFICE_UUID : com.wise.linkstate.interfaces.legacy.domain.actor.Actor.ActorType.SERVICE,
-            reviewer.getActorName());
+        com.wise.linkstate.interfaces.Actor actor = isManualReview ? com.wise.linkstate.interfaces.Actor.forBackofficeId(reviewer.getActorName()) :
+            com.wise.linkstate.interfaces.Actor.forService(com.wise.linkstate.interfaces.Actor.ServiceName.create(reviewer.getActorName()));
 
         CreateLinksCommand command = CreateLinksCommand.builder()
 				.eventSenderName(EVENT_SENDER_NAME)
@@ -70,6 +70,8 @@ public class AsyncLinkingClient {
 	}
 
 	public void publishCreateLinksCommandForPoiBounce(Long poiId, Long bankTransactionId, String currency, double amount) {
+        com.wise.linkstate.interfaces.Actor actor = com.wise.linkstate.interfaces.Actor.forService(ServiceName.AUTO_TRANSFER);
+
         CreateLinksCommand command = CreateLinksCommand.builder()
 				.eventSenderName(EVENT_SENDER_NAME)
 				.linkType(LegacyLinkType.BOUNCE)
@@ -77,8 +79,7 @@ public class AsyncLinkingClient {
 				.currency(currency)
 				.remarks("Auto-linked by " + EVENT_SENDER_NAME)
 				.reviewedById(DEFAULT_REVIEWER_ID)
-                .reviewedByActor(new com.wise.linkstate.interfaces.legacy.domain.actor.Actor(com.wise.linkstate.interfaces.legacy.domain.actor.Actor.ActorType.SERVICE,
-                    com.wise.linkstate.interfaces.legacy.domain.actor.Actor.ServiceActorName.AUTO_TRANSFER.toString()))
+                .reviewedByActor(actor)
                 .proposedBy(ProposedBy.MANUAL)
                 .amountConfidence(LegacyConfidenceDegree.GREEN)
 				.linksTo(Collections.singletonList(CreateLinksCommand.LinkTo.builder()

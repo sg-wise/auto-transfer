@@ -4,7 +4,6 @@ import com.transferwise.autotransfer.service.messaging.IKafkaHelper
 import com.wise.linkstate.interfaces.legacy.LegacyConfidenceDegree
 import com.wise.linkstate.interfaces.legacy.LegacyLinkType
 import com.wise.linkstate.interfaces.legacy.ProposedBy
-import com.wise.linkstate.interfaces.legacy.domain.actor.Actor
 import com.wise.linkstate.interfaces.legacy.event.CreateLinksCommand
 import spock.lang.Specification
 
