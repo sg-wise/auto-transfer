@@ -84,7 +84,7 @@ class JpnType1ScheduleEstimateValidationProcessorTest extends Specification {
             .estimatedRfcTime(currentTime.plus(30, MINUTES))
             .estimatedDeliveredTime(currentTime.plus(70, MINUTES))
             .build(),
-            aHistoricalEstimationDtoBuilder(NEW, API_V3, BALANCE, CONSTANT_DELIVERY_SCHEDULE)
+            aHistoricalEstimationDtoBuilder(NEW, API_V3, BALANCE, null)
                 .estimatedDeliveredTime(currentTime.plus(120, MINUTES))
                 .calculationTime(currentTime.minus(60, MINUTES))
                 .estimatedReceivedTime(currentTime.plus(10, MINUTES))

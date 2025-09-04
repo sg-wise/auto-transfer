@@ -151,6 +151,7 @@ public class JpnType1ScheduleEstimateValidationProcessor implements IScheduleEst
     @NotNull
     private static RequestStateName getApplicableTransferStateForEstimation(List<HistoricalEstimationDto> historicalEstimationsForNewAndReceivedStates) {
         boolean containsProblematicComponentTypes = historicalEstimationsForNewAndReceivedStates.stream()
+            .filter(historicalEstimationDto -> historicalEstimationDto.getMatchedComponentType() != null)
             .anyMatch(historicalEstimationDto -> PROBLEMATIC_MATCHED_ESTIMATION_COMPONENT_TYPES.contains(
                 historicalEstimationDto.getMatchedComponentType()));
 

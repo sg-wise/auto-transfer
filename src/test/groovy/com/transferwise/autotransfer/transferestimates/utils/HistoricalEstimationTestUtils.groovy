@@ -37,7 +37,7 @@ class HistoricalEstimationTestUtils {
             .currentState(transferState.name())
             .trigger(estimationTrigger.name())
             .payinChannel(payinChannel.name())
-            .matchedComponentType(matchedComponentType.name())
+            .matchedComponentType(matchedComponentType?.name())
             .estimatedDeliveredTime(currentTime)
             .calculationTime(currentTime)
             .estimatedReceivedTime(currentTime)
