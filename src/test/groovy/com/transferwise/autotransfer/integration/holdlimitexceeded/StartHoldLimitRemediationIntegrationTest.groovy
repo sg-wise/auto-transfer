@@ -52,6 +52,8 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             transferCommand.balanceReservationId() == reservationTransactionId
             transferCommand.recipientId() == TestFixtures.TEST_RECIPIENT_ID
 
+            scheduleTransferTask[0].getId().toString() == UUID.nameUUIDFromBytes(("start-hold-limit-remediation-" + "transfer-from-balance-reservation-" + profileId + "-" + TestFixtures.TEST_RECIPIENT_ID + "-" + reservationTransactionId).getBytes()).toString()
+
             verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId) || true
             verify(asiaGatewayClient).getExcessMoneyAccount(profileId) || true
             verify(accountDetailsClient).getAccount(excessAccount.getRecipientId()) || true
@@ -83,6 +85,8 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             openLaunchpadTaskCommand.launchpadTaskAmount().getAmount() == amount
             openLaunchpadTaskCommand.launchpadTaskAmount().getCurrency() == currency
             openLaunchpadTaskCommand.transferId() == transferId
+
+            openLaunchpadTask[0].getId().toString() == UUID.nameUUIDFromBytes(("start-hold-limit-remediation-" + "open-launchpad-task-" + profileId + "-" + reservationTransactionId).getBytes()).toString()
 
             verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId) || true
             verify(asiaGatewayClient).getExcessMoneyAccount(profileId) || true
@@ -118,6 +122,8 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             openLaunchpadTaskCommand.launchpadTaskAmount().getAmount() == amount
             openLaunchpadTaskCommand.launchpadTaskAmount().getCurrency() == currency
             openLaunchpadTaskCommand.transferId() == transferId
+
+            openLaunchpadTask[0].getId().toString() == UUID.nameUUIDFromBytes(("start-hold-limit-remediation-" + "open-launchpad-task-" + profileId + "-" + reservationTransactionId).getBytes()).toString()
 
             verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId) || true
             verify(asiaGatewayClient).getExcessMoneyAccount(profileId) || true

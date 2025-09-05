@@ -11,7 +11,7 @@ public interface LaunchpadTaskRepository extends CrudRepository<LaunchpadTask, L
 
     LaunchpadTask findLaunchpadTaskById(Long id);
 
-    Optional<LaunchpadTask> findLaunchpadTaskByBalanceReservationId(Long balanceReservationId);
+    List<LaunchpadTask> findLaunchpadTaskByBalanceReservationId(Long balanceReservationId);
 
     @Query(
         "SELECT * " +

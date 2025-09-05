@@ -6,11 +6,14 @@ import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskReposit
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 @Service
 @AllArgsConstructor
+@Slf4j
 public class LaunchpadTaskRecordService {
 
     private final LaunchpadTaskRepository repository;
@@ -34,7 +37,16 @@ public class LaunchpadTaskRecordService {
     }
 
     public Optional<LaunchpadTask> getLaunchpadTaskByBalanceReservationId(Long balanceReservationId) {
-        return repository.findLaunchpadTaskByBalanceReservationId(balanceReservationId);
+        List<LaunchpadTask> tasks = repository.findLaunchpadTaskByBalanceReservationId(balanceReservationId);
+        if (tasks.isEmpty()) {
+            return Optional.empty();
+        } else if (tasks.size() == 1) {
+            return Optional.of(tasks.getFirst());
+        } else {
+            tasks.sort((t1, t2) -> t1.getCreatedAt().compareTo(t2.getCreatedAt()));
+            log.error("Multiple LaunchpadTasks found for balanceReservationId: {}", balanceReservationId);
+            return Optional.of(tasks.getFirst());
+        }
     }
 
     public List<LaunchpadTask> getAllOpenLaunchpadTaskForProfileId(Long profileId) {

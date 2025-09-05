@@ -119,4 +119,23 @@ class LaunchpadTaskRecordServiceIntSpec extends BaseIntegrationSpec {
         then:
             launchpadTask.isEmpty()
     }
+
+    def "getLaunchpadTaskByBalanceReservationId returns most recent task when multiple tasks exist with same reservationId"() {
+        given:
+            Long profileId = 2L
+            Long sameBalanceReservationId = 5L
+
+        when:
+            def firstLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, sameBalanceReservationId)
+            sleep(1)
+            def secondLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, sameBalanceReservationId)
+
+        then:
+            var result = launchpadTaskRecordService.getLaunchpadTaskByBalanceReservationId(sameBalanceReservationId)
+            result.isPresent()
+            result.get().id == firstLaunchpadTask.id
+            result.get().profileId == firstLaunchpadTask.profileId
+            result.get().balanceReservationId == sameBalanceReservationId
+            result.get().createdAt.isBefore(secondLaunchpadTask.createdAt)
+    }
 }

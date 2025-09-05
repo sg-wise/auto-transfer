@@ -106,7 +106,7 @@ public class StartHoldLimitRemediation {
         ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
         TransferFromBalanceReservationCommand data = new TransferFromBalanceReservationCommand(profileId, recipientId, balanceReservationId);
 
-        UUID taskId = UUID.randomUUID();
+        UUID taskId = UUID.nameUUIDFromBytes(("start-hold-limit-remediation-" + "transfer-from-balance-reservation-" + profileId + "-" + recipientId + "-" + balanceReservationId).getBytes());
         log.info("[StartHoldLimitRemediation] Scheduling TRANSFER_FROM_BALANCE_RESERVATION task {}", taskId);
 
         tasksService.addTask(new ITasksService
@@ -122,7 +122,7 @@ public class StartHoldLimitRemediation {
         ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
         OpenLaunchpadTaskCommand data = new OpenLaunchpadTaskCommand(profileId, balanceReservationId, transferAmount, transferId);
 
-        UUID taskId = UUID.randomUUID();
+        UUID taskId = UUID.nameUUIDFromBytes(("start-hold-limit-remediation-" + "open-launchpad-task-" + profileId + "-" + balanceReservationId).getBytes());
         log.info("[StartHoldLimitRemediation] Scheduling OPEN_LAUNCHPAD_TASK task {} for profile {}", taskId, profileId);
 
         tasksService.addTask(new ITasksService
