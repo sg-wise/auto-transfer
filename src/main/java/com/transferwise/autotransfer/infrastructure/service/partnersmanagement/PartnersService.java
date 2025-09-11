@@ -5,25 +5,21 @@ import static com.transferwise.autotransfer.infrastructure.service.partnersmanag
 import static com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnersManagementKey.ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_RECIPIENT_ID;
 import static com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnersManagementKey.ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_THRESHOLD;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.transferwise.autotransfer.model.AutoDefundPartnerConfig;
+import com.transferwise.t4b.partnersmanagement.client.core.PartnersManagementConfigStore;
+import com.transferwise.t4b.partnersmanagement.client.core.domain.ConfigItem;
+import com.transferwise.t4b.partnersmanagement.client.core.domain.Partner;
 import java.io.IOException;
 import java.math.BigDecimal;
-
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-
-import org.springframework.stereotype.Service;
-
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.transferwise.autotransfer.model.AutoDefundPartner;
-import com.transferwise.t4b.partnersmanagement.client.core.PartnersManagementConfigStore;
-import com.transferwise.t4b.partnersmanagement.client.core.domain.ConfigItem;
-import com.transferwise.t4b.partnersmanagement.client.core.domain.Partner;
-
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
 
 @Slf4j
 @Service
@@ -33,15 +29,15 @@ public class PartnersService {
     private final PartnersManagementConfigStore configStore;
     private final ObjectMapper objectMapper;
 
-    public List<AutoDefundPartner> getAutoDefundPartners() {
+    public List<AutoDefundPartnerConfig> getAutoDefundPartners() {
         return configStore.getPartnersByConfigKeyAndValue(ITEM_KEY_AUTO_DEFUNDING_ENABLED, Boolean.TRUE.toString()).stream()
             .map(this::mapAutoDefundPartner)
             .filter(Optional::isPresent)
             .map(Optional::get)
             .toList();
-    };
+    }
 
-    private Optional<AutoDefundPartner> mapAutoDefundPartner(Partner p) {
+    private Optional<AutoDefundPartnerConfig> mapAutoDefundPartner(Partner p) {
         String partnerId = p.getPartnerId();
 
         Map<Long, Long> balanceIdToRecipientId = getBalanceIdToRecipientIdMap(p, ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_RECIPIENT_ID);
@@ -49,7 +45,7 @@ public class PartnersService {
         Map<Long, String> balanceIdToDefundCron = getBalanceIdToDefundCronMap(p, ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_CRON);
 
         if (!balanceIdToRecipientId.isEmpty() && !balanceIdToDefundThreshold.isEmpty() && !balanceIdToDefundCron.isEmpty()) {
-            return Optional.of(AutoDefundPartner.builder()
+            return Optional.of(AutoDefundPartnerConfig.builder()
                 .partnerId(partnerId)
                 .balanceIdToRecipientId(balanceIdToRecipientId)
                 .balanceIdToDefundThreshold(balanceIdToDefundThreshold)

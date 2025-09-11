@@ -5,8 +5,8 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public class PartnersManagementKey {
 
-    public static final String ITEM_KEY_AUTO_DEFUNDING_ENABLED = "auto-defunding-enabled";
-    public static final String ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_CRON = "balance-id-to-auto-defunding-cron";
-    public static final String ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_THRESHOLD = "balance-id-to-auto-defunding-threshold";
-    public static final String ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_RECIPIENT_ID = "balance-id-to-auto-defunding-recipient-id";
+    public static final String ITEM_KEY_AUTO_DEFUNDING_ENABLED = "balance-auto-defunding-enabled";
+    public static final String ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_CRON = "balance-id-to-defunding-cron";
+    public static final String ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_THRESHOLD = "balance-id-to-target-defunding-threshold";
+    public static final String ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_RECIPIENT_ID = "balance-id-to-defunding-recipient-id";
 }
