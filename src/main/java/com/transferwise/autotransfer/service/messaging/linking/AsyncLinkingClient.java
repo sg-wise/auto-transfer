@@ -34,8 +34,8 @@ public class AsyncLinkingClient {
         LegacyConfidenceDegree nameAndRefConfidence = isManualReview ?
             LegacyConfidenceDegree.RED : LegacyConfidenceDegree.GREEN; // set name and reference confidence to RED as we don't run confidence checks here.
         ProposedBy proposedBy = isManualReview ? ProposedBy.MANUAL : ProposedBy.FAST_HASH_SEARCH;
-        com.wise.linkstate.interfaces.Actor actor = isManualReview ? com.wise.linkstate.interfaces.Actor.forBackofficeId(reviewer.getActorName()) :
-            com.wise.linkstate.interfaces.Actor.forService(com.wise.linkstate.interfaces.Actor.ServiceName.create(reviewer.getActorName()));
+        com.wise.linkstate.interfaces.Actor actor = isManualReview ? com.wise.linkstate.interfaces.Actor.forBackofficeId(reviewer.getActorName(), effectiveReviewerId) :
+            com.wise.linkstate.interfaces.Actor.forService(com.wise.linkstate.interfaces.Actor.ServiceName.create(reviewer.getActorName()), effectiveReviewerId);
 
         CreateLinksCommand command = CreateLinksCommand.builder()
 				.eventSenderName(EVENT_SENDER_NAME)
@@ -70,7 +70,7 @@ public class AsyncLinkingClient {
 	}
 
 	public void publishCreateLinksCommandForPoiBounce(Long poiId, Long bankTransactionId, String currency, double amount) {
-        com.wise.linkstate.interfaces.Actor actor = com.wise.linkstate.interfaces.Actor.forService(ServiceName.AUTO_TRANSFER);
+        com.wise.linkstate.interfaces.Actor actor = com.wise.linkstate.interfaces.Actor.forService(ServiceName.AUTO_TRANSFER, DEFAULT_REVIEWER_ID);
 
         CreateLinksCommand command = CreateLinksCommand.builder()
 				.eventSenderName(EVENT_SENDER_NAME)
