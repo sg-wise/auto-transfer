@@ -1,8 +1,10 @@
 package com.transferwise.autotransfer.cron
 
-import com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnersService
+import com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnersService
 import com.transferwise.autotransfer.model.AutoDefundPartnerConfig
 import com.transferwise.common.baseutils.clock.ClockHolder
+import com.transferwise.tasks.ITaskDataSerializer
+import com.transferwise.tasks.ITasksService
 import com.transferwise.tasks.domain.ITask
 import com.transferwise.tasks.impl.jobs.interfaces.IJob
 import spock.lang.Specification
@@ -21,14 +23,17 @@ class TriggerBalanceAutoDefundFlowCronJobTest extends Specification {
 
     private PartnersService partnersService = Mock()
     private ITask task = Mock()
+    private ITaskDataSerializer taskDataSerializer = Mock()
+    private ITasksService tasksService = Mock()
 
     private final String partnerId = "partner-123"
     private final Long balanceId = 12345L
+    private final Long profileId = 456L
 
     private TriggerBalanceAutoDefundFlowCronJob job
 
     def setup() {
-        job = new TriggerBalanceAutoDefundFlowCronJob(partnersService, partnerId, balanceId)
+        job = new TriggerBalanceAutoDefundFlowCronJob(partnersService, taskDataSerializer, tasksService, partnerId, balanceId)
     }
 
     def cleanup() {
@@ -43,6 +48,7 @@ class TriggerBalanceAutoDefundFlowCronJobTest extends Specification {
             // Update the cron expression in the test config
             def balanceToDefundCron = [(balanceId): cronExpression]
             def updatedConfig = AutoDefundPartnerConfig.builder()
+                .profileId(profileId)
                 .partnerId(partnerId)
                 .balanceIdToRecipientId(partnerConfig.balanceIdToRecipientId())
                 .balanceIdToDefundThreshold(partnerConfig.balanceIdToDefundThreshold())
@@ -91,6 +97,7 @@ class TriggerBalanceAutoDefundFlowCronJobTest extends Specification {
             // Remove cron for our balanceId
             def balanceToDefundCron = [(9999L): "0 0 12 * * *"] // Different balanceId
             def updatedConfig = AutoDefundPartnerConfig.builder()
+                .profileId(profileId)
                 .partnerId(partnerId)
                 .balanceIdToRecipientId(partnerConfig.balanceIdToRecipientId())
                 .balanceIdToDefundThreshold(partnerConfig.balanceIdToDefundThreshold())

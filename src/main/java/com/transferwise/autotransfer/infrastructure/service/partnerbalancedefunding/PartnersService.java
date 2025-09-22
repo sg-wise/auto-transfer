@@ -1,9 +1,10 @@
-package com.transferwise.autotransfer.infrastructure.service.partnersmanagement;
+package com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding;
 
-import static com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnersManagementKey.ITEM_KEY_AUTO_DEFUNDING_ENABLED;
-import static com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnersManagementKey.ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_CRON;
-import static com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnersManagementKey.ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_RECIPIENT_ID;
-import static com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnersManagementKey.ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_THRESHOLD;
+import static com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnersManagementKey.ITEM_KEY_AUTO_DEFUNDING_ENABLED;
+import static com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnersManagementKey.ITEM_KEY_AUTO_DEFUNDING_PROFILE_ID;
+import static com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnersManagementKey.ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_CRON;
+import static com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnersManagementKey.ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_RECIPIENT_ID;
+import static com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnersManagementKey.ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_THRESHOLD;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,15 +38,18 @@ public class PartnersService {
             .toList();
     }
 
-    private Optional<AutoDefundPartnerConfig> mapAutoDefundPartner(Partner p) {
-        String partnerId = p.getPartnerId();
+    private Optional<AutoDefundPartnerConfig> mapAutoDefundPartner(Partner partner) {
+        String partnerId = partner.getPartnerId();
+        Long profileId = getSingleConfigValue(partner, ITEM_KEY_AUTO_DEFUNDING_PROFILE_ID)
+            .map(Long::parseLong)
+            .orElse(null);
+        Map<Long, Long> balanceIdToRecipientId = getBalanceIdToRecipientIdMap(partner, ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_RECIPIENT_ID);
+        Map<Long, BigDecimal> balanceIdToDefundThreshold = getBalanceIdToDefundThresholdMap(partner, ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_THRESHOLD);
+        Map<Long, String> balanceIdToDefundCron = getBalanceIdToDefundCronMap(partner, ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_CRON);
 
-        Map<Long, Long> balanceIdToRecipientId = getBalanceIdToRecipientIdMap(p, ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_RECIPIENT_ID);
-        Map<Long, BigDecimal> balanceIdToDefundThreshold = getBalanceIdToDefundThresholdMap(p, ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_THRESHOLD);
-        Map<Long, String> balanceIdToDefundCron = getBalanceIdToDefundCronMap(p, ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_CRON);
-
-        if (!balanceIdToRecipientId.isEmpty() && !balanceIdToDefundThreshold.isEmpty() && !balanceIdToDefundCron.isEmpty()) {
+        if (profileId != null && !balanceIdToRecipientId.isEmpty() && !balanceIdToDefundThreshold.isEmpty() && !balanceIdToDefundCron.isEmpty()) {
             return Optional.of(AutoDefundPartnerConfig.builder()
+                .profileId(profileId)
                 .partnerId(partnerId)
                 .balanceIdToRecipientId(balanceIdToRecipientId)
                 .balanceIdToDefundThreshold(balanceIdToDefundThreshold)

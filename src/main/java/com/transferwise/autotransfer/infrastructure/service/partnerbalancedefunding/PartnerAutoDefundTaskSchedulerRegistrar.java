@@ -1,6 +1,6 @@
-package com.transferwise.autotransfer.infrastructure.service.partnersmanagement;
+package com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding;
 
-import static com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnerLoggingUtils.kv;
+import static com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnerLoggingUtils.kv;
 
 import com.transferwise.t4b.partnersmanagement.client.core.domain.ConfigStoreSubscriber;
 import com.transferwise.t4b.partnersmanagement.client.core.domain.Configuration;

@@ -9,11 +9,9 @@ import com.wise.balance.interfaces.response.AvailableFundsResponse;
 import com.wise.balance.interfaces.response.EligibilityResponse;
 import com.wise.balance.interfaces.response.WithdrawalResponse;
 import com.wise.balance.interfaces.vo.v4.BalanceValue;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import reactor.core.publisher.Mono;
 
 public interface BalanceClient {
@@ -33,4 +31,6 @@ public interface BalanceClient {
     WithdrawalResponse createWithdrawal(Long profileId, UUID idempotenceUUID, CreateWithdrawalCommand withdrawalCommand);
 
     WithdrawalResponse getBalanceReservation(Long balanceReservationId);
+
+    Optional<BalanceValue> getBalance(Long profileId, Long balanceId);
 }

@@ -1,16 +1,14 @@
 package com.transferwise.autotransfer.cron;
 
-import static com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnerLoggingUtils.partnerIdKv;
-import static com.transferwise.autotransfer.tasks.TaskType.PARTNER_BALANCE_AUTO_DEFUND;
-import static com.transferwise.tasks.ITasksService.AddTaskRequest;
+import static com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnerLoggingUtils.partnerIdKv;
+import static com.transferwise.autotransfer.tasks.TaskType.PARTNER_BALANCE_AUTO_DEFUND_FLOW_EXECUTION;
 
-import com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnersService;
+import com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.DefundingFlowData;
+import com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnersService;
 import com.transferwise.autotransfer.model.AutoDefundPartnerConfig;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.tasks.ITaskDataSerializer;
 import com.transferwise.tasks.ITasksService;
-import com.transferwise.tasks.TaskDataSerializer;
-import com.transferwise.tasks.TasksService;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.SimpleTaskConcurrencyPolicy;
@@ -34,8 +32,6 @@ import org.springframework.scheduling.support.CronExpression;
 @RequiredArgsConstructor
 public class TriggerBalanceAutoDefundFlowCronJob implements IJob {
 
-    private final ITasksService tasksService = new TasksService();
-    private final ITaskDataSerializer taskDataSerializer = new TaskDataSerializer();
     private final ITaskProcessingPolicy processingPolicy = new SimpleTaskProcessingPolicy();
     private final ITaskConcurrencyPolicy concurrencyPolicy = new SimpleTaskConcurrencyPolicy(1);
     private final ITaskRetryPolicy failureRetryPolicy = new ExponentialTaskRetryPolicy()
@@ -45,6 +41,8 @@ public class TriggerBalanceAutoDefundFlowCronJob implements IJob {
         .setMaxDelay(Duration.ofMinutes(20));
 
     private final PartnersService partnersService;
+    private final ITaskDataSerializer taskDataSerializer;
+    private final ITasksService tasksService;
     private final String partnerId;
     private final Long balanceId;
 
@@ -87,10 +85,10 @@ public class TriggerBalanceAutoDefundFlowCronJob implements IJob {
         try {
             AutoDefundPartnerConfig partnerConfig = getPartner().orElseThrow(() -> new IllegalStateException("Auto defund partner config not found"));
 
-            tasksService.addTask(
-                new AddTaskRequest()
-                    .setData(taskDataSerializer.serializeToJson(partnerConfig))
-                    .setType(PARTNER_BALANCE_AUTO_DEFUND.name())
+            tasksService.addTask(new ITasksService
+                    .AddTaskRequest()
+                    .setData(taskDataSerializer.serializeToJson(new DefundingFlowData(balanceId, partnerConfig)))
+                    .setType(PARTNER_BALANCE_AUTO_DEFUND_FLOW_EXECUTION.name())
             );
             log.info("Submitting partner balance auto defunding ignition task. {}", partnerIdKv(partnerId));
 

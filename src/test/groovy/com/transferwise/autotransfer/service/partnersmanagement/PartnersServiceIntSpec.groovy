@@ -1,17 +1,15 @@
 package com.transferwise.autotransfer.service.partnersmanagement
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
-import com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnersService
+import com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnersService
 import com.transferwise.t4b.partnersmanagement.client.core.domain.ConfigItem
 import com.transferwise.t4b.partnersmanagement.client.core.domain.Partner
 import org.springframework.beans.factory.annotation.Autowired
 import spock.lang.Unroll
 
-import java.math.BigDecimal
-
-import static com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnersManagementKey.ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_RECIPIENT_ID
-import static com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnersManagementKey.ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_THRESHOLD
-import static com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnersManagementKey.ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_CRON
+import static com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnersManagementKey.ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_RECIPIENT_ID
+import static com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnersManagementKey.ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_THRESHOLD
+import static com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnersManagementKey.ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_CRON
 
 class PartnersServiceIntSpec extends BaseIntegrationSpec {
 
@@ -104,7 +102,7 @@ class PartnersServiceIntSpec extends BaseIntegrationSpec {
     private Partner createPartner(String partnerId, Map<String, String> configItems) {
             def partner = Mock(Partner)
             partner.getPartnerId() >> partnerId
-            
+
             def configItemsList = configItems.collect { key, value ->
                 def configItem = Mock(ConfigItem)
                 configItem.getKey() >> key
@@ -112,8 +110,8 @@ class PartnersServiceIntSpec extends BaseIntegrationSpec {
                 configItem.getValues() >> ([value] as Set<String>)
                 return configItem
             }
-            
+
             partner.getConfigItems() >> configItemsList
             return partner
-        }  
+        }
 }

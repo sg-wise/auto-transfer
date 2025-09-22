@@ -1,7 +1,8 @@
 package com.transferwise.autotransfer.tasks.handler;
 
-import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.autotransfer.tasks.processor.PartnerBalanceAutoDefundTaskProcessor;
+import static com.transferwise.autotransfer.tasks.TaskType.PARTNER_BALANCE_AUTO_DEFUND_FLOW_EXECUTION;
+
+import com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnerBalanceDefundFlowTaskProcessor;
 import com.transferwise.tasks.domain.IBaseTask;
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.SimpleTaskConcurrencyPolicy;
@@ -17,9 +18,9 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class PartnerBalanceAutoDefundTaskHandler implements ITaskHandler {
+public class PartnerBalanceAutoDefundFlowTaskHandler implements ITaskHandler {
 
-    private final PartnerBalanceAutoDefundTaskProcessor processor;
+    private final PartnerBalanceDefundFlowTaskProcessor processor;
     private final ITaskConcurrencyPolicy concurrencyPolicy = new SimpleTaskConcurrencyPolicy(1);
     private final ITaskProcessingPolicy processingPolicy = new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(1));
 
@@ -49,6 +50,6 @@ public class PartnerBalanceAutoDefundTaskHandler implements ITaskHandler {
 
     @Override
     public boolean handles(IBaseTask task) {
-        return TaskType.PARTNER_BALANCE_AUTO_DEFUND.name().equals(task.getType());
+        return PARTNER_BALANCE_AUTO_DEFUND_FLOW_EXECUTION.name().equals(task.getType());
     }
 }

@@ -1,13 +1,13 @@
 package com.transferwise.autotransfer.service.partnersmanagement
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnersService
+import com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnersService
 import com.transferwise.t4b.partnersmanagement.client.core.PartnersManagementConfigStore
 import com.transferwise.t4b.partnersmanagement.client.core.domain.ConfigItem
 import com.transferwise.t4b.partnersmanagement.client.core.domain.Partner
 import spock.lang.Specification
 
-import static com.transferwise.autotransfer.infrastructure.service.partnersmanagement.PartnersManagementKey.*
+import static com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnersManagementKey.*
 
 class PartnersServiceSpec extends Specification {
 
@@ -20,12 +20,15 @@ class PartnersServiceSpec extends Specification {
             def partner1 = createPartner("partner-1", [
                 (ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_RECIPIENT_ID): '{"123": 456, "789": 101112}',
                 (ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_THRESHOLD): '{"123": 1000.50, "789": 2500.00}',
-                (ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_CRON): '{"123": "0 0 12 * * ?", "789": "0 0 18 * * ?"}'
+                (ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_CRON): '{"123": "0 0 12 * * ?", "789": "0 0 18 * * ?"}',
+                (ITEM_KEY_AUTO_DEFUNDING_PROFILE_ID): "123123"
             ])
             def partner2 = createPartner("partner-2", [
                 (ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_RECIPIENT_ID): '{"555": 777}',
                 (ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_THRESHOLD): '{"555": 5000.00}',
-                (ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_CRON): '{"555": "0 0 6 * * ?"}'
+                (ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_CRON): '{"555": "0 0 6 * * ?"}',
+                (ITEM_KEY_AUTO_DEFUNDING_PROFILE_ID): "456456"
+
             ])
             configStore.getPartnersByConfigKeyAndValue(ITEM_KEY_AUTO_DEFUNDING_ENABLED, "true") >> [partner1, partner2]
 
@@ -39,11 +42,13 @@ class PartnersServiceSpec extends Specification {
             autoDefundPartner1.balanceIdToRecipientId() == [123L: 456L, 789L: 101112L]
             autoDefundPartner1.balanceIdToDefundThreshold() == [123L: new BigDecimal("1000.50"), 789L: new BigDecimal("2500.00")]
             autoDefundPartner1.balanceIdToDefundCron() == [123L: "0 0 12 * * ?", 789L: "0 0 18 * * ?"]
+            autoDefundPartner1.profileId() == 123123L
 
             def autoDefundPartner2 = result.find { it.partnerId() == "partner-2" }
             autoDefundPartner2.balanceIdToRecipientId() == [555L: 777L]
             autoDefundPartner2.balanceIdToDefundThreshold() == [555L: new BigDecimal("5000.00")]
             autoDefundPartner2.balanceIdToDefundCron() == [555L: "0 0 6 * * ?"]
+            autoDefundPartner2.profileId() == 456456L
     }
 
     def "getAutoDefundPartners filters out partners with incomplete configuration"() {
@@ -51,7 +56,8 @@ class PartnersServiceSpec extends Specification {
             def validPartner = createPartner("valid-partner", [
                 (ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_RECIPIENT_ID): '{"123": 456}',
                 (ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_THRESHOLD): '{"123": 1000.50}',
-                (ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_CRON): '{"123": "0 0 12 * * ?"}'
+                (ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_CRON): '{"123": "0 0 12 * * ?"}',
+                (ITEM_KEY_AUTO_DEFUNDING_PROFILE_ID): "123123"
             ])
             def incompletePartner1 = createPartner("incomplete-partner-1", [
                 (ITEM_KEY_BALANCE_ID_TO_AUTO_DEFUNDING_RECIPIENT_ID): '{"123": 456}',

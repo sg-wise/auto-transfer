@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.infrastructure.service.partnersmanagement;
+package com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding;
 
 import net.logstash.logback.argument.StructuredArgument;
 import net.logstash.logback.argument.StructuredArguments;

@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.factory
 
 import com.transferwise.common.domain.Country
 import com.transferwise.profile.interfaces.Address
+import com.transferwise.profile.interfaces.BusinessProfile
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.profile.interfaces.ProfileType
@@ -45,5 +46,19 @@ class ProfileFactory {
 	                           boolean refreshCycleRequired = false
 	) {
 		return new PersonalProfile(id, userId, profileType, AddressFactory.anInAddress(), email, createdAt, updatedAt, refreshCycleRequired)
+	}
+
+	static Profile aPartnerProfile(Long id,
+                                   Long userId
+	) {
+		return new BusinessProfile.BusinessProfileBuilder()
+				.id(id)
+				.userId(userId)
+				.address(AddressFactory.aSingaporeanAddress())
+				.email("partner@wiseplatform.com")
+				.registrationNumber("123456789")
+				.createdAt(LocalDateTime.now())
+				.updatedAt(LocalDateTime.now().plusMinutes(1))
+				.build()
 	}
 }

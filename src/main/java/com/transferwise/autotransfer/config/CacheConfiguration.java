@@ -23,7 +23,8 @@ public class CacheConfiguration {
 				buildCache("balance-client-is-profile-receive-only", ticker, 60, 1000),
 				buildCache("balance-client-get-active-account", ticker, 60, 1000),
                 buildCache("inr-orchestrator-verified-account", ticker, 60, 1000),
-                buildCache("inr-orchestrator-payout-info", ticker, 60, 1000)
+                buildCache("inr-orchestrator-payout-info", ticker, 60, 1000),
+                buildCache("getBalance", ticker, 60, 1000)
 		));
 		return manager;
 	}

@@ -201,4 +201,9 @@ public class RestBalanceClient implements BalanceClient {
     public WithdrawalResponse getBalanceReservation(Long balanceReservationId) {
         return (WithdrawalResponse) balanceClient.getTransactionById(balanceReservationId).block();
     }
+
+    @Override
+    public Optional<BalanceValue> getBalance(Long profileId, Long balanceId) {
+        return balanceClient.getBalanceById(profileId, balanceId).blockOptional();
+    }
 }

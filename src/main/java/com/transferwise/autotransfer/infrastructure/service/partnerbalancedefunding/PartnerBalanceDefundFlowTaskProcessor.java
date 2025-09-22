@@ -1,6 +1,7 @@
-package com.transferwise.autotransfer.tasks.processor;
+package com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding;
 
-import com.transferwise.autotransfer.model.AutoDefundPartnerConfig;
+
+import com.transferwise.autotransfer.infrastructure.service.BankingPartnerBalanceAutoDefundingService;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.tasks.domain.ITask;
@@ -13,20 +14,22 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class PartnerBalanceAutoDefundTaskProcessor implements ISyncTaskProcessor {
+public class PartnerBalanceDefundFlowTaskProcessor implements ISyncTaskProcessor {
 
     private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
+
+    private final BankingPartnerBalanceAutoDefundingService defundingService;
 
     @Override
     public ProcessResult process(ITask iTask) {
         Task task = (Task)iTask;
         try {
-            AutoDefundPartnerConfig partnerConfig = jsonConverter.toObject(task.getData(), AutoDefundPartnerConfig.class);
-            log.info("[PartnerBalanceAutoDefundTaskProcessor] processing Partner balance auto defunding check task for partner: {}", partnerConfig.partnerId());
-            // TODO implement the actual defunding logic here using partnerConfig
+            log.info("[PartnerBalanceDefundFlowTaskProcessor] processing PartnerBalanceDefundFlowTask");
+            DefundingFlowData taskData = jsonConverter.toObject(task.getData(), DefundingFlowData.class);
+            defundingService.execute(taskData.partnerConfig(), task.getId(), taskData.balanceId());
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
         } catch (Exception ex) {
-            log.error("[PartnerBalanceAutoDefundTaskProcessor] Error occurred while processing. Will commit and retry. Exception: {}", ex.getMessage(), ex);
+            log.error("Error occurred while processing. Will commit and retry. Exception: {}", ex.getMessage(), ex);
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.COMMIT_AND_RETRY);
         }
     }

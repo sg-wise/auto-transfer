@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.infrastructure.service.partnersmanagement
+package com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding
 
 import com.transferwise.t4b.partnersmanagement.client.core.domain.Configuration
 import spock.lang.Specification

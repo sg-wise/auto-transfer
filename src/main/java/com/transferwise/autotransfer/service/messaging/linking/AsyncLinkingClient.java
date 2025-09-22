@@ -1,5 +1,7 @@
 package com.transferwise.autotransfer.service.messaging.linking;
 
+import static com.transferwise.linking.LinkingServiceMessagingQueue.CREATE_LINKS_COMMAND_V1;
+
 import com.google.common.collect.Lists;
 import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
 import com.transferwise.autotransfer.service.messaging.domain.actor.Actor;
@@ -9,14 +11,11 @@ import com.wise.linkstate.interfaces.legacy.LegacyConfidenceDegree;
 import com.wise.linkstate.interfaces.legacy.LegacyLinkType;
 import com.wise.linkstate.interfaces.legacy.ProposedBy;
 import com.wise.linkstate.interfaces.legacy.event.CreateLinksCommand;
+import java.util.Collections;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-
-import java.util.Collections;
-import java.util.UUID;
-
-import static com.transferwise.linking.LinkingServiceMessagingQueue.CREATE_LINKS_COMMAND_V1;
 
 @Slf4j
 @Component

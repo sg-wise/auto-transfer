@@ -55,4 +55,9 @@ class FakeBalanceClient implements BalanceClient {
     WithdrawalResponse getBalanceReservation(Long transactionId) {
         return null
     }
+
+    @Override
+    Optional<BalanceValue> getBalance(Long profileId, Long balanceId) {
+        return null
+    }
 }
