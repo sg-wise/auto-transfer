@@ -15,8 +15,8 @@ public class SecurityUtil {
             if (boId == null || boId.isEmpty()) {
                 throw new IllegalStateException("Backoffice UUID is missing in the backoffice token.");
             }
-            return new Actor(Actor.ActorType.BACKOFFICE_UUID, boId, fxId);
+            return new Actor.BackofficeActor(boId, fxId);
         }
-        return Actor.createAutoTransferServiceActor(); // Default service actor
+        return Actor.ServiceActor.create(); // Default service actor
     }
 }

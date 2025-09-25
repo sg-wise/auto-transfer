@@ -141,9 +141,9 @@ class DepositIssueTransferPipelineTest extends Specification {
         globalSwitchOffService.isOff(_) >> false
     }
 
-    private static final Actor testActor = new Actor(Actor.ActorType.BACKOFFICE_UUID, TEST_BACKOFFICE_UUID, TEST_REVIEWER_ID)
-    private static final Actor testActorWithId1 = new Actor(Actor.ActorType.BACKOFFICE_UUID, TEST_BACKOFFICE_UUID, 1L)
-    private static final Actor autoTransferActor = Actor.createAutoTransferServiceActor()
+    private static final Actor testActor = new Actor.BackofficeActor(TEST_BACKOFFICE_UUID, TEST_REVIEWER_ID)
+    private static final Actor testActorWithId1 = new Actor.BackofficeActor(TEST_BACKOFFICE_UUID, 1L)
+    private static final Actor autoTransferActor = Actor.ServiceActor.create()
 
     private static Profile getPersonalProfile(Country country) {
         return PersonalProfile.builder()
@@ -160,8 +160,7 @@ class DepositIssueTransferPipelineTest extends Specification {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == false
+            doubleApprovalService.shouldRequireDoubleApproval(_) >> { args ->
                 return DoubleApprovalResponse
                     .builder()
                     .required(false)
@@ -190,22 +189,22 @@ class DepositIssueTransferPipelineTest extends Specification {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, senderIdentificationMethod).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                DoubleApprovalService.DoubleApprovalRequest request = args[0]
-                assert request.bankTransactionId == depositIssueFoundEvent.bankTransactionId
-                assert request.manual == (depositIssueFoundEvent.identifiedBy == SenderIdentificationMethod.MANUAL)
-                assert request.linkableObjectId == TEST_TRANSFER_ID_11
-                assert request.linkType == LegacyLinkType.RECEIVE
-                assert request.reviewerId == actor.getFxId()
-                return DoubleApprovalResponse
-                    .builder()
+        when:
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, actor)
+        then:
+            1 * doubleApprovalService.shouldRequireDoubleApproval(
+                depositIssueFoundEvent.identifiedBy == SenderIdentificationMethod.MANUAL,
+                depositIssueFoundEvent.bankTransactionId,
+                TEST_TRANSFER_ID_11,
+                LegacyLinkType.RECEIVE,
+                actor
+            ) >> { args ->
+                DoubleApprovalResponse.builder()
                     .required(isDoubleApproval)
                     .remark(remarkPrefix)
                     .build()
             }
-        when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, actor)
-        then:
+
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, expectedRemarkPrefix, actor, confirmLink)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
 
@@ -232,10 +231,8 @@ class DepositIssueTransferPipelineTest extends Specification {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             depositIssueFoundEvent.currency = currency
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == false
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -265,10 +262,8 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             depositIssueFoundEvent.currency = JPY
             depositIssueFoundEvent.amount = 1000001
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == false
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -296,24 +291,21 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, senderIdentificationMethod).build()
             depositIssueFoundEvent.setAmount(5.0) // the fee in mock quote response is 1.0
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                DoubleApprovalService.DoubleApprovalRequest request = args[0]
-                boolean isBalanceTopUp = args[1]
-                assert request.bankTransactionId == depositIssueFoundEvent.bankTransactionId
-                assert request.manual == (depositIssueFoundEvent.identifiedBy == SenderIdentificationMethod.MANUAL)
-                assert request.linkableObjectId == TEST_TRANSFER_ID_11
-                assert request.linkType == LegacyLinkType.RECEIVE
-                assert request.reviewerId == (actor.isManualReview() ? actor.getFxId() : null)
-                assert isBalanceTopUp
-                return DoubleApprovalResponse
-                    .builder()
+        when:
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, actor)
+        then:
+            1 * doubleApprovalService.shouldRequireDoubleApproval(
+                depositIssueFoundEvent.identifiedBy == SenderIdentificationMethod.MANUAL,
+                depositIssueFoundEvent.bankTransactionId,
+                TEST_TRANSFER_ID_11,
+                LegacyLinkType.RECEIVE,
+                actor
+            ) >> { args ->
+                DoubleApprovalResponse.builder()
                     .required(isDoubleApproval)
                     .remark(remarkPrefix)
                     .build()
             }
-        when:
-            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, actor)
-        then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, expectedRemarkPrefix + depositIssueTransferPipeline.BALANCE_TOPUP_REMARK, actor, !isDoubleApproval)
             0 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
@@ -339,10 +331,8 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             depositIssueFoundEvent.setAmount(4.9) // the fee in mock quote response is 1.0
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == false
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -418,10 +408,8 @@ class DepositIssueTransferPipelineTest extends Specification {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.B_REF_MISMATCH, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).withCreateApprovedSender(createApprovedSender).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == false
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -488,10 +476,8 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEventNoOrderManual().withCreateApprovedSender(createApprovedSender).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
             userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> false
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == true
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -524,10 +510,8 @@ class DepositIssueTransferPipelineTest extends Specification {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.B_REF_MISMATCH, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).withCreateApprovedSender(createApprovedSender).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == false
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -564,10 +548,8 @@ class DepositIssueTransferPipelineTest extends Specification {
 
             sepaClient.isAutomaticReturn(_ as Long) >> true
             balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == false
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -606,10 +588,8 @@ class DepositIssueTransferPipelineTest extends Specification {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == false
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -637,10 +617,8 @@ class DepositIssueTransferPipelineTest extends Specification {
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
             getExcessMoneyRefundRule.hasApplicableRule(_ as Profile, Country.SG) >> true
             asiaGatewayClient.getExcessMoneyAccount(_ as Long) >> Mock(ExcessMoneyAccountModel)
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == true
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -667,10 +645,8 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositIssueFoundEvent.currency = JPY
             depositIssueFoundEvent.amount = 1000000
             depositIssueTransferPipeline.features.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == true
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -707,10 +683,8 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             depositIssueFoundEvent.currency = JPY
             depositIssueTransferPipeline.features.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == false
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -739,10 +713,8 @@ class DepositIssueTransferPipelineTest extends Specification {
             featureServiceClient.assignForProfile(DepositIssueTransferPipeline.SKIP_EXISTING_BALANCE_CHECK, TEST_PROFILE_ID) >> true
             userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> false
             approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == true
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -770,10 +742,8 @@ class DepositIssueTransferPipelineTest extends Specification {
             featureServiceClient.assignForProfile(DepositIssueTransferPipeline.SKIP_EXISTING_BALANCE_CHECK, TEST_PROFILE_ID) >> false
             userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> false
             approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == false
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -812,7 +782,11 @@ class DepositIssueTransferPipelineTest extends Specification {
                         fee: new QuoteClient.FeeResponse(BigDecimal.ZERO))
                 ])
             1 * kafkaNotificationClient.sendNotification({ it.notificationId == "admin-depo-no-order-balance" })
-            1 * doubleApprovalService.shouldRequireDoubleApproval(_, true) >> DoubleApprovalResponse.builder().required(false).build()
+            1 * doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
+                    .required(false)
+                    .build()
+            }
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR',
                 depositIssueFoundEvent.amount, "Deposit no order - topup", testActor, true)
     }
@@ -893,10 +867,8 @@ class DepositIssueTransferPipelineTest extends Specification {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             depositIssueFoundEvent.setIsAutoRefundable(false)
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == false
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -925,10 +897,8 @@ class DepositIssueTransferPipelineTest extends Specification {
                     SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT
                 ).build()
             depositIssueFoundEvent.setIsAutoRefundable(true)
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == false
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -981,10 +951,8 @@ class DepositIssueTransferPipelineTest extends Specification {
     def "should refund if user is deactivated"() {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == false
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -1017,10 +985,8 @@ class DepositIssueTransferPipelineTest extends Specification {
     def "should refund if profile has disabled credit to balance capability"() {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == false
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -1124,10 +1090,8 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             depositIssueFoundEvent.setShouldRefundDirectly(true)
             balanceClient.getActiveAccount(_ as Long) >> accountResponse
-            doubleApprovalService.shouldRequireDoubleApproval(_, _) >> { args ->
-                assert args[1] == false
-                return DoubleApprovalResponse
-                    .builder()
+            doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
+                return DoubleApprovalResponse.builder()
                     .required(false)
                     .build()
             }
@@ -1151,6 +1115,6 @@ class DepositIssueTransferPipelineTest extends Specification {
     }
 
     private static Actor createActor(Long actorId, String actorName) {
-        return new Actor(Actor.ActorType.BACKOFFICE_UUID, actorName, actorId)
+        return new Actor.BackofficeActor(actorName, actorId)
     }
 }

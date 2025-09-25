@@ -45,7 +45,7 @@ import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
 import com.wise.balance.interfaces.response.AccountResponse;
 import com.wise.balance.interfaces.vo.v2.BalanceValue;
-import jakarta.annotation.Nonnull;
+import com.wise.linkstate.interfaces.legacy.LegacyLinkType;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,9 +60,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.Objects;
 
-import static com.transferwise.autotransfer.infrastructure.service.DoubleApprovalService.buildDoubleApprovalRequestForReceiveLink;
 import static com.transferwise.autotransfer.infrastructure.watchdog.MetricsTemplate.*;
-import static com.transferwise.autotransfer.service.messaging.domain.actor.Actor.createAutoTransferServiceActor;
 import static com.transferwise.fx.payment.SiteCurrency.AED;
 import static com.transferwise.fx.payment.SiteCurrency.BDT;
 import static com.transferwise.fx.payment.SiteCurrency.BRL;
@@ -230,7 +228,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
 
         boolean manual = params.getIdentifiedBy() == SenderIdentificationMethod.MANUAL;
-        if (manual && !actor.isManualReview()) {
+        if (manual && !(actor instanceof Actor.BackofficeActor)) {
             log.error("[DEPO NO ORDER] This user cannot create transfer");
             throw new RuntimeException("This user cannot create transfer");
         }
@@ -241,7 +239,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
 
         UUID eventId = params.getEventId();
-        if (isRandomDeposit(params, actor.getFxId())) {
+        if (isRandomDeposit(params, actor)) {
             refundRandomDeposit(params, eventId, profile);
             return;
         }
@@ -269,7 +267,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
 
         if (transferId.isPresent() && Boolean.TRUE.equals(params.getCreateSenderAccount())) {
-            approvedSenderClient.saveApprovedSender(params.getBankTransactionId(), transferId.get(), actor.isManualReview() ? actor.getFxId() : null);
+            approvedSenderClient.saveApprovedSender(
+                params.getBankTransactionId(),
+                transferId.get(),
+                actor.getFxId().orElse(null)
+            );
         }
 
         log.info("[DEPO NO ORDER] message processed: {}", params);
@@ -295,14 +297,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
             sendCustomerNotification(ADMIN_DEPO_NO_ORDER_BALANCE, createdTransfer, profile);
 
-            DoubleApprovalResponse doubleApprovalResponse = doubleApprovalService.shouldRequireDoubleApproval(
-                buildDoubleApprovalRequestForReceiveLink(
-                    params,
-                    actor.isManualReview() ? actor.getFxId() : null,
-                    createdTransfer.getId()),
-                    true
-            );
-
+            DoubleApprovalResponse doubleApprovalResponse = shouldRequireDoubleApproval(params, actor, createdTransfer.getId());
             sendCreateLinkEvent(params, createdTransfer.getId(), actor, doubleApprovalResponse, BALANCE_TOPUP_REMARK);
 
             return Optional.of(createdTransfer.getId());
@@ -402,13 +397,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             : VIA_RANDOM_DEPO_REMARK;
         String remark = REFUND_TRANSFER_REMARK + remarkSuffix;
 
-        refundAndGetCancelledTransfer(params, eventId, createAutoTransferServiceActor(), profile, remark);
+        refundAndGetCancelledTransfer(params, eventId, Actor.ServiceActor.create(), profile, remark);
     }
 
-    private boolean isRandomDeposit(DepositIssueParams params, Long actorId) {
+    private boolean isRandomDeposit(DepositIssueParams params, Actor actor) {
         return RANDOM_DEPOSIT.equals(params.getIssueType()) &&
             NOT_APPLICABLE.equals(params.getIdentifiedBy()) &&
-            Actor.SERVICE_FX_IDS.contains(actorId);
+            actor instanceof Actor.ServiceActor;
     }
 
     private PublicTransferDto refundAndGetCancelledTransfer(DepositIssueParams params, UUID eventId, Actor actor, Profile profile, String remark) {
@@ -420,16 +415,10 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
         triggerRefundByCancellingTransfer(transfer.getId());
 
-        DoubleApprovalResponse doubleApproval = runDoubleApprovalCheck(params, actor.getFxId(), transfer.getId(), false);
+        DoubleApprovalResponse doubleApproval = shouldRequireDoubleApproval(params, actor, transfer.getId());
         sendCreateLinkEvent(params, transfer.getId(), actor, doubleApproval, remark);
 
         return transfer;
-    }
-
-    private DoubleApprovalResponse runDoubleApprovalCheck(DepositIssueParams params, Long actorId, Long transferId, boolean isBalanceTopUp) {
-        DoubleApprovalService.DoubleApprovalRequest request = buildDoubleApprovalRequestForReceiveLink(params, actorId, transferId);
-
-        return doubleApprovalService.shouldRequireDoubleApproval(request, isBalanceTopUp);
     }
 
     private static void recordTransactionRefund(DepositIssueParams params, String logPrefix, String reason) {
@@ -718,5 +707,15 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private boolean isUserDeactivated(DeactivationUserStateV2 userState) {
         return !userState.getState().equals(DeactivationState.ACTIVE);
+    }
+
+    private DoubleApprovalResponse shouldRequireDoubleApproval(DepositIssueParams params, Actor reviewer, Long transferId) {
+        return doubleApprovalService.shouldRequireDoubleApproval(
+            params.getIdentifiedBy() == SenderIdentificationMethod.MANUAL,
+            params.getBankTransactionId(),
+            transferId,
+            LegacyLinkType.RECEIVE,
+            reviewer
+        );
     }
 }

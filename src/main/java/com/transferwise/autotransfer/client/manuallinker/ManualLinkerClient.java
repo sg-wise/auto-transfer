@@ -4,6 +4,7 @@ import com.transferwise.common.servicecomms.ServiceCallManager;
 import com.transferwise.linking.api.dto.ApiResponse;
 import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse;
 import com.wise.linkstate.interfaces.legacy.LegacyLinkType;
+import jakarta.annotation.Nonnull;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
@@ -27,18 +28,25 @@ public class ManualLinkerClient {
         this.serviceCallManager = serviceCallManager;
     }
 
-    public Mono<ApiResponse<DoubleApprovalResponse>> checkDoubleApproval(Long bankTransactionId, Long linkableObjectId, LegacyLinkType linkType, Long ReviewerId) {
+    public Mono<ApiResponse<DoubleApprovalResponse>> checkDoubleApproval(
+        @Nonnull Long bankTransactionId,
+        @Nonnull Long linkableObjectId,
+        @Nonnull LegacyLinkType linkType,
+        @Nonnull Long reviewerFxId,
+        @Nonnull String reviewerBackofficeId
+    ) {
         return serviceCallManager.createServiceCall()
             .endpointName("getLinksForBankTransaction")
             .toContext()
             .execute(() -> manualLinkerWebClient.get()
-                .uri(uriBuilder -> uriBuilder
-                    .path(GET_DOUBLE_APPROVAL_CHECK)
+                .uri(GET_DOUBLE_APPROVAL_CHECK, builder -> builder
                     .queryParam("bankTransactionId", bankTransactionId)
                     .queryParam("linkableObjectId", linkableObjectId)
                     .queryParam("linkType", linkType.name())
-                    .queryParam("reviewerId", ReviewerId)
-                    .build())
+                    .queryParam("reviewerId", reviewerFxId)
+                    .queryParam("reviewerBackofficeId", reviewerBackofficeId)
+                    .build()
+                )
                 .accept(MediaType.APPLICATION_JSON)
                 .retrieve()
                 .bodyToMono(new ParameterizedTypeReference<ApiResponse<DoubleApprovalResponse>>() {}));

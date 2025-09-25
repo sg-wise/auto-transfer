@@ -115,7 +115,7 @@ class DepositIssuePipelineIntegrationTest extends BaseIntegrationSpec {
             def clientException = new QuoteClientException(ex)
             doThrow(clientException).when(quoteClient).newQuoteWithRecipient(any(), any(), any(), any(), any(), any(), any())
         when:
-            depositIssueTransferPipeline.process(params, 1, new Actor(Actor.ActorType.BACKOFFICE_UUID,"00u3lpt41i5mkJ05U011", 123L))
+            depositIssueTransferPipeline.process(params, 1, new Actor.BackofficeActor("00u3lpt41i5mkJ05U011", 123L))
         then:
             thrown(ClientException)
     }

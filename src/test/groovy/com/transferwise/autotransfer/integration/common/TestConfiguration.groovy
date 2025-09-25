@@ -1,6 +1,9 @@
 package com.transferwise.autotransfer.integration.common
 
 import com.github.tomakehurst.wiremock.WireMockServer
+import com.github.tomakehurst.wiremock.common.ConsoleNotifier
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration
+import com.github.tomakehurst.wiremock.extension.responsetemplating.ResponseTemplateTransformer
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient
 import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
@@ -82,7 +85,12 @@ class TestConfiguration {
     @Bean(destroyMethod = "stop")
     @ConditionalOnMissingBean
     WireMockServer wireMockServer(@Value('${wiremock.server.port}') int wireMockPort) {
-        WireMockServer wireMockServer = new WireMockServer(wireMockPort)
+        WireMockConfiguration config = WireMockConfiguration.wireMockConfig()
+            .notifier(new ConsoleNotifier(true))
+            .extensions(new ResponseTemplateTransformer(true))
+            .port(wireMockPort)
+
+        WireMockServer wireMockServer = new WireMockServer(config)
         wireMockServer.start()
         return wireMockServer
     }

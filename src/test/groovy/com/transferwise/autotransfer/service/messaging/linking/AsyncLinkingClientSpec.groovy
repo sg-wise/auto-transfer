@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.service.messaging.linking
 
 import com.transferwise.autotransfer.service.messaging.IKafkaHelper
+import com.transferwise.autotransfer.service.messaging.domain.actor.Actor
 import com.wise.linkstate.interfaces.legacy.LegacyConfidenceDegree
 import com.wise.linkstate.interfaces.legacy.LegacyLinkType
 import com.wise.linkstate.interfaces.legacy.ProposedBy
@@ -23,7 +24,9 @@ class AsyncLinkingClientSpec extends Specification {
 
     def "PublishCreateLinksCommand"() {
         when:
-            def reviewer = new com.transferwise.autotransfer.service.messaging.domain.actor.Actor(isServiceActor ? com.transferwise.autotransfer.service.messaging.domain.actor.Actor.ActorType.SERVICE: com.transferwise.autotransfer.service.messaging.domain.actor.Actor.ActorType.BACKOFFICE_UUID, reviewerBoId, reviewerId)
+            def reviewer = isServiceActor
+                ? Actor.ServiceActor.create()
+                : new Actor.BackofficeActor(BACKOFFICE_UUID, reviewerId)
             client.publishCreateLinksCommand(11L, 100L, "EUR", 200.0, "A remark", reviewer, confirm)
         then:
             mockKafkaHelper.sendTransactionalJsonMessage(CREATE_LINKS_COMMAND_V1, _, 100L, _) >> { args ->
@@ -56,11 +59,11 @@ class AsyncLinkingClientSpec extends Specification {
                 }
             }
         where:
-            reviewerId | reviewerBoId               | isServiceActor  | confirm | expectedReviewerId                     | expectedProposedByActorName | expectedReviewedByActorName  | expectedProposedBy          | expectedProposedById                   | expectedNameAndRefConfidence
-            1234L      | BACKOFFICE_UUID            | false           | true    | 1234L                                  | AUTO_TRANSFER_ACTOR_NAME    | BACKOFFICE_UUID              | ProposedBy.MANUAL           | null                                   | LegacyConfidenceDegree.RED
-            1234L      | BACKOFFICE_UUID            | false           | false   | 1234L                                  | BACKOFFICE_UUID             | BACKOFFICE_UUID              | ProposedBy.MANUAL           | 1234L                                  | LegacyConfidenceDegree.RED
-            61227L     | AUTO_TRANSFER_ACTOR_NAME   | true            | true    | AsyncLinkingClient.DEFAULT_REVIEWER_ID | AUTO_TRANSFER_ACTOR_NAME    | AUTO_TRANSFER_ACTOR_NAME     | ProposedBy.FAST_HASH_SEARCH | null                                   | LegacyConfidenceDegree.GREEN
-            61227L     | AUTO_TRANSFER_ACTOR_NAME   | true            | false   | AsyncLinkingClient.DEFAULT_REVIEWER_ID | AUTO_TRANSFER_ACTOR_NAME    | AUTO_TRANSFER_ACTOR_NAME     | ProposedBy.FAST_HASH_SEARCH | AsyncLinkingClient.DEFAULT_REVIEWER_ID | LegacyConfidenceDegree.GREEN
+            reviewerId | isServiceActor  | confirm | expectedReviewerId                     | expectedProposedByActorName | expectedReviewedByActorName  | expectedProposedBy          | expectedProposedById                   | expectedNameAndRefConfidence
+            1234L      | false           | true    | 1234L                                  | AUTO_TRANSFER_ACTOR_NAME    | BACKOFFICE_UUID              | ProposedBy.MANUAL           | null                                   | LegacyConfidenceDegree.RED
+            1234L      | false           | false   | 1234L                                  | BACKOFFICE_UUID             | BACKOFFICE_UUID              | ProposedBy.MANUAL           | 1234L                                  | LegacyConfidenceDegree.RED
+            61227L     | true            | true    | AsyncLinkingClient.DEFAULT_REVIEWER_ID | AUTO_TRANSFER_ACTOR_NAME    | AUTO_TRANSFER_ACTOR_NAME     | ProposedBy.FAST_HASH_SEARCH | null                                   | LegacyConfidenceDegree.GREEN
+            61227L     | true            | false   | AsyncLinkingClient.DEFAULT_REVIEWER_ID | AUTO_TRANSFER_ACTOR_NAME    | AUTO_TRANSFER_ACTOR_NAME     | ProposedBy.FAST_HASH_SEARCH | AsyncLinkingClient.DEFAULT_REVIEWER_ID | LegacyConfidenceDegree.GREEN
     }
 
 

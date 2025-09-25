@@ -2,7 +2,6 @@ package com.transferwise.autotransfer.api;
 
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
 import com.transferwise.autotransfer.config.GetMoneyHeld;
-import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
 import com.transferwise.autotransfer.config.security.policy.backoffice.TransferExcessMoneyViewPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.ApiPartnerOrchestratorPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayPolicy;
@@ -50,9 +49,9 @@ public class ExcessMoneyCheckController {
     @PostMapping(path = "manual/check/excessmoney", consumes = "application/json")
     public String triggerExcessMoneyCheck(@RequestBody ExcessMoneyCheckCommand checkCommand, RequestContext context) {
         try {
-            var reviewerId = SecurityUtil.getActor(context).getFxId();
+            var actor = SecurityUtil.getActor(context);
             String caller = context.getCredentials().getPrincipal().toString();
-            log.info("ExcessMoneyCheckPipeline triggered via API by {} for profile {}, reviewerId {}", caller, checkCommand.profileId(), reviewerId);
+            log.info("ExcessMoneyCheckPipeline triggered via API by {} for profile {}, actor {}", caller, checkCommand.profileId(), actor);
             excessMoneyCheckPipeline.process(checkCommand.profileId(),
                 checkCommand.excessMoneyCheckCurrency(),
                 checkCommand.excessMoneyCheckTime(),
