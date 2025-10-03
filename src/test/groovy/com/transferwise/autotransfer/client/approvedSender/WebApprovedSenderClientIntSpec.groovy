@@ -42,12 +42,13 @@ class WebApprovedSenderClientIntSpec extends BaseIntegrationSpec {
 			def transactionId = 1L
 			def transferId = 11L
 			def reviewerId = 1234L
+            def reviewerBoId = "00u3lpt41i5mkJ05U0x7"
 		and:
 			wireMockServer
-					.stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/linking/save?transactionId=${transactionId}&transferId=${transferId}&reviewerId=${reviewerId}"))
+					.stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/linking/save?transactionId=${transactionId}&transferId=${transferId}&reviewerId=${reviewerId}&reviewerBoId=${reviewerBoId}"))
 							.willReturn(okForContentType(APPLICATION_JSON_VALUE, "true")))
 		when:
-			def result = webApprovedSenderClient.saveApprovedSender(transactionId, transferId, reviewerId)
+			def result = webApprovedSenderClient.saveApprovedSender(transactionId, transferId, reviewerId, reviewerBoId)
 		then:
 			result == true
 	}

@@ -270,7 +270,8 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             approvedSenderClient.saveApprovedSender(
                 params.getBankTransactionId(),
                 transferId.get(),
-                actor.getFxId().orElse(null)
+                actor.getFxId().orElse(null),
+                actor instanceof Actor.BackofficeActor backofficeActor ? backofficeActor.backofficeId() : null
             );
         }
 

@@ -428,7 +428,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                 it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
                 it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
             } as CreateMessageCommand)
-            asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
+            asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID, TEST_BACKOFFICE_UUID) >> true
 
         where:
             createApprovedSender | asaCalls
@@ -437,7 +437,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             true                 | 1
     }
 
-    def "approvedSenderClient saves null reviewer ID based on when actor is a service"() {
+    def "approvedSenderClient saves null reviewer ID and backoffice ID when actor is a service"() {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder
                 .aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT)
@@ -447,7 +447,7 @@ class DepositIssueTransferPipelineTest extends Specification {
         when:
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, autoTransferActor)
         then:
-            1 * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, null)
+            1 * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, null, null)
     }
 
     def "raise exception when transfer request is manual and no reviewer"() {
@@ -497,7 +497,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                 it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
             } as CreateMessageCommand)
 
-            asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
+            asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID, TEST_BACKOFFICE_UUID) >> true
 
         where:
             createApprovedSender | asaCalls
@@ -530,7 +530,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                 it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
                 it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
             } as CreateMessageCommand)
-            asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, 1L) >> true
+            asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, 1L, TEST_BACKOFFICE_UUID) >> true
 
         where:
             createApprovedSender | asaCalls
@@ -712,7 +712,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponseWithoutBalances())
             featureServiceClient.assignForProfile(DepositIssueTransferPipeline.SKIP_EXISTING_BALANCE_CHECK, TEST_PROFILE_ID) >> true
             userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> false
-            approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
+            approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID, TEST_BACKOFFICE_UUID) >> true
             doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
                 return DoubleApprovalResponse.builder()
                     .required(false)
@@ -741,7 +741,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponseWithoutBalances())
             featureServiceClient.assignForProfile(DepositIssueTransferPipeline.SKIP_EXISTING_BALANCE_CHECK, TEST_PROFILE_ID) >> false
             userTagsService.hasUserAnyProblematicLossTag(_ as Long) >> false
-            approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
+            approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID, TEST_BACKOFFICE_UUID) >> true
             doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
                 return DoubleApprovalResponse.builder()
                     .required(false)
@@ -802,7 +802,7 @@ class DepositIssueTransferPipelineTest extends Specification {
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - topup - BALANCE_FALLBACK", testActor, true)
             0 * kafkaNotificationClient.sendNotification(_)
-            asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID) >> true
+            asaCalls * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_REVIEWER_ID, TEST_BACKOFFICE_UUID) >> true
 
         where:
             createApprovedSender | asaCalls
@@ -822,7 +822,7 @@ class DepositIssueTransferPipelineTest extends Specification {
         then:
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "D Ref topup", testActor, true)
             0 * kafkaNotificationClient.sendNotification(_)
-            0 * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_RECIPIENT_ID)
+            0 * approvedSenderClient.saveApprovedSender(depositIssueFoundEvent.bankTransactionId, TEST_TRANSFER_ID_11, TEST_RECIPIENT_ID, TEST_BACKOFFICE_UUID)
     }
 
     def "balance fallback does not create a balance topup when balance details not found"() {
