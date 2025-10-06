@@ -226,8 +226,7 @@ public class JpnType1Service {
             return false;
         }
 
-        return "bank-details-payment".equalsIgnoreCase(event.getTransferSnapshot()
-            .getClientKey()) && getTransferAttributeValue(event.getTransferSnapshot(), TransferAttributeType.INITIATION_FLOW) ==
+        return getTransferAttributeValue(event.getTransferSnapshot(), TransferAttributeType.INITIATION_FLOW) ==
             TransferAttributeValue.BALANCE_INCOMING_DEPOSIT;
     }
 
