@@ -89,11 +89,17 @@ tw-tasks:
       kafka:
         bootstrap-servers: ${ENV_SECURE_KAFKA_DISCOVERY_BOOTSTRAP_SERVER}
     environment.previous-version: 1.21.1
-    tasks-management.view-task-data-roles:
-      - ROLE_SOUTH_ASIA_DEV
-      - ROLE_EAST_ASIA_DEV
-      - ROLE_SOUTHEAST_ASIA_DEV
-      - ROLE_W4B_DEV_TW_TASK_MANAGE
+    tasks-management:
+      roles:
+        - ROLE_SOUTH_ASIA_DEV
+        - ROLE_EAST_ASIA_DEV
+        - ROLE_SOUTHEAST_ASIA_DEV
+        - ROLE_W4B_DEV_TW_TASK_MANAGE
+      view-task-data-roles:
+        - ROLE_SOUTH_ASIA_DEV
+        - ROLE_EAST_ASIA_DEV
+        - ROLE_SOUTHEAST_ASIA_DEV
+        - ROLE_W4B_DEV_TW_TASK_MANAGE
 
 tw-tkms:
   group-id: auto-transfer
