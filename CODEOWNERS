@@ -1,14 +1,14 @@
 * @transferwise/apac-india
 
-src/**/com/transferwise/autotransfer/config/                                                                    @transferwise/apac-india @transferwise/apac-mature-markets
-src/**/com/transferwise/autotransfer/config/notification/**/                                                    @transferwise/apac-mature-markets
-src/**/com/transferwise/autotransfer/infrastructure/**/                                                         @transferwise/apac-india @transferwise/apac-mature-markets
-src/**/com/transferwise/autotransfer/model/**/                                                                  @transferwise/apac-india @transferwise/apac-mature-markets
-src/**/com/transferwise/autotransfer/persistence/**/                                                            @transferwise/apac-india @transferwise/apac-mature-markets
-src/**/com/transferwise/autotransfer/tasks/**/                                                                  @transferwise/apac-india @transferwise/apac-mature-markets
-src/test/groovy/com/transferwise/autotransfer/infrastructure/**/                                                @transferwise/apac-india @transferwise/apac-mature-markets
-src/test/groovy/com/transferwise/autotransfer/integration/**/                                                   @transferwise/apac-india @transferwise/apac-mature-markets
-src/test/groovy/com/transferwise/autotransfer/tasks/**/                                                         @transferwise/apac-india @transferwise/apac-mature-markets
+src/**/com/transferwise/autotransfer/config/                                                                    @transferwise/apac-india @transferwise/apac-risk-control
+src/**/com/transferwise/autotransfer/config/notification/**/                                                    @transferwise/apac-risk-control
+src/**/com/transferwise/autotransfer/infrastructure/**/                                                         @transferwise/apac-india @transferwise/apac-mature-markets @transferwise/apac-risk-control
+src/**/com/transferwise/autotransfer/model/**/                                                                  @transferwise/apac-india @transferwise/apac-risk-control
+src/**/com/transferwise/autotransfer/persistence/**/                                                            @transferwise/apac-india @transferwise/apac-risk-control
+src/**/com/transferwise/autotransfer/tasks/**/                                                                  @transferwise/apac-india @transferwise/apac-mature-markets @transferwise/apac-risk-control
+src/test/groovy/com/transferwise/autotransfer/infrastructure/**/                                                @transferwise/apac-india @transferwise/apac-mature-markets @transferwise/apac-risk-control
+src/test/groovy/com/transferwise/autotransfer/integration/**/                                                   @transferwise/apac-india @transferwise/apac-mature-markets @transferwise/apac-risk-control
+src/test/groovy/com/transferwise/autotransfer/tasks/**/                                                         @transferwise/apac-india @transferwise/apac-mature-markets @transferwise/apac-risk-control
 
 # Deposit no order flow
 src/main/java/com/transferwise/autotransfer/api/DepositIssueController.java                                     @transferwise/gbp-team @transferwise/currencies-platform
@@ -20,27 +20,27 @@ src/test/groovy/com/transferwise/autotransfer/api/DepositIssueControllerTest.gro
 src/test/groovy/com/transferwise/autotransfer/infrastructure/pipeline/DepositIssueTransferPipelineTest.groovy   @transferwise/gbp-team @transferwise/currencies-platform
 
 # TransferEstimates
-src/**/com/transferwise/autotransfer/transferestimates/**/                                                      @transferwise/east-asia-currencies @transferwise/asia-currencies
-src/**/com/transferwise/autotransfer/transferestimates/**/jpn/**/                                               @transferwise/east-asia-currencies
+src/**/com/transferwise/autotransfer/transferestimates/**/                                                      @transferwise/apac-mature-markets @transferwise/asia-currencies
+src/**/com/transferwise/autotransfer/transferestimates/**/jpn/**/                                               @transferwise/apac-mature-markets
 
 # MCA Limit Configuration
-src/main/java/com/transferwise/autotransfer/config/BalancesExcessMoneyConfiguration.java                        @transferwise/apac-mature-markets
-src/main/java/com/transferwise/autotransfer/api/ExcessMoneyCheckController.java                                 @transferwise/apac-mature-markets
+src/main/java/com/transferwise/autotransfer/config/BalancesExcessMoneyConfiguration.java                        @transferwise/apac-risk-control
+src/main/java/com/transferwise/autotransfer/api/ExcessMoneyCheckController.java                                 @transferwise/apac-risk-control
 
 # MCA Limit Notifications
-src/main/java/com/transferwise/autotransfer/config/notification/**/*                                            @transferwise/apac-mature-markets
-src/main/java/com/transferwise/autotransfer/infrastructure/service/NotificationLogService.java                  @transferwise/apac-mature-markets
-src/main/java/com/transferwise/autotransfer/persistence/model/NotificationLog.java                              @transferwise/apac-mature-markets
-src/main/java/com/transferwise/autotransfer/persistence/repository/NotificationLogRepository.java               @transferwise/apac-mature-markets
+src/main/java/com/transferwise/autotransfer/config/notification/**/*                                            @transferwise/apac-risk-control
+src/main/java/com/transferwise/autotransfer/infrastructure/service/NotificationLogService.java                  @transferwise/apac-risk-control
+src/main/java/com/transferwise/autotransfer/persistence/model/NotificationLog.java                              @transferwise/apac-risk-control
+src/main/java/com/transferwise/autotransfer/persistence/repository/NotificationLogRepository.java               @transferwise/apac-risk-control
 
 # Near hold Limit
-src/main/java/com/transferwise/autotransfer/config/NearHoldLimit.java                                           @transferwise/apac-mature-markets
-src/main/java/com/transferwise/autotransfer/model/NearHoldLimitCommand.java                                     @transferwise/apac-mature-markets
-src/main/java/com/transferwise/autotransfer/tasks/handler/NearHoldLimitTaskHandler.java                         @transferwise/apac-mature-markets
-src/main/java/com/transferwise/autotransfer/tasks/processor/NearHoldLimitTaskProcessor.java                     @transferwise/apac-mature-markets
-src/test/groovy/com/transferwise/autotransfer/integration/NearHoldLimitPipelineIntegrationTest.groovy           @transferwise/apac-mature-markets
-src/test/groovy/com/transferwise/autotransfer/tasks/processor/NearHoldLimitTaskProcessorTest.groovy             @transferwise/apac-mature-markets
+src/main/java/com/transferwise/autotransfer/config/NearHoldLimit.java                                           @transferwise/apac-risk-control
+src/main/java/com/transferwise/autotransfer/model/NearHoldLimitCommand.java                                     @transferwise/apac-risk-control
+src/main/java/com/transferwise/autotransfer/tasks/handler/NearHoldLimitTaskHandler.java                         @transferwise/apac-risk-control
+src/main/java/com/transferwise/autotransfer/tasks/processor/NearHoldLimitTaskProcessor.java                     @transferwise/apac-risk-control
+src/test/groovy/com/transferwise/autotransfer/integration/NearHoldLimitPipelineIntegrationTest.groovy           @transferwise/apac-risk-control
+src/test/groovy/com/transferwise/autotransfer/tasks/processor/NearHoldLimitTaskProcessorTest.groovy             @transferwise/apac-risk-control
 
 # Hold Limit Exceeded
-src/main/java/com/transferwise/autotransfer/**/holdlimitexceeded                                                @transferwise/apac-mature-markets
-src/test/groovy/com/transferwise/autotransfer/**/holdlimitexceeded                                              @transferwise/apac-mature-markets
+src/main/java/com/transferwise/autotransfer/**/holdlimitexceeded                                                @transferwise/apac-risk-control
+src/test/groovy/com/transferwise/autotransfer/**/holdlimitexceeded                                              @transferwise/apac-risk-control
