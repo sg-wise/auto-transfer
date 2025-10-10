@@ -39,4 +39,33 @@ class BalanceHelper {
                 null
         )
     }
+
+    static BalanceValue makeBalanceValue(
+            BigDecimal value,
+            SiteCurrency currency,
+            Long balanceId,
+            Boolean visible = true,
+            Boolean primary = true,
+            Boolean investing = false
+    ) {
+        MoneyValue typedAmount = new MoneyValue(value, currency)
+        return new BalanceValue(
+                balanceId,
+                currency,
+                typedAmount,
+                typedAmount,
+                typedAmount,
+                typedAmount,
+                BalanceTypeValue.STANDARD as String,
+                "",
+                new IconValue(IconTypeValue.EMOJI.name(), "e"),
+                investing ? InvestmentStateValue.INVESTED.name() : InvestmentStateValue.NOT_INVESTED.name(),
+                Instant.now().plusMillis(500).truncatedTo(ChronoUnit.MILLIS),
+                Instant.now().plusMillis(500).truncatedTo(ChronoUnit.MILLIS),
+                visible,
+                primary,
+                1L,
+                null
+        )
+    }
 }

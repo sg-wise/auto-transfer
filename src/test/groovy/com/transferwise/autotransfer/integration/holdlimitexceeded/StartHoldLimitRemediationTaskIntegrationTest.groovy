@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.integration.holdlimitexceeded
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason
@@ -14,6 +15,7 @@ import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.query.BalancesQuery
 import com.wise.balance.interfaces.vo.BalanceLedgerEntryValue
 import com.wise.balance.interfaces.vo.BalanceTypeValue
+import com.wise.balance.interfaces.vo.MoneyValue
 import org.awaitility.core.ConditionTimeoutException
 import spock.lang.Unroll
 
@@ -26,6 +28,10 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
     // This test checks whether the StartHoldLimitRemediationTask is scheduled correctly when needed with the correct StartHoldLimitRemediationCommand.
     // The integration test checking the working of the pipeline is in StartHoldLimitRemediationIntegrationTest.
     def BALANCE_QUERY = BalancesQuery.builder().types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS)).build()
+
+    def setup() {
+        testTaskHelper.makeDelayedTasksInstant()
+    }
 
     def cleanup() {
         testTaskHelper.resetTasks()
@@ -244,5 +250,78 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             "balance is below the limit"                 | Country.MY     | 20000L        | 999L          | null
             "excess balance rule is not MY"              | Country.SG     | 20001L        | 999L          | null
             "not refund to transfer reservation release" | Country.MY     | 20001L        | 111L          | LaunchpadTaskClosingReason.REFUND_TO_SENDER
+    }
+
+    def "Verify StartHoldLimitRemediationTask queued for a qualifying Investment State Change Event"() {
+        given:
+            def profileId = 125L
+            def balanceId = 999L
+            def investmentStateChangeEvent = EventFactory.aInvestedBalanceInvestmentStateChangeEvent()
+            investmentStateChangeEvent.setProfileId(profileId)
+            investmentStateChangeEvent.setBalanceId(balanceId)
+            investmentStateChangeEvent.setNewState("NOT_INVESTED")
+            def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: Country.MY)
+        and: "profile is Malaysian"
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+        and: "profile has excess money"
+            def excessMoney = new ExcessMoney(null, new MoneyValue(BigDecimal.valueOf(5100L), SiteCurrency.MYR), new MoneyValue(BigDecimal.valueOf(5100L), SiteCurrency.MYR), profile)
+            doReturn(true).when(getExcessMoney).exists(profileId)
+            doReturn(Optional.of(excessMoney)).when(getExcessMoney).execute(eq(profileId), eq(SiteCurrency.MYR))
+        and: "balance exists for the profile"
+            doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000L), SiteCurrency.MYR, balanceId))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+        and: "feature flag is enabled"
+            doReturn(true).when(features).assignForProfile(eq("investment_state_change_event_hold_remediation_check"), eq(profileId))
+        when:
+            wkpTestService.sendJsonMessage(KafkaTopics.INVESTMENT_STATE_CHANGE, investmentStateChangeEvent.profileId, investmentStateChangeEvent)
+        and: "schedule startHoldLimitRemediationTask"
+            def startHoldLimitRemediationTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.START_HOLD_LIMIT_REMEDIATION.name(), null, 10)
+        then:
+            def startHoldLimitRemediationCommand = jsonConverter.toObject(startHoldLimitRemediationTask[0].getData(), StartHoldLimitRemediationCommand.class)
+
+            startHoldLimitRemediationCommand.profileId() == profileId
+            startHoldLimitRemediationCommand.launchpadTaskAmountValue() == excessMoney.getExcessAmount().getValue()
+            startHoldLimitRemediationCommand.launchpadTaskAmountCurrency() == excessMoney.getExcessAmount().getCurrency()
+            startHoldLimitRemediationCommand.transferId() == null
+            startHoldLimitRemediationCommand.depositEventBalanceId() == null
+            startHoldLimitRemediationCommand.depositEventGroupId() == null
+            startHoldLimitRemediationCommand.reservationIdempotencyId() == "investment-state-change-" + profileId + "-" + balanceId + "-" + investmentStateChangeEvent.changedAt.toEpochMilli()
+    }
+
+    @Unroll
+    def "Verify StartHoldLimitRemediationTask not queued for a unqualifying Investment State Change Event: #description"() {
+        given:
+            def profileId = 125L
+            def balanceId = 999L
+            def investmentStateChangeEvent = EventFactory.aInvestedBalanceInvestmentStateChangeEvent()
+            investmentStateChangeEvent.setProfileId(profileId)
+            investmentStateChangeEvent.setBalanceId(balanceId)
+            investmentStateChangeEvent.setNewState(newState)
+            def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: profileCountry)
+        and:
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+        and:
+            if (hasExcessMoney) {
+                def excessMoney = new ExcessMoney(null, new MoneyValue(BigDecimal.valueOf(5100L), SiteCurrency.MYR), new MoneyValue(BigDecimal.valueOf(5100L), SiteCurrency.MYR), profile)
+                doReturn(true).when(getExcessMoney).exists(profileId)
+                doReturn(Optional.of(excessMoney)).when(getExcessMoney).execute(eq(profileId), eq(SiteCurrency.MYR))
+            } else {
+                doReturn(false).when(getExcessMoney).exists(profileId)
+            }
+        and:
+            doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000L), SiteCurrency.MYR, balanceId))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+        and:
+            doReturn(featureEnabled).when(features).assignForProfile(eq("investment_state_change_event_hold_remediation_check"), eq(profileId))
+        when:
+            wkpTestService.sendJsonMessage(KafkaTopics.INVESTMENT_STATE_CHANGE, investmentStateChangeEvent.profileId, investmentStateChangeEvent)
+        and:
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.START_HOLD_LIMIT_REMEDIATION.name(), null, 1)
+        then: "startHoldLimitRemediationTask is not scheduled"
+            thrown(ConditionTimeoutException)
+        where:
+            description                      | newState       | profileCountry | hasExcessMoney | featureEnabled
+            "state is INVESTED"              | "INVESTED"     | Country.MY     | true           | true
+            "profile country is not MY"      | "NOT_INVESTED" | Country.SG     | true           | true
+            "no excess money"                | "NOT_INVESTED" | Country.MY     | false          | true
+            "feature flag is disabled"       | "NOT_INVESTED" | Country.MY     | true           | false
     }
 }

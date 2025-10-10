@@ -15,6 +15,11 @@ public class TaskConfig {
     }
 
     @Bean
+    ITaskHandler processInvestmentStateChangeForHoldLimitRemediationTaskHandler(ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor processor) {
+        return new ProcessInvestmentStateChangeForHoldLimitRemediationTaskHandler(processor);
+    }
+
+    @Bean
     ITaskHandler transferFromBalanceReservationTaskHandler(TransferFromBalanceReservationTaskProcessor processor) {
         return new TransferFromBalanceReservationTaskHandler(processor);
     }

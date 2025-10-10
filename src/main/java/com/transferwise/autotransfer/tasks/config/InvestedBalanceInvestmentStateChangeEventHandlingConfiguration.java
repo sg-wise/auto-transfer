@@ -1,9 +1,12 @@
 package com.transferwise.autotransfer.tasks.config;
 
+import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.model.BalanceLimitActivationCommand;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
+import com.transferwise.autotransfer.model.ProcessInvestmentStateChangeForHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
@@ -36,8 +39,11 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
 
     @Qualifier("cached")
     private final ProfileClient profileClient;
+    @Qualifier("cached")
+    private final BalanceClient balanceClient;
     private final TaskConfigurationHelper taskConfigurationHelper;
     private final Features features;
+    private final GetExcessMoney getExcessMoney;
 
     @Bean
     public MessageBucket<String, byte[]> investmentStateChangeEventWkpTask(WkpDsl wkpDsl) {
@@ -101,4 +107,38 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
             .build();
     }
 
+    @Bean
+    public MessageBucket<String, byte[]> investmentStateChangeEventHoldLimitRemediationWkpTask(WkpDsl wkpDsl) {
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "balanceInvestmentStateChangeHoldLimitRemediation",
+            KafkaTopics.INVESTMENT_STATE_CHANGE,
+            InvestedBalanceInvestmentStateChangeEvent.class,
+            this::shouldProcessHoldLimitRemediation,
+            this::holdLimitRemediationTaskParamProvider
+        );
+    }
+
+    private boolean shouldProcessHoldLimitRemediation(InvestedBalanceInvestmentStateChangeEvent event) {
+        return event.getNewState().equals(NOT_INVESTED);
+    }
+
+    private ProcessInvestmentStateChangeForHoldLimitRemediationCommand getProcessInvestmentStateChangeForHoldLimitRemediationCommandFromEvent(InvestedBalanceInvestmentStateChangeEvent event) {
+        log.info("[InvestmentStateChangeEvent] creating ProcessInvestmentStateChangeForHoldLimitRemediationCommand with profileId {}, balanceId {}, newState {}, changedAt {}",
+            event.getProfileId(), event.getBalanceId(), event.getNewState(), event.getChangedAt());
+        return new ProcessInvestmentStateChangeForHoldLimitRemediationCommand(
+            event.getProfileId(),
+            event.getBalanceId(),
+            event.getNewState(),
+            event.getChangedAt()
+        );
+    }
+
+    private WkpTwTaskParams<Object> holdLimitRemediationTaskParamProvider(InvestedBalanceInvestmentStateChangeEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.PROCESS_INVESTMENT_STATE_CHANGE_FOR_HOLD_LIMIT_REMEDIATION.name())
+            .uniqueId(investmentStateChangeUniqueIdProvider(event, "process-investment-state-change-"))
+            .taskPayload(getProcessInvestmentStateChangeForHoldLimitRemediationCommandFromEvent(event))
+            .build();
+    }
 }

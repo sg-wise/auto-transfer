@@ -46,12 +46,12 @@ public class GetExcessMoney {
         }
     }
 
-    public Optional<ExcessMoney> execute(Long profileId, SiteCurrency depositCurrency) {
+    public Optional<ExcessMoney> execute(Long profileId, SiteCurrency currency) {
         try {
             Profile profile = profileService.getProfileById(profileId);
             Preconditions.checkNotNull(profile, "Cannot fetch profile for id=%s", profileId);
             return getExcessMoneyRefundRule.getApplicableRule(profile)
-                .flatMap(config -> getExcessMoneyForDeposits(config, profile, depositCurrency));
+                .flatMap(config -> getExcessMoneyInCurrency(config, profile, currency));
         } catch (Exception ex) {
             // todo: Should likely move this to reliable kafka to tw-task consumer & not swallow this error here
             log.error("Failed to compute excess money for profile id={} [{}]", profileId, ex.getMessage(), ex);
@@ -92,16 +92,16 @@ public class GetExcessMoney {
         return newTotalBalance.compareTo(config.getLimitAmount(profile)) > 0;
     }
 
-    private Optional<ExcessMoney> getExcessMoneyForDeposits(ExcessMoneyRefundRule config, Profile profile, SiteCurrency depositCurrency) {
+    private Optional<ExcessMoney> getExcessMoneyInCurrency(ExcessMoneyRefundRule config, Profile profile, SiteCurrency currency) {
         Optional<ExcessMoney> excessMoneyInLimitCurrencyOptional = getExcessMoneyInLimitCurrency(config, profile);
         if (excessMoneyInLimitCurrencyOptional.isEmpty()) {
             return Optional.empty();
         }
 
         BigDecimal excessMoney = excessMoneyInLimitCurrencyOptional.get().getExcessAmount().getValue();
-        BigDecimal excessMoneyInDepositCurrency = excessMoney.multiply(rateService.getRate(config.getLimitCurrency(), depositCurrency));
+        BigDecimal excessMoneyInDepositCurrency = excessMoney.multiply(rateService.getRate(config.getLimitCurrency(), currency));
 
-        return Optional.of(new ExcessMoney(config, new MoneyValue(excessMoneyInDepositCurrency, depositCurrency),
+        return Optional.of(new ExcessMoney(config, new MoneyValue(excessMoneyInDepositCurrency, currency),
             excessMoneyInLimitCurrencyOptional.get().getExcessAmountInLimitCurrency(), profile));
     }
 
