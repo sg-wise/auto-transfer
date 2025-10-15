@@ -46,8 +46,8 @@ public class TriggerBalanceAutoDefundFlowCronJob implements IJob {
     private final String partnerId;
     private final Long balanceId;
 
-    public static String getUniqueNameFor(@NonNull Long balanceId) {
-        return TriggerBalanceAutoDefundFlowCronJob.class.getSimpleName() + "_" + balanceId;
+    public static String getUniqueNameFor(@NonNull String partnerId, @NonNull Long balanceId) {
+        return TriggerBalanceAutoDefundFlowCronJob.class.getSimpleName() + "#" + partnerId + "_" + balanceId;
     }
 
     @Override
@@ -67,14 +67,14 @@ public class TriggerBalanceAutoDefundFlowCronJob implements IJob {
 
     @Override
     public String getUniqueName() {
-        return getUniqueNameFor(balanceId);
+        return getUniqueNameFor(partnerId, balanceId);
     }
 
     @Override
     public ZonedDateTime getNextRunTime() {
         Optional<ZonedDateTime> nextExecutionTime = getNextExecutionTime(partnerId, ClockHolder.getClock().instant());
         if (nextExecutionTime.isEmpty()) {
-            log.error("Failed to get next execution time for AutoDefund scheduled task, skipping today. {}", partnerIdKv(partnerId));
+            log.error("Failed to get next execution time for defunding task, skipping today. partner: {} balanceId: {}", partnerId, balanceId);
         }
         return nextExecutionTime
             .orElseGet(() -> ZonedDateTime.ofInstant(ClockHolder.getClock().instant().plus(1, ChronoUnit.DAYS), ZoneOffset.UTC));
@@ -83,7 +83,8 @@ public class TriggerBalanceAutoDefundFlowCronJob implements IJob {
     @Override
     public ProcessResult process(@NonNull ITask task) {
         try {
-            AutoDefundPartnerConfig partnerConfig = getPartner().orElseThrow(() -> new IllegalStateException("Auto defund partner config not found"));
+            AutoDefundPartnerConfig partnerConfig = getDefundingPartner()
+                .orElseThrow(() -> new IllegalStateException("Auto defund partner config not found"));
 
             tasksService.addTask(new ITasksService
                     .AddTaskRequest()
@@ -99,7 +100,7 @@ public class TriggerBalanceAutoDefundFlowCronJob implements IJob {
     }
 
     private Optional<ZonedDateTime> getNextExecutionTime(@NonNull String partnerId, @NonNull Instant from) {
-        AutoDefundPartnerConfig partnerConfig = getPartner().orElse(null);
+        AutoDefundPartnerConfig partnerConfig = getDefundingPartner().orElse(null);
         if (partnerConfig == null) {
             log.error("Auto defund partner config not found during scheduling. {}", partnerIdKv(partnerId));
             return Optional.empty();
@@ -123,7 +124,7 @@ public class TriggerBalanceAutoDefundFlowCronJob implements IJob {
         return Optional.of(nextRunTime);
     }
 
-    private Optional<AutoDefundPartnerConfig> getPartner() {
+    private Optional<AutoDefundPartnerConfig> getDefundingPartner() {
         return partnersService.getAutoDefundPartners().stream()
             .filter(partner -> partner.partnerId().equals(partnerId))
             .findFirst();

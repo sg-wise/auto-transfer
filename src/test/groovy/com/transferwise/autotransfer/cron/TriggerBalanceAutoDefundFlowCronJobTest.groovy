@@ -142,8 +142,8 @@ class TriggerBalanceAutoDefundFlowCronJobTest extends Specification {
             result.resultCode == IJob.ProcessResult.ResultCode.SUCCESS
     }
 
-    def "getUniqueName should include the balanceId"() {
+    def "getUniqueName should include partnerId and the balanceId"() {
         expect:
-            job.getUniqueName() == "TriggerBalanceAutoDefundFlowCronJob_" + balanceId
+            job.getUniqueName() == "TriggerBalanceAutoDefundFlowCronJob" + "#" + partnerId + "_" + balanceId
     }
 }

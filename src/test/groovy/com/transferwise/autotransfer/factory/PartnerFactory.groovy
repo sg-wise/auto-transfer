@@ -14,7 +14,7 @@ class PartnerFactory {
                 .partnerId(partnerId)
                 .balanceIdToRecipientId([12345L: 67890L])
                 .balanceIdToDefundThreshold([12345L: new BigDecimal("1000.00")])
-                .balanceIdToDefundCron([12345L: "0 0 * * *"])
+                .balanceIdToDefundCron([12345L: "0 0 * * * *"])
                 .build()
     }
 }

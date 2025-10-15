@@ -10,6 +10,7 @@ import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.factory.QuoteResponseFactory
 import com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnerAutoDefundMetrics
 import com.transferwise.autotransfer.model.AutoDefundPartnerConfig
+import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.utils.BalanceHelper
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
@@ -25,6 +26,7 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
     private BalanceClient balanceClient = Mock()
     private ProfileClient profileClient = Mock()
     private QuoteClient quoteClient = Mock()
+    private NotificationService notificationService = Mock()
     private PublicTransferClient publicTransferClient = Mock()
     private PayinServiceClient payinServiceClient = Mock()
     private PartnerAutoDefundMetrics partnerAutoDefundMetrics = Mock()
@@ -41,7 +43,7 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
     private static final BigDecimal THRESHOLD = new BigDecimal("500.00")
     private static final BigDecimal AMOUNT_TO_DEFUND = new BigDecimal("500.00") // current balance - threshold
     private static final SiteCurrency CURRENCY = SiteCurrency.EUR
-    private static final String AUTO_DEFUND_PAYMENT_REFERENCE = "balance-defunding"
+    private static final String AUTO_DEFUND_PAYMENT_REFERENCE = "defunding"
 
     private AutoDefundPartnerConfig partnerConfig
     private BalanceValue balance
@@ -58,6 +60,7 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
                 quoteClient,
                 publicTransferClient,
                 payinServiceClient,
+                notificationService,
                 partnerAutoDefundMetrics
         )
 
