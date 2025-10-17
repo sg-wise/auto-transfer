@@ -1,9 +1,7 @@
 package com.transferwise.autotransfer.tasks.config;
 
-import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
-import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.model.BalanceLimitActivationCommand;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.model.ProcessInvestmentStateChangeForHoldLimitRemediationCommand;
@@ -31,19 +29,16 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
 
-    private static final String INVESTMENT_STATE_CHANGE_EVENT_EXCESS_MONEY_CHECK = "investment_state_change_event_excess_money_check";
     private static final List<Country> INVESTED_BALANCE_SUPPORTING_COUNTRY = List.of(Country.SG);
     private static final SiteCurrency INVESTED_BALANCE_SUPPORTING_COUNTRY_CURRENCY = SiteCurrency.SGD;
     private static final String NOT_INVESTED = "NOT_INVESTED";
     private static final String INVESTED = "INVESTED";
+    private static final String EXCLUDE_SG_DIVESTED_PROFILES = "exclude-sg-divested-profiles";
 
     @Qualifier("cached")
     private final ProfileClient profileClient;
-    @Qualifier("cached")
-    private final BalanceClient balanceClient;
     private final TaskConfigurationHelper taskConfigurationHelper;
     private final Features features;
-    private final GetExcessMoney getExcessMoney;
 
     @Bean
     public MessageBucket<String, byte[]> investmentStateChangeEventWkpTask(WkpDsl wkpDsl) {
@@ -59,13 +54,16 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
 
     private boolean shouldProcessInvestedStateChangeEvent(InvestedBalanceInvestmentStateChangeEvent event) {
         boolean profileCountrySupportsAssets = profileCountrySupportsAssets(event.getProfileId());
-        boolean featureAssignment = features.assignForProfile(
-            INVESTMENT_STATE_CHANGE_EVENT_EXCESS_MONEY_CHECK, event.getProfileId());
-        log.info("[InvestedBalanceInvestmentStateChangeEventHandlingConfiguration] profileCountrySupportsAssets {} and featureAssignment {} for "
-            + "profile {} with newState {}", profileCountrySupportsAssets, featureAssignment, event.getProfileId(), event.getNewState());
+        boolean shouldIncludeDivested = !shouldExcludeDivested(event.getProfileId());
+        log.info("[InvestedBalanceInvestmentStateChangeEventHandlingConfiguration] profileCountrySupportsAssets {} and shouldExcludeDivested {} for "
+            + "profile {} with newState {}", profileCountrySupportsAssets, shouldIncludeDivested, event.getProfileId(), event.getNewState());
         return profileCountrySupportsAssets
             && (event.getNewState().equals(INVESTED)
-            || (event.getNewState().equals(NOT_INVESTED) && featureAssignment));
+            || (event.getNewState().equals(NOT_INVESTED) && shouldIncludeDivested));
+    }
+
+    private boolean shouldExcludeDivested(Long profileId) {
+        return features.isEnabledForProfile(EXCLUDE_SG_DIVESTED_PROFILES, profileId);
     }
 
     private boolean profileCountrySupportsAssets(Long profileId) {

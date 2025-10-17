@@ -40,8 +40,6 @@ import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMo
 class ExcessMoneyCheckPipelineTest extends Specification {
 
     ExcessMoneyCheckPipeline excessMoneyCheckPipeline
-    String MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE = "missing_external_account_email_notification_feature"
-
     def setup() {
         excessMoneyCheckPipeline = new ExcessMoneyCheckPipeline()
         excessMoneyCheckPipeline.excessMoneyTransferService = Mock(ExcessMoneyTransferService)
@@ -83,9 +81,6 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                 new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: 20L])),
                 excessMoneyAccountModel,
                 recipientId)
-        and:
-            excessMoneyCheckPipeline.features.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
-                depositEvent.getProfileId()) >> true
         when:
             excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
                 depositEvent.getTarget().getAmount().getCurrency(),
@@ -108,9 +103,6 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                 new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: 20L])),
                 excessMoneyAccountModel,
                 recipientId)
-        and:
-            excessMoneyCheckPipeline.features.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
-                depositEvent.getProfileId()) >> false
         when:
             excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
                 depositEvent.getTarget().getAmount().getCurrency(),
@@ -204,9 +196,6 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                 new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId()])),
                 null,
                 null)
-        and:
-            excessMoneyCheckPipeline.features.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
-                depositEvent.getProfileId()) >> true
         when:
             excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
                 depositEvent.getTarget().getAmount().getCurrency(),
@@ -230,9 +219,6 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                 new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(BigDecimal.TEN, SiteCurrency.EUR), new MoneyValue(BigDecimal.TEN, SiteCurrency.SGD), ProfileFactory.aProfileWithProperties([id: depositEvent.getProfileId(), creatorClientId: "tigerbrokers-cards"])),
                 null,
                 null)
-        and:
-            excessMoneyCheckPipeline.features.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
-                depositEvent.getProfileId()) >> true
         when:
             excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
                 depositEvent.getTarget().getAmount().getCurrency(),
@@ -256,9 +242,6 @@ class ExcessMoneyCheckPipelineTest extends Specification {
                     userProfileId: depositEvent.getProfileId(),
                     recipientId: 10L),
                 10L)
-        and:
-            excessMoneyCheckPipeline.features.isEnabledForProfile(MISSING_EXTERNAL_ACCOUNT_EMAIL_NOTIFICATION_FEATURE,
-                depositEvent.getProfileId()) >> true
         when:
             excessMoneyCheckPipeline.process(depositEvent.getProfileId(),
                 depositEvent.getTarget().getAmount().getCurrency(),

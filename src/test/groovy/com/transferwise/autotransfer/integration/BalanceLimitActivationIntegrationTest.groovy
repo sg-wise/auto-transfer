@@ -48,7 +48,6 @@ class BalanceLimitActivationIntegrationTest extends BaseIntegrationSpec {
             doReturn(true).when(mcaDeactivationLogService).latestLogIsDeactivate(eq(event.getProfileId()))
             doReturn(profile).when(profileClient).getProfileById(eq(event.getProfileId()))
             doReturn(Optional.of(accountResponse)).when(balanceClient).getActiveAccount(eq(event.getProfileId()))
-            doReturn(true).when(features).assignForProfile(eq("investment_state_change_event_excess_money_check"), eq(event.getProfileId()))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.INVESTMENT_STATE_CHANGE, event.profileId, event)
         and:
@@ -59,28 +58,22 @@ class BalanceLimitActivationIntegrationTest extends BaseIntegrationSpec {
             balanceLimitActivationTask[0].getData() == jsonConverter.fromObjectToBytes(new BalanceLimitActivationCommand(event.getProfileId()))
     }
 
-    @Unroll
     def "Verify pipeline not started for not relevant investment state change event"() {
         given:
             def event = EventFactory.aInvestedBalanceInvestmentStateChangeEvent()
-            event.setNewState(newState)
+            event.setNewState("NOT_INVESTED")
             def profile = aSingaporeanProfile(event.getProfileId())
             def accountResponse = new AccountResponse.AccountResponseBuilder().profileId(event.getProfileId()).active(false).build()
         and:
             doReturn(true).when(mcaDeactivationLogService).latestLogIsDeactivate(eq(event.getProfileId()))
             doReturn(profile).when(profileClient).getProfileById(eq(event.getProfileId()))
             doReturn(Optional.of(accountResponse)).when(balanceClient).getActiveAccount(eq(event.getProfileId()))
-            doReturn(isExcessMoneyCheckEnabled).when(features).assignForProfile(eq("investment_state_change_event_excess_money_check"), eq(event.getProfileId()))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.INVESTMENT_STATE_CHANGE, event.profileId, event)
             def queue = testTaskHelper.waitForTaskToBeEnqueued(TaskType.BALANCE_LIMIT_ACTIVATION.name(), WkpTwTaskParams.WKP_SUB_TYPE, 1)
         then:
             print(queue)
             thrown(ConditionTimeoutException.class)
-        where:
-            newState       | isExcessMoneyCheckEnabled
-            "NOT_INVESTED" | true
-            "NOT_INVESTED" | false
     }
 
     @Unroll

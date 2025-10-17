@@ -52,10 +52,9 @@ public class ProfileUpdatedEventHandlingConfiguration {
     private final LaunchpadTaskRecordService launchpadTaskRecordService;
 
     private static final String ADDRESS_COUNTRY_PROPERTY_NAME = "address.country";
-    private static final List<Country> EXCESS_MONEY_INTERESTED_ADDRESS_COUNTRY_LIST = List.of(Country.SG, Country.JP);
     private static final List<Country> HOLD_LIMIT_INTERESTED_ADDRESS_COUNTRY_LIST = List.of(Country.MY);
     private static final Map<Country, SiteCurrency> DEPOSIT_CURRENCY_BY_COUNTRY = Map.of(Country.MY, SiteCurrency.MYR);
-    private static final String MYR_HOLD_LIMIT_REMEDIATION_ROLLOUT_ENABLED = "myr-hold-limit-remediation-rollout-enabled";
+    private static final String EXCLUDE_SG_DIVESTED_PROFILES = "exclude-sg-divested-profiles";
 
     @Bean
     public MessageBucket<String, byte[]> profileUpdatedEventExcessMoneyWkpTask(WkpDsl wkpDsl) {
@@ -169,16 +168,12 @@ public class ProfileUpdatedEventHandlingConfiguration {
             !Objects.equals(oldAddressCountry.get(), newAddressCountry.get());
     }
 
-    private boolean isMyrHoldLimitReleased(Long profileId) {
-        return features.isEnabledForProfile(MYR_HOLD_LIMIT_REMEDIATION_ROLLOUT_ENABLED, profileId);
-    }
-
     public boolean shouldProcessHoldLimitRemediation(ProfileUpdatedEvent event) {
         Optional<Country> newAddressCountry = Country.findByIso3Code(event.getNewProfile().getAddress().getCountryIso3Code());
         boolean isRelevantAddressChange = HOLD_LIMIT_INTERESTED_ADDRESS_COUNTRY_LIST.contains(newAddressCountry.get());
         if (isRelevantAddressChange) {
             Optional<ExcessMoney> excessMoney = getExcessMoney.execute(event.getNewProfile().getId(), DEPOSIT_CURRENCY_BY_COUNTRY.get(newAddressCountry.get()));
-            return isMyrHoldLimitReleased(event.getNewProfile().getId()) && excessMoney.isPresent();
+            return excessMoney.isPresent();
         }
         return false;
     }
@@ -195,8 +190,12 @@ public class ProfileUpdatedEventHandlingConfiguration {
 
     public boolean shouldProcessExcessMoney(ProfileUpdatedEvent event) {
         Optional<Country> newAddressCountry = Country.findByIso3Code(event.getNewProfile().getAddress().getCountryIso3Code());
-        return EXCESS_MONEY_INTERESTED_ADDRESS_COUNTRY_LIST.contains(newAddressCountry.get())
-            || (HOLD_LIMIT_INTERESTED_ADDRESS_COUNTRY_LIST.contains(newAddressCountry.get()) && !isMyrHoldLimitReleased(event.getNewProfile().getId()));
+        return (Country.SG.equals(newAddressCountry.get()) && !shouldExcludeDivested(event.getNewProfile().getId()))
+            || Country.JP.equals(newAddressCountry.get());
+    }
+
+    private boolean shouldExcludeDivested(Long profileId) {
+        return features.isEnabledForProfile(EXCLUDE_SG_DIVESTED_PROFILES, profileId);
     }
 
     public boolean shouldProcessMcaActivationTask(ProfileUpdatedEvent event) {

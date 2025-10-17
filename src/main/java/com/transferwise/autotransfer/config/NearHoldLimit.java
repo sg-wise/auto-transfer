@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.config;
 
 import com.google.common.base.Preconditions;
+import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule;
 import com.transferwise.autotransfer.model.MoneyHeldLimit;
@@ -18,10 +19,13 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class NearHoldLimit {
 
+    private static final String EXCLUDE_SG_DIVESTED_PROFILES = "exclude-sg-divested-profiles";
+
     @Qualifier("cached")
     private final ProfileClient profileClient;
     private final GetMoneyHeld getMoneyHeld;
     private final GetExcessMoneyRefundRule getExcessMoneyRefundRule;
+    private final Features features;
 
     public boolean isProfileNearHoldLimit(Long profileId) {
         try {
@@ -32,6 +36,11 @@ public class NearHoldLimit {
                 log.info("No near hold limit refund rule found for profile {}", profileId);
                 return false;
             }
+            if (features.isEnabledForProfile(EXCLUDE_SG_DIVESTED_PROFILES, profileId)) {
+                log.info("Profile is excluded from near hold limit processing {}", profileId);
+                return false;
+            }
+
             Optional<MoneyHeldLimit> maybeMoneyHoldLimit = getMoneyHeld.getMoneyHeld(profile, true);
             return isProfileNearHoldLimit(maybeMoneyHoldLimit, nearLimitRefundRule);
         } catch (Exception ex) {

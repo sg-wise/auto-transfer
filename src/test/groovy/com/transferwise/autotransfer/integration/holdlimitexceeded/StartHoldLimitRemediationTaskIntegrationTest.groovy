@@ -50,8 +50,6 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000L), SiteCurrency.MYR))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "convert to MYR"
             rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
-        and: "rollout feature flag is enabled"
-            doReturn(true).when(features).assignForProfile(eq("myr-hold-limit-remediation-rollout-enabled"), eq(profileId))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
         and: "schedule startHoldLimitRemediationTask"
@@ -87,8 +85,6 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
         and:
             rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
             rateClient.addRate(SiteCurrency.MYR, SiteCurrency.SGD, 1.0)
-        and:
-            doReturn(featureEnabled).when(features).assignForProfile(eq("myr-hold-limit-remediation-rollout-enabled"), eq(profileId))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
         and: "schedule startHoldLimitRemediationTask"
@@ -104,11 +100,10 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
         then: "startHoldLimitRemediationTask is not scheduled"
             thrown(ConditionTimeoutException) // Waiting for the start_hold_limit_remediation task to be scheduled
         where:
-            description                     | addressCountry | balanceAmount | featureEnabled || shouldExcessMoneyTask
-            "profile country has no limits" | Country.IN     | 25000L        | true           || false
-            "balance is below the limit"    | Country.MY     | 19000L        | true           || false
-            "feature flag is disabled"      | Country.MY     | 25000L        | false          || true
-            "profile country is not MY"     | Country.SG     | 25000L        | true           || true
+            description                     | addressCountry | balanceAmount || shouldExcessMoneyTask
+            "profile country has no limits" | Country.IN     | 25000L        || false
+            "balance is below the limit"    | Country.MY     | 19000L        || false
+            "profile country is not MY"     | Country.SG     | 25000L        || true
     }
 
     def "Verify StartHoldLimitRemediationTask queued for a qualifying Profile Updated Event"() {
@@ -126,8 +121,6 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000L), SiteCurrency.MYR))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "convert to MYR"
             rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
-        and: "rollout feature flag is enabled"
-            doReturn(true).when(features).isEnabledForProfile(eq("myr-hold-limit-remediation-rollout-enabled"), eq(profileId))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.PROFILE_UPDATED, profileUpdatedEvent.newProfile.id, profileUpdatedEvent)
         and: "schedule startHoldLimitRemediationTask"
@@ -165,8 +158,6 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
         and:
             rateClient.addRate(SiteCurrency.MYR, SiteCurrency.MYR, 1.0)
             rateClient.addRate(SiteCurrency.MYR, SiteCurrency.SGD, 1.0)
-        and:
-            doReturn(featureEnabled).when(features).isEnabledForProfile(eq("myr-hold-limit-remediation-rollout-enabled"), eq(profileId))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.PROFILE_UPDATED, profileUpdatedEvent.newProfile.id, profileUpdatedEvent)
         and: "schedule startHoldLimitRemediationTask"
@@ -182,13 +173,11 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
         then: "startHoldLimitRemediationTask is not scheduled"
             thrown(ConditionTimeoutException) // Waiting for the start_hold_limit_remediation task to be scheduled
         where:
-            description                              | updatedField      | newAddressCountry | balanceAmount | featureEnabled || shouldExcessMoneyTask
-            "updated field not address"              | "other.field"     | Country.MY        | 25000L        | true           || false
-            "address change to non limit country"    | "address.country" | Country.GB        | 25000L        | true           || false
-            "address change not to MY"               | "address.country" | Country.SG        | 25000L        | true           || true
-            "feature flag not enabled - above limit" | "address.country" | Country.MY        | 25000L        | false          || true
-            "feature flag not enabled - below limit" | "address.country" | Country.MY        | 19000L        | false          || true
-            "balance below limit"                    | "address.country" | Country.MY        | 19000L        | true           || false
+            description                              | updatedField      | newAddressCountry | balanceAmount || shouldExcessMoneyTask
+            "updated field not address"              | "other.field"     | Country.MY        | 25000L        || false
+            "address change to non limit country"    | "address.country" | Country.GB        | 25000L        || false
+            "address change not to MY"               | "address.country" | Country.SG        | 25000L        || true
+            "balance below limit"                    | "address.country" | Country.MY        | 19000L        || false
     }
 
     def "Verify StartHoldLimitRemediationTask queued for a qualifying Reservation Release Event"() {

@@ -32,12 +32,12 @@ class HoldLimitExcessMoneyEligibilityServiceSpec extends Specification {
     // Create a set of shared test parameters that can be used by both test methods
     static def testCaseParams() {
         return [
-                // description               | profileCountry | isExcessMoney | isFeatureEnabled | eligibleForExcessMoney | eligibleForHoldLimitRemediation
-                ["Singapore profile without excess money",                  Country.SG, false, true,  false, false],
-                ["Malaysia profile without excess money",                   Country.MY, false, true,  false, false],
-                ["Singapore profile with excess money",                     Country.SG, true,  true,  true,  false],
-                ["Malaysia profile with excess money and feature disabled", Country.MY, true,  false, true,  false],
-                ["Malaysia profile with excess money and feature enabled",  Country.MY, true,  true,  false, true]
+                // description               | profileCountry | isExcessMoney | excludeSgDivestedProfiles | eligibleForExcessMoney | eligibleForHoldLimitRemediation
+                ["Singapore profile without excess money",                              Country.SG, false, _,  false, false],
+                ["Malaysia profile without excess money",                               Country.MY, false, _,  false, false],
+                ["Malaysia profile with excess money",                                  Country.MY, true,  _,  false, true],
+                ["Singapore profile with excess money and should exclude divested",     Country.SG, true, true, false, false],
+                ["Singapore profile with excess money and should not exclude divested", Country.SG, true, false, true, false]
         ]
     }
 
@@ -48,15 +48,15 @@ class HoldLimitExcessMoneyEligibilityServiceSpec extends Specification {
             ExcessMoney malaysiaExcessMoney = excessMoney(SiteCurrency.MYR, getDefaultTestRuleForMalaysia())
             ExcessMoney excessMoneyForProfile = profileCountry == Country.MY ? malaysiaExcessMoney : singaporeExcessMoney
             Optional<ExcessMoney> excessMoney = isExcessMoney ? Optional.of(excessMoneyForProfile) : Optional.empty()
-            Long featureServiceCallCount = isExcessMoney ? 1L : 0L
+            Long featureServiceCallCount = isExcessMoney && (profileCountry == Country.SG) ? 1L : 0L
         when:
-            def excessMoneyResult = service.isDepositEligibleForExcessMoneyCheck(PROFILE_ID, SiteCurrency.MYR)
+            def eligibleForExcessMoneyCheck = service.isDepositEligibleForExcessMoneyCheck(PROFILE_ID, SiteCurrency.MYR)
         then:
-            excessMoneyResult == expectedExcessMoneyResult
+            eligibleForExcessMoneyCheck == expectedEligibility
             1 * getExcessMoney.execute(PROFILE_ID, SiteCurrency.MYR) >> excessMoney
-            featureServiceCallCount * featureServiceClient.assignForProfile("myr-hold-limit-remediation-rollout-enabled", PROFILE_ID) >> isFeatureEnabled
+            featureServiceCallCount * featureServiceClient.isEnabledForProfile("exclude-sg-divested-profiles", PROFILE_ID) >> excludeSgDivestedProfiles
         where:
-            [description, profileCountry, isExcessMoney, isFeatureEnabled, expectedExcessMoneyResult, _] << testCaseParams()
+            [description, profileCountry, isExcessMoney, excludeSgDivestedProfiles, expectedEligibility, _] << testCaseParams()
 
     }
 
@@ -67,15 +67,13 @@ class HoldLimitExcessMoneyEligibilityServiceSpec extends Specification {
             ExcessMoney malaysiaExcessMoney = excessMoney(SiteCurrency.MYR, getDefaultTestRuleForMalaysia())
             ExcessMoney excessMoneyForProfile = profileCountry == Country.MY ? malaysiaExcessMoney : singaporeExcessMoney
             Optional<ExcessMoney> excessMoney = isExcessMoney ? Optional.of(excessMoneyForProfile) : Optional.empty()
-            Long featureServiceCallCount = isExcessMoney ? 1L : 0L
         when:
             def holdLimitRemediationResult = service.isDepositEligibleForHoldLimitRemediation(PROFILE_ID, SiteCurrency.MYR)
         then:
             holdLimitRemediationResult == expectedHoldLimitRemediationResult
             1 * getExcessMoney.execute(PROFILE_ID, SiteCurrency.MYR) >> excessMoney
-            featureServiceCallCount * featureServiceClient.assignForProfile("myr-hold-limit-remediation-rollout-enabled", PROFILE_ID) >> isFeatureEnabled
         where:
-        [description, profileCountry, isExcessMoney, isFeatureEnabled, _, expectedHoldLimitRemediationResult] << testCaseParams()
+        [description, profileCountry, isExcessMoney, _, _, expectedHoldLimitRemediationResult] << testCaseParams()
     }
 
     def static excessMoney(SiteCurrency currency, ExcessMoneyRefundRule rule) {
