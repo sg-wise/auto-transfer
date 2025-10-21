@@ -2,11 +2,13 @@ package com.transferwise.autotransfer.config;
 
 import com.google.common.base.Preconditions;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.infrastructure.service.common.RateService;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule;
 import com.transferwise.autotransfer.model.DepositLimit;
 import com.transferwise.autotransfer.model.MoneyHeldLimit;
+import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import com.wise.balance.interfaces.query.GetAvailableFundsQuery;
@@ -29,12 +31,15 @@ import java.util.Optional;
 @Slf4j
 public class GetMoneyHeld {
 
+    private static final String EXCLUDE_SG_DIVESTED_PROFILES = "exclude-sg-divested-profiles";
+
     @Qualifier("cached")
     private final ProfileClient profileClient;
     @Qualifier("non-cached")
     private final BalanceClient balanceClient;
     private final GetExcessMoneyRefundRule getExcessMoneyRefundRule;
     private final RateService rateService;
+    private final Features features;
 
     public Optional<MoneyHeldLimit> getMoneyHeld(Long profileId, boolean includeMoneyHeld) {
         Profile profile = profileClient.getProfileById(profileId);
@@ -44,6 +49,14 @@ public class GetMoneyHeld {
 
     public Optional<MoneyHeldLimit> getMoneyHeld(Profile profile, boolean includeMoneyHeld) {
         Optional<ExcessMoneyRefundRule> maybeExcessMoneyRefundRule = getExcessMoneyRefundRule.getApplicableRule(profile);
+
+        if (maybeExcessMoneyRefundRule.map(ExcessMoneyRefundRule::getProfileCountry).filter(Country.SG::equals).isPresent()
+            && features.isEnabledForProfile(EXCLUDE_SG_DIVESTED_PROFILES, profile.getId())) {
+
+            log.info("Profile {} is excluded from hold limit using feature flag {}", profile.getId(), EXCLUDE_SG_DIVESTED_PROFILES);
+            return Optional.empty();
+        }
+
         Optional<MoneyValue> maybeHoldLimit = getHoldLimit(profile, maybeExcessMoneyRefundRule);
         if (maybeHoldLimit.isEmpty()) {
             return Optional.empty();

@@ -23,7 +23,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             def profileId = 200L
             Profile profile = PersonalProfileTestBuilder
                 .aPersonalProfile(profileId)
-                .withCountryIso3Code("SGP")
+                .withCountryIso3Code("sgp")
                 .build()
             SiteCurrency sgd = SiteCurrency.SGD
             GetAvailableFundsQuery availableFundsQuery = GetAvailableFundsQuery.builder()
@@ -57,7 +57,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             def profileId = 200L
             Profile profile = PersonalProfileTestBuilder
                 .aPersonalProfile(profileId)
-                .withCountryIso3Code("SGP")
+                .withCountryIso3Code("sgp")
                 .build()
             GetAvailableFundsQuery availableFundsQuery = GetAvailableFundsQuery.builder()
                 .currency(SiteCurrency.SGD)
@@ -86,7 +86,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             def profileId = 200L
             Profile profile = PersonalProfileTestBuilder
                 .aPersonalProfile(profileId)
-                .withCountryIso3Code("SGP")
+                .withCountryIso3Code("sgp")
                 .build()
             SiteCurrency sgd = SiteCurrency.SGD
             MoneyValue sgdAmount = new MoneyValue(BigDecimal.valueOf(220000L), SiteCurrency.SGD)
@@ -118,7 +118,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             def profileId = 200L
             Profile profile = PersonalProfileTestBuilder
                 .aPersonalProfile(profileId)
-                .withCountryIso3Code("SGP")
+                .withCountryIso3Code("sgp")
                 .build()
             SiteCurrency sgd = SiteCurrency.SGD
             GetAvailableFundsQuery availableFundsQuery = GetAvailableFundsQuery.builder()
@@ -146,7 +146,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             def profileId = 200L
             Profile profile = PersonalProfileTestBuilder
                 .aPersonalProfile(profileId)
-                .withCountryIso3Code("USA")
+                .withCountryIso3Code("usa")
                 .build()
             doReturn(profile).when(profileClient).getProfileById(profileId)
         when:
@@ -168,7 +168,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             def profileId = 200L
             Profile profile = PersonalProfileTestBuilder
                 .aPersonalProfile(profileId)
-                .withCountryIso3Code("SGP")
+                .withCountryIso3Code("sgp")
                 .build()
             SiteCurrency sgd = SiteCurrency.SGD
             GetAvailableFundsQuery query = GetAvailableFundsQuery.builder()
@@ -198,7 +198,7 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             def profileId = 200L
             Profile profile = PersonalProfileTestBuilder
                 .aPersonalProfile(profileId)
-                .withCountryIso3Code("SGP")
+                .withCountryIso3Code("sgp")
                 .build()
             SiteCurrency usd = SiteCurrency.USD
             GetAvailableFundsQuery query = GetAvailableFundsQuery.builder()
@@ -253,6 +253,53 @@ class GetMoneyHeldIntSpec extends BaseIntegrationSpec {
             def depositLimit = getMoneyHeld.getRemainingMoney(200L, SiteCurrency.USD)
         then:
             depositLimit.isEmpty()
+    }
+
+    def "[getMoneyHeld] returns empty when SG profile is excluded by feature flag"() {
+        given:
+            def profileId = 200L
+            Profile profile = PersonalProfileTestBuilder
+                .aPersonalProfile(profileId)
+                .withCountryIso3Code("sgp")
+                .build()
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+            doReturn(true).when(features).isEnabledForProfile("exclude-sg-divested-profiles", profileId)
+            mockSingaporeLimitProviderResponse(profile)
+        when:
+            def moneyHeld = getMoneyHeld.getMoneyHeld(profileId, true)
+        then:
+            !moneyHeld.isPresent()
+    }
+
+    def "[getMoneyHeld] returns limit when SG profile feature flag is disabled"() {
+        given:
+            def profileId = 200L
+            Profile profile = PersonalProfileTestBuilder
+                .aPersonalProfile(profileId)
+                .withCountryIso3Code("sgp")
+                .build()
+            SiteCurrency sgd = SiteCurrency.SGD
+            GetAvailableFundsQuery availableFundsQuery = GetAvailableFundsQuery.builder()
+                .currency(sgd)
+                .allowOtherCurrencies(true)
+                .ignoreConversionFees(true)
+                .investmentStates(List.of(InvestmentStateValue.NOT_INVESTED))
+                .balanceTypes(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
+                .ownerships(List.of(OwnershipValue.OWNER))
+                .build()
+            MoneyValue nonInvestedMoneyValue = new MoneyValue(BigDecimal.valueOf(46000), SiteCurrency.SGD)
+            AvailableFundsResponse availableFunds = getAvailableFundsResponse(nonInvestedMoneyValue)
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+            doReturn(false).when(features).isEnabledForProfile("exclude-sg-divested-profiles", profileId)
+            doReturn(availableFunds).when(balanceClient).getAvailableFunds(profileId, availableFundsQuery)
+            mockSingaporeLimitProviderResponse(profile)
+        when:
+            def moneyHeld = getMoneyHeld.getMoneyHeld(profileId, true)
+        then:
+            moneyHeld.isPresent()
+            moneyHeld.get().limitAmount().getValue() == 20000
+            moneyHeld.get().limitAmount().getCurrency() == SiteCurrency.SGD
+            moneyHeld.get().moneyHeldInCash().get().getValue() == 46000
     }
 
     private mockSingaporeLimitProviderResponse(Profile profile) {
