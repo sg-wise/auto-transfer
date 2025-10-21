@@ -1,8 +1,8 @@
 # This is a Gradle generated file for dependency locking.
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
-com.avast.gradle.docker-compose:com.avast.gradle.docker-compose.gradle.plugin:0.17.17=classpath
-com.avast.gradle:gradle-docker-compose-plugin:0.17.17=classpath
+com.avast.gradle.docker-compose:com.avast.gradle.docker-compose.gradle.plugin:0.17.18=classpath
+com.avast.gradle:gradle-docker-compose-plugin:0.17.18=classpath
 com.fasterxml.jackson.core:jackson-annotations:2.19.2=classpath
 com.fasterxml.jackson.core:jackson-core:2.19.2=classpath
 com.fasterxml.jackson.core:jackson-databind:2.19.2=classpath
@@ -21,10 +21,10 @@ com.vdurmont:semver4j:3.1.0=classpath
 com.wise.common:dependencies-resolution-rules:0.1.0=classpath
 com.wise.gradle.springbootbuild:wise-spring-boot-build:0.2.5=classpath
 com.wise.gradlewise.cerberus:com.wise.gradlewise.cerberus.gradle.plugin:0.1.10=classpath
-com.wise.gradlewise.gha:com.wise.gradlewise.gha.gradle.plugin:1.22.18=classpath
+com.wise.gradlewise.gha:com.wise.gradlewise.gha.gradle.plugin:1.22.19=classpath
 com.wise.gradlewise:cerberus:0.1.10=classpath
 com.wise.gradlewise:common:0.1.5=classpath
-com.wise.gradlewise:github-actions-generator:1.22.18=classpath
+com.wise.gradlewise:github-actions-generator:1.22.19=classpath
 com.wise.spring-boot-build:com.wise.spring-boot-build.gradle.plugin:0.2.5=classpath
 com.wise.spring-boot-service.project:com.wise.spring-boot-service.project.gradle.plugin:2.7.2=classpath
 com.wise:dependency-management-gradle-plugin:2.7.2=classpath
@@ -51,8 +51,8 @@ org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.10=classpath
 org.jetbrains.kotlin:kotlin-stdlib:1.9.10=classpath
 org.jetbrains:annotations:13.0=classpath
 org.slf4j:slf4j-api:2.0.13=classpath
-org.sonarqube:org.sonarqube.gradle.plugin:6.3.1.5724=classpath
-org.sonarsource.scanner.gradle:sonarqube-gradle-plugin:6.3.1.5724=classpath
+org.sonarqube:org.sonarqube.gradle.plugin:7.0.0.6105=classpath
+org.sonarsource.scanner.gradle:sonarqube-gradle-plugin:7.0.0.6105=classpath
 org.sonarsource.scanner.lib:sonar-scanner-java-library-batch-interface:3.3.1.450=classpath
 org.sonarsource.scanner.lib:sonar-scanner-java-library:3.3.1.450=classpath
 org.springframework.boot:org.springframework.boot.gradle.plugin:3.5.6=classpath
