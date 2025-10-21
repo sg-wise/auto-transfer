@@ -246,6 +246,29 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             Country.US | false
     }
 
+    @Unroll
+    def "Verify full pipeline for deposit event is not started for conditions"() {
+        given:
+            def depositEvent = EventFactory.aDepositEvent()
+            def profileId = depositEvent.getProfileId()
+        and:
+            rateClient.addRate(SiteCurrency.SGD, SiteCurrency.SGD, 1.0)
+            rateClient.addRate(SiteCurrency.GBP, SiteCurrency.SGD, 5)
+            doReturn(profile).when(profileClient).getProfileById(eq(profileId))
+            doReturn(shouldExcludeDivestedProfiles).when(features).isEnabledForProfile(eq("exclude-sg-divested-profiles"), eq(profileId))
+            doReturn(balanceResponse).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+        when:
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
+        then: "Excess money check task not queued"
+            thrown(ConditionTimeoutException)
+        where:
+            profile                        | balanceResponse                     | shouldExcludeDivestedProfiles    | description
+            aMalaysianProfile(125L)        | balanceValuesListResponse()         | false                            | "Malaysian profile should not trigger task"
+            aSingaporeanProfile(125L)      | belowLimitBalanceResponse()         | false                            | "Singaporean profile with balance below 20000 SGD limit"
+            aSingaporeanProfile(125L)      | aboveLimitBalanceResponse()         | true                             | "Singaporean profile with balance above 20000 SGD but feature flag enabled"
+    }
+
     def "Verify missing external account task is setup if refunding account hasn't been set up by CST"() {
         given:
             def depositEvent = EventFactory.aDepositEvent()
@@ -275,8 +298,8 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
         given:
             def profileUpdatedEvent = EventFactory.aProfileUpdatedEvent()
             def profileId = 1L
-            def oldProfile = ProfileFactory.aProfileWithProperties([country: oldCountry, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
-            def newProfile = ProfileFactory.aProfileWithProperties([country: newCountry, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
+            def oldProfile = ProfileFactory.aProfileWithProperties([country: Country.MY, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
+            def newProfile = ProfileFactory.aProfileWithProperties([country: Country.SG, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
             profileUpdatedEvent.setOldProfile(oldProfile)
             profileUpdatedEvent.setNewProfile(newProfile)
             profileUpdatedEvent.setUpdatedPropertyNames(List.of("address.country"))
@@ -298,11 +321,11 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
         then:
             noExceptionThrown()
             tasks
-            tasks[0].getData() == jsonConverter.fromObjectToBytes(new MissingExcessMoneyRecipientNotificationEvent(profileId, profileId, currency, shouldshouldDeactivateImmediately))
+            tasks[0].getData() == jsonConverter.fromObjectToBytes(new MissingExcessMoneyRecipientNotificationEvent(profileId, profileId, SiteCurrency.SGD, shouldshouldDeactivateImmediately))
         where:
-            oldCountry | newCountry | currency         | profileEligibleForshouldDeactivateImmediately  | shouldshouldDeactivateImmediately
-            Country.MY | Country.SG | SiteCurrency.SGD | true                                           | true
-            Country.MY | Country.SG | SiteCurrency.SGD | false                                          | false
+            profileEligibleForshouldDeactivateImmediately  | shouldshouldDeactivateImmediately
+            true                                           | true
+            false                                          | false
     }
 
     def aExcessBalanceAccountResponse() {
@@ -344,5 +367,24 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             .firstName("Jane")
             .lastName("Doe")
             .build()
+    }
+
+    def aMalaysianProfile(profileId) {
+        PersonalProfile.builder()
+            .id(profileId)
+            .userId(1L)
+            .address(AddressFactory.aMalaysianAddress())
+            .email("john.doe@example.com")
+            .firstName("John")
+            .lastName("Doe")
+            .build()
+    }
+
+    def belowLimitBalanceResponse() {
+        [BalanceHelper.makeBalanceValue(BigDecimal.valueOf(15000), SiteCurrency.SGD, true, true)]
+    }
+
+    def aboveLimitBalanceResponse() {
+        [BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000), SiteCurrency.SGD, true, true)]
     }
 }
