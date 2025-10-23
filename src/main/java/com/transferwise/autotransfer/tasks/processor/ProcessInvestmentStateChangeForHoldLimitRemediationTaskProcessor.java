@@ -139,7 +139,8 @@ public class ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor im
             null,
             null,
             null,
-            reservationIdempotencyId
+            reservationIdempotencyId,
+            true
         ));
     }
 }

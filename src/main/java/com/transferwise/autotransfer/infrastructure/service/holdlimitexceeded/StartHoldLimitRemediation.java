@@ -53,11 +53,15 @@ public class StartHoldLimitRemediation {
             command.launchpadTaskAmountValue(),
             command.reservationIdempotencyId());
 
+        if (command.disableAutoTransfer()) {
+            createLaunchpadTask(balanceReservationId, command);
+            return;
+        }
+
         ExcessMoneyAccountModel externalAccount = asiaGatewayClient.getExcessMoneyAccount(command.profileId());
 
         if (externalAccount == null) {
-            createLaunchpadTask(command.profileId(), balanceReservationId,
-                new Money(command.launchpadTaskAmountCurrency(), command.launchpadTaskAmountValue()), command.transferId());
+            createLaunchpadTask(balanceReservationId, command);
             return;
         }
 
@@ -70,9 +74,7 @@ public class StartHoldLimitRemediation {
         }
 
         processInvalidExternalAccountForProfile(profile, externalAccount);
-        createLaunchpadTask(command.profileId(), balanceReservationId,
-            new Money(command.launchpadTaskAmountCurrency(), command.launchpadTaskAmountValue()), command.transferId());
-
+        createLaunchpadTask(balanceReservationId, command);
     }
 
     private boolean isValidExternalAccountForProfile(Profile profile, ExcessMoneyAccountModel externalAccount) {
@@ -117,7 +119,10 @@ public class StartHoldLimitRemediation {
             .setRunAfterTime(now));
     }
 
-    private void createLaunchpadTask(Long profileId, Long balanceReservationId, Money transferAmount, Long transferId) {
+    private void createLaunchpadTask(Long balanceReservationId, StartHoldLimitRemediationCommand command) {
+        Long profileId = command.profileId();
+        Long transferId = command.transferId();
+        Money transferAmount = new Money(command.launchpadTaskAmountCurrency(), command.launchpadTaskAmountValue());
 
         ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
         OpenLaunchpadTaskCommand data = new OpenLaunchpadTaskCommand(profileId, balanceReservationId, transferAmount, transferId);

@@ -67,7 +67,7 @@ public class ReservationReleaseHandlingConfiguration {
 
     private boolean isRefundToSenderReservationRelease(ReservationReleaseEvent event) {
         Optional<LaunchpadTask> maybeLaunchpadTask = launchpadTaskRecordService.getLaunchpadTaskByBalanceReservationId(event.getTransactionId());
-        return maybeLaunchpadTask.isPresent() 
+        return maybeLaunchpadTask.isPresent()
             && maybeLaunchpadTask.get().getClosingReason() != null
             && (maybeLaunchpadTask.get().getClosingReason().equals(LaunchpadTaskClosingReason.REFUND_TO_SENDER));
     }
@@ -98,7 +98,9 @@ public class ReservationReleaseHandlingConfiguration {
                 TRANSFER_CHANNEL.equals(event.getChannel().getName()) ? Long.valueOf(event.getChannel().getReferenceId()) : null,
                 target.getBalanceId(),
                 target.getGroupId(),
-                reservationIdempotencyId));
+                reservationIdempotencyId,
+                false)
+            );
     }
 
     // CLOSE LAUNCHPAD TASK

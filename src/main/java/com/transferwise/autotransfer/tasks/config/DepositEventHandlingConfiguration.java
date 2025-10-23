@@ -184,7 +184,9 @@ public class DepositEventHandlingConfiguration {
             TRANSFER_CHANNEL.equals(event.getChannel().getName()) ? Long.valueOf(event.getChannel().getReferenceId()) : null,
             target != null ? target.getBalanceId() : null,
             target != null ? target.getGroupId() : null,
-            reservationIdempotencyId);
+            reservationIdempotencyId,
+            false
+        );
     }
 
     private NearHoldLimitCommand getNearHoldLimitCommandFromDepositEvent(DepositEvent event) {

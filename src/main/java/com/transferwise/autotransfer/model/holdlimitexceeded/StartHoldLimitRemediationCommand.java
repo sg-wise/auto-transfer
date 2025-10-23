@@ -11,5 +11,6 @@ public record StartHoldLimitRemediationCommand(
     Long transferId,
     Long depositEventBalanceId,
     Long depositEventGroupId,
-    @NotNull String reservationIdempotencyId) {
+    @NotNull String reservationIdempotencyId,
+    boolean disableAutoTransfer) {
 }

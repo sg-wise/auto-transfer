@@ -69,6 +69,7 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             startHoldLimitRemediationCommand.depositEventBalanceId() == balanceLedgerEntryValue.getBalanceId()
             startHoldLimitRemediationCommand.depositEventGroupId() == balanceLedgerEntryValue.getGroupId()
             startHoldLimitRemediationCommand.reservationIdempotencyId() == "deposit-event-" + depositEvent.getTransactionId()
+            !startHoldLimitRemediationCommand.disableAutoTransfer()
     }
 
     @Unroll
@@ -139,6 +140,7 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             startHoldLimitRemediationCommand.depositEventBalanceId() == null
             startHoldLimitRemediationCommand.depositEventGroupId() == null
             startHoldLimitRemediationCommand.reservationIdempotencyId() == "profile-update-event-" + profileId + profileUpdatedEvent.getNewProfile().getUpdatedAt()
+            !startHoldLimitRemediationCommand.disableAutoTransfer()
     }
 
     @Unroll
@@ -208,6 +210,7 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             startHoldLimitRemediationCommand.depositEventBalanceId() == balanceLedgerEntryValue.getBalanceId()
             startHoldLimitRemediationCommand.depositEventGroupId() == balanceLedgerEntryValue.getGroupId()
             startHoldLimitRemediationCommand.reservationIdempotencyId() == "reservation-release-event-" + reservationReleaseEvent.getTransactionId()
+            !startHoldLimitRemediationCommand.disableAutoTransfer()
     }
 
     @Unroll
@@ -274,6 +277,7 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             startHoldLimitRemediationCommand.depositEventBalanceId() == null
             startHoldLimitRemediationCommand.depositEventGroupId() == null
             startHoldLimitRemediationCommand.reservationIdempotencyId() == "investment-state-change-" + profileId + "-" + balanceId + "-" + investmentStateChangeEvent.changedAt.toEpochMilli()
+            startHoldLimitRemediationCommand.disableAutoTransfer()
     }
 
     @Unroll
