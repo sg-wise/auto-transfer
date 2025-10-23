@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.api;
 
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
 import com.transferwise.autotransfer.config.GetMoneyHeld;
+import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
 import com.transferwise.autotransfer.config.security.policy.backoffice.TransferExcessMoneyViewPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.ApiPartnerOrchestratorPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayPolicy;
@@ -45,7 +46,10 @@ public class ExcessMoneyCheckController {
     @Autowired
     private GetMoneyHeld getMoneyHeld;
 
-    @SecurityPolicy(TransferExcessMoneyViewPolicy.class)
+    @SecurityPolicy(anyOf = {
+        @AllOf(TransferExcessMoneyViewPolicy.class),
+        @AllOf(SouthEastAsiaDevPolicy.class)
+    })
     @PostMapping(path = "manual/check/excessmoney", consumes = "application/json")
     public String triggerExcessMoneyCheck(@RequestBody ExcessMoneyCheckCommand checkCommand, RequestContext context) {
         try {
