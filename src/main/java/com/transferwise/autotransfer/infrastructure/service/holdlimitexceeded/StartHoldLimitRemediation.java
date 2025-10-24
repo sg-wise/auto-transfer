@@ -53,11 +53,6 @@ public class StartHoldLimitRemediation {
             command.launchpadTaskAmountValue(),
             command.reservationIdempotencyId());
 
-        if (command.disableAutoTransfer()) {
-            createLaunchpadTask(balanceReservationId, command);
-            return;
-        }
-
         ExcessMoneyAccountModel externalAccount = asiaGatewayClient.getExcessMoneyAccount(command.profileId());
 
         if (externalAccount == null) {

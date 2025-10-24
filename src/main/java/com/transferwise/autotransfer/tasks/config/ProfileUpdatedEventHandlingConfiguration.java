@@ -286,8 +286,7 @@ public class ProfileUpdatedEventHandlingConfiguration {
             null,
             null,
             null,
-            reservationIdempotencyId,
-            false
+            reservationIdempotencyId
             ));
     }
 

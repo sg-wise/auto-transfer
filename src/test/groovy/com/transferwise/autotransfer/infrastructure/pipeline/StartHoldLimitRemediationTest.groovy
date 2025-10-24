@@ -47,7 +47,7 @@ class StartHoldLimitRemediationTest extends Specification {
             Long groupId = 77L
             Long balanceReservationId = 99L
             String reservationIdempotencyId = "abcd"
-            def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId, false)
+            def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId)
         when:
             startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
         then:
@@ -76,7 +76,7 @@ class StartHoldLimitRemediationTest extends Specification {
             Long groupId = 77L
             Long balanceReservationId = 99L
             String reservationIdempotencyId = "abcd"
-            def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId, false)
+            def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId)
         when:
             startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
         then:
@@ -107,7 +107,7 @@ class StartHoldLimitRemediationTest extends Specification {
             Long balanceReservationId = 99L
             String reservationIdempotencyId = "abcd"
             Profile profile = ProfileFactory.aProfileWithProperties(profileId: profileId, country: Country.MY)
-            def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId, false)
+            def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId)
             def command = CreateMessageCommand.builder().id("1231").notificationId("myr-limit-external-account-deleted").profileId(profileId).build()
         when:
             startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
@@ -119,35 +119,6 @@ class StartHoldLimitRemediationTest extends Specification {
             1 * asiaGatewayClient.deleteExcessMoneyAccount(profileId)
             1 * notificationHandlerService.buildNotificationCommandForDeletingInvalidExternalAccount(profileId, profile.getUserId(), SiteCurrency.SGD) >> command
             1 * notificationServiceClient.sendNotification(command)
-            0 * tasksService.addTask({ task ->
-                task.getType().equals(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name())
-            })
-            1 * tasksService.addTask({ task ->
-                task.getType().equals(TaskType.OPEN_LAUNCHPAD_TASK.name())
-            })
-    }
-
-    def "pipeline works as expected when disableAutoTransfer is true"() {
-        given:
-            Long profileId = 1L
-            Long transferId = 3L
-            BigDecimal launchpadTaskAmountValue = BigDecimal.TEN
-            SiteCurrency launchpadTaskAmountCurrency = SiteCurrency.MYR
-            Long balanceId = 88L
-            Long groupId = 77L
-            Long balanceReservationId = 99L
-            String reservationIdempotencyId = "abcd"
-            def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId, true)
-        when:
-            startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
-        then:
-            1 * createBalanceReservation.reserve(profileId, balanceId, groupId, launchpadTaskAmountCurrency, launchpadTaskAmountValue, reservationIdempotencyId) >> balanceReservationId
-            0 * asiaGatewayClient.getExcessMoneyAccount(_)
-            0 * accountDetailsClient.getAccount(_)
-            0 * profileService.getProfileById(_)
-            0 * asiaGatewayClient.deleteExcessMoneyAccount(_)
-            0 * notificationHandlerService.buildNotificationCommandForDeletingInvalidExternalAccount(_, _, _)
-            0 * notificationServiceClient.sendNotification(_)
             0 * tasksService.addTask({ task ->
                 task.getType().equals(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name())
             })

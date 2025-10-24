@@ -184,8 +184,7 @@ public class DepositEventHandlingConfiguration {
             TRANSFER_CHANNEL.equals(event.getChannel().getName()) ? Long.valueOf(event.getChannel().getReferenceId()) : null,
             target != null ? target.getBalanceId() : null,
             target != null ? target.getGroupId() : null,
-            reservationIdempotencyId,
-            false
+            reservationIdempotencyId
         );
     }
 

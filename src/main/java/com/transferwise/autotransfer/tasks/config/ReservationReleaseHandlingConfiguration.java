@@ -98,9 +98,8 @@ public class ReservationReleaseHandlingConfiguration {
                 TRANSFER_CHANNEL.equals(event.getChannel().getName()) ? Long.valueOf(event.getChannel().getReferenceId()) : null,
                 target.getBalanceId(),
                 target.getGroupId(),
-                reservationIdempotencyId,
-                false)
-            );
+                reservationIdempotencyId
+            ));
     }
 
     // CLOSE LAUNCHPAD TASK

@@ -44,7 +44,7 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
             def amount = BigDecimal.TEN
             def currency = SiteCurrency.MYR
             String reservationIdempotencyId = "abcd"
-            def command = new StartHoldLimitRemediationCommand(PROFILE_ID, amount, currency, 5L, 88L, 77L, reservationIdempotencyId, false)
+            def command = new StartHoldLimitRemediationCommand(PROFILE_ID, amount, currency, 5L, 88L, 77L, reservationIdempotencyId)
             when(balanceClient.createWithdrawal(eq(PROFILE_ID), any(), any())).thenReturn(BalanceTestFactory.aWithdrawalResponse(amount, currency, reservationTransactionId))
             when(asiaGatewayClient.getExcessMoneyAccount(eq(PROFILE_ID))).thenReturn(TestFixtures.aExcessMoneyRefundAccount(PROFILE_ID))
             when(accountDetailsClient.getAccount(TestFixtures.TEST_RECIPIENT_ID)).thenReturn(AccountFactory.anAccount(PROFILE_ID, SiteCurrency.MYR))

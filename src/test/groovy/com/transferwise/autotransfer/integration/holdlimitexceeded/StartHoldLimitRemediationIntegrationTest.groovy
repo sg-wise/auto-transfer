@@ -18,7 +18,6 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
 
     def setup() {
         reset(createBalanceReservation)
-        reset(profileClient)
     }
 
     def "Verify full pipeline works for StartHoldLimitRemediationCommand when External Account exists by scheduling transfer"() {
@@ -39,7 +38,7 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             when(profileClient.getProfileById(profileId)).thenReturn(ProfileFactory.aProfileWithProperties(profileId: profileId, country: Country.MY))
             when(accountDetailsClient.getAccount(excessAccount.getRecipientId())).thenReturn(excessAccountRecipient)
         when:
-            startHoldLimitRemediation.execute(new StartHoldLimitRemediationCommand(profileId, amount, currency, transferId, balanceId, groupId, reservationIdempotencyId, false))
+            startHoldLimitRemediation.execute(new StartHoldLimitRemediationCommand(profileId, amount, currency, transferId, balanceId, groupId, reservationIdempotencyId))
         then:
             def scheduleTransferTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name(), null, 1)
             def transferCommand = jsonConverter.toObject(scheduleTransferTask[0].getData(), TransferFromBalanceReservationCommand.class)
@@ -76,7 +75,7 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             doNothing().when(asiaGatewayClient).deleteExcessMoneyAccount(profileId)
             doNothing().when(notificationServiceClient).sendNotification(any())
         when:
-            startHoldLimitRemediation.execute(new StartHoldLimitRemediationCommand(profileId, amount, currency, transferId, balanceId, groupId, reservationIdempotencyId, false))
+            startHoldLimitRemediation.execute(new StartHoldLimitRemediationCommand(profileId, amount, currency, transferId, balanceId, groupId, reservationIdempotencyId))
         then:
             def openLaunchpadTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.OPEN_LAUNCHPAD_TASK.name(), null, 1)
             noExceptionThrown()
@@ -113,7 +112,7 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             when(createBalanceReservation.reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId)).thenReturn(reservationTransactionId)
             when(asiaGatewayClient.getExcessMoneyAccount(eq(profileId))).thenReturn(null)
         when:
-            startHoldLimitRemediation.execute(new StartHoldLimitRemediationCommand(profileId, amount, currency, transferId, balanceId, groupId, reservationIdempotencyId, false))
+            startHoldLimitRemediation.execute(new StartHoldLimitRemediationCommand(profileId, amount, currency, transferId, balanceId, groupId, reservationIdempotencyId))
         then:
             def openLaunchpadTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.OPEN_LAUNCHPAD_TASK.name(), null, 1)
             noExceptionThrown()
@@ -128,39 +127,5 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
 
             verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId) || true
             verify(asiaGatewayClient).getExcessMoneyAccount(profileId) || true
-    }
-
-    def "Verify full pipeline works for StartHoldLimitRemediationCommand when disableAutoTransfer is true by opening launchpad task"() {
-        given:
-            def reservationTransactionId = 99L
-            def profileId = 10L
-            def amount = BigDecimal.TEN
-            def currency = SiteCurrency.MYR
-            def transferId = 5L
-            def balanceId = 88L
-            def groupId = 77L
-            String reservationIdempotencyId = "abcd"
-        and:
-            when(createBalanceReservation.reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId)).thenReturn(reservationTransactionId)
-        when:
-            startHoldLimitRemediation.execute(new StartHoldLimitRemediationCommand(profileId, amount, currency, transferId, balanceId, groupId, reservationIdempotencyId, true))
-        then:
-            def openLaunchpadTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.OPEN_LAUNCHPAD_TASK.name(), null, 1)
-            noExceptionThrown()
-            def openLaunchpadTaskCommand = jsonConverter.toObject(openLaunchpadTask[0].getData(), OpenLaunchpadTaskCommand.class)
-            openLaunchpadTaskCommand.profileId() == profileId
-            openLaunchpadTaskCommand.balanceReservationId() == reservationTransactionId
-            openLaunchpadTaskCommand.launchpadTaskAmount().getAmount() == amount
-            openLaunchpadTaskCommand.launchpadTaskAmount().getCurrency() == currency
-            openLaunchpadTaskCommand.transferId() == transferId
-
-            openLaunchpadTask[0].getId().toString() == UUID.nameUUIDFromBytes(("start-hold-limit-remediation-" + "open-launchpad-task-" + profileId + "-" + reservationTransactionId).getBytes()).toString()
-
-            verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId) || true
-            verify(asiaGatewayClient, never()).getExcessMoneyAccount(profileId) || true
-            verify(accountDetailsClient, never()).getAccount(anyLong()) || true
-            verify(profileClient, never()).getProfileById(profileId) || true
-            verify(asiaGatewayClient, never()).deleteExcessMoneyAccount(profileId) || true
-            verify(notificationServiceClient, never()).sendNotification(any()) || true
     }
 }
