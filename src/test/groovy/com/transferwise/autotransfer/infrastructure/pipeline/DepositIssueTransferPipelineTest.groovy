@@ -33,6 +33,7 @@ import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferCli
 import com.transferwise.autotransfer.switchoff.AutoTransferSwitchOffContext
 import com.transferwise.autotransfer.switchoff.GlobalSwitchOffService
 import com.transferwise.common.domain.Country
+import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.kycp.client.v2.DeactivationClientV2
 import com.transferwise.kycp.interfaces.DeactivationState
@@ -80,6 +81,7 @@ class DepositIssueTransferPipelineTest extends Specification {
     SepaClient sepaClient
     ProfileClient profileClient
     MetricsTemplate metricsTemplate
+    ISystemOptionService systemOptionService
 
     def setup() {
         depositIssueTransferPipeline = new DepositIssueTransferPipeline()
@@ -122,6 +124,8 @@ class DepositIssueTransferPipelineTest extends Specification {
         depositIssueTransferPipeline.sepaclient = sepaClient
         metricsTemplate = Mock(MetricsTemplate)
         depositIssueTransferPipeline.metricsTemplate = metricsTemplate
+        systemOptionService = Mock(ISystemOptionService)
+        depositIssueTransferPipeline.systemOptionService = systemOptionService
 
         deactivationClient = Mock(DeactivationClientV2) {
             getUserStateV2(_) >> Mono.just(new DeactivationUserStateV2(
@@ -830,6 +834,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
             depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> false
+            depositIssueTransferPipeline.systemOptionService.getOptionAsSet(_, _) >> Collections.emptySet()
         when:
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
@@ -846,6 +851,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
             depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> false
             depositIssueTransferPipeline.features.assignForProfile("balance-check-should-trigger-refund", TEST_PROFILE_ID) >> true
+            depositIssueTransferPipeline.systemOptionService.getOptionAsSet(_, _) >> Set.of("EUR")
         when:
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
@@ -902,6 +908,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .required(false)
                     .build()
             }
+            depositIssueTransferPipeline.systemOptionService.getOptionAsSet(_, _) >> Set.of("GBP")
         when:
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:

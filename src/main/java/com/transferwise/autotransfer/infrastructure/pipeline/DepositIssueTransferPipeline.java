@@ -32,6 +32,7 @@ import com.transferwise.autotransfer.service.messaging.transfer.AsyncTransferCli
 import com.transferwise.autotransfer.switchoff.AutoTransferSwitchOffContext;
 import com.transferwise.autotransfer.switchoff.GlobalSwitchOffService;
 import com.transferwise.common.domain.Country;
+import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.kycp.client.v2.DeactivationClientV2;
 import com.transferwise.kycp.interfaces.DeactivationState;
@@ -70,6 +71,7 @@ import static com.transferwise.fx.payment.SiteCurrency.CRC;
 import static com.transferwise.fx.payment.SiteCurrency.EGP;
 import static com.transferwise.fx.payment.SiteCurrency.EUR;
 import static com.transferwise.fx.payment.SiteCurrency.GEL;
+import static com.transferwise.fx.payment.SiteCurrency.GBP;
 import static com.transferwise.fx.payment.SiteCurrency.HKD;
 import static com.transferwise.fx.payment.SiteCurrency.IDR;
 import static com.transferwise.fx.payment.SiteCurrency.INR;
@@ -132,8 +134,10 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     // Features
     private static final String JPY_DEPO_NO_ORDER_TOP_UP = "jpy-depo-no-order-top-up";
-    private static final String BALANCE_CHECK_SHOULD_TRIGGER_REFUND = "balance-check-should-trigger-refund";
     static final String SKIP_EXISTING_BALANCE_CHECK = "skip-existing-balance-check";
+
+    private static final String BALANCE_FALLBACK_REFUND_FULLY_ENABLED = "BALANCE_FALLBACK_REFUND_FULLY_ENABLED";
+    private static final Set<String> BALANCE_FALLBACK_REFUND_ENABLED_CURRENCIES = Set.of(GBP.name());
 
     private static final String RANDOM_DEPOSIT_LOG_PREFIX = "RANDOM DEPOSIT";
     private static final String RANDOM_DEPOSIT_REFUND_REASON = "unknown sender detected";
@@ -210,6 +214,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     @Autowired
     MetricsTemplate metricsTemplate;
+
+    @Autowired
+    ISystemOptionService systemOptionService;
 
     @Override
     public void process(DepositIssueParams params, long processingTriesCount, Actor actor) {
@@ -355,11 +362,14 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         try {
             if (!depositAccountClient.hasActiveBalanceDetails(profile.getId(), currency)) {
                 log.info("No active balance details for profile_id={} and currency={}, skipping BALANCE_FALLBACK", profile.getId(), currency);
-                if (features.assignForProfile(BALANCE_CHECK_SHOULD_TRIGGER_REFUND, profile.getId())) {
+                if (isEnabledForCurrency(BALANCE_FALLBACK_REFUND_FULLY_ENABLED, currency, BALANCE_FALLBACK_REFUND_ENABLED_CURRENCIES)) {
                     throw new BalanceTopupNotPossibleException("no active balance details for profile and currency");
                 }
 
-                log.info("[AUTO-REFUND-FEAT] - #{} - refundable candidate eligibility: {}.", params.getBankTransactionId(), params.getIsAutoRefundable());
+                String eligibility = params.getIsAutoRefundable() ? "ELIGIBLE" : "INELIGIBLE";
+                log.info("[BALANCE FALLBACK] [AUTO REFUND] [{}] #{} - currency: {}.",
+                    eligibility, params.getBankTransactionId(), currency);
+
                 metricsTemplate.registerDepositIssueCounter(BALANCE_FALLBACK_SKIP);
                 return Optional.empty();
             }
@@ -718,5 +728,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             LegacyLinkType.RECEIVE,
             reviewer
         );
+    }
+
+    /**
+     * Checks if the given currency is enabled for the specified key.
+     * Uses {@code defaultCurrencies} as a fallback if the system option is not configured.
+     */
+    public boolean isEnabledForCurrency(String key, SiteCurrency value, Set<String> defaultCurrencies) {
+        return systemOptionService.getOptionAsSet(key, defaultCurrencies).contains(value.name());
     }
 }
