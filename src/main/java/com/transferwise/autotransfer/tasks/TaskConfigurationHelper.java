@@ -71,6 +71,10 @@ public class TaskConfigurationHelper {
                 )
             ).handler(mhb -> mhb
                 .processor(message -> {
+                    if (isPoisonPill(message)) {
+                        return new BatchProcessor.ProcessResult().setResultCode(BatchProcessor.ProcessResult.ResultCode.DONE);
+                    }
+
                     var event = deserialize(message, eventClazz, kafkaTopicName);
                     var wkpTaskParams = taskParams.apply(event);
                     if (wkpTaskParams != null) {
@@ -78,6 +82,10 @@ public class TaskConfigurationHelper {
                     }
                     return new BatchProcessor.ProcessResult().setResultCode(BatchProcessor.ProcessResult.ResultCode.DONE);
                 }).messageFilter(message -> { // Having a message filter we filter before processor gets executed
+                    if (isPoisonPill(message)) {
+                        return false;
+                    }
+
                     var event = deserialize(message, eventClazz, kafkaTopicName);
                     return addTaskPredicate.test(event);
                 }).processingPolicy(ppb -> ppb.keyAsLane().keyAsEntity()
@@ -196,8 +204,19 @@ public class TaskConfigurationHelper {
 
     private <M> UUID getUniqueId(Function<M, UUID> uniqueIdProvider, Message<String, byte[]> message,
                                  Class<M> eventClazz, String kafkaTopicName) {
+        if (isPoisonPill(message)) {
+            return UUID.randomUUID();
+        }
+
         return Optional.ofNullable(deserialize(message, eventClazz, kafkaTopicName))
             .map(uniqueIdProvider)
             .orElse(UUID.randomUUID());
     }
+
+    private boolean isPoisonPill(Message<?, ?> message) {
+        return KafkaTopics.TRANSFER_STATE_CHANGE.equals(message.getTopic())
+            && message.getPartition() == 2
+            && message.getOffset() == 1667105633;
+    }
+
 }
