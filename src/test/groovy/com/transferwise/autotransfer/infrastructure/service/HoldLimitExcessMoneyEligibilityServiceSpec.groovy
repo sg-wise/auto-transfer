@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.service
 
 
-import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
@@ -20,24 +19,21 @@ class HoldLimitExcessMoneyEligibilityServiceSpec extends Specification {
 
     HoldLimitExcessMoneyEligibilityService service
     GetExcessMoney getExcessMoney
-    Features featureServiceClient
 
     def setup() {
-        featureServiceClient = Mock(Features)
         getExcessMoney = Mock(GetExcessMoney)
 
-        service = new HoldLimitExcessMoneyEligibilityService(getExcessMoney, featureServiceClient)
+        service = new HoldLimitExcessMoneyEligibilityService(getExcessMoney)
     }
 
     // Create a set of shared test parameters that can be used by both test methods
     static def testCaseParams() {
         return [
-                // description               | profileCountry | isExcessMoney | excludeSgDivestedProfiles | eligibleForExcessMoney | eligibleForHoldLimitRemediation
-                ["Singapore profile without excess money",                              Country.SG, false, _,  false, false],
-                ["Malaysia profile without excess money",                               Country.MY, false, _,  false, false],
-                ["Malaysia profile with excess money",                                  Country.MY, true,  _,  false, true],
-                ["Singapore profile with excess money and should exclude divested",     Country.SG, true, true, false, false],
-                ["Singapore profile with excess money and should not exclude divested", Country.SG, true, false, true, false]
+                // description               | profileCountry | isExcessMoney | eligibleForExcessMoney | eligibleForHoldLimitRemediation
+                ["Singapore profile without excess money",  Country.SG, false, false, false],
+                ["Malaysia profile without excess money",   Country.MY, false, false, false],
+                ["Malaysia profile with excess money",      Country.MY, true,  false, true],
+                ["Singapore profile with excess money",     Country.SG, true,  true, false]
         ]
     }
 
@@ -48,15 +44,13 @@ class HoldLimitExcessMoneyEligibilityServiceSpec extends Specification {
             ExcessMoney malaysiaExcessMoney = excessMoney(SiteCurrency.MYR, getDefaultTestRuleForMalaysia())
             ExcessMoney excessMoneyForProfile = profileCountry == Country.MY ? malaysiaExcessMoney : singaporeExcessMoney
             Optional<ExcessMoney> excessMoney = isExcessMoney ? Optional.of(excessMoneyForProfile) : Optional.empty()
-            Long featureServiceCallCount = isExcessMoney && (profileCountry == Country.SG) ? 1L : 0L
         when:
             def eligibleForExcessMoneyCheck = service.isDepositEligibleForExcessMoneyCheck(PROFILE_ID, SiteCurrency.MYR)
         then:
             eligibleForExcessMoneyCheck == expectedEligibility
             1 * getExcessMoney.execute(PROFILE_ID, SiteCurrency.MYR) >> excessMoney
-            featureServiceCallCount * featureServiceClient.isEnabledForProfile("exclude-sg-divested-profiles", PROFILE_ID) >> excludeSgDivestedProfiles
         where:
-            [description, profileCountry, isExcessMoney, excludeSgDivestedProfiles, expectedEligibility, _] << testCaseParams()
+            [description, profileCountry, isExcessMoney, expectedEligibility, _] << testCaseParams()
 
     }
 
@@ -73,7 +67,7 @@ class HoldLimitExcessMoneyEligibilityServiceSpec extends Specification {
             holdLimitRemediationResult == expectedHoldLimitRemediationResult
             1 * getExcessMoney.execute(PROFILE_ID, SiteCurrency.MYR) >> excessMoney
         where:
-        [description, profileCountry, isExcessMoney, _, _, expectedHoldLimitRemediationResult] << testCaseParams()
+        [description, profileCountry, isExcessMoney, _, expectedHoldLimitRemediationResult] << testCaseParams()
     }
 
     def static excessMoney(SiteCurrency currency, ExcessMoneyRefundRule rule) {

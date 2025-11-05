@@ -50,7 +50,6 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.SGD, 5)
             doReturn(profile).when(profileClient).getProfileById(eq(profileId))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(eq(profileId))
-            doReturn(false).when(features).isEnabledForProfile(eq("exclude-sg-divested-profiles"), eq(profileId))
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "having excess recipient details"
             doReturn(aExcessMoneyRefundAccount(depositEvent.profileId)).when(asiaGatewayClient).getExcessMoneyAccount(eq(profileId))
@@ -105,7 +104,6 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.SGD, 5)
             doReturn(newProfile).when(profileClient).getProfileById(eq(profileId))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(eq(profileId))
-            doReturn(false).when(features).isEnabledForProfile(eq("exclude-sg-divested-profiles"), eq(profileId))
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "having excess recipient details"
             doReturn(aExcessMoneyRefundAccount(profileId)).when(asiaGatewayClient).getExcessMoneyAccount(eq(profileId))
@@ -156,7 +154,6 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.SGD, 5)
             doReturn(profile).when(profileClient).getProfileById(eq(profileId))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(eq(profileId))
-            doReturn(false).when(features).isEnabledForProfile(eq("exclude-sg-divested-profiles"), eq(profileId))
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "having excess recipient details"
             doReturn(aExcessMoneyRefundAccount(profileId)).when(asiaGatewayClient).getExcessMoneyAccount(eq(profileId))
@@ -195,37 +192,29 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             excessMoneyCheckCommand.excessMoneyCheckTime() == investedBalanceInvestmentStateChangeEvent.getChangedAt().truncatedTo(ChronoUnit.MILLIS)
     }
 
-    @Unroll
-    def "Verify full pipeline for investedBalanceInvestmentStateChange is not started for conditions"() {
+    def "Verify full pipeline for investedBalanceInvestmentStateChange is not started for INVESTED state"() {
         given:
             def investedBalanceInvestmentStateChangeEvent = EventFactory.aInvestedBalanceInvestmentStateChangeEvent()
-            investedBalanceInvestmentStateChangeEvent.setNewState(newState)
+            investedBalanceInvestmentStateChangeEvent.setNewState("INVESTED")
             def profile = aSingaporeanProfile(investedBalanceInvestmentStateChangeEvent.getProfileId())
         and:
             rateClient.addRate(SiteCurrency.SGD, SiteCurrency.SGD, 1.0)
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.SGD, 5)
             doReturn(profile).when(profileClient).getProfileById(eq(investedBalanceInvestmentStateChangeEvent.getProfileId()))
-            doReturn(shouldExcludeDivestedProfiles).when(features).isEnabledForProfile(eq("exclude-sg-divested-profiles"), eq(investedBalanceInvestmentStateChangeEvent.getProfileId()))
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(investedBalanceInvestmentStateChangeEvent.getProfileId()), eq(BALANCE_QUERY))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.INVESTMENT_STATE_CHANGE, investedBalanceInvestmentStateChangeEvent.profileId, investedBalanceInvestmentStateChangeEvent)
             testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
         then: "Excess money check task not queued"
             thrown(ConditionTimeoutException)
-        where:
-            newState       | shouldExcludeDivestedProfiles
-            "INVESTED"     | true
-            "INVESTED"     | false
-            "NOT_INVESTED" | true
     }
 
-    @Unroll
-    def "Verify full pipeline for profile Updated event is not started for conditions"() {
+    def "Verify full pipeline for profile Updated event is not started for ineligible new country"() {
         given:
             def profileUpdatedEvent = EventFactory.aProfileUpdatedEvent()
             def profileId = 1L
             def oldProfile = ProfileFactory.aProfileWithProperties([country: Country.MY, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
-            def newProfile = ProfileFactory.aProfileWithProperties([country: newCountry, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
+            def newProfile = ProfileFactory.aProfileWithProperties([country: Country.US, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
             profileUpdatedEvent.setOldProfile(oldProfile)
             profileUpdatedEvent.setNewProfile(newProfile)
             profileUpdatedEvent.setUpdatedPropertyNames(List.of("address.country"))
@@ -233,17 +222,12 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.SGD, SiteCurrency.SGD, 1.0)
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.SGD, 5)
             doReturn(newProfile).when(profileClient).getProfileById(eq(profileId))
-            doReturn(shouldExcludeDivestedProfiles).when(features).isEnabledForProfile(eq("exclude-sg-divested-profiles"), eq(profileId))
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.PROFILE_UPDATED, profileUpdatedEvent.newProfile.id, profileUpdatedEvent)
             testTaskHelper.waitForTaskToBeEnqueued(TaskType.EXCESS_MONEY_CHECK.name(), null, 1)
         then: "Excess money check task not queued"
             thrown(ConditionTimeoutException)
-        where:
-            newCountry | shouldExcludeDivestedProfiles
-            Country.SG | true
-            Country.US | false
     }
 
     @Unroll
@@ -255,7 +239,6 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.SGD, SiteCurrency.SGD, 1.0)
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.SGD, 5)
             doReturn(profile).when(profileClient).getProfileById(eq(profileId))
-            doReturn(shouldExcludeDivestedProfiles).when(features).isEnabledForProfile(eq("exclude-sg-divested-profiles"), eq(profileId))
             doReturn(balanceResponse).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
@@ -263,10 +246,9 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
         then: "Excess money check task not queued"
             thrown(ConditionTimeoutException)
         where:
-            profile                        | balanceResponse                     | shouldExcludeDivestedProfiles    | description
-            aMalaysianProfile(125L)        | balanceValuesListResponse()         | false                            | "Malaysian profile should not trigger task"
-            aSingaporeanProfile(125L)      | belowLimitBalanceResponse()         | false                            | "Singaporean profile with balance below 20000 SGD limit"
-            aSingaporeanProfile(125L)      | aboveLimitBalanceResponse()         | true                             | "Singaporean profile with balance above 20000 SGD but feature flag enabled"
+            profile                        | balanceResponse                     | description
+            aMalaysianProfile(125L)        | balanceValuesListResponse()         | "Malaysian profile should not trigger task"
+            aSingaporeanProfile(125L)      | belowLimitBalanceResponse()         | "Singaporean profile with balance below 20000 SGD limit"
     }
 
     def "Verify missing external account task is setup if refunding account hasn't been set up by CST"() {
@@ -277,7 +259,6 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.GBP, SiteCurrency.SGD, 1.0)
             doReturn(aSingaporeanProfile(depositEvent.getProfileId())).when(profileClient).getProfileById(eq(depositEvent.getProfileId()))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(depositEvent.getProfileId())
-            doReturn(false).when(features).isEnabledForProfile(eq("exclude-sg-divested-profiles"), eq(depositEvent.getProfileId()))
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(depositEvent.getProfileId()), eq(BALANCE_QUERY))
         and: "refund recipient has not been created"
             doReturn(null).when(asiaGatewayClient).getExcessMoneyAccount(anyLong())
@@ -309,7 +290,6 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             doReturn(profileEligibleForshouldDeactivateImmediately).when(balanceLimitService).profileEligibleForshouldDeactivateImmediately(eq(profileId))
             doReturn(aSingaporeanProfile(profileId)).when(profileClient).getProfileById(eq(profileId))
             doReturn(Optional.of(aExcessBalanceAccountResponse())).when(balanceClient).getActiveAccount(profileId)
-            doReturn(false).when(features).isEnabledForProfile(eq("exclude-sg-divested-profiles"), eq(profileId))
             doReturn(balanceValuesListResponse()).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "refund recipient has not been created"
             doReturn(null).when(asiaGatewayClient).getExcessMoneyAccount(anyLong())
@@ -382,9 +362,5 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
 
     def belowLimitBalanceResponse() {
         [BalanceHelper.makeBalanceValue(BigDecimal.valueOf(15000), SiteCurrency.SGD, true, true)]
-    }
-
-    def aboveLimitBalanceResponse() {
-        [BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000), SiteCurrency.SGD, true, true)]
     }
 }

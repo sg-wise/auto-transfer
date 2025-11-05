@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.tasks.config;
 
-import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.model.BalanceLimitActivationCommand;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
@@ -33,12 +32,9 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
     private static final SiteCurrency INVESTED_BALANCE_SUPPORTING_COUNTRY_CURRENCY = SiteCurrency.SGD;
     private static final String NOT_INVESTED = "NOT_INVESTED";
     private static final String INVESTED = "INVESTED";
-    private static final String EXCLUDE_SG_DIVESTED_PROFILES = "exclude-sg-divested-profiles";
-
     @Qualifier("cached")
     private final ProfileClient profileClient;
     private final TaskConfigurationHelper taskConfigurationHelper;
-    private final Features features;
 
     @Bean
     public MessageBucket<String, byte[]> investmentStateChangeEventWkpTask(WkpDsl wkpDsl) {
@@ -54,16 +50,11 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
 
     private boolean shouldProcessInvestedStateChangeEvent(InvestedBalanceInvestmentStateChangeEvent event) {
         boolean profileCountrySupportsAssets = profileCountrySupportsAssets(event.getProfileId());
-        boolean shouldIncludeDivested = !shouldExcludeDivested(event.getProfileId());
-        log.info("[InvestedBalanceInvestmentStateChangeEventHandlingConfiguration] profileCountrySupportsAssets {} and shouldExcludeDivested {} for "
-            + "profile {} with newState {}", profileCountrySupportsAssets, shouldIncludeDivested, event.getProfileId(), event.getNewState());
+        log.info("[InvestedBalanceInvestmentStateChangeEventHandlingConfiguration] profileCountrySupportsAssets {} for profile {} with newState {}",
+            profileCountrySupportsAssets, event.getProfileId(), event.getNewState());
         return profileCountrySupportsAssets
             && (event.getNewState().equals(INVESTED)
-            || (event.getNewState().equals(NOT_INVESTED) && shouldIncludeDivested));
-    }
-
-    private boolean shouldExcludeDivested(Long profileId) {
-        return features.isEnabledForProfile(EXCLUDE_SG_DIVESTED_PROFILES, profileId);
+            || event.getNewState().equals(NOT_INVESTED));
     }
 
     private boolean profileCountrySupportsAssets(Long profileId) {

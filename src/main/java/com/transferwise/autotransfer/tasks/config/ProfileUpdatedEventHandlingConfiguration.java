@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
@@ -46,7 +45,6 @@ public class ProfileUpdatedEventHandlingConfiguration {
 
     @Qualifier("cached")
     private final BalanceClient balanceClient;
-    private final Features features;
     private final BalanceLimitService balanceLimitService;
     private final GetExcessMoney getExcessMoney;
     private final LaunchpadTaskRecordService launchpadTaskRecordService;
@@ -54,7 +52,6 @@ public class ProfileUpdatedEventHandlingConfiguration {
     private static final String ADDRESS_COUNTRY_PROPERTY_NAME = "address.country";
     private static final List<Country> HOLD_LIMIT_INTERESTED_ADDRESS_COUNTRY_LIST = List.of(Country.MY);
     private static final Map<Country, SiteCurrency> DEPOSIT_CURRENCY_BY_COUNTRY = Map.of(Country.MY, SiteCurrency.MYR);
-    private static final String EXCLUDE_SG_DIVESTED_PROFILES = "exclude-sg-divested-profiles";
 
     @Bean
     public MessageBucket<String, byte[]> profileUpdatedEventExcessMoneyWkpTask(WkpDsl wkpDsl) {
@@ -190,12 +187,7 @@ public class ProfileUpdatedEventHandlingConfiguration {
 
     public boolean shouldProcessExcessMoney(ProfileUpdatedEvent event) {
         Optional<Country> newAddressCountry = Country.findByIso3Code(event.getNewProfile().getAddress().getCountryIso3Code());
-        return (Country.SG.equals(newAddressCountry.get()) && !shouldExcludeDivested(event.getNewProfile().getId()))
-            || Country.JP.equals(newAddressCountry.get());
-    }
-
-    private boolean shouldExcludeDivested(Long profileId) {
-        return features.isEnabledForProfile(EXCLUDE_SG_DIVESTED_PROFILES, profileId);
+        return Country.SG.equals(newAddressCountry.get()) || Country.JP.equals(newAddressCountry.get());
     }
 
     public boolean shouldProcessMcaActivationTask(ProfileUpdatedEvent event) {

@@ -44,7 +44,6 @@ class NearHoldLimitPipelineIntegrationTest extends BaseIntegrationSpec {
             depositEvent.setProfileId(PROFILE_ID)
             def profile = aSingaporeanProfile(PROFILE_ID)
             doReturn(profile).when(profileClient).getProfileById(eq(PROFILE_ID))
-            doReturn(false).when(features).assignForProfile("exclude-sg-divested-profiles", profile.id)
             doReturn(List.of()).when(profileClient).getDuplicatesForProfile(PROFILE_ID)
             doReturn(getAvailableFundsResponse(new MoneyValue(AVAILABLE_FUNDS_CLOSE_TO_LIMIT, LIMIT_CURRENCY)))
                 .when(balanceClient).getAvailableFunds(PROFILE_ID, availableFundsQuery)
@@ -68,7 +67,6 @@ class NearHoldLimitPipelineIntegrationTest extends BaseIntegrationSpec {
             depositEvent.setProfileId(PROFILE_ID)
             def profile = aSingaporeanProfile(PROFILE_ID)
             doReturn(profile).when(profileClient).getProfileById(eq(PROFILE_ID))
-            doReturn(false).when(features).assignForProfile("exclude-sg-divested-profiles", profile.id)
             doReturn(List.of()).when(profileClient).getDuplicatesForProfile(PROFILE_ID)
             when(balanceClient.getAvailableFunds(PROFILE_ID, availableFundsQuery))
                 .thenReturn(getAvailableFundsResponse(new MoneyValue(AVAILABLE_FUNDS_CLOSE_TO_LIMIT, LIMIT_CURRENCY)))
@@ -88,7 +86,6 @@ class NearHoldLimitPipelineIntegrationTest extends BaseIntegrationSpec {
             depositEvent.setProfileId(PROFILE_ID)
             def profile = aSingaporeanProfile(PROFILE_ID)
             doReturn(profile).when(profileClient).getProfileById(eq(PROFILE_ID))
-            doReturn(false).when(features).assignForProfile("exclude-sg-divested-profiles", profile.id)
             doReturn(List.of()).when(profileClient).getDuplicatesForProfile(PROFILE_ID)
             doReturn(getAvailableFundsResponse(new MoneyValue(AVAILABLE_FUNDS_NOT_CLOSE_TO_LIMIT, LIMIT_CURRENCY)))
                 .when(balanceClient).getAvailableFunds(PROFILE_ID, availableFundsQuery)
@@ -107,26 +104,9 @@ class NearHoldLimitPipelineIntegrationTest extends BaseIntegrationSpec {
             depositEvent.setProfileId(PROFILE_ID)
             def profile = aSingaporeanProfile(PROFILE_ID)
             doReturn(profile).when(profileClient).getProfileById(eq(PROFILE_ID))
-            doReturn(false).when(features).assignForProfile("exclude-sg-divested-profiles", profile.id)
             doReturn(List.of()).when(profileClient).getDuplicatesForProfile(PROFILE_ID)
             doReturn(getAvailableFundsResponse(new MoneyValue(BigDecimal.valueOf(21000L), LIMIT_CURRENCY)))
                 .when(balanceClient).getAvailableFunds(PROFILE_ID, availableFundsQuery)
-            mockSingaporeLimitProviderResponse()
-        when:
-            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
-        and:
-            testTaskHelper.waitForTaskToFinish(TaskType.NEAR_HOLD_LIMIT.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
-        then:
-            thrown(ConditionTimeoutException)
-    }
-
-    def "Verify full pipeline for a deposit event where profile is excluded from near hold limit process"() {
-        given:
-            def depositEvent = EventFactory.aDepositEvent()
-            depositEvent.setProfileId(PROFILE_ID)
-            def profile = aSingaporeanProfile(PROFILE_ID)
-            doReturn(profile).when(profileClient).getProfileById(eq(PROFILE_ID))
-            doReturn(true).when(features).assignForProfile("exclude-sg-divested-profiles", profile.id)
             mockSingaporeLimitProviderResponse()
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
