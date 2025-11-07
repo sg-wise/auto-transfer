@@ -1,13 +1,13 @@
 # This is a Gradle generated file for dependency locking.
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
-com.avast.gradle.docker-compose:com.avast.gradle.docker-compose.gradle.plugin:0.17.18=classpath
-com.avast.gradle:gradle-docker-compose-plugin:0.17.18=classpath
-com.fasterxml.jackson.core:jackson-annotations:2.19.2=classpath
-com.fasterxml.jackson.core:jackson-core:2.19.2=classpath
-com.fasterxml.jackson.core:jackson-databind:2.19.2=classpath
-com.fasterxml.jackson.module:jackson-module-parameter-names:2.19.2=classpath
-com.fasterxml.jackson:jackson-bom:2.19.2=classpath
+com.avast.gradle.docker-compose:com.avast.gradle.docker-compose.gradle.plugin:0.17.19=classpath
+com.avast.gradle:gradle-docker-compose-plugin:0.17.19=classpath
+com.fasterxml.jackson.core:jackson-annotations:2.20=classpath
+com.fasterxml.jackson.core:jackson-core:2.20.1=classpath
+com.fasterxml.jackson.core:jackson-databind:2.20.1=classpath
+com.fasterxml.jackson.module:jackson-module-parameter-names:2.20.1=classpath
+com.fasterxml.jackson:jackson-bom:2.20.1=classpath
 com.google.code.findbugs:jsr305:3.0.2=classpath
 com.google.code.gson:gson:2.11.0=classpath
 com.google.errorprone:error_prone_annotations:2.27.0=classpath
