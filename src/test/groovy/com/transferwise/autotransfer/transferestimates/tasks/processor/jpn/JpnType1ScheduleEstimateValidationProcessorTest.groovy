@@ -60,8 +60,10 @@ class JpnType1ScheduleEstimateValidationProcessorTest extends Specification {
 
     def "uses estimated time at RECEIVED state if problematic delays are not present"() {
         given:
+            Instant currentTime = Instant.now(ClockHolder.getClock())
             estimatorService.fetchHistoricalEstimates(_ as TransferStateChangeEvent) >> getHistoricalEstimatesWithoutProblematicDelays()
             def event = TransferEstimatesUtils.aTransferStateChangeEventWithLicenseTypeAttribute()
+            event.setEventTime(Date.from(currentTime.plus(receiveEventTimeFromCurrent, MINUTES)))
         when:
             def scheduleEstimationValidationDto = jpnType1ScheduleEstimateValidationProcessor.getTimeToRunEstimateValidation(event, 1)
         then:
@@ -73,8 +75,14 @@ class JpnType1ScheduleEstimateValidationProcessorTest extends Specification {
             -> 10 MINUTES (time taken to move from RECEIVED to RFC as per estimations in NEW state.
             -> 40 MINUTES (time taken to move from RFC to DELIVERED as per estimations in RECEIVED state.
              */
-            assert Instant.now(ClockHolder.getClock()).plus(10, MINUTES).plus(40,
-                MINUTES) == scheduleEstimationValidationDto.getEstimatedTime().toInstant()
+            assert currentTime.plus(expectedEstimatedTimeFromCurreny, MINUTES) == scheduleEstimationValidationDto.getEstimatedTime().toInstant()
+        where:
+            receiveEventTimeFromCurrent | expectedEstimatedTimeFromCurreny
+            0                           | 120 // max(0 + 50, 120) = 120
+            60                          | 120 // max(60 + 50, 120) = 120
+            69                          | 120 // max(69 + 50, 120) = 120
+            71                          | 121 // max(71 + 50, 120) = 121
+            80                          | 130 // max(80 + 50, 120) = 130
     }
 
     private static List<HistoricalEstimationDto> getHistoricalEstimatesWithoutProblematicDelays() {
