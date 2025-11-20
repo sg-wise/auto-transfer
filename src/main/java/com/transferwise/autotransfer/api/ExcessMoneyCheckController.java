@@ -8,6 +8,7 @@ import com.transferwise.autotransfer.config.security.policy.service.ApiPartnerOr
 import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.MmRuleExecutorPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.NotificationServicePolicy;
+import com.transferwise.autotransfer.config.security.policy.service.PublicTransferPolicy;
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService;
 import com.transferwise.autotransfer.model.DepositLimit;
@@ -99,7 +100,8 @@ public class ExcessMoneyCheckController {
     }
 
     @SecurityPolicy(anyOf = {
-        @AllOf(ApiPartnerOrchestratorPolicy.class)
+        @AllOf(ApiPartnerOrchestratorPolicy.class),
+        @AllOf(PublicTransferPolicy.class)
     })
     @GetMapping(path = "/profiles/{profileId}/deposit-limit")
     public ResponseEntity<DepositLimitDto> getDepositLimitForProfile(@PathVariable("profileId") Long profileId,
