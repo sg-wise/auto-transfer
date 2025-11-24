@@ -1,13 +1,13 @@
 # This is a Gradle generated file for dependency locking.
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
-com.avast.gradle.docker-compose:com.avast.gradle.docker-compose.gradle.plugin:0.17.20=classpath
-com.avast.gradle:gradle-docker-compose-plugin:0.17.20=classpath
-com.fasterxml.jackson.core:jackson-annotations:2.20=classpath
-com.fasterxml.jackson.core:jackson-core:2.20.1=classpath
-com.fasterxml.jackson.core:jackson-databind:2.20.1=classpath
-com.fasterxml.jackson.module:jackson-module-parameter-names:2.20.1=classpath
-com.fasterxml.jackson:jackson-bom:2.20.1=classpath
+com.avast.gradle.docker-compose:com.avast.gradle.docker-compose.gradle.plugin:0.17.12=classpath
+com.avast.gradle:gradle-docker-compose-plugin:0.17.12=classpath
+com.fasterxml.jackson.core:jackson-annotations:2.19.2=classpath
+com.fasterxml.jackson.core:jackson-core:2.19.2=classpath
+com.fasterxml.jackson.core:jackson-databind:2.19.2=classpath
+com.fasterxml.jackson.module:jackson-module-parameter-names:2.19.2=classpath
+com.fasterxml.jackson:jackson-bom:2.19.2=classpath
 com.google.code.findbugs:jsr305:3.0.2=classpath
 com.google.code.gson:gson:2.11.0=classpath
 com.google.errorprone:error_prone_annotations:2.27.0=classpath
@@ -62,5 +62,5 @@ org.springframework.boot:spring-boot-loader-tools:3.5.7=classpath
 org.springframework:spring-core:6.2.12=classpath
 org.springframework:spring-jcl:6.2.12=classpath
 org.tomlj:tomlj:1.0.0=classpath
-org.yaml:snakeyaml:2.5=classpath
+org.yaml:snakeyaml:2.3=classpath
 empty=

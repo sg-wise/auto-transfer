@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.client.bss;
 
+import com.transferwise.autotransfer.model.BankTransactionVirtualAccountId;
 import com.transferwise.bankstatements.client.IBankTransactionsClient;
 import com.transferwise.bss.grpc.transaction.BankTransactions;
 import lombok.AllArgsConstructor;
@@ -20,7 +21,14 @@ public class GrpcBssClient implements BssClient {
     public Optional<String> getReference(Long bankTransactionId) {
         BankTransactions.BankTransaction transaction = bankTransactionsClient.findById(bankTransactionId);
         return StringUtils.isEmpty(transaction.getExternalReference())
-                ? Optional.empty()
-                : Optional.of(transaction.getExternalReference());
+            ? Optional.empty()
+            : Optional.of(transaction.getExternalReference());
+    }
+
+    @Override
+    public Optional<BankTransactionVirtualAccountId> getVirtualAccountId(Long bankTransactionId) {
+        return Optional.ofNullable(bankTransactionsClient.findById(bankTransactionId))
+            .filter(transaction -> StringUtils.hasText(transaction.getVirtualAccountId()))
+            .map(transaction -> new BankTransactionVirtualAccountId(transaction.getVirtualAccountId()));
     }
 }

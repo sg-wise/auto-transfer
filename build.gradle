@@ -6,7 +6,7 @@ plugins {
     id 'idea'
     id 'jacoco'
     id 'org.sonarqube' version '+'
-    id "com.avast.gradle.docker-compose" version "0.17.+"
+    id "com.avast.gradle.docker-compose" version "0.17.12"
 
     id 'com.wise.spring-boot-service.project'
     id 'com.wise.gradlewise.gha' version "+"

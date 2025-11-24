@@ -1,22 +1,35 @@
 package com.transferwise.autotransfer.factory
 
+import com.transferwise.autotransfer.client.helper.TestConstantsHelper
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.response.WithdrawalResponse
-import com.wise.balance.interfaces.vo.LedgerTypeValue
 import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.TransactionStateValue
 import com.wise.balance.interfaces.vo.TransactionTypeValue
-import com.wise.balance.interfaces.vo.v1.BalanceValue
+import com.wise.balance.interfaces.vo.v4.BalanceValue
+
+import java.time.Instant
 
 class BalanceTestFactory {
-    static BalanceValue aBalanceValue() {
-        BalanceValue.builder()
-            .id(1L)
-            .currency(SiteCurrency.GBP)
-            .amount(new MoneyValue(10.0, SiteCurrency.GBP))
-            .balanceType(LedgerTypeValue.AVAILABLE)
-            .reservedAmount(new MoneyValue(0.0, SiteCurrency.GBP))
-            .build()
+    static BalanceValue aBalanceValue(SiteCurrency currency = SiteCurrency.GBP) {
+        new BalanceValue(
+            1L,
+            currency,
+            new MoneyValue(BigDecimal.ONE, currency),
+            new MoneyValue(BigDecimal.ONE, currency),
+            new MoneyValue(BigDecimal.ONE, currency),
+            new MoneyValue(BigDecimal.ONE, currency),
+            "STANDARD",
+            null,
+            null,
+            "NOT_INVESTED",
+            Instant.now(),
+            Instant.now(),
+            true,
+            true,
+            1L,
+            TestConstantsHelper.TEST_BALANCE_RECIPIENT_ID
+        )
     }
 
     static aWithdrawalResponse(BigDecimal amount, SiteCurrency currency, Long transactionId) {

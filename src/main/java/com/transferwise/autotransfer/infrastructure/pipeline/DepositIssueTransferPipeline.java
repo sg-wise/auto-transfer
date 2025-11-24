@@ -33,6 +33,8 @@ import com.transferwise.autotransfer.switchoff.AutoTransferSwitchOffContext;
 import com.transferwise.autotransfer.switchoff.GlobalSwitchOffService;
 import com.transferwise.common.domain.Country;
 import com.transferwise.common.systemoption.domain.ISystemOptionService;
+import com.transferwise.deposit.api.vo.AccountSettlementType;
+import com.transferwise.deposit.api.vo.Balance;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.kycp.client.v2.DeactivationClientV2;
 import com.transferwise.kycp.interfaces.DeactivationState;
@@ -134,6 +136,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     // Features
     private static final String JPY_DEPO_NO_ORDER_TOP_UP = "jpy-depo-no-order-top-up";
+
+    private static final String DEPO_NO_ORDER_GROUP_TOP_UP = "depo-no-order-group-top-up";
+
     static final String SKIP_EXISTING_BALANCE_CHECK = "skip-existing-balance-check";
 
     private static final String BALANCE_FALLBACK_REFUND_FULLY_ENABLED = "BALANCE_FALLBACK_REFUND_FULLY_ENABLED";
@@ -460,7 +465,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             throw new BalanceTopupNotPossibleException("Deposit to balance capability is disabled for user #" + profile.getUserId() + " and profile #" + profile.getId());
         }
 
-        return getBalanceRecipientIfAvailable(profile, currency, amount)
+        Optional<Long> recipient = features.isEnabledForProfile(DEPO_NO_ORDER_GROUP_TOP_UP, profile.getId())
+            ? getBalanceLevelRecipientIfAvailable(params, profile, currency)
+            : empty();
+
+        return recipient.or(() -> getProfileLevelRecipientIfAvailable(profile, currency, amount))
             .orElseThrow(() -> new BalanceTopupNotPossibleException("no active balance for this profile and currency"));
     }
 
@@ -578,7 +587,51 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return profile.getAddress() != null && profile.getAddress().getCountryIso3Code() != null && country.countryISO3code().equals(profile.getAddress().getCountryIso3Code());
     }
 
-    private Optional<Long> getBalanceRecipientIfAvailable(Profile profile, SiteCurrency currency, Double amount) {
+    private Optional<Long> getBalanceLevelRecipientIfAvailable(DepositIssueParams params, Profile profile, SiteCurrency currency) {
+        var virtualAccountId = bssClient.getVirtualAccountId(params.getBankTransactionId());
+        if (virtualAccountId.isEmpty()) {
+            log.info("[DEPO NO ORDER] " +
+                "No virtual account id found for bank transaction id {}. " +
+                "Cannot use balance-level recipient.", params.getBankTransactionId());
+
+            return empty();
+        }
+
+        var depositAccounts = depositAccountClient.getActiveDepositAccounts(profile.getId(), currency, AccountSettlementType.BALANCE);
+        if (depositAccounts.isEmpty()) {
+            log.info("[DEPO NO ORDER] " +
+                "No active deposit-account found for profile id {} and currency {} of settlement balance. " +
+                "Cannot use balance-level recipient.", profile.getId(), currency);
+
+            return empty();
+        }
+
+        var balance = depositAccounts.stream()
+            .filter(account -> account.getAccountNumber().equals(virtualAccountId.get().value()))
+            .filter(account -> account.getGroup() != null)
+            .flatMap(account -> account.getGroup().getBalanceForCurrency(currency).stream())
+            .findFirst();
+
+        if (balance.isEmpty()) {
+            log.info("[DEPO NO ORDER] " +
+                "No balances found in deposit-account that matches profile id {} and currency {}. " +
+                "Cannot use balance-level recipient.", profile.getId(), currency);
+
+            return empty();
+        }
+
+        var recipientId = balance.map(Balance::id)
+            .flatMap(id -> balanceClient.getBalance(profile.getId(), id))
+            .filter(balanceValue -> balanceValue.getCurrency().equals(currency))
+            .map(com.wise.balance.interfaces.vo.v4.BalanceValue::getRecipientId);
+
+        recipientId.ifPresent(id -> log.info("[DEPO NO ORDER] Using balance-level recipient " +
+            "for profile {} and recipient {}", profile.getId(), id));
+
+        return recipientId;
+    }
+
+    private Optional<Long> getProfileLevelRecipientIfAvailable(Profile profile, SiteCurrency currency, Double amount) {
         if (isResidentInCountryAndWithoutExcessAccount(profile, Country.SG)) {
             log.info("[DEPO NO ORDER] Forced {} refund for Singaporean customer profile {}, as it exceeded regulatory limit defined in SingaporeLimitProvider",
                 currency, profile.getId());
@@ -625,7 +678,12 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                 log.info("[DEPO NO ORDER] target balance: {}, isActive: {}", targetBalance.orElse(null), isActive);
             }
 
-            return isActive ? of(account.getRecipientId()) : empty();
+            if (isActive) {
+                log.info("[DEPO NO ORDER] Using profile-level recipient for profile {} and recipient {}" , profile.getId(), account.getRecipientId());
+                return of(account.getRecipientId());
+            }
+
+            return empty();
         }
     }
 

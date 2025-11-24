@@ -46,14 +46,21 @@ public class RestDepositAccountClient implements DepositAccountClient {
     @Retryable(value = {
         Exception.class}, maxAttempts = 3, backoff = @Backoff(delay = 300, multiplier = 10))
     public boolean hasActiveBalanceDetails(Long profileId, SiteCurrency currency) {
+        return !getActiveDepositAccounts(profileId, currency, AccountSettlementType.BALANCE).isEmpty();
+    }
+
+    @Override
+    public List<DepositAccount> getActiveDepositAccounts(Long profileId, SiteCurrency currency, AccountSettlementType settlementType) {
         var query = GetAccountsQuery.builder()
             .profileId(profileId)
             .currency(currency)
-            .settlementType(AccountSettlementType.BALANCE)
+            .settlementType(settlementType)
             .build();
+
         return getAccountsForQuery(query)
             .stream()
-            .anyMatch(DepositAccount::getActive);
+            .filter(DepositAccount::getActive)
+            .toList();
     }
 
     @Override
