@@ -49,6 +49,7 @@ import com.transferwise.publictransfer.api.TransferMetadata;
 import com.wise.balance.interfaces.response.AccountResponse;
 import com.wise.balance.interfaces.vo.v2.BalanceValue;
 import com.wise.linkstate.interfaces.legacy.LegacyLinkType;
+import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -587,15 +588,22 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return profile.getAddress() != null && profile.getAddress().getCountryIso3Code() != null && country.countryISO3code().equals(profile.getAddress().getCountryIso3Code());
     }
 
+    private String maskAccountNumber(@NonNull String accountNumber) {
+        return accountNumber.substring(0, 2) + "****";
+    }
+
     private Optional<Long> getBalanceLevelRecipientIfAvailable(DepositIssueParams params, Profile profile, SiteCurrency currency) {
-        var virtualAccountId = bssClient.getVirtualAccountId(params.getBankTransactionId());
-        if (virtualAccountId.isEmpty()) {
+        var creditorAccountNumber = bssClient.getCreditorAccountNumber(params.getBankTransactionId());
+        if (creditorAccountNumber.isEmpty()) {
             log.info("[DEPO NO ORDER] " +
-                "No virtual account id found for bank transaction id {}. " +
+                "No creditor account number found for bank transaction id {}. " +
                 "Cannot use balance-level recipient.", params.getBankTransactionId());
 
             return empty();
         }
+
+        log.info("[DEPO NO ORDER] Found creditor {} for bank transaction id {}.",
+            maskAccountNumber(creditorAccountNumber.get().value()), params.getBankTransactionId());
 
         var depositAccounts = depositAccountClient.getActiveDepositAccounts(profile.getId(), currency, AccountSettlementType.BALANCE);
         if (depositAccounts.isEmpty()) {
@@ -606,16 +614,19 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             return empty();
         }
 
+        log.info("[DEPO NO ORDER] Found {} deposit-accounts for profile id {} and currency {} of settlement balance.",
+            depositAccounts.size(), profile.getId(), currency);
+
         var balance = depositAccounts.stream()
-            .filter(account -> account.getAccountNumber().equals(virtualAccountId.get().value()))
+            .filter(account -> account.getAccountNumber().equals(creditorAccountNumber.get().value()))
             .filter(account -> account.getGroup() != null)
             .flatMap(account -> account.getGroup().getBalanceForCurrency(currency).stream())
             .findFirst();
 
         if (balance.isEmpty()) {
             log.info("[DEPO NO ORDER] " +
-                "No balances found in deposit-account that matches profile id {} and currency {}. " +
-                "Cannot use balance-level recipient.", profile.getId(), currency);
+                "No balances found in deposit-account that matches: creditor account number: {} profile id {} and currency {}. " +
+                "Cannot use balance-level recipient.", maskAccountNumber(creditorAccountNumber.get().value()), profile.getId(), currency);
 
             return empty();
         }

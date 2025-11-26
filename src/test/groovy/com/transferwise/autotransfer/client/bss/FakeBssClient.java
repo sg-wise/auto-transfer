@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.client.bss;
 
-import com.transferwise.autotransfer.model.BankTransactionVirtualAccountId;
+import com.transferwise.autotransfer.model.BankTransactionAccountNumber;
 
 import java.util.Optional;
 
@@ -12,7 +12,7 @@ class FakeBssClient implements BssClient {
     }
 
     @Override
-    public Optional<BankTransactionVirtualAccountId> getVirtualAccountId(Long bankTransactionId) {
+    public Optional<BankTransactionAccountNumber> getCreditorAccountNumber(Long bankTransactionId) {
         return Optional.empty();
     }
 }
