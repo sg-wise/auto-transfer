@@ -25,7 +25,7 @@ import reactor.core.publisher.Mono;
 @RequiredArgsConstructor
 public class RestDepositAccountClient implements DepositAccountClient {
 
-    private static final String GET_ACCOUNTS_FOR_QUERY = "/v3/accounts/query";
+    private static final String GET_ACCOUNTS_FOR_QUERY = "/v4/accounts/query";
     private static final String REACTIVATE_ACCOUNT_DETAILS = "/v3/profiles/{profileId}/accounts/{accountId}/activate";
     private static final Duration TIMEOUT = Duration.ofSeconds(6);
     private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);

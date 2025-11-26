@@ -42,7 +42,7 @@ class RestDepositAccountClientIntSpec extends BaseIntegrationSpec {
                 .build()
 
             wireMockServer
-                    .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v3/accounts/query"))
+                    .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v4/accounts/query"))
                             .withRequestBody(equalToJson(jsonConverter.fromObject(query)))
                             .willReturn(okForContentType(APPLICATION_JSON_VALUE, """
                                 [
@@ -138,7 +138,7 @@ class RestDepositAccountClientIntSpec extends BaseIntegrationSpec {
             def profileId = 1L
             def query = GetAccountsQuery.builder().profileId(profileId).build()
             wireMockServer
-                .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v3/accounts/query"))
+                .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v4/accounts/query"))
                     .withRequestBody(equalToJson(jsonConverter.fromObject(query)))
                     .willReturn(okForContentType(APPLICATION_JSON_VALUE, """
                                 [

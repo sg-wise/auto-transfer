@@ -589,7 +589,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     }
 
     private String maskAccountNumber(@NonNull String accountNumber) {
-        return accountNumber.substring(0, 2) + "****";
+        return StringUtils.isEmpty(accountNumber) ? "****" : accountNumber.substring(0, 2) + "****";
     }
 
     private Optional<Long> getBalanceLevelRecipientIfAvailable(DepositIssueParams params, Profile profile, SiteCurrency currency) {
@@ -617,9 +617,26 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         log.info("[DEPO NO ORDER] Found {} deposit-accounts for profile id {} and currency {} of settlement balance.",
             depositAccounts.size(), profile.getId(), currency);
 
-        var balance = depositAccounts.stream()
+        var depositAccount = depositAccounts.stream()
+            .peek(account -> log.info("[DEPO NO ORDER]" +
+                    "Checking deposit-account with account number {} against creditor account number {}.",
+                    maskAccountNumber(account.getAccountNumber()), maskAccountNumber(creditorAccountNumber.get().value()))
+            )
             .filter(account -> account.getAccountNumber().equals(creditorAccountNumber.get().value()))
-            .filter(account -> account.getGroup() != null)
+            .findFirst();
+
+        if (depositAccount.isEmpty()) {
+            log.info("[DEPO NO ORDER] " +
+                "No deposit-account found that matches creditor account number: {} for profile id {} and currency {}. " +
+                "Cannot use balance-level recipient.", maskAccountNumber(creditorAccountNumber.get().value()), profile.getId(), currency);
+
+            return empty();
+        }
+
+        log.info("[DEPO NO ORDER] Found matching deposit-account with id {} for profile id {} and currency {}.",
+                depositAccount.get().getId(), profile.getId(), currency);
+
+        var balance = depositAccounts.stream()
             .flatMap(account -> account.getGroup().getBalanceForCurrency(currency).stream())
             .findFirst();
 
