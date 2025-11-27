@@ -588,10 +588,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return profile.getAddress() != null && profile.getAddress().getCountryIso3Code() != null && country.countryISO3code().equals(profile.getAddress().getCountryIso3Code());
     }
 
-    private String maskAccountNumber(@NonNull String accountNumber) {
-        return StringUtils.isEmpty(accountNumber) ? "****" : accountNumber.substring(0, 2) + "****";
-    }
-
     private Optional<Long> getBalanceLevelRecipientIfAvailable(DepositIssueParams params, Profile profile, SiteCurrency currency) {
         var creditorAccountNumber = bssClient.getCreditorAccountNumber(params.getBankTransactionId());
         if (creditorAccountNumber.isEmpty()) {
@@ -602,8 +598,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             return empty();
         }
 
-        log.info("[DEPO NO ORDER] Found creditor {} for bank transaction id {}.",
-            maskAccountNumber(creditorAccountNumber.get().value()), params.getBankTransactionId());
+        log.info("[DEPO NO ORDER] Found creditor account number for bank transaction id {}.", params.getBankTransactionId());
 
         var depositAccounts = depositAccountClient.getActiveDepositAccounts(profile.getId(), currency, AccountSettlementType.BALANCE);
         if (depositAccounts.isEmpty()) {
@@ -618,17 +613,13 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             depositAccounts.size(), profile.getId(), currency);
 
         var depositAccount = depositAccounts.stream()
-            .peek(account -> log.info("[DEPO NO ORDER]" +
-                    "Checking deposit-account with account number {} against creditor account number {}.",
-                    maskAccountNumber(account.getAccountNumber()), maskAccountNumber(creditorAccountNumber.get().value()))
-            )
             .filter(account -> account.getAccountNumber().equals(creditorAccountNumber.get().value()))
             .findFirst();
 
         if (depositAccount.isEmpty()) {
             log.info("[DEPO NO ORDER] " +
-                "No deposit-account found that matches creditor account number: {} for profile id {} and currency {}. " +
-                "Cannot use balance-level recipient.", maskAccountNumber(creditorAccountNumber.get().value()), profile.getId(), currency);
+                "No deposit-account found that matches creditor account number from bank transaction id for profile id {} and currency {}. " +
+                "Cannot use balance-level recipient.", profile.getId(), currency);
 
             return empty();
         }
@@ -636,14 +627,20 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         log.info("[DEPO NO ORDER] Found matching deposit-account with id {} for profile id {} and currency {}.",
                 depositAccount.get().getId(), profile.getId(), currency);
 
-        var balance = depositAccounts.stream()
-            .flatMap(account -> account.getGroup().getBalanceForCurrency(currency).stream())
-            .findFirst();
+        var group = depositAccount.get().getGroup();
+        if (group == null || group.getId() == null) {
+            log.info("[DEPO NO ORDER] " +
+                "Deposit-account with id {} has no group or candidate group id is null" +
+                "Cannot use balance-level recipient.", depositAccount.get().getId());
 
+            return empty();
+        }
+
+        var balance = group.getBalanceForCurrency(currency);
         if (balance.isEmpty()) {
             log.info("[DEPO NO ORDER] " +
-                "No balances found in deposit-account that matches: creditor account number: {} profile id {} and currency {}. " +
-                "Cannot use balance-level recipient.", maskAccountNumber(creditorAccountNumber.get().value()), profile.getId(), currency);
+                "No balances found in deposit-account from group {} that matches currency {}. " +
+                "Cannot use balance-level recipient.", group, currency);
 
             return empty();
         }
