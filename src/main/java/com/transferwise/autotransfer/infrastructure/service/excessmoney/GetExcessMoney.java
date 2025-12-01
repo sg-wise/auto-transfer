@@ -6,14 +6,17 @@ import com.transferwise.autotransfer.infrastructure.service.common.BalanceServic
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService;
 import com.transferwise.autotransfer.infrastructure.service.common.RateService;
 import com.transferwise.autotransfer.model.ExcessMoney;
+import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
+import com.transferwise.profile.interfaces.ProfileType;
 import com.wise.balance.interfaces.vo.MoneyValue;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -106,7 +109,8 @@ public class GetExcessMoney {
     }
 
     private Optional<ExcessMoney> getExcessMoneyInLimitCurrency(ExcessMoneyRefundRule config, Profile profile) {
-        var totalCashBalanceValueOptional = balanceService.getTotalCashBalanceValue(profile.getId(), config.getLimitCurrency());
+        var totalCashBalanceValueOptional = config.getLimitProvider().shouldAggregateRelatedProfiles(profile)
+                ? getBalanceValueForAllDuplicateProfilesOptional(config, profile) : balanceService.getTotalCashBalanceValue(profile.getId(), config.getLimitCurrency());
 
         if (totalCashBalanceValueOptional.isEmpty()) {
             return Optional.empty();
@@ -122,4 +126,27 @@ public class GetExcessMoney {
         BigDecimal excessMoney = totalCashBalanceValue.getValue().subtract(config.getTargetBalanceAmountAfterExcessRefund(profile));
         return Optional.of(new ExcessMoney(config, new MoneyValue(excessMoney, config.getLimitCurrency()), new MoneyValue(excessMoney, config.getLimitCurrency()), profile));
     }
+
+    private Optional<MoneyValue> getBalanceValueForAllDuplicateProfilesOptional(ExcessMoneyRefundRule config, Profile profile) {
+        List<Profile> allProfiles = new ArrayList<>(profileService.getDuplicatesForProfile(profile.getId())
+                .stream()
+                .filter(duplicateProfile -> {
+                    Optional<ExcessMoneyRefundRule> duplicateRule = getExcessMoneyRefundRule.getApplicableRule(duplicateProfile);
+                    return duplicateRule.isPresent() && duplicateRule.get().equals(config);
+                })
+                .toList());
+        allProfiles.add(profile);
+
+        BigDecimal totalBalance = allProfiles.stream()
+                .map(p -> balanceService.getTotalCashBalanceValue(p.getId(), config.getLimitCurrency()))
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .map(MoneyValue::getValue)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        return totalBalance.compareTo(BigDecimal.ZERO) == 0
+                ? Optional.empty()
+                : Optional.of(new MoneyValue(totalBalance, config.getLimitCurrency()));
+    }
+
 }

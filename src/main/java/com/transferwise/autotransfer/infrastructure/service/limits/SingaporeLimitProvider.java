@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 @Component
 public class SingaporeLimitProvider implements LimitProvider {
     public static final String OPT_OUT_OF_HIGHER_LIMITS_FEATURE = "OPT_OUT_OF_HIGHER_LIMITS_FEATURE";
+    public static final String WP_SHARED_LIMIT_ENABLED = "WP_SHARED_LIMIT_ENABLED";
     private static final String TIGER_BROKERS_CLIENT_ID = "tigerbrokers-cards";
     private static final BigDecimal OLD_LIMIT = BigDecimal.valueOf(5000L);
     // Limit for duplicate profile from connected partner
@@ -26,6 +27,7 @@ public class SingaporeLimitProvider implements LimitProvider {
     // Limit for primary Wise profile with duplicate profile
     private static final BigDecimal PRIMARY_WP_LIMIT = BigDecimal.valueOf(15_000L);
     private static final BigDecimal NON_WP_LIMIT = BigDecimal.valueOf(20_000L);
+    private static final BigDecimal FULL_LIMIT = BigDecimal.valueOf(20_000L);
     // Limit buffer of $50 is added to prevent rate fluctuations from transferring small excess amounts
     private static final BigDecimal LIMIT_BUFFER = BigDecimal.valueOf(50L);
 
@@ -59,6 +61,10 @@ public class SingaporeLimitProvider implements LimitProvider {
             return OLD_LIMIT;
         }
 
+        if (features.isEnabledForProfile(WP_SHARED_LIMIT_ENABLED, profile.getId())) {
+            return FULL_LIMIT;
+        }
+
         SharedProfileType profileType = profileOrSharedProfilesBelongToWisePlatform(profile);
         BigDecimal limit = switch (profileType) {
             case PRIMARY_WP -> PRIMARY_WP_LIMIT;
@@ -73,6 +79,11 @@ public class SingaporeLimitProvider implements LimitProvider {
     @Override
     public BigDecimal getTargetBalanceAmountAfterExcessRefund(Profile profile) {
         return getLimitAmount(profile).subtract(LIMIT_BUFFER);
+    }
+
+    @Override
+    public boolean shouldAggregateRelatedProfiles(Profile profile) {
+        return features.isEnabledForProfile(WP_SHARED_LIMIT_ENABLED, profile.getId());
     }
 
     private SharedProfileType profileOrSharedProfilesBelongToWisePlatform(Profile profile) {

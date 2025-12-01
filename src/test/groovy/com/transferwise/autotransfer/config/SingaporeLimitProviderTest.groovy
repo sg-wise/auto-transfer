@@ -36,6 +36,19 @@ class SingaporeLimitProviderTest extends Specification {
             targetBalanceAmountAfterExcessRefund == BigDecimal.valueOf(4_950L)
     }
 
+    def "getLimitAmount returns the full limit when feature is enabled"() {
+        given:
+            def profileId = 200L
+            Profile profile = ProfileFactory.aProfileWithProperties([id: profileId, creatorClientId: "tigerbrokers-cards"])
+            doReturn(true).when(featureServiceClient).isEnabledForProfile(SingaporeLimitProvider.WP_SHARED_LIMIT_ENABLED, 200L)
+        when:
+            def limitAmount = singaporeLimitProvider.getLimitAmount(profile)
+            def targetBalanceAmountAfterExcessRefund = singaporeLimitProvider.getTargetBalanceAmountAfterExcessRefund(profile)
+        then:
+            limitAmount == BigDecimal.valueOf(20_000) // FULL_LIMIT
+            targetBalanceAmountAfterExcessRefund == BigDecimal.valueOf(19_950L)
+    }
+
     @Unroll
     def "getLimitAmount returns the correct limit when profile NON_WP profile"() {
         given:

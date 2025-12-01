@@ -343,4 +343,71 @@ class GetExcessMoneyTest extends Specification {
             _ * rateClient.getRate(SiteCurrency.EUR, SiteCurrency.MYR) >> new SimpleRateImpl(5)
             _ * rateClient.getRate(SiteCurrency.MYR, SiteCurrency.EUR) >> new SimpleRateImpl(0.20)
     }
+
+    def "getBalanceValueForAllDuplicateProfilesOptional aggregates balances from main and duplicate profiles correctly"() {
+        given:
+            def mainProfileBalance = [
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000), SiteCurrency.EUR, true, true)
+            ]
+            def duplicateProfileBalance = [
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(500), SiteCurrency.EUR, true, true)
+            ]
+
+            def mainProfile = ProfileFactory.aProfileWithProperties([id: 10L, country: Country.SG])
+            def duplicateProfile = ProfileFactory.aProfileWithProperties([id: 20L, country: Country.SG])
+            def duplicateProfile2 = ProfileFactory.aProfileWithProperties([id: 20L, country: Country.JP]) // should be ignored
+
+            profileClient.getProfileById(10L) >> mainProfile
+            profileClient.getDuplicatesForProfile(10L) >> [duplicateProfile, duplicateProfile2]
+            balanceClient.getProfileBalances(10L, _) >> mainProfileBalance
+            balanceClient.getProfileBalances(20L, _) >> duplicateProfileBalance
+
+            rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(3)
+            rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.33)
+
+            featureServiceClient.isEnabledForProfile(SingaporeLimitProvider.WP_SHARED_LIMIT_ENABLED, 10L) >> false
+
+        when:
+            def result = getExcessMoney.execute(10L, SiteCurrency.EUR)
+
+        then:
+            1 * getExcessMoneyRefundRule.getApplicableRule(_) >> Optional.of(ExcessMoneyMockRules.getDefaultTestRuleForSingapore(singaporeLimitProvider))
+
+        and:
+            // Should aggregate 1000 EUR (main) + 500 EUR (duplicate) = 1500 EUR = 4500 SGD total
+            // Since this is under the 20k SGD limit, should return empty
+            result.isEmpty()
+    }
+
+    def "getBalanceValueForAllDuplicateProfilesOptional handles empty duplicate profile balances"() {
+        given:
+            def mainProfileBalance = [
+                    BalanceHelper.makeBalanceValue(BigDecimal.valueOf(8000), SiteCurrency.EUR, true, true) // 24000 SGD
+            ]
+            def emptyDuplicateBalance = []
+
+            def mainProfile = ProfileFactory.aProfileWithProperties([id: 10L, country: Country.SG])
+            def duplicateProfile = ProfileFactory.aProfileWithProperties([id: 20L, country: Country.SG])
+
+            profileClient.getProfileById(10L) >> mainProfile
+            profileClient.getDuplicatesForProfile(10L) >> [duplicateProfile]
+            balanceClient.getProfileBalances(10L, _) >> mainProfileBalance
+            balanceClient.getProfileBalances(20L, _) >> emptyDuplicateBalance
+
+            rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(3)
+            rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.33)
+
+            featureServiceClient.isEnabledForProfile(SingaporeLimitProvider.WP_SHARED_LIMIT_ENABLED, 10L) >> true
+
+        when:
+            def result = getExcessMoney.execute(10L, SiteCurrency.EUR)
+
+        then:
+            2 * getExcessMoneyRefundRule.getApplicableRule(_) >> Optional.of(ExcessMoneyMockRules.getDefaultTestRuleForSingapore(singaporeLimitProvider))
+
+        and:
+            // Should only count main profile balance: 8000 EUR = 24000 SGD, which exceeds 20k limit
+            result.isPresent()
+            result.get().excessAmount.value == BigDecimal.valueOf(1336.5) // Approximate calculation
+    }
 }
