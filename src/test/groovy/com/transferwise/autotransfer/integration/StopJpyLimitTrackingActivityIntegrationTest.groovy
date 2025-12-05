@@ -133,4 +133,15 @@ class StopJpyLimitTrackingActivityIntegrationTest extends BaseIntegrationSpec {
             trackingActivityList.get(0).stopReason == null
     }
 
+    def "STOP_JPY_LIMIT_ACTIVITY_TRACKING event isn't fired for missing profiles"() {
+        given:
+            def withdrawalEvent = EventFactory.aWithdrawalEvent()
+            doReturn(null).when(profileClient).getProfileById(eq(withdrawalEvent.getProfileId()))
+            doReturn(true).when(features).isEnabledForProfile("jpn_profiles_with_type1_balance_limit", withdrawalEvent.getProfileId())
+        when:
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_WITHDRAWAL_EVENT_TOPIC, withdrawalEvent.stepId, withdrawalEvent)
+        then:
+            testTasksService.interceptNewTasks { it -> it.getType() == TaskType.STOP_JPY_LIMIT_ACTIVITY_TRACKING.name() }
+            testTasksService.getInterceptedNewTasks().size() == 0
+    }
 }

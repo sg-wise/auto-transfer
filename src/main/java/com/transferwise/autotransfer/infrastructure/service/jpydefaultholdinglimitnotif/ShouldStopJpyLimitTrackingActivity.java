@@ -33,8 +33,10 @@ public class ShouldStopJpyLimitTrackingActivity {
 
     public boolean execute(Long profileId) {
         Profile profile = profileService.getProfileById(profileId);
-        assert profile != null;
-
+        if (profile == null) {
+            log.info("[ShouldStopJpyLimitTrackingActivity] NOT STOPPING - profile: {} cannot be found", profileId);
+            return false;
+        }
         // Profile must be JP customer for us to continue with the check
         boolean isProfileSubjectedToJpyLimit = getExcessMoneyRefundRule.hasApplicableRule(profile, Country.JP);
         if (!isProfileSubjectedToJpyLimit) {

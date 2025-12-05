@@ -220,4 +220,16 @@ class StartJpyLimitTrackingActivityIntegrationTest extends BaseIntegrationSpec {
                 List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(DEFAULT_JPY_HOLDING_LIMIT + 1L), SiteCurrency.JPY, true, true, true))
             ]
     }
+
+    def "START_JPY_LIMIT_ACTIVITY_TRACKING event isn't fired for missing profiles"() {
+        given:
+            def withdrawalEvent = EventFactory.aWithdrawalEvent()
+            doReturn(null).when(profileClient).getProfileById(eq(withdrawalEvent.getProfileId()))
+            doReturn(true).when(features).isEnabledForProfile("jpn_profiles_with_type1_balance_limit", withdrawalEvent.getProfileId())
+        when:
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_WITHDRAWAL_EVENT_TOPIC, withdrawalEvent.stepId, withdrawalEvent)
+        then:
+            testTasksService.interceptNewTasks { it -> it.getType() == TaskType.START_JPY_LIMIT_ACTIVITY_TRACKING.name() }
+            testTasksService.getInterceptedNewTasks().size() == 0
+    }
 }
