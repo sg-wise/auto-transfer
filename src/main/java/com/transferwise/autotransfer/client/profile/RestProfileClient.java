@@ -45,7 +45,7 @@ public class RestProfileClient implements ProfileClient {
             () -> webClient.get().uri(GET_PROFILE_BY_ID_URL, profileId)
                 .accept(MediaType.APPLICATION_JSON)
                 .retrieve()
-                .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> Mono.empty())
+                .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> clientResponse.releaseBody().then(Mono.empty()))
                 .bodyToMono(Profile.class)
                 .onErrorMap(ProfileClientException::new)
                 .blockOptional()
