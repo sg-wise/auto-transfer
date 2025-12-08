@@ -173,6 +173,8 @@ dependencies {
     implementation "com.transferwise:transfer-service-interface"
     implementation "com.transferwise:public-transfer-interface"
     implementation 'com.transferwise.linking:linking-service-interface-interfaces'
+    implementation 'com.wise.link-state:link-state-interfaces'
+    implementation 'com.wise.link-state:link-state-legacy-interfaces'
     implementation("com.transferwise:rate-api-v2") {
         exclude group: "com.transferwise", module: "kafka-messaging"
     }

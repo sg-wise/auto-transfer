@@ -26,9 +26,8 @@ public class AsyncLinkingClient {
 	private final IKafkaHelper kafkaHelper;
 
 	public static final String EVENT_SENDER_NAME = "auto-transfer";
-	public static final Long DEFAULT_REVIEWER_ID = 61227L;
 	public static final com.wise.linkstate.interfaces.Actor DEFAULT_REVIEWER =
-        com.wise.linkstate.interfaces.Actor.forService(ServiceName.AUTO_TRANSFER, DEFAULT_REVIEWER_ID);
+        com.wise.linkstate.interfaces.Actor.forService(ServiceName.AUTO_TRANSFER);
 
 	public void publishCreateLinksCommand(
         Long transferId,
@@ -47,9 +46,8 @@ public class AsyncLinkingClient {
             ? ProposedBy.MANUAL
             : ProposedBy.FAST_HASH_SEARCH;
 
-        Long reviewedById = reviewer.getFxId().orElse(DEFAULT_REVIEWER_ID);
         var reviewedByActor = reviewer instanceof Actor.BackofficeActor(String backofficeId, Long fxId)
-            ? com.wise.linkstate.interfaces.Actor.forBackofficeId(backofficeId, fxId)
+            ? com.wise.linkstate.interfaces.Actor.forBackofficeId(backofficeId)
             : DEFAULT_REVIEWER;
 
         CreateLinksCommand command = CreateLinksCommand.builder()
@@ -58,7 +56,6 @@ public class AsyncLinkingClient {
 				.transactionId(transactionId)
 				.currency(currency)
 				.remarks(remark)
-				.reviewedById(reviewedById)
                 .reviewedByActor(reviewedByActor)
                 .proposedBy(proposedBy)
 				.amountConfidence(LegacyConfidenceDegree.GREEN)
@@ -86,7 +83,6 @@ public class AsyncLinkingClient {
 				.transactionId(bankTransactionId)
 				.currency(currency)
 				.remarks("Auto-linked by " + EVENT_SENDER_NAME)
-				.reviewedById(DEFAULT_REVIEWER_ID)
                 .reviewedByActor(DEFAULT_REVIEWER)
                 .proposedBy(ProposedBy.MANUAL)
                 .amountConfidence(LegacyConfidenceDegree.GREEN)

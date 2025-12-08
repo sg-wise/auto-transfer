@@ -26,27 +26,23 @@ class AsyncLinkingClientSpec extends Specification {
         when:
             def reviewer = isServiceActor
                 ? Actor.ServiceActor.create()
-                : new Actor.BackofficeActor(BACKOFFICE_UUID, reviewerId)
+                : new Actor.BackofficeActor(BACKOFFICE_UUID, -1L)
             client.publishCreateLinksCommand(11L, 100L, "EUR", 200.0, "A remark", reviewer, confirm)
         then:
-            mockKafkaHelper.sendTransactionalJsonMessage(CREATE_LINKS_COMMAND_V1, _, 100L, _) >> { args ->
+            1 * mockKafkaHelper.sendTransactionalJsonMessage(CREATE_LINKS_COMMAND_V1, _, '100', _) >> { args ->
                 with(args[1] as CreateLinksCommand) {
                     assert it.eventSenderName == "auto-transfer"
                     assert it.linkType == LegacyLinkType.RECEIVE
                     assert it.transactionId == 100L
                     assert it.currency == "EUR"
                     assert it.remarks == "A remark"
-                    assert it.reviewedById == expectedReviewerId
-                    assert it.reviewedByActor.getActorType() == (isServiceActor ? Actor.ActorType.SERVICE: Actor.ActorType.BACKOFFICE_UUID)
+                    assert it.reviewedByActor.getType() == (isServiceActor
+                        ? com.wise.linkstate.interfaces.Actor.Type.SERVICE
+                        : com.wise.linkstate.interfaces.Actor.Type.BACKOFFICE_ID
+                    )
                     assert it.reviewedByActor.getActor() == expectedReviewedByActorName
                     assert it.proposedBy == expectedProposedBy
-                    assert it.proposedById == expectedProposedById
-                    if (expectedProposedById != null) {
-                        assert it.proposedByActor?.getActorType() == (isServiceActor ? Actor.ActorType.SERVICE: Actor.ActorType.BACKOFFICE_UUID)
-                        assert it.proposedByActor?.getActor() == expectedProposedByActorName
-                    } else {
-                        assert it.proposedByActor == null
-                    }
+                    assert it.proposedByActor == null
                     assert it.amountConfidence == LegacyConfidenceDegree.GREEN
                     assert it.referenceConfidence == expectedNameAndRefConfidence
                     assert it.nameConfidence == expectedNameAndRefConfidence
@@ -59,11 +55,11 @@ class AsyncLinkingClientSpec extends Specification {
                 }
             }
         where:
-            reviewerId | isServiceActor  | confirm | expectedReviewerId                     | expectedProposedByActorName | expectedReviewedByActorName  | expectedProposedBy          | expectedProposedById                   | expectedNameAndRefConfidence
-            1234L      | false           | true    | 1234L                                  | AUTO_TRANSFER_ACTOR_NAME    | BACKOFFICE_UUID              | ProposedBy.MANUAL           | null                                   | LegacyConfidenceDegree.RED
-            1234L      | false           | false   | 1234L                                  | BACKOFFICE_UUID             | BACKOFFICE_UUID              | ProposedBy.MANUAL           | 1234L                                  | LegacyConfidenceDegree.RED
-            61227L     | true            | true    | AsyncLinkingClient.DEFAULT_REVIEWER_ID | AUTO_TRANSFER_ACTOR_NAME    | AUTO_TRANSFER_ACTOR_NAME     | ProposedBy.FAST_HASH_SEARCH | null                                   | LegacyConfidenceDegree.GREEN
-            61227L     | true            | false   | AsyncLinkingClient.DEFAULT_REVIEWER_ID | AUTO_TRANSFER_ACTOR_NAME    | AUTO_TRANSFER_ACTOR_NAME     | ProposedBy.FAST_HASH_SEARCH | AsyncLinkingClient.DEFAULT_REVIEWER_ID | LegacyConfidenceDegree.GREEN
+            isServiceActor  | confirm | expectedReviewedByActorName  | expectedProposedBy          | expectedNameAndRefConfidence
+            false           | true    | BACKOFFICE_UUID              | ProposedBy.MANUAL           | LegacyConfidenceDegree.RED
+            false           | false   | BACKOFFICE_UUID              | ProposedBy.MANUAL           | LegacyConfidenceDegree.RED
+            true            | true    | AUTO_TRANSFER_ACTOR_NAME     | ProposedBy.FAST_HASH_SEARCH | LegacyConfidenceDegree.GREEN
+            true            | false   | AUTO_TRANSFER_ACTOR_NAME     | ProposedBy.FAST_HASH_SEARCH | LegacyConfidenceDegree.GREEN
     }
 
 
@@ -78,11 +74,9 @@ class AsyncLinkingClientSpec extends Specification {
 					assert it.transactionId == 100L
 					assert it.currency == "EUR"
 					assert it.remarks == "Auto-linked by auto-transfer"
-					assert it.reviewedById == AsyncLinkingClient.DEFAULT_REVIEWER_ID
                     assert it.reviewedByActor.getActorType() == Actor.ActorType.SERVICE
                     assert it.reviewedByActor.getActor() == AUTO_TRANSFER_ACTOR_NAME
                     assert it.proposedBy == ProposedBy.MANUAL
-					assert it.proposedById == null
                     assert it.proposedByActor == null
 					assert it.amountConfidence == LegacyConfidenceDegree.GREEN
 					assert it.referenceConfidence == null

@@ -13,6 +13,7 @@ import com.transferwise.autotransfer.tasks.config.WkpTwTaskParams
 import com.transferwise.bankstatements.events.TransactionCreatedV2
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.ninjas.interfaces.payout.enums.TransferMethod
+import com.wise.linkstate.interfaces.Actor
 import com.wise.linkstate.interfaces.legacy.LegacyConfidenceDegree
 import com.wise.linkstate.interfaces.legacy.LegacyLinkType
 import com.wise.linkstate.interfaces.legacy.ProposedBy
@@ -74,7 +75,8 @@ class TransactionCreatedV2EventHandlerIntegrationTest extends BaseIntegrationSpe
 									it.transactionId == event.id &&
 									it.currency == event.currency &&
 									it.remarks == "Auto-linked by ${AsyncLinkingClient.EVENT_SENDER_NAME}" &&
-									it.reviewedById == AsyncLinkingClient.DEFAULT_REVIEWER_ID &&
+									it.reviewedByActor.type == Actor.Type.SERVICE &&
+									it.reviewedByActor.actor == Actor.ServiceName.AUTO_TRANSFER.name() &&
 									it.proposedBy == ProposedBy.MANUAL &&
 									it.amountConfidence == LegacyConfidenceDegree.GREEN &&
 									it.linksTo[0].objectId == poiId &&
