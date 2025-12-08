@@ -40,6 +40,7 @@ import com.transferwise.kycp.client.v2.DeactivationClientV2;
 import com.transferwise.kycp.interfaces.DeactivationState;
 import com.transferwise.kycp.interfaces.DeactivationUserStateV2;
 import com.transferwise.linking.api.dto.manual.DoubleApprovalResponse;
+import com.transferwise.linking.constant.DepositIssueType;
 import com.transferwise.linking.constant.SenderIdentificationMethod;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.PublicTransferDto;
@@ -49,7 +50,6 @@ import com.transferwise.publictransfer.api.TransferMetadata;
 import com.wise.balance.interfaces.response.AccountResponse;
 import com.wise.balance.interfaces.vo.v2.BalanceValue;
 import com.wise.linkstate.interfaces.legacy.LegacyLinkType;
-import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -137,8 +137,6 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     // Features
     private static final String JPY_DEPO_NO_ORDER_TOP_UP = "jpy-depo-no-order-top-up";
-
-    private static final String DEPO_NO_ORDER_GROUP_TOP_UP = "depo-no-order-group-top-up";
 
     static final String SKIP_EXISTING_BALANCE_CHECK = "skip-existing-balance-check";
 
@@ -466,11 +464,12 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             throw new BalanceTopupNotPossibleException("Deposit to balance capability is disabled for user #" + profile.getUserId() + " and profile #" + profile.getId());
         }
 
-        Optional<Long> recipient = features.isEnabledForProfile(DEPO_NO_ORDER_GROUP_TOP_UP, profile.getId())
-            ? getBalanceLevelRecipientIfAvailable(params, profile, currency)
-            : empty();
+        if (!isCurrencyAndAmountTopUpWithinLimits(profile, currency, amount)) {
+            throw new BalanceTopupNotPossibleException("currency and amount not eligible for top up");
+        }
 
-        return recipient.or(() -> getProfileLevelRecipientIfAvailable(profile, currency, amount))
+        return getBalanceLevelRecipientIfAvailable(params, profile, currency)
+            .or(() -> getProfileLevelRecipientIfAvailable(profile, currency))
             .orElseThrow(() -> new BalanceTopupNotPossibleException("no active balance for this profile and currency"));
     }
 
@@ -481,6 +480,31 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return sourceCurrency;
     }
 
+    private boolean isCurrencyAndAmountTopUpWithinLimits(Profile profile, SiteCurrency currency, Double amount) {
+        if (isResidentInCountryAndWithoutExcessAccount(profile, Country.SG)) {
+            log.info("[DEPO NO ORDER] Forced {} refund for Singaporean customer profile {}, as it exceeded regulatory limit defined in SingaporeLimitProvider",
+                currency, profile.getId());
+            return false;
+        }
+
+        if (isResidentInCountryAndWithoutExcessAccount(profile, Country.MY)) {
+            log.info("[DEPO NO ORDER] Forced {} refund for Malaysian customer profile {}, as it exceeded regulatory limit defined in MalaysiaExcessMoneyRefundRule",
+                currency, profile.getId());
+            return false;
+        }
+
+        if (!isJpyDepoNoOrderTopUpAllowed(profile, currency, amount)) {
+            log.info("[JPY DEPO NO ORDER] Forced JPY refund for amount {}. profile {}, as it exceeded regulatory limit defined in JapanLimitProvider",
+                amount, profile.getId());
+            return false;
+        }
+
+        if (CURRENCIES_WITH_FORCED_REFUND.contains(currency)) {
+            return false;
+        }
+
+        return true;
+    }
     private PublicTransferDto createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, Long bankAccountId, boolean linkAsLossRefund) throws BalanceTopupNotPossibleException {
         SiteCurrency targetCurrency = getTargetCurrency(currency, bankAccountId);
         QuoteType quoteType = !linkAsLossRefund || currency != targetCurrency ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation
@@ -589,6 +613,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     }
 
     private Optional<Long> getBalanceLevelRecipientIfAvailable(DepositIssueParams params, Profile profile, SiteCurrency currency) {
+        if (!DepositIssueType.DEPOSIT_NO_ORDER.equals(params.getIssueType())) {
+            log.info("[DEPO NO ORDER] Issue type is not DEPOSIT_NO_ORDER. Cannot use balance-level recipient.");
+            return empty();
+        }
+
         var creditorAccountNumber = bssClient.getCreditorAccountNumber(params.getBankTransactionId());
         if (creditorAccountNumber.isEmpty()) {
             log.info("[DEPO NO ORDER] " +
@@ -656,29 +685,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         return recipientId;
     }
 
-    private Optional<Long> getProfileLevelRecipientIfAvailable(Profile profile, SiteCurrency currency, Double amount) {
-        if (isResidentInCountryAndWithoutExcessAccount(profile, Country.SG)) {
-            log.info("[DEPO NO ORDER] Forced {} refund for Singaporean customer profile {}, as it exceeded regulatory limit defined in SingaporeLimitProvider",
-                currency, profile.getId());
-            return empty();
-        }
-
-        if (isResidentInCountryAndWithoutExcessAccount(profile, Country.MY)) {
-            log.info("[DEPO NO ORDER] Forced {} refund for Malaysian customer profile {}, as it exceeded regulatory limit defined in MalaysiaExcessMoneyRefundRule",
-                currency, profile.getId());
-            return empty();
-        }
-
-        if (!isJpyDepoNoOrderTopUpAllowed(profile, currency, amount)) {
-            log.info("[JPY DEPO NO ORDER] Forced JPY refund for amount {}. profile {}, as it exceeded regulatory limit defined in JapanLimitProvider",
-                amount, profile.getId());
-            return empty();
-        }
-
-        if (CURRENCIES_WITH_FORCED_REFUND.contains(currency)) {
-            return empty();
-        }
-
+    private Optional<Long> getProfileLevelRecipientIfAvailable(Profile profile, SiteCurrency currency) {
         Optional<AccountResponse> borderlessAccount = balanceClient.getActiveAccount(profile.getId());
         log.info("[DEPO NO ORDER] borderless account exists: {}", borderlessAccount.isPresent());
         if (borderlessAccount.isEmpty() || !borderlessAccount.get().isActive()) {
