@@ -141,7 +141,11 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     static final String SKIP_EXISTING_BALANCE_CHECK = "skip-existing-balance-check";
 
     private static final String BALANCE_FALLBACK_REFUND_FULLY_ENABLED = "BALANCE_FALLBACK_REFUND_FULLY_ENABLED";
+    private static final String BALANCE_FALLBACK_REFUND_PARTIALLY_ENABLED = "BALANCE_FALLBACK_REFUND_PARTIALLY_ENABLED";
+    private static final String BALANCE_CHECK_SHOULD_TRIGGER_REFUND_FEATURE = "BALANCE_CHECK_SHOULD_TRIGGER_REFUND_FEATURE";
+
     private static final Set<String> BALANCE_FALLBACK_REFUND_ENABLED_CURRENCIES = Set.of(GBP.name());
+    private static final Set<String> BALANCE_FALLBACK_REFUND_PARTIALLY_ENABLED_CURRENCIES = Set.of(EUR.name());
 
     private static final String RANDOM_DEPOSIT_LOG_PREFIX = "RANDOM DEPOSIT";
     private static final String RANDOM_DEPOSIT_REFUND_REASON = "unknown sender detected";
@@ -368,6 +372,12 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
                 log.info("No active balance details for profile_id={} and currency={}, skipping BALANCE_FALLBACK", profile.getId(), currency);
                 if (isEnabledForCurrency(BALANCE_FALLBACK_REFUND_FULLY_ENABLED, currency, BALANCE_FALLBACK_REFUND_ENABLED_CURRENCIES)) {
                     throw new BalanceTopupNotPossibleException("no active balance details for profile and currency");
+                }
+
+                if (isEnabledForCurrency(BALANCE_FALLBACK_REFUND_PARTIALLY_ENABLED, currency, BALANCE_FALLBACK_REFUND_PARTIALLY_ENABLED_CURRENCIES)) {
+                    if (features.assignForProfile(BALANCE_CHECK_SHOULD_TRIGGER_REFUND_FEATURE, profile.getId())) {
+                        throw new BalanceTopupNotPossibleException("no active balance details for profile and currency");
+                    }
                 }
 
                 String eligibility = params.getIsAutoRefundable() ? "ELIGIBLE" : "INELIGIBLE";

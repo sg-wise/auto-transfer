@@ -972,8 +972,9 @@ class DepositIssueTransferPipelineTest extends Specification {
                 .build()
             balanceClient.getActiveAccount(_ as Long) >> Optional.of(AccountFactory.aAccountResponse())
             depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> false
-            depositIssueTransferPipeline.features.assignForProfile("balance-check-should-trigger-refund", TEST_PROFILE_ID) >> true
-            depositIssueTransferPipeline.systemOptionService.getOptionAsSet(_, _) >> Set.of("EUR")
+            depositIssueTransferPipeline.features.assignForProfile("BALANCE_CHECK_SHOULD_TRIGGER_REFUND_FEATURE", TEST_PROFILE_ID) >> true
+            depositIssueTransferPipeline.systemOptionService.getOptionAsSet("BALANCE_FALLBACK_REFUND_FULLY_ENABLED", _) >> Collections.emptySet()
+            depositIssueTransferPipeline.systemOptionService.getOptionAsSet("BALANCE_FALLBACK_REFUND_PARTIALLY_ENABLED", _) >> Set.of("EUR")
         when:
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
