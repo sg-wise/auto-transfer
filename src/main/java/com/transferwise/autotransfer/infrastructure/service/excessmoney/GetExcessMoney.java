@@ -128,6 +128,8 @@ public class GetExcessMoney {
     }
 
     private Optional<MoneyValue> getBalanceValueForAllDuplicateProfilesOptional(ExcessMoneyRefundRule config, Profile profile) {
+        log.info("Getting balance for all duplicate profiles for profile={}", profile.getId());
+
         List<Profile> allProfiles = new ArrayList<>(profileService.getDuplicatesForProfile(profile.getId())
                 .stream()
                 .filter(duplicateProfile -> {
@@ -137,12 +139,25 @@ public class GetExcessMoney {
                 .toList());
         allProfiles.add(profile);
 
+        log.info("All profiles to aggregate for profile={}: {}", profile.getId(),
+            allProfiles.stream()
+                .map(Profile::getId)
+                .map(String::valueOf)
+                .collect(java.util.stream.Collectors.joining(", ")));
+
         BigDecimal totalBalance = allProfiles.stream()
-                .map(p -> balanceService.getTotalCashBalanceValue(p.getId(), config.getLimitCurrency()))
+                .map(p -> {
+                    Optional<MoneyValue> balanceOpt = balanceService.getTotalCashBalanceValue(p.getId(), config.getLimitCurrency());
+                    BigDecimal balance = balanceOpt.map(MoneyValue::getValue).orElse(BigDecimal.ZERO);
+                    log.info("Balance for profile={} is {} {}", p.getId(), balance, config.getLimitCurrency());
+                    return balanceOpt;
+                })
                 .filter(Optional::isPresent)
                 .map(Optional::get)
                 .map(MoneyValue::getValue)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        log.info("Total aggregated balance for profile={} is {} {}", profile.getId(), totalBalance, config.getLimitCurrency());
 
         return totalBalance.compareTo(BigDecimal.ZERO) == 0
                 ? Optional.empty()

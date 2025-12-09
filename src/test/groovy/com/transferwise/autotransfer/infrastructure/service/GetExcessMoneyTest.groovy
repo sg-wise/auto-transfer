@@ -365,7 +365,7 @@ class GetExcessMoneyTest extends Specification {
             rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(3)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.33)
 
-            featureServiceClient.isEnabledForProfile(SingaporeLimitProvider.WP_SHARED_LIMIT_ENABLED, 10L) >> false
+            featureServiceClient.isEnabledForProfile(SingaporeLimitProvider.WP_SHARED_HOLD_LIMIT_ENABLED, 10L) >> false
 
         when:
             def result = getExcessMoney.execute(10L, SiteCurrency.EUR)
@@ -397,7 +397,7 @@ class GetExcessMoneyTest extends Specification {
             rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(3)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR) >> new SimpleRateImpl(0.33)
 
-            featureServiceClient.isEnabledForProfile(SingaporeLimitProvider.WP_SHARED_LIMIT_ENABLED, 10L) >> true
+            featureServiceClient.isEnabledForProfile(SingaporeLimitProvider.WP_SHARED_HOLD_LIMIT_ENABLED, 10L) >> true
 
         when:
             def result = getExcessMoney.execute(10L, SiteCurrency.EUR)

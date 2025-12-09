@@ -40,7 +40,7 @@ class SingaporeLimitProviderTest extends Specification {
         given:
             def profileId = 200L
             Profile profile = ProfileFactory.aProfileWithProperties([id: profileId, creatorClientId: "tigerbrokers-cards"])
-            doReturn(true).when(featureServiceClient).isEnabledForProfile(SingaporeLimitProvider.WP_SHARED_LIMIT_ENABLED, 200L)
+            doReturn(true).when(featureServiceClient).isEnabledForProfile(SingaporeLimitProvider.WP_SHARED_HOLD_LIMIT_ENABLED, 200L)
         when:
             def limitAmount = singaporeLimitProvider.getLimitAmount(profile)
             def targetBalanceAmountAfterExcessRefund = singaporeLimitProvider.getTargetBalanceAmountAfterExcessRefund(profile)

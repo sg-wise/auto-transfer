@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
 @Component
 public class SingaporeLimitProvider implements LimitProvider {
     public static final String OPT_OUT_OF_HIGHER_LIMITS_FEATURE = "OPT_OUT_OF_HIGHER_LIMITS_FEATURE";
-    public static final String WP_SHARED_LIMIT_ENABLED = "WP_SHARED_LIMIT_ENABLED";
+    public static final String WP_SHARED_HOLD_LIMIT_ENABLED = "WP_SHARED_HOLD_LIMIT_ENABLED";
     private static final String TIGER_BROKERS_CLIENT_ID = "tigerbrokers-cards";
     private static final BigDecimal OLD_LIMIT = BigDecimal.valueOf(5000L);
     // Limit for duplicate profile from connected partner
@@ -61,7 +61,8 @@ public class SingaporeLimitProvider implements LimitProvider {
             return OLD_LIMIT;
         }
 
-        if (features.isEnabledForProfile(WP_SHARED_LIMIT_ENABLED, profile.getId())) {
+        if (features.isEnabledForProfile(WP_SHARED_HOLD_LIMIT_ENABLED, profile.getId())) {
+            log.info("Feature {} for profile {} is enabled, applying full limit {}", WP_SHARED_HOLD_LIMIT_ENABLED, profile.getId(), FULL_LIMIT);
             return FULL_LIMIT;
         }
 
@@ -83,7 +84,11 @@ public class SingaporeLimitProvider implements LimitProvider {
 
     @Override
     public boolean shouldAggregateRelatedProfiles(Profile profile) {
-        return features.isEnabledForProfile(WP_SHARED_LIMIT_ENABLED, profile.getId());
+        boolean isEnabled = features.isEnabledForProfile(WP_SHARED_HOLD_LIMIT_ENABLED, profile.getId());
+        if (isEnabled) {
+            log.info("Feature {} for profile {} is enabled", WP_SHARED_HOLD_LIMIT_ENABLED, profile.getId());
+        }
+        return isEnabled;
     }
 
     private SharedProfileType profileOrSharedProfilesBelongToWisePlatform(Profile profile) {
