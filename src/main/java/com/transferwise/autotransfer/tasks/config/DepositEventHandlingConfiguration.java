@@ -5,6 +5,7 @@ import static com.transferwise.autotransfer.tasks.TaskType.REPLAY_AUTO_TRANSFER_
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.config.NearHoldLimit;
 import com.transferwise.autotransfer.infrastructure.service.HoldLimitExcessMoneyEligibilityService;
+import com.transferwise.autotransfer.infrastructure.service.ineligibledepositautorefund.IneligibleDepositShouldAutoRefund;
 import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.ShouldStartJpyLimitTrackingActivity;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.model.NearHoldLimitCommand;
@@ -43,6 +44,7 @@ public class DepositEventHandlingConfiguration {
     private final HoldLimitExcessMoneyEligibilityService holdLimitExcessMoneyEligibilityService;
     private final NearHoldLimit nearHoldLimit;
     private final ShouldStartJpyLimitTrackingActivity shouldStartJpyLimitTrackingActivity;
+    private final IneligibleDepositShouldAutoRefund ineligibleDepositShouldAutoRefund;
 
     public final ITaskRetryPolicy receiveOnlyDepositProcessingRetryPolicy =
         new ExponentialTaskRetryPolicy().setDelay(Duration.ofSeconds(15))
@@ -126,6 +128,18 @@ public class DepositEventHandlingConfiguration {
         return taskConfigurationHelper.buildTaskHandler(REPLAY_AUTO_TRANSFER_CREATED_EVENT.name(), autoTransferCreatedEventReplayProcessor);
     }
 
+    @Bean
+    public MessageBucket<String, byte[]> depositEventToIneligibleReceiveAutoRefundWkpTask(WkpDsl wkpDsl) {
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "depositEventToIneligibleBalance",
+            KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC,
+            DepositEvent.class,
+            ineligibleDepositShouldAutoRefund::isIneligibleForDepositIntoBalance,
+            this::depositEventToIneligibleReceiveAutoRefundTaskParamProvider
+        );
+    }
+
     private boolean shouldProcessDepositEvent(DepositEvent depositEvent) {
         try {
             return BorderlessDepositUtil.getTransferIdFromDepositEvent(depositEvent).isPresent()
@@ -163,6 +177,10 @@ public class DepositEventHandlingConfiguration {
 
     private UUID nearHoldLimitEventIdProviderWkp(DepositEvent event) {
         return UUID.nameUUIDFromBytes(("near-hold-limit-deposit-" + event.getStepId()).getBytes());
+    }
+
+    private UUID ineligibleDepositAutoRefundIdProviderWkp(DepositEvent event) {
+        return UUID.nameUUIDFromBytes(("ineligible-deposit-auto-refund-" + event.getStepId()).getBytes());
     }
 
     private ExcessMoneyCheckCommand getExcessMoneyCheckCommandFromDepositEvent(DepositEvent event) {
@@ -232,6 +250,14 @@ public class DepositEventHandlingConfiguration {
             .taskType(TaskType.START_JPY_LIMIT_ACTIVITY_TRACKING.name())
             .uniqueId(UUID.nameUUIDFromBytes(("deposit-start-jpy-limit-limit-activity-tracking" + event.getStepId()).getBytes()))
             .taskPayload(command)
+            .build();
+    }
+
+    private WkpTwTaskParams<Object> depositEventToIneligibleReceiveAutoRefundTaskParamProvider(DepositEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.INELIGIBLE_DEPOSIT_AUTO_REFUND.name())
+            .uniqueId(ineligibleDepositAutoRefundIdProviderWkp(event))
+            .taskPayload(event)
             .build();
     }
 }

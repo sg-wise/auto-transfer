@@ -23,6 +23,8 @@ import com.transferwise.common.baseutils.jackson.JsonConverter
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.inrorchestrator.interfaces.response.AmountLimitResponse
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse
+import com.transferwise.profile.interfaces.Address
+import com.transferwise.profile.interfaces.BusinessProfile
 import com.transferwise.publictransfer.api.PublicTransferDto
 import com.transferwise.publictransfer.api.TransferStatus
 import com.transferwise.transfer.api.RequestStateName
@@ -147,7 +149,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
         given:
             def depositEvent = EventFactory.aDepositEvent()
             def profileId = depositEvent.profileId
-            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+            def profile = anIndianBusinessProfile(profileId)
             def withdrawalResponse = aWithdrawalResponse()
             def amountLimitResponse = AmountLimitResponse.builder().minAmountLimit(5.0).maxAmountLimit(7500.0).successful(true).build()
 
@@ -290,7 +292,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                 .withSourceAmount(new MoneyValue(BigDecimal.valueOf(amount), currency))
                 .build()
             def profileId = depositEvent.profileId
-            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+            def profile = anIndianBusinessProfile(profileId)
             def withdrawalResponse = aWithdrawalResponse()
             def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
             def transferAttributes = Set.of(
@@ -369,7 +371,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                 .withSourceAmount(new MoneyValue(BigDecimal.valueOf(amount), currency))
                 .build()
             def profileId = depositEvent.profileId
-            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+            def profile = anIndianBusinessProfile(profileId)
             def withdrawalResponse = aWithdrawalResponse()
             def depositEventTransferId = Long.parseLong(depositEvent.getChannel().getReferenceId(), 10)
             def transferAttributes = Set.of(
@@ -446,7 +448,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
         given:
             def depositEvent = EventFactory.aDepositEvent()
             def profileId = depositEvent.profileId
-            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+            def profile = anIndianBusinessProfile(profileId)
 
         and: "profile is RECEIVE_ONLY"
             doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
@@ -574,7 +576,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                 .withSourceAmount(new MoneyValue(BigDecimal.valueOf(100L), currency))
                 .build()
             def profileId = depositEvent.profileId
-            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).ofIndianCustomer().build()
+            def profile = anIndianBusinessProfile(profileId)
             def withdrawalResponse = aWithdrawalResponse()
             def transferAttributes = Set.of(
                 new TransferAttributeDto(type: TransferAttributeType.INITIATION_FLOW.name(),
@@ -662,5 +664,9 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             .flowType(AutoTransfer.FlowType.RECEIVE_ONLY_PAYOUT.name())
             .transferId(transferId)
             .build())
+    }
+
+    def anIndianBusinessProfile(profileId) {
+        BusinessProfile.builder().id(profileId).address(Address.builder().countryIso2Code("IN").countryIso3Code("ind").build()).build()
     }
 }

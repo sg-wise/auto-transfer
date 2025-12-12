@@ -83,4 +83,9 @@ public class TaskConfig {
     ITaskHandler bankDetailsPaymentRejectedTaskHandler(BankDetailsPaymentRejectedTaskProcessor processor) {
         return new BankDetailsPaymentRejectedTaskHandler(processor);
     }
+
+    @Bean
+    ITaskHandler ineligibleReceiveAutoRefundTaskHandler(IneligibleDepositRefundTaskProcessor processor) {
+        return new IneligibleDepositAutoRefundTaskHandler(processor);
+    }
 }
