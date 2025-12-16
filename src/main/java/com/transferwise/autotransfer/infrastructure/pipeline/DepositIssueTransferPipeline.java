@@ -57,7 +57,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -152,11 +151,17 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     public static final int MAX_JPY_NO_DEPO_TOP_UP_AMOUNT = 1000000;
 
-    public static final Set<Long> BRL_PAGAMENTOS_BANK_ACCOUNT_IDS = new HashSet<>() {{
-        add(1487L);
-        add(1335L);
-        add(2131L);
-    }};
+    private static final Set<Long> BRL_PAGAMENTOS_BANK_ACCOUNT_IDS = Set.of(
+        1487L, // BV Pagamentos
+        1335L,  // JPM Pagamentos
+        2131L, // StarkBank Pagamentos
+        2283L // StarkInfra Pagamentos
+    );
+
+    private static final Set<Long> BRL_CORRETORA_BANK_ACCOUNT_IDS = Set.of(
+        1340L, // BV Corretora
+        1212L  // JPM Corretora
+    );
 
     @Autowired
     DeactivationClientV2 deactivationClient;
@@ -294,7 +299,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     }
 
     private Optional<Long> createBrefMismatchRefundTransferAndLink(DepositIssueParams params, Profile profile, UUID eventId, Actor actor) {
-        return performRefund(profile, params, eventId, actor,"forced refund for deposit with BREF", BREF_REFUND_REMARK);
+        return performRefund(profile, params, eventId, actor, "forced refund for deposit with BREF", BREF_REFUND_REMARK);
     }
 
     private Optional<Long> createDepoNoOrderOrRefundTransferAndLink(DepositIssueParams params, Profile profile, SiteCurrency currency, BigDecimal amount, UUID eventId, Actor actor) {
@@ -484,10 +489,17 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     }
 
     SiteCurrency getTargetCurrency(SiteCurrency sourceCurrency, Long bankAccountId) {
-        if (sourceCurrency == SiteCurrency.BRL && !BRL_PAGAMENTOS_BANK_ACCOUNT_IDS.contains(bankAccountId)) {
+        return sourceCurrency == SiteCurrency.BRL ? getTargetCurrencyForBrlDeposit(bankAccountId) : sourceCurrency;
+    }
+
+    private SiteCurrency getTargetCurrencyForBrlDeposit(Long bankAccountId) {
+        if (BRL_PAGAMENTOS_BANK_ACCOUNT_IDS.contains(bankAccountId)) {
+            return SiteCurrency.BRL;
+        } else if (BRL_CORRETORA_BANK_ACCOUNT_IDS.contains(bankAccountId)) {
             return SiteCurrency.USD;
+        } else {
+            throw new UnknownBrlBankAccountIdException(bankAccountId);
         }
-        return sourceCurrency;
     }
 
     private boolean isCurrencyAndAmountTopUpWithinLimits(Profile profile, SiteCurrency currency, Double amount) {
@@ -515,6 +527,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
         return true;
     }
+
     private PublicTransferDto createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, Long bankAccountId, boolean linkAsLossRefund) throws BalanceTopupNotPossibleException {
         SiteCurrency targetCurrency = getTargetCurrency(currency, bankAccountId);
         QuoteType quoteType = !linkAsLossRefund || currency != targetCurrency ? QuoteType.REGULAR : QuoteType.OPS; // OPS type has no fees and validation

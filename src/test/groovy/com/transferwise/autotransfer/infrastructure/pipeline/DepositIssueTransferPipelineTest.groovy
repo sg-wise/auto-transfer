@@ -172,9 +172,9 @@ class DepositIssueTransferPipelineTest extends Specification {
             balanceClient.getActiveAccount(_ as Long) >> Optional.empty()
             doubleApprovalService.shouldRequireDoubleApproval(_) >> { args ->
                 return DoubleApprovalResponse
-                        .builder()
-                        .required(false)
-                        .build()
+                    .builder()
+                    .required(false)
+                    .build()
             }
         when:
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
@@ -231,11 +231,11 @@ class DepositIssueTransferPipelineTest extends Specification {
                 it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
             } as CreateMessageCommand)
         where:
-            isDoubleApproval | remarkPrefix    | expectedRemarkPrefix                                   | actor                                     | senderIdentificationMethod                         | confirmLink
-            true             | "prefix String" | "prefix String - Deposit no order - refund"            | testActor                                 | SenderIdentificationMethod.MANUAL                  | false
-            true             | ""              | "Double approval required - Deposit no order - refund" | testActor                                 | SenderIdentificationMethod.MANUAL                  | false
-            false            | "prefix String" | "Deposit no order - refund"                            | testActor                                 | SenderIdentificationMethod.MANUAL                  | true
-            false            | ""              | "Deposit no order - refund via ASA"                    | autoTransferActor    | SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT | true
+            isDoubleApproval | remarkPrefix    | expectedRemarkPrefix                                   | actor             | senderIdentificationMethod                         | confirmLink
+            true             | "prefix String" | "prefix String - Deposit no order - refund"            | testActor         | SenderIdentificationMethod.MANUAL                  | false
+            true             | ""              | "Double approval required - Deposit no order - refund" | testActor         | SenderIdentificationMethod.MANUAL                  | false
+            false            | "prefix String" | "Deposit no order - refund"                            | testActor         | SenderIdentificationMethod.MANUAL                  | true
+            false            | ""              | "Deposit no order - refund via ASA"                    | autoTransferActor | SenderIdentificationMethod.APPROVED_SENDER_ACCOUNT | true
     }
 
     def "auto credit amount using balance-level recipient from deposit account"() {
@@ -274,7 +274,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                 def command = args[0] as TransferCreationCommand
                 assert command.recipientId == TEST_RECIPIENT_ID
                 return aTransfer()
-        }
+            }
     }
 
     def "auto credit amount using profile-level recipient if virtual account does not match to deposit account"() {
@@ -429,11 +429,11 @@ class DepositIssueTransferPipelineTest extends Specification {
                 it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
             } as CreateMessageCommand)
         where:
-            isDoubleApproval | remarkPrefix    | expectedRemarkPrefix          | actor                                   | senderIdentificationMethod
-            true             | "prefix String" | "prefix String - "            | testActor                               | SenderIdentificationMethod.MANUAL
-            true             | null            | "Double approval required - " | testActor                               | SenderIdentificationMethod.MANUAL
-            true             | ""              | "Double approval required - " | testActor                               | SenderIdentificationMethod.MANUAL
-            false            | "prefix String" | ""                            | autoTransferActor                      | SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT
+            isDoubleApproval | remarkPrefix    | expectedRemarkPrefix          | actor             | senderIdentificationMethod
+            true             | "prefix String" | "prefix String - "            | testActor         | SenderIdentificationMethod.MANUAL
+            true             | null            | "Double approval required - " | testActor         | SenderIdentificationMethod.MANUAL
+            true             | ""              | "Double approval required - " | testActor         | SenderIdentificationMethod.MANUAL
+            false            | "prefix String" | ""                            | autoTransferActor | SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT
     }
 
     def "auto refund amount to sender account when balance quote fee is higher than 20% of the amount"() {
@@ -686,18 +686,32 @@ class DepositIssueTransferPipelineTest extends Specification {
             1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, depositIssueTransferPipeline.REFUND_TRANSFER_REMARK + depositIssueTransferPipeline.VIA_ASA_REMARK, createActor(1L, TEST_BACKOFFICE_UUID), true)
     }
 
-    def "only for BRL the targetCcy is USD when bankAccountId is not Pagamentos entity, otherwise source"() {
+    def "Target currency is USD when source currency is BRL and bank account ID is Corretora"() {
         expect:
-            depositIssueTransferPipeline.getTargetCurrency(currency, 1212L) == (currency == SiteCurrency.BRL ? SiteCurrency.USD : currency)
+            depositIssueTransferPipeline.getTargetCurrency(BRL, bankAccountId as Long) == USD
         where:
-            currency << SiteCurrency.values()
+            bankAccountId << [1340L, 1212L]
     }
 
-    def "targetCcy for BRL is source when bankAccountId is Pagamentos entity"() {
+    def "Target currency is BRL when source currency is BRL and bank account ID is Pagamentos"() {
         expect:
-            depositIssueTransferPipeline.getTargetCurrency(currency, 1335L) == currency
+            depositIssueTransferPipeline.getTargetCurrency(BRL, bankAccountId as Long) == BRL
         where:
-            currency << SiteCurrency.values()
+            bankAccountId << [1487L, 1335L, 2131L, 2283L]
+    }
+
+    def "Target currency is always equal to source currency when source currency is not BRL"() {
+        expect:
+            depositIssueTransferPipeline.getTargetCurrency(currency as SiteCurrency, 0L) == currency
+        where:
+            currency << values() - BRL
+    }
+
+    def "when source currency is BRL and bank account id is unknown, UnknownBrlBankAccountIdException is thrown"() {
+        when:
+            depositIssueTransferPipeline.getTargetCurrency(BRL, 0L)
+        then:
+            thrown UnknownBrlBankAccountIdException
     }
 
     def "forced refund for Singaporean customers with balance but without excess account"() {
@@ -726,7 +740,8 @@ class DepositIssueTransferPipelineTest extends Specification {
                 it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
                 it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
                 it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-            } as CreateMessageCommand)    }
+            } as CreateMessageCommand)
+    }
 
     def "topup for Singaporean customers with balance and excess account"() {
         given:
@@ -960,7 +975,7 @@ class DepositIssueTransferPipelineTest extends Specification {
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, testActor)
         then:
             0 * bssClient.getCreditorAccountNumber(_ as Long)
-            0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, DepositIssueTransferPipeline.BALANCE_TOPUP_REMARK, testActor,  true)
+            0 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, DepositIssueTransferPipeline.BALANCE_TOPUP_REMARK, testActor, true)
             0 * kafkaNotificationClient.sendNotification(_)
     }
 
@@ -1016,7 +1031,8 @@ class DepositIssueTransferPipelineTest extends Specification {
             0 * getExcessMoneyRefundRule.hasApplicableRule(_)
             0 * asyncLinkingClient.publishCreateLinksCommand(_)
             0 * asyncTransferClient.publishCancelInitiatedEvent(_)
-            0 * kafkaNotificationClient.sendNotification(_)    }
+            0 * kafkaNotificationClient.sendNotification(_)
+    }
 
 
     def "balance fallback should refund if user is deactivated and auto refundable eligibility is true"() {
@@ -1045,7 +1061,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                 null
             ))
             0 * getExcessMoneyRefundRule.hasApplicableRule(_)
-            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - refund - BALANCE_FALLBACK", testActor,  true)
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'EUR', depositIssueFoundEvent.amount, "Deposit no order - refund - BALANCE_FALLBACK", testActor, true)
             1 * asyncTransferClient.publishCancelInitiatedEvent(TEST_TRANSFER_ID_11, depositIssueTransferPipeline.ACTOR)
             1 * kafkaNotificationClient.sendNotification({
                 it.notificationId == depositIssueTransferPipeline.ADMIN_NO_PAYMENT_REFUND
@@ -1077,7 +1093,8 @@ class DepositIssueTransferPipelineTest extends Specification {
         then:
             0 * getExcessMoneyRefundRule.hasApplicableRule(_ as Profile, _)
             0 * depositIssueTransferPipeline.profileClient.getProfileById(_)
-            0 * kafkaNotificationClient.sendNotification(_)    }
+            0 * kafkaNotificationClient.sendNotification(_)
+    }
 
     def "should refund if user is deactivated"() {
         given:
@@ -1111,7 +1128,8 @@ class DepositIssueTransferPipelineTest extends Specification {
                 it.payload.transfer.source.amount == TEST_SOURCE_AMOUNT
                 it.payload.transfer.target.currency == TEST_TARGET_CURRENCY
                 it.payload.transfer.target.amount == TEST_TARGET_AMOUNT
-            } as CreateMessageCommand)    }
+            } as CreateMessageCommand)
+    }
 
     def "should refund if profile has disabled credit to balance capability"() {
         given:
