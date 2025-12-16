@@ -160,7 +160,9 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private static final Set<Long> BRL_CORRETORA_BANK_ACCOUNT_IDS = Set.of(
         1340L, // BV Corretora
-        1212L  // JPM Corretora
+        1212L,  // JPM Corretora
+        1900L, // BV Corretora Wise Platform
+        323L // Wise Balance BRL
     );
 
     @Autowired

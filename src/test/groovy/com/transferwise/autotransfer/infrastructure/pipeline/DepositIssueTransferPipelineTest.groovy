@@ -690,7 +690,7 @@ class DepositIssueTransferPipelineTest extends Specification {
         expect:
             depositIssueTransferPipeline.getTargetCurrency(BRL, bankAccountId as Long) == USD
         where:
-            bankAccountId << [1340L, 1212L]
+            bankAccountId << [1340L, 1212L, 1900L, 323L]
     }
 
     def "Target currency is BRL when source currency is BRL and bank account ID is Pagamentos"() {
