@@ -1,7 +1,9 @@
 package com.transferwise.autotransfer.client.approvedsender;
 
-import lombok.NonNull;
+import com.transferwise.autotransfer.service.messaging.domain.actor.Actor;
+import jakarta.annotation.Nonnull;
 
 public interface ApprovedSenderClient {
-	Boolean saveApprovedSender(@NonNull Long transactionId, @NonNull Long transferId, Long reviewerId, String reviewerBoId);
+
+	Boolean saveApprovedSender(@Nonnull Long transactionId, @Nonnull Long transferId, @Nonnull Actor.BackofficeActor reviewer);
 }

@@ -28,7 +28,7 @@ class DoubleApprovalServiceSpec extends Specification {
                 11L,
                 12L,
                 LegacyLinkType.RECEIVE,
-                new Actor.BackofficeActor('backofficeId123', 123L)
+                new Actor.BackofficeActor('backofficeId123')
             )
 		then:
             !response.isRequired()
@@ -45,13 +45,13 @@ class DoubleApprovalServiceSpec extends Specification {
                 11L,
                 12L,
                 LegacyLinkType.RECEIVE,
-                new Actor.BackofficeActor('backofficeId123', 123L)
+                new Actor.BackofficeActor('backofficeId123')
             )
 		then:
             response.isRequired()
 			response.remark == "Forced double approval - system error"
 		and:
-			1 * mockManualLinkerClient.checkDoubleApproval(_, _, _, _, _) >> { ->
+			1 * mockManualLinkerClient.checkDoubleApproval(_, _, _, _) >> { ->
 				if (callException) throw new RuntimeException("boom !")
 				return Mono.just(new ApiResponse(false, "message"))
 			}
@@ -67,7 +67,7 @@ class DoubleApprovalServiceSpec extends Specification {
                 11L,
                 12L,
                 LegacyLinkType.RECEIVE,
-                new Actor.BackofficeActor('backofficeId123', 123L)
+                new Actor.BackofficeActor('backofficeId123')
             )
 		then:
 			response.isRequired() == isRequired
@@ -78,7 +78,6 @@ class DoubleApprovalServiceSpec extends Specification {
                 11L,
                 12L,
                 LegacyLinkType.RECEIVE,
-                123L,
                 'backofficeId123'
             ) >> { args ->
 				return Mono.just(new ApiResponse(DoubleApprovalResponse.builder()

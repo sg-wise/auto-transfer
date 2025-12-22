@@ -26,7 +26,7 @@ class AsyncLinkingClientSpec extends Specification {
         when:
             def reviewer = isServiceActor
                 ? Actor.ServiceActor.create()
-                : new Actor.BackofficeActor(BACKOFFICE_UUID, -1L)
+                : new Actor.BackofficeActor(BACKOFFICE_UUID)
             client.publishCreateLinksCommand(11L, 100L, "EUR", 200.0, "A remark", reviewer, confirm)
         then:
             1 * mockKafkaHelper.sendTransactionalJsonMessage(CREATE_LINKS_COMMAND_V1, _, '100', _) >> { args ->

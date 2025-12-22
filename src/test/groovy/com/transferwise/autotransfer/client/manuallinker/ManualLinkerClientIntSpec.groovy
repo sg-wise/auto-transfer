@@ -42,7 +42,6 @@ class ManualLinkerClientIntSpec extends BaseIntegrationSpec {
                     .withQueryParam('bankTransactionId', equalTo('11'))
                     .withQueryParam('linkableObjectId', equalTo('22'))
                     .withQueryParam('linkType', equalTo('RECEIVE'))
-                    .withQueryParam('reviewerId', equalTo('1234'))
                     .withQueryParam('reviewerBackofficeId', equalTo('backofficeId_1234'))
                     .willReturn(okJson(responseJson))
             )
@@ -51,7 +50,6 @@ class ManualLinkerClientIntSpec extends BaseIntegrationSpec {
                 11L,
                 22L,
                 LegacyLinkType.RECEIVE,
-                1234L,
                 'backofficeId_1234'
             ).block()
 		then:

@@ -46,7 +46,7 @@ public class AsyncLinkingClient {
             ? ProposedBy.MANUAL
             : ProposedBy.FAST_HASH_SEARCH;
 
-        var reviewedByActor = reviewer instanceof Actor.BackofficeActor(String backofficeId, Long fxId)
+        var reviewedByActor = reviewer instanceof Actor.BackofficeActor(String backofficeId)
             ? com.wise.linkstate.interfaces.Actor.forBackofficeId(backofficeId)
             : DEFAULT_REVIEWER;
 

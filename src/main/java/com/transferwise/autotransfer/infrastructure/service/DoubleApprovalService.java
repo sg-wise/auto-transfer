@@ -26,7 +26,7 @@ public class DoubleApprovalService {
             return DoubleApprovalResponse.builder().required(false).build();
         }
 
-        if (!(reviewer instanceof Actor.BackofficeActor(String backofficeId, Long fxId))) {
+        if (!(reviewer instanceof Actor.BackofficeActor(String backofficeId))) {
             throw new IllegalStateException("Reviewer '%s' is not a backoffice actor despite isManual being true".formatted(reviewer));
         }
 
@@ -35,7 +35,6 @@ public class DoubleApprovalService {
                 bankTransactionId,
                 linkableObjectId,
                 linkType,
-                fxId,
                 backofficeId
             ).blockOptional();
 

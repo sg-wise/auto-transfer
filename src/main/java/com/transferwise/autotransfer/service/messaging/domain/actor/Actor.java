@@ -2,12 +2,7 @@ package com.transferwise.autotransfer.service.messaging.domain.actor;
 
 import jakarta.annotation.Nonnull;
 
-import java.util.Optional;
-
 public sealed interface Actor {
-
-    @Deprecated(forRemoval = true)
-    Optional<Long> getFxId();
 
     final class ServiceActor implements Actor {
 
@@ -16,21 +11,10 @@ public sealed interface Actor {
         public static ServiceActor create() {
             return INSTANCE;
         }
-
-        @Override
-        public Optional<Long> getFxId() {
-            return Optional.empty();
-        }
     }
 
     record BackofficeActor(
-        @Nonnull String backofficeId,
-        @Nonnull Long fxId
+        @Nonnull String backofficeId
     ) implements Actor {
-
-        @Override
-        public Optional<Long> getFxId() {
-            return Optional.of(fxId);
-        }
     }
 }

@@ -32,7 +32,6 @@ public class ManualLinkerClient {
         @Nonnull Long bankTransactionId,
         @Nonnull Long linkableObjectId,
         @Nonnull LegacyLinkType linkType,
-        @Nonnull Long reviewerFxId,
         @Nonnull String reviewerBackofficeId
     ) {
         return serviceCallManager.createServiceCall()
@@ -43,7 +42,6 @@ public class ManualLinkerClient {
                     .queryParam("bankTransactionId", bankTransactionId)
                     .queryParam("linkableObjectId", linkableObjectId)
                     .queryParam("linkType", linkType.name())
-                    .queryParam("reviewerId", reviewerFxId)
                     .queryParam("reviewerBackofficeId", reviewerBackofficeId)
                     .build()
                 )

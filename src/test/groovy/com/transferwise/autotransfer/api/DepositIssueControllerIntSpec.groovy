@@ -43,7 +43,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
 
     def "submitDepositIssue endpoint processes issue for actors with correct roles"() {
         given:
-            def depositActor = new Actor.BackofficeActor("foo", 1234L)
+            def depositActor = new Actor.BackofficeActor("foo")
             doNothing().when(depositIssueTransferPipeline).process(any(), anyLong(), eq(depositActor))
         expect:
             webTestClient.post()

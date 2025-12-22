@@ -289,12 +289,17 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
 
         if (transferId.isPresent() && Boolean.TRUE.equals(params.getCreateSenderAccount())) {
-            approvedSenderClient.saveApprovedSender(
-                params.getBankTransactionId(),
-                transferId.get(),
-                actor.getFxId().orElse(null),
-                actor instanceof Actor.BackofficeActor backofficeActor ? backofficeActor.backofficeId() : null
-            );
+
+            if (actor instanceof Actor.BackofficeActor backofficeActor) {
+                approvedSenderClient.saveApprovedSender(
+                    params.getBankTransactionId(),
+                    transferId.get(),
+                    backofficeActor
+                );
+            } else {
+                log.error("Non-backoffice actor '{}' attempted to create ASA for deposit '{}' with transfer '{}'",
+                    actor, params.getBankTransactionId(), transferId.get());
+            }
         }
 
         log.info("[DEPO NO ORDER] message processed: {}", params);

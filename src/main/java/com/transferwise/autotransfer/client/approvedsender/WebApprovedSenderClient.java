@@ -1,7 +1,8 @@
 package com.transferwise.autotransfer.client.approvedsender;
 
+import com.transferwise.autotransfer.service.messaging.domain.actor.Actor;
 import com.transferwise.common.servicecomms.ServiceCallManager;
-import lombok.NonNull;
+import jakarta.annotation.Nonnull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -15,22 +16,26 @@ public class WebApprovedSenderClient implements ApprovedSenderClient {
 	private final ServiceCallManager serviceCallManager;
 
 	@Override
-	public Boolean saveApprovedSender(@NonNull Long transactionId,
-                                      @NonNull Long transferId,
-                                      Long reviewerId,
-                                      String reviewerBoId) {
+	public Boolean saveApprovedSender(
+        @Nonnull Long transactionId,
+        @Nonnull Long transferId,
+        @Nonnull Actor.BackofficeActor reviewer
+    ) {
 		return serviceCallManager.createServiceCall()
-				.endpointName("approvedSender.save")
-				.asIdempotent(true)
-				.toContext()
-				.execute(() -> approvedSenderWebClient.post()
-						.uri(builder -> builder.path("/v1/linking/save")
-								.queryParam("transactionId", transactionId)
-								.queryParam("transferId", transferId)
-								.queryParam("reviewerId", reviewerId)
-								.queryParam("reviewerBoId", reviewerBoId).build())
-						.accept(MediaType.APPLICATION_JSON)
-						.retrieve()
-						.bodyToMono(Boolean.class)).block();
+            .endpointName("approvedSender.save")
+            .asIdempotent(true)
+            .toContext()
+            .execute(() -> approvedSenderWebClient.post()
+                    .uri(builder -> builder.path("/v1/linking/save")
+                            .queryParam("transactionId", transactionId)
+                            .queryParam("transferId", transferId)
+                            .queryParam("reviewerBoId", reviewer.backofficeId())
+                        .build()
+                    )
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .bodyToMono(Boolean.class)
+            )
+            .block();
 	}
 }

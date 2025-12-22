@@ -7,15 +7,15 @@ import lombok.experimental.UtilityClass;
 
 @UtilityClass
 public class SecurityUtil {
+
     public static Actor getActor(RequestContext context) throws RequestContext.MissingContextException {
         if (context.getCredentials() instanceof AuthenticatedBackofficeToken) {
             AuthenticatedBackofficeToken token = context.getExpectedValue(AuthenticatedBackofficeToken.class);
-            Long fxId = token.getFxId().map(Long::valueOf).orElseThrow(() -> new IllegalArgumentException("Fx ID is missing in the backoffice token."));
             String boId = token.getBoId();
             if (boId == null || boId.isEmpty()) {
                 throw new IllegalStateException("Backoffice UUID is missing in the backoffice token.");
             }
-            return new Actor.BackofficeActor(boId, fxId);
+            return new Actor.BackofficeActor(boId);
         }
         return Actor.ServiceActor.create(); // Default service actor
     }
