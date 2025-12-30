@@ -7,6 +7,7 @@ import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClientException;
+import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyUtil;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
@@ -87,7 +88,7 @@ public class AutoWithdrawalService {
     private TransferCreationCommand constructTransferCreationCommand(QuoteClient.QuoteResponse quote, Long userId, Long recipientId) {
 
         TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
-        transferCreationCommand.setPaymentReference("CARD_WITHDRAWAL");
+        transferCreationCommand.setPaymentReference(ReceiveOnlyUtil.sanitizePaymentReference("CARDWITHDRAWAL"));
         transferCreationCommand.setRecipientId(recipientId);
         transferCreationCommand.setQuoteUuid(quote.getId());
         transferCreationCommand.setUserId(userId);
