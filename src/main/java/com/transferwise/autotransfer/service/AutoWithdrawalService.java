@@ -87,7 +87,7 @@ public class AutoWithdrawalService {
     private TransferCreationCommand constructTransferCreationCommand(QuoteClient.QuoteResponse quote, Long userId, Long recipientId) {
 
         TransferCreationCommand transferCreationCommand = new TransferCreationCommand();
-        transferCreationCommand.setPaymentReference("CARD_WITHDRAWAL_TRANSFER");
+        transferCreationCommand.setPaymentReference("CARD_WITHDRAWAL");
         transferCreationCommand.setRecipientId(recipientId);
         transferCreationCommand.setQuoteUuid(quote.getId());
         transferCreationCommand.setUserId(userId);
