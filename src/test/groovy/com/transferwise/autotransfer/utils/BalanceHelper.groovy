@@ -1,5 +1,9 @@
 package com.transferwise.autotransfer.utils
 
+import com.transferwise.balance.presentation.api.models.AccountState
+import com.transferwise.balance.presentation.api.models.AccountType
+import com.transferwise.balance.presentation.api.models.MultiCurrencyAccount
+import com.transferwise.balance.presentation.api.models.Presentation
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.vo.BalanceTypeValue
 import com.wise.balance.interfaces.vo.IconTypeValue
@@ -44,6 +48,7 @@ class BalanceHelper {
             BigDecimal value,
             SiteCurrency currency,
             Long balanceId,
+            Long groupId = 1L,
             Boolean visible = true,
             Boolean primary = true,
             Boolean investing = false
@@ -64,8 +69,29 @@ class BalanceHelper {
                 Instant.now().plusMillis(500).truncatedTo(ChronoUnit.MILLIS),
                 visible,
                 primary,
-                1L,
+                groupId,
                 null
         )
     }
+
+    static MultiCurrencyAccount makeMultiCurrencyAccount(
+        Long groupId,
+        String accountType = "KID",
+        BigDecimal totalWorthValue = BigDecimal.valueOf(1000),
+        SiteCurrency totalWorthCurrency = SiteCurrency.SGD
+    ) {
+        def now = Instant.now()
+        return new MultiCurrencyAccount(
+            groupId,
+            new Presentation("name", SiteCurrency.SGD, new IconValue("kid", "child")),
+            new AccountType(accountType),
+            AccountState.ACTIVE, // state
+            new MoneyValue(totalWorthValue, totalWorthCurrency),
+            [], // balances
+            [], // owners
+            now, // creationTime
+            now  // modificationTime
+        )
+    }
 }
+

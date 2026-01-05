@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.client.balance;
 
+import com.transferwise.balance.presentation.api.models.MultiCurrencyAccount;
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
 import com.wise.balance.interfaces.command.UpdateAccountCommand;
 import com.wise.balance.interfaces.query.BalancesQuery;
@@ -33,4 +34,6 @@ public interface BalanceClient {
     WithdrawalResponse getBalanceReservation(Long balanceReservationId);
 
     Optional<BalanceValue> getBalance(Long profileId, Long balanceId);
+
+    Optional<MultiCurrencyAccount> getMultiCurrencyAccountById(Long profileId, Long accountId);
 }

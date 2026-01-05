@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.client.balance;
 
+import com.transferwise.balance.presentation.api.models.MultiCurrencyAccount;
 import com.transferwise.common.servicecomms.ServiceCallManager;
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
 import com.wise.balance.interfaces.command.UpdateAccountCommand;
@@ -205,5 +206,10 @@ public class RestBalanceClient implements BalanceClient {
     @Override
     public Optional<BalanceValue> getBalance(Long profileId, Long balanceId) {
         return balanceClient.getBalanceById(profileId, balanceId).blockOptional();
+    }
+
+    @Override
+    public Optional<MultiCurrencyAccount> getMultiCurrencyAccountById(Long profileId, Long accountId) {
+        return balanceClient.getMultiCurrencyAccountById(profileId, accountId).blockOptional();
     }
 }
