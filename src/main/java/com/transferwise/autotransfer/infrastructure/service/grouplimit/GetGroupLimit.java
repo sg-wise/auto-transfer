@@ -43,51 +43,63 @@ public class GetGroupLimit {
         )
     );
 
-    public Optional<MoneyHeldGroupLimit> execute(Long profileId, Long balanceId) {
+    public Optional<MoneyHeldGroupLimit> execute(Long profileId, Long balanceId, Long groupId) {
 
         Profile profile = profileService.getProfileById(profileId);
         Country profileCountry = Country.findByIso3Code(profile.getAddress().getCountryIso3Code()).orElse(null);
+        List<GroupLimit> potentialGroupLimits = GROUP_LIMIT_CONFIG.getOrDefault(profileCountry, List.of());
 
-        if (noApplicableGroupLimitForCountry(profileCountry)) {
+        if (potentialGroupLimits.isEmpty()) {
             log.warn("No group limit configuration for profileId: {} and country: {}", profileId, profileCountry);
             return Optional.empty();
         }
 
-        Optional<BalanceValue> maybeBalance = balanceClient.getBalance(profileId, balanceId);
+        if (groupId != null) {
+            return getGroupLimitForGroupId(profile, groupId, potentialGroupLimits);
+        } else {
+            return getGroupLimitForBalanceId(profile, balanceId, potentialGroupLimits);
+        }
+
+    }
+
+    public Optional<MoneyHeldGroupLimit> execute(Long profileId, Long balanceId) {
+        return execute(profileId, balanceId, null);
+    }
+
+    private Optional<MoneyHeldGroupLimit> getGroupLimitForBalanceId(Profile profile, Long balanceId, List<GroupLimit> groupLimits) {
+        Optional<BalanceValue> maybeBalance = balanceClient.getBalance(profile.getId(), balanceId);
 
         if (maybeBalance.isEmpty() || maybeBalance.get().getGroupId() == null) {
-            log.warn("Balance with groupId not found for profileId: {} and balanceId: {}", profileId, balanceId);
+            log.warn("Balance with groupId not found for profileId: {} and balanceId: {}", profile.getId(), balanceId);
             return Optional.empty();
         }
 
-        Optional<MultiCurrencyAccount> maybeMca = balanceClient.getMultiCurrencyAccountById(profileId, maybeBalance.get().getGroupId());
+        return getGroupLimitForGroupId(profile, maybeBalance.get().getGroupId(), groupLimits);
+    }
+
+    private Optional<MoneyHeldGroupLimit> getGroupLimitForGroupId(Profile profile, Long groupId, List<GroupLimit> groupLimits) {
+        Optional<MultiCurrencyAccount> maybeMca = balanceClient.getMultiCurrencyAccountById(profile.getId(), groupId);
 
         if (maybeMca.isEmpty()) {
-            log.warn("MultiCurrencyAccount not found for profileId: {} and groupId: {}", profileId, maybeBalance.get().getGroupId());
+            log.warn("MultiCurrencyAccount not found for profileId: {} and groupId: {}", profile.getId(), groupId);
             return Optional.empty();
         }
 
-        Optional<GroupLimit> maybeGroupLimit = getApplicableGroupLimit(profileCountry, maybeMca.get());
+        Optional<GroupLimit> maybeGroupLimit = getApplicableGroupLimit(groupLimits, maybeMca.get());
 
         if (maybeGroupLimit.isEmpty()) {
-            log.warn("No applicable group limit found for profileId: {}, country: {} and groupType: {}", profileId, profileCountry, maybeMca.get().getType().value());
+            log.warn("No applicable group limit found for profileId: {} and groupType: {}", profile.getId(), maybeMca.get().getType().value());
             return Optional.empty();
         }
-
-        BigDecimal totalGroupBalanceInLimitCurrency = getTotalGroupBalanceInLimitCurrency(maybeMca.get().getTotalWorth(), maybeGroupLimit.get().currency());
 
         return Optional.of(new MoneyHeldGroupLimit(
             maybeGroupLimit.get(),
-            totalGroupBalanceInLimitCurrency
+            getTotalGroupBalanceInLimitCurrency(maybeMca.get().getTotalWorth(), maybeGroupLimit.get().currency())
         ));
     }
 
-    private boolean noApplicableGroupLimitForCountry(Country profileCountry) {
-        return !GROUP_LIMIT_CONFIG.containsKey(profileCountry);
-    }
-
-    private Optional<GroupLimit> getApplicableGroupLimit(Country profileCountry, MultiCurrencyAccount mca) {
-        return GROUP_LIMIT_CONFIG.get(profileCountry).stream()
+    private Optional<GroupLimit> getApplicableGroupLimit(List<GroupLimit> potentialGroupLimit, MultiCurrencyAccount mca) {
+        return potentialGroupLimit.stream()
             .filter(limit -> limit.groupType().equals(mca.getType().value()))
             .findFirst();
     }

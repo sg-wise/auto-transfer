@@ -32,6 +32,8 @@ import com.transferwise.autotransfer.infrastructure.service.MCADeactivationLogSe
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMoneyTransferService
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
+import com.transferwise.autotransfer.infrastructure.service.grouplimit.GetGroupLimit
+import com.transferwise.autotransfer.infrastructure.service.grouplimit.MoveGroupExcessFunds
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.*
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
@@ -273,6 +275,12 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     InternalMmRuleExecutorClient mmRuleExecutorClient
+
+    @Autowired
+    GetGroupLimit getGroupLimit
+
+    @Autowired
+    MoveGroupExcessFunds moveGroupExcessFunds
 
     @Autowired
     JpyDefaultHoldingLimitTrackingActivityRepository jpyDefaultHoldingLimitTrackingActivityRepository

@@ -25,7 +25,7 @@ class GetGroupLimitSpec extends Specification {
     }
 
     @Unroll
-    def "Happy case - successfully get group limit for #country with #currency currency"() {
+    def "Happy case with balanceId - successfully get group limit for #country with #currency currency"() {
         given:
             def profileId = 123L
             def balanceId = 456L
@@ -46,6 +46,44 @@ class GetGroupLimitSpec extends Specification {
             1 * profileService.getProfileById(profileId) >> profile
             1 * balanceClient.getBalance(profileId, balanceId) >> Optional.of(balanceValue)
             1 * balanceClient.getMultiCurrencyAccountById(profileId, balanceValue.getGroupId()) >> Optional.of(mca)
+            1 * rateService.getRate(currency, limitCurrency) >> BigDecimal.valueOf(exchangeRate)
+
+        and:
+            result.isPresent()
+            result.get().groupLimit().amount() == BigDecimal.valueOf(expectedLimitAmount)
+            result.get().groupLimit().currency() == limitCurrency
+            result.get().groupLimit().groupType() == "KID"
+            result.get().moneyHeldInLimitCurrency() == BigDecimal.valueOf(expectedMoneyHeld)
+
+        where:
+            country     | currency         | limitCurrency    | exchangeRate | expectedLimitAmount | expectedMoneyHeld
+            Country.AU  | SiteCurrency.AUD | SiteCurrency.AUD | 1.0         | 999                 | 500
+            Country.NZ  | SiteCurrency.NZD | SiteCurrency.NZD | 1.0         | 999                 | 500
+            Country.SG  | SiteCurrency.SGD | SiteCurrency.SGD | 1.0         | 1000                | 500
+            Country.SG  | SiteCurrency.USD | SiteCurrency.SGD | 1.4         | 1000                | 700
+    }
+
+    @Unroll
+    def "Happy case with groupId - successfully get group limit for #country with #currency currency"() {
+        given:
+            def profileId = 123L
+            def groupId = 789L
+            def profile = ProfileFactory.aProfileWithProperties([id: profileId, country: country])
+
+            def mca = BalanceHelper.makeMultiCurrencyAccount(
+                groupId,
+                "KID",
+                BigDecimal.valueOf(500),
+                currency
+            )
+
+        when:
+            def result = getGroupLimit.execute(profileId, null, groupId)
+
+        then:
+            1 * profileService.getProfileById(profileId) >> profile
+            0 * balanceClient.getBalance(_, _)
+            1 * balanceClient.getMultiCurrencyAccountById(profileId, groupId) >> Optional.of(mca)
             1 * rateService.getRate(currency, limitCurrency) >> BigDecimal.valueOf(exchangeRate)
 
         and:

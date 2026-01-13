@@ -3,13 +3,11 @@ package com.transferwise.autotransfer.client.balance;
 import com.transferwise.balance.presentation.api.models.MultiCurrencyAccount;
 import com.transferwise.common.servicecomms.ServiceCallManager;
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
+import com.wise.balance.interfaces.command.MovementCommand;
 import com.wise.balance.interfaces.command.UpdateAccountCommand;
 import com.wise.balance.interfaces.query.BalancesQuery;
 import com.wise.balance.interfaces.query.GetAvailableFundsQuery;
-import com.wise.balance.interfaces.response.AccountResponse;
-import com.wise.balance.interfaces.response.AvailableFundsResponse;
-import com.wise.balance.interfaces.response.EligibilityResponse;
-import com.wise.balance.interfaces.response.WithdrawalResponse;
+import com.wise.balance.interfaces.response.*;
 import com.wise.balance.interfaces.vo.AccountTypeValue;
 import com.wise.balance.interfaces.vo.BalanceTypeValue;
 import com.wise.balance.interfaces.vo.InvestmentStateValue;
@@ -211,5 +209,10 @@ public class RestBalanceClient implements BalanceClient {
     @Override
     public Optional<MultiCurrencyAccount> getMultiCurrencyAccountById(Long profileId, Long accountId) {
         return balanceClient.getMultiCurrencyAccountById(profileId, accountId).blockOptional();
+    }
+
+    @Override
+    public ConversionResponse moneyMovementForProfile(Long profileId, UUID idempotenceUUID, MovementCommand movementCommand) {
+        return balanceClient.createMovement(profileId, idempotenceUUID, movementCommand).block();
     }
 }

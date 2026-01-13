@@ -4,10 +4,12 @@ import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.utils.BalanceHelper
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand
+import com.wise.balance.interfaces.command.MovementCommand
 import com.wise.balance.interfaces.query.BalancesQuery
 import com.wise.balance.interfaces.query.GetAvailableFundsQuery
 import com.wise.balance.interfaces.response.AccountResponse
 import com.wise.balance.interfaces.response.AvailableFundsResponse
+import com.wise.balance.interfaces.response.ConversionResponse
 import com.wise.balance.interfaces.response.EligibilityResponse
 import com.wise.balance.interfaces.response.WithdrawalResponse
 import com.wise.balance.interfaces.vo.*
@@ -203,5 +205,4 @@ class RestBalanceClientIntSpec extends BaseIntegrationSpec {
     private static String buildGetAvailableFundsUrl(Long profileId, GetAvailableFundsQuery query) {
         return "$WIREMOCK_ENDPOINT_TEST_PREFIX/v2/profiles/${profileId}/account/available-funds?currency=${query.getCurrency()}&investmentStates=${query.getInvestmentStates().get(0)}&allowOtherCurrencies=${query.getAllowOtherCurrencies()}&ignoreConversionFees=${query.getIgnoreConversionFees()}&balanceTypes=${query.getBalanceTypes().get(0)},${query.getBalanceTypes().get(1)}&ownerships=${query.getOwnerships().get(0)}"
     }
-
 }
