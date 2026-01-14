@@ -27,6 +27,7 @@ class MoveGroupExcessFundsIntegrationTest extends BaseIntegrationSpec {
             moveGroupExcessFunds.execute(profileId, balanceId, groupId)
         then:
             noExceptionThrown()
+            verify(notificationServiceClient, never()).sendNotification(any()) || true
     }
 
     @Unroll
@@ -55,6 +56,7 @@ class MoveGroupExcessFundsIntegrationTest extends BaseIntegrationSpec {
             noExceptionThrown()
             verify(balanceClient, never()).getBalance(any(), any()) || true
             verify(balanceClient).getMultiCurrencyAccountById(eq(profileId), eq(groupId)) || true
+            verify(notificationServiceClient, never()).sendNotification(any()) || true
         where:
             country    | limitCurrency
             Country.AU | SiteCurrency.AUD
@@ -83,12 +85,14 @@ class MoveGroupExcessFundsIntegrationTest extends BaseIntegrationSpec {
             when(balanceClient.getMultiCurrencyAccountById(profileId, groupId)).thenReturn(Optional.of(mca))
             when(balanceClient.getBalance(profileId, balanceId)).thenReturn(Optional.of(balanceValue))
             when(balanceClient.moneyMovementForProfile(eq(profileId), any(), any())).thenReturn(new ConversionResponse())
+            doNothing().when(notificationServiceClient).sendNotification(any())
         when:
             moveGroupExcessFunds.execute(profileId, balanceId, groupId)
         then:
             noExceptionThrown()
             verify(balanceClient).getBalance(eq(profileId), eq(balanceId)) || true
             verify(balanceClient).moneyMovementForProfile(eq(profileId), any(), any()) || true
+            verify(notificationServiceClient).sendNotification(any()) || true
         where:
             country    | limitCurrency
             Country.AU | SiteCurrency.AUD
@@ -117,12 +121,14 @@ class MoveGroupExcessFundsIntegrationTest extends BaseIntegrationSpec {
             when(balanceClient.getBalance(profileId, balanceId)).thenReturn(Optional.of(balanceValue))
             when(balanceClient.getMultiCurrencyAccountById(profileId, groupId)).thenReturn(Optional.of(mca))
             when(balanceClient.moneyMovementForProfile(eq(profileId), any(), any())).thenReturn(new ConversionResponse())
+            doNothing().when(notificationServiceClient).sendNotification(any())
         when:
             moveGroupExcessFunds.execute(profileId, balanceId, null)
         then:
             noExceptionThrown()
             verify(balanceClient, times(2)).getBalance(eq(profileId), eq(balanceId)) || true
             verify(balanceClient).moneyMovementForProfile(eq(profileId), any(), any()) || true
+            verify(notificationServiceClient).sendNotification(any()) || true
         where:
             country    | limitCurrency
             Country.AU | SiteCurrency.AUD
@@ -138,10 +144,8 @@ class MoveGroupExcessFundsIntegrationTest extends BaseIntegrationSpec {
         and:
             when(profileClient.getProfileById(profileId)).thenReturn(profile)
             when(balanceClient.getBalance(profileId, balanceId)).thenReturn(Optional.empty())
-
         when:
             moveGroupExcessFunds.execute(profileId, balanceId, null)
-
         then:
             noExceptionThrown()
     }

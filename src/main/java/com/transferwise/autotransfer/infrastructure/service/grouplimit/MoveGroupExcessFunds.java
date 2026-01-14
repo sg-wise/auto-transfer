@@ -1,6 +1,9 @@
 package com.transferwise.autotransfer.infrastructure.service.grouplimit;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
+import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService;
+import com.transferwise.autotransfer.infrastructure.service.common.ProfileService;
 import com.transferwise.autotransfer.infrastructure.service.common.RateService;
 import com.transferwise.autotransfer.model.grouplimit.MoneyHeldGroupLimit;
 import com.transferwise.fx.payment.SiteCurrency;
@@ -24,6 +27,9 @@ public class MoveGroupExcessFunds {
     @Qualifier("non-cached")
     private BalanceClient balanceClient;
     private final RateService rateService;
+    private final ProfileService profileService;
+    private final NotificationHandlerService notificationHandlerService;
+    private final INotificationServiceClient notificationServiceClient;
 
     public void execute(Long profileId, Long balanceId, Long groupId) {
         Optional<MoneyHeldGroupLimit> maybeGroupLimit = getGroupLimit.execute(profileId, balanceId, groupId);
@@ -40,6 +46,7 @@ public class MoveGroupExcessFunds {
             SiteCurrency currency = getCurrency(profileId, balanceId);
             BigDecimal value = getExcessFundsInBalanceCurrency(excessGroupFunds.get(), limitCurrency, currency);
             moveExcessFunds(profileId, balanceId, currency, value);
+            sendNotification(profileId, value, currency, groupLimit.groupLimit().amount(), groupLimit.groupLimit().currency());
         }
     }
 
@@ -64,6 +71,11 @@ public class MoveGroupExcessFunds {
             throw new RuntimeException("Failed to move excess funds for profileId " + profileId
                 + " and balanceId " + balanceId, e);
         }
+    }
+
+    private void sendNotification(Long profileId, BigDecimal excessAmount, SiteCurrency excessAmountCurrency,  BigDecimal limitAmount, SiteCurrency limitAmountCurrency) {
+        Long userId = profileService.getProfileById(profileId).getUserId();
+        notificationServiceClient.sendNotification(notificationHandlerService.buildNotificationCommandForMoveGroupExcessFunds(profileId, userId, excessAmount, excessAmountCurrency, limitAmount, limitAmountCurrency));
     }
 
     private BigDecimal getExcessFundsInBalanceCurrency(BigDecimal excessFundsInLimitCurrency, SiteCurrency limitCurrency, SiteCurrency balanceCurrency) {
