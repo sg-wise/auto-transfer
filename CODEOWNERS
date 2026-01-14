@@ -44,3 +44,7 @@ src/test/groovy/com/transferwise/autotransfer/tasks/processor/NearHoldLimitTaskP
 # Hold Limit Exceeded
 src/main/java/com/transferwise/autotransfer/**/holdlimitexceeded                                                @transferwise/apac-risk-control
 src/test/groovy/com/transferwise/autotransfer/**/holdlimitexceeded                                              @transferwise/apac-risk-control
+
+# Move Group Excess Funds
+src/main/java/com/transferwise/autotransfer/**/grouplimit                                                       @transferwise/apac-mature-markets
+src/test/groovy/com/transferwise/autotransfer/**/grouplimit                                                     @transferwise/apac-mature-markets

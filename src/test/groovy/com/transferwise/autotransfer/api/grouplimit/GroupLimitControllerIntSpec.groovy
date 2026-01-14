@@ -8,7 +8,7 @@ import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import spock.lang.Unroll
 
-import static org.mockito.Mockito.*
+import static org.mockito.Mockito.doReturn
 
 class GroupLimitControllerIntSpec extends BaseControllerSpec {
 
@@ -42,10 +42,10 @@ class GroupLimitControllerIntSpec extends BaseControllerSpec {
                 .json('{"groupType":"KID","currencyIso3":"' + currencyCode + '","limitAmount":' + expectedLimit + ',"moneyHeldInLimitCurrency":500}')
 
         where:
-            country     | currency         | currencyCode | expectedLimit
-            Country.AU  | SiteCurrency.AUD | "AUD"        | 999
-            Country.NZ  | SiteCurrency.NZD | "NZD"        | 999
-            Country.SG  | SiteCurrency.SGD | "SGD"        | 1000
+            country    | currency         | currencyCode | expectedLimit
+            Country.AU | SiteCurrency.AUD | "AUD"        | 999
+            Country.NZ | SiteCurrency.NZD | "NZD"        | 999
+            Country.SG | SiteCurrency.SGD | "SGD"        | 1000
     }
 
     @Unroll
@@ -87,5 +87,67 @@ class GroupLimitControllerIntSpec extends BaseControllerSpec {
                 .headers(spiffeAuthMocking.headersFor(Services.MM_RULE_EXECUTOR).rest())
                 .exchange()
                 .expectStatus().isBadRequest()
+    }
+
+    @Unroll
+    def "scheduleMoveGroupExcessFunds endpoint returns 200 and schedules task for #scenario"() {
+        given:
+            def profileId = 123L
+        expect:
+            def response = webTestClient.post()
+                .uri { uriBuilder ->
+                    uriBuilder.path("/v1/profiles/${profileId}/group-limit/move-excess-funds")
+                        .queryParam("balanceId", balanceId)
+                    if (groupId != null) {
+                        uriBuilder.queryParam("groupId", groupId)
+                    }
+                    uriBuilder.build()
+                }
+                .headers(spiffeAuthMocking.headersFor(Services.MM_RULE_EXECUTOR).rest())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(UUID.class)
+                .returnResult()
+                .getResponseBody()
+
+            response != null
+            testTaskHelper.getTasks("MOVE_GROUP_EXCESS_FUND", null).size() == 1
+
+        where:
+            scenario                          | balanceId | groupId
+            "balanceId only"                  | 456L      | null
+            "balanceId and groupId"           | 456L      | 789L
+    }
+
+    @Unroll
+    def "scheduleMoveGroupExcessFunds endpoint returns 400 when #scenario"() {
+        given:
+            def profileId = 123L
+        expect:
+            webTestClient.post()
+                .uri { uriBuilder ->
+                    def builder = uriBuilder.path("/v1/profiles/${profileId}/group-limit/move-excess-funds")
+                    if (balanceIdParam != null) {
+                        builder.queryParam("balanceId", balanceIdParam)
+                    }
+                    if (groupIdParam != null) {
+                        builder.queryParam("groupId", groupIdParam)
+                    }
+                    builder.build()
+                }
+                .headers(spiffeAuthMocking.headersFor(Services.MM_RULE_EXECUTOR).rest())
+                .exchange()
+                .expectStatus().isBadRequest()
+
+        where:
+            scenario                    | balanceIdParam | groupIdParam
+            "balanceId is missing"      | null           | null
+            "balanceId is invalid"      | "invalid"      | null
+            "groupId is invalid"        | "456"          | "invalid"
+            "balanceId is not a number" | "abc"          | null
+    }
+
+    def cleanup() {
+        testTaskHelper.resetTasks()
     }
 }
