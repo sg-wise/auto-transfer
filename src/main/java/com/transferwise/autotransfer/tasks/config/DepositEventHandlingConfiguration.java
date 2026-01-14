@@ -1,14 +1,14 @@
 package com.transferwise.autotransfer.tasks.config;
 
-import static com.transferwise.autotransfer.tasks.TaskType.REPLAY_AUTO_TRANSFER_CREATED_EVENT;
-
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.config.NearHoldLimit;
 import com.transferwise.autotransfer.infrastructure.service.HoldLimitExcessMoneyEligibilityService;
+import com.transferwise.autotransfer.infrastructure.service.grouplimit.GetGroupLimit;
 import com.transferwise.autotransfer.infrastructure.service.ineligibledepositautorefund.IneligibleDepositShouldAutoRefund;
 import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.ShouldStartJpyLimitTrackingActivity;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.model.NearHoldLimitCommand;
+import com.transferwise.autotransfer.model.grouplimit.MoveGroupExcessFundCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.model.jpydefaultholdinglimitnotif.StartJpyLimitTrackingActivityCommand;
 import com.transferwise.autotransfer.receiveonly.tasks.AutoTransferCreatedEventReplayProcessor;
@@ -25,13 +25,16 @@ import com.wise.balance.interfaces.event.v2.DepositEvent;
 import com.wise.balance.interfaces.vo.BalanceLedgerEntryValue;
 import com.wise.kafka.processor.api.MessageBucket;
 import com.wise.kafka.processor.api.dsl.WkpDsl;
-import java.time.Duration;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.time.Duration;
+import java.util.UUID;
+
+import static com.transferwise.autotransfer.tasks.TaskType.REPLAY_AUTO_TRANSFER_CREATED_EVENT;
 
 @Slf4j
 @Configuration
@@ -45,6 +48,7 @@ public class DepositEventHandlingConfiguration {
     private final NearHoldLimit nearHoldLimit;
     private final ShouldStartJpyLimitTrackingActivity shouldStartJpyLimitTrackingActivity;
     private final IneligibleDepositShouldAutoRefund ineligibleDepositShouldAutoRefund;
+    private final GetGroupLimit getGroupLimit;
 
     public final ITaskRetryPolicy receiveOnlyDepositProcessingRetryPolicy =
         new ExponentialTaskRetryPolicy().setDelay(Duration.ofSeconds(15))
@@ -53,6 +57,18 @@ public class DepositEventHandlingConfiguration {
 
     @Qualifier("cached")
     private final BalanceClient balanceClient;
+
+    @Bean
+    public MessageBucket<String, byte[]> depositEventToMoveGroupExcessFundsWkpTask(WkpDsl wkpDsl) {
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "moveGroupExcessFunds",
+            KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC,
+            DepositEvent.class,
+            this::isEligibleForGroupExcessFundsCheck,
+            this::depositEventToMoveGroupExcessFundsTaskParamProvider
+        );
+    }
 
     @Bean
     public MessageBucket<String, byte[]> depositEventToExcessMoneyWkpTask(WkpDsl wkpDsl) {
@@ -140,6 +156,17 @@ public class DepositEventHandlingConfiguration {
         );
     }
 
+    private boolean isEligibleForGroupExcessFundsCheck(DepositEvent depositEvent) {
+        Long profileId = depositEvent.getProfileId();
+        Long balanceId = depositEvent.getTarget() instanceof BalanceLedgerEntryValue
+            ? ((BalanceLedgerEntryValue) depositEvent.getTarget()).getBalanceId()
+            : null;
+        Long groupId = depositEvent.getTarget() instanceof BalanceLedgerEntryValue
+            ? ((BalanceLedgerEntryValue) depositEvent.getTarget()).getGroupId()
+            : null;
+        return getGroupLimit.hasGroupExcessFunds(profileId, balanceId, groupId);
+    }
+
     private boolean shouldProcessDepositEvent(DepositEvent depositEvent) {
         try {
             return BorderlessDepositUtil.getTransferIdFromDepositEvent(depositEvent).isPresent()
@@ -171,6 +198,10 @@ public class DepositEventHandlingConfiguration {
         return UUID.nameUUIDFromBytes(("excess-money-deposit-" + event.getStepId()).getBytes());
     }
 
+    private UUID moveGroupExcessFundsEventIdProviderWkp(DepositEvent event) {
+        return UUID.nameUUIDFromBytes(("move-group-excess-funds-" + event.getStepId()).getBytes());
+    }
+
     private UUID holdLimitRemediationIdProviderWkp(DepositEvent event) {
         return UUID.nameUUIDFromBytes(("hold-limit-remediation-" + event.getStepId()).getBytes());
     }
@@ -181,6 +212,16 @@ public class DepositEventHandlingConfiguration {
 
     private UUID ineligibleDepositAutoRefundIdProviderWkp(DepositEvent event) {
         return UUID.nameUUIDFromBytes(("ineligible-deposit-auto-refund-" + event.getStepId()).getBytes());
+    }
+
+    private MoveGroupExcessFundCommand getMoveGroupExcessFundCommandFromDepositEvent(DepositEvent event) {
+        Long balanceId = event.getTarget() instanceof BalanceLedgerEntryValue
+            ? ((BalanceLedgerEntryValue) event.getTarget()).getBalanceId()
+            : null;
+        Long groupId = event.getTarget() instanceof BalanceLedgerEntryValue
+            ? ((BalanceLedgerEntryValue) event.getTarget()).getGroupId()
+            : null;
+        return new MoveGroupExcessFundCommand(event.getProfileId(), balanceId, groupId);
     }
 
     private ExcessMoneyCheckCommand getExcessMoneyCheckCommandFromDepositEvent(DepositEvent event) {
@@ -208,6 +249,14 @@ public class DepositEventHandlingConfiguration {
 
     private NearHoldLimitCommand getNearHoldLimitCommandFromDepositEvent(DepositEvent event) {
         return new NearHoldLimitCommand(event.getProfileId());
+    }
+
+    private WkpTwTaskParams<Object> depositEventToMoveGroupExcessFundsTaskParamProvider(DepositEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.MOVE_GROUP_EXCESS_FUND.name())
+            .uniqueId(moveGroupExcessFundsEventIdProviderWkp(event))
+            .taskPayload(getMoveGroupExcessFundCommandFromDepositEvent(event))
+            .build();
     }
 
     private WkpTwTaskParams<Object> depositEventToExcessMoneyTaskParamProvider(DepositEvent event) {

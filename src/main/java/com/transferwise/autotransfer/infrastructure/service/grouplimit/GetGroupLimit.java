@@ -43,8 +43,18 @@ public class GetGroupLimit {
         )
     );
 
-    public Optional<MoneyHeldGroupLimit> execute(Long profileId, Long balanceId, Long groupId) {
+    public boolean hasGroupExcessFunds(Long profileId, Long balanceId, Long groupId) {
+        Optional<MoneyHeldGroupLimit> maybeGroupLimit = execute(profileId, balanceId, groupId);
 
+        if (maybeGroupLimit.isEmpty()) {
+            return false;
+        }
+
+        MoneyHeldGroupLimit groupLimit = maybeGroupLimit.get();
+        return groupLimit.moneyHeldInLimitCurrency().compareTo(groupLimit.groupLimit().amount()) > 0;
+    }
+
+    public Optional<MoneyHeldGroupLimit> execute(Long profileId, Long balanceId, Long groupId) {
         Profile profile = profileService.getProfileById(profileId);
         Country profileCountry = Country.findByIso3Code(profile.getAddress().getCountryIso3Code()).orElse(null);
         List<GroupLimit> potentialGroupLimits = GROUP_LIMIT_CONFIG.getOrDefault(profileCountry, List.of());
