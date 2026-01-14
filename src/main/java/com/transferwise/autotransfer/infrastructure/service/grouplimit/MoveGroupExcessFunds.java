@@ -60,7 +60,7 @@ public class MoveGroupExcessFunds {
     }
 
     private void moveExcessFunds(Long profileId, Long balanceId, SiteCurrency currency, BigDecimal amount) {
-        log.info("Moving excess funds: {} {} for profileId: {} and balanceId: {}", amount, currency, profileId, balanceId);
+        log.info("[MoveGroupExcessFunds] Moving excess funds: {} {} for profileId: {} and balanceId: {}", amount, currency, profileId, balanceId);
         MovementCommand command = MovementCommand.builder()
             .amount(new MoneyValue(amount, currency))
             .sourceBalanceId(balanceId)

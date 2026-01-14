@@ -88,4 +88,9 @@ public class TaskConfig {
     ITaskHandler ineligibleReceiveAutoRefundTaskHandler(IneligibleDepositRefundTaskProcessor processor) {
         return new IneligibleDepositAutoRefundTaskHandler(processor);
     }
+
+    @Bean
+    ITaskHandler moveGroupExcessFundsTaskHandler(MoveGroupExcessFundTaskProcessor processor) {
+        return new MoveGroupExcessFundTaskHandler(processor);
+    }
 }

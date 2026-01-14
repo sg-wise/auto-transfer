@@ -60,7 +60,7 @@ public class GetGroupLimit {
         List<GroupLimit> potentialGroupLimits = GROUP_LIMIT_CONFIG.getOrDefault(profileCountry, List.of());
 
         if (potentialGroupLimits.isEmpty()) {
-            log.warn("No group limit configuration for profileId: {} and country: {}", profileId, profileCountry);
+            log.warn("[GetGroupLimit] No group limit configuration for profileId: {} and country: {}", profileId, profileCountry);
             return Optional.empty();
         }
 
@@ -80,7 +80,7 @@ public class GetGroupLimit {
         Optional<BalanceValue> maybeBalance = balanceClient.getBalance(profile.getId(), balanceId);
 
         if (maybeBalance.isEmpty() || maybeBalance.get().getGroupId() == null) {
-            log.warn("Balance with groupId not found for profileId: {} and balanceId: {}", profile.getId(), balanceId);
+            log.info("[GetGroupLimit] Balance with groupId not found for profileId: {} and balanceId: {}", profile.getId(), balanceId);
             return Optional.empty();
         }
 
@@ -91,14 +91,14 @@ public class GetGroupLimit {
         Optional<MultiCurrencyAccount> maybeMca = balanceClient.getMultiCurrencyAccountById(profile.getId(), groupId);
 
         if (maybeMca.isEmpty()) {
-            log.warn("MultiCurrencyAccount not found for profileId: {} and groupId: {}", profile.getId(), groupId);
+            log.info("[GetGroupLimit] MultiCurrencyAccount not found for profileId: {} and groupId: {}", profile.getId(), groupId);
             return Optional.empty();
         }
 
         Optional<GroupLimit> maybeGroupLimit = getApplicableGroupLimit(groupLimits, maybeMca.get());
 
         if (maybeGroupLimit.isEmpty()) {
-            log.warn("No applicable group limit found for profileId: {} and groupType: {}", profile.getId(), maybeMca.get().getType().value());
+            log.info("[GetGroupLimit] No applicable group limit found for profileId: {} and groupType: {}", profile.getId(), maybeMca.get().getType().value());
             return Optional.empty();
         }
 
