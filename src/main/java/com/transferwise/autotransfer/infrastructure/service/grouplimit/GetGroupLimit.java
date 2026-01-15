@@ -60,7 +60,7 @@ public class GetGroupLimit {
         List<GroupLimit> potentialGroupLimits = GROUP_LIMIT_CONFIG.getOrDefault(profileCountry, List.of());
 
         if (potentialGroupLimits.isEmpty()) {
-            log.warn("[GetGroupLimit] No group limit configuration for profileId: {} and country: {}", profileId, profileCountry);
+            log.info("[GetGroupLimit] No group limit configuration for profileId: {} and country: {}", profileId, profileCountry);
             return Optional.empty();
         }
 

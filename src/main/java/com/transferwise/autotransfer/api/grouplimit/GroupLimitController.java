@@ -47,7 +47,7 @@ public class GroupLimitController {
         Optional<MoneyHeldGroupLimit> maybeGroupLimit = getGroupLimit.execute(profileId, balanceId);
 
         if (maybeGroupLimit.isEmpty()) {
-            log.warn("No group limit found for profileId: {} and balanceId: {}", profileId, balanceId);
+            log.info("No group limit found for profileId: {} and balanceId: {}", profileId, balanceId);
             return ResponseEntity.noContent().build();
         }
 
