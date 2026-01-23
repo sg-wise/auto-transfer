@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.utils
 import com.transferwise.balance.presentation.api.models.AccountState
 import com.transferwise.balance.presentation.api.models.AccountType
 import com.transferwise.balance.presentation.api.models.MultiCurrencyAccount
+import com.transferwise.balance.presentation.api.models.MultiCurrencyAccountsResponse
 import com.transferwise.balance.presentation.api.models.Presentation
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.vo.BalanceTypeValue
@@ -91,6 +92,14 @@ class BalanceHelper {
             [], // owners
             now, // creationTime
             now  // modificationTime
+        )
+    }
+
+    static MultiCurrencyAccountsResponse makeMultiCurrencyAccountsResponse(
+        List<MultiCurrencyAccount> allMca = List.of()
+    ) {
+        return new MultiCurrencyAccountsResponse(
+            allMca
         )
     }
 }

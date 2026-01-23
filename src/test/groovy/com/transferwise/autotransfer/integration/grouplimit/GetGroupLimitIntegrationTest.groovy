@@ -88,6 +88,84 @@ class GetGroupLimitIntegrationTest extends BaseIntegrationSpec {
             Country.SG | SiteCurrency.SGD | SiteCurrency.SGD | 1000
     }
 
+    @Unroll
+    def "should get all group limits for profile in #country when profileId given"() {
+        given:
+            def profileId = 123L
+            def groupId1 = 789L
+            def groupId2 = 790L
+            Profile profile = ProfileFactory.aProfileWithProperties([id: profileId, country: country])
+            def mca1 = BalanceHelper.makeMultiCurrencyAccount(
+                groupId1,
+                "KID",
+                BigDecimal.valueOf(500),
+                limitCurrency
+            )
+            def mca2 = BalanceHelper.makeMultiCurrencyAccount(
+                groupId2,
+                "KID",
+                BigDecimal.valueOf(1200),
+                limitCurrency
+            )
+            def mca3 = BalanceHelper.makeMultiCurrencyAccount(
+                groupId2,
+                "TEAM",
+                BigDecimal.valueOf(1200),
+                limitCurrency
+            )
+            def mcaResponse = BalanceHelper.makeMultiCurrencyAccountsResponse([mca1, mca2, mca3])
+        and:
+            rateClient.addRate(SiteCurrency.AUD, SiteCurrency.AUD, 1.0)
+            rateClient.addRate(SiteCurrency.NZD, SiteCurrency.NZD, 1.0)
+            rateClient.addRate(SiteCurrency.SGD, SiteCurrency.SGD, 1.0)
+            when(profileClient.getProfileById(profileId)).thenReturn(profile)
+            when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(mcaResponse)
+
+        when:
+            def result = getGroupLimit.execute(profileId)
+
+        then:
+            result.size() == 2
+            result[0].groupLimit().currency() == limitCurrency
+            result[0].groupLimit().groupType() == "KID"
+            result[0].groupLimit().amount() == BigDecimal.valueOf(expectedLimitAmount)
+            result[0].moneyHeldInLimitCurrency() == BigDecimal.valueOf(500)
+            result[1].groupLimit().currency() == limitCurrency
+            result[1].groupLimit().groupType() == "KID"
+            result[1].groupLimit().amount() == BigDecimal.valueOf(expectedLimitAmount)
+            result[1].moneyHeldInLimitCurrency() == BigDecimal.valueOf(1200)
+
+        where:
+            country    | limitCurrency    | expectedLimitAmount
+            Country.AU | SiteCurrency.AUD | 999
+            Country.NZ | SiteCurrency.NZD | 999
+            Country.SG | SiteCurrency.SGD | 1000
+    }
+
+    @Unroll
+    def "should return empty list when profileId given and #scenario"() {
+        given:
+            def profileId = 123L
+            Profile profile = ProfileFactory.aProfileWithProperties([id: profileId, country: country])
+            def mcaResponse = BalanceHelper.makeMultiCurrencyAccountsResponse(mcaList)
+        and:
+            rateClient.addRate(SiteCurrency.AUD, SiteCurrency.AUD, 1.0)
+            when(profileClient.getProfileById(profileId)).thenReturn(profile)
+            when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(mcaResponse)
+
+        when:
+            def result = getGroupLimit.execute(profileId)
+
+        then:
+            result.isEmpty()
+
+        where:
+            scenario                                    | country    | mcaList
+            "country has no limit configured"           | Country.US | [BalanceHelper.makeMultiCurrencyAccount(1L, "KID", BigDecimal.valueOf(1000), SiteCurrency.USD)]
+            "profile has no MCA"                        | Country.AU | []
+            "profile has no MCA type that has a limit"  | Country.AU | [BalanceHelper.makeMultiCurrencyAccount(1L, "TEAM", BigDecimal.valueOf(1000), SiteCurrency.AUD)]
+    }
+
     def "should return empty when profile country has no limits configured"() {
         given:
             def profileId = 123L

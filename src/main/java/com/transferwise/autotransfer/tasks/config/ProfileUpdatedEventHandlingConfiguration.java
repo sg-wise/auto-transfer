@@ -3,10 +3,13 @@ package com.transferwise.autotransfer.tasks.config;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
+import com.transferwise.autotransfer.infrastructure.service.grouplimit.GetGroupLimit;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
 import com.transferwise.autotransfer.model.BalanceLimitActivationCommand;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
+import com.transferwise.autotransfer.model.grouplimit.MoveGroupExcessFundCommand;
+import com.transferwise.autotransfer.model.grouplimit.ProfileGroupExcessFundCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitReservationReleaseCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
@@ -48,6 +51,7 @@ public class ProfileUpdatedEventHandlingConfiguration {
     private final BalanceLimitService balanceLimitService;
     private final GetExcessMoney getExcessMoney;
     private final LaunchpadTaskRecordService launchpadTaskRecordService;
+    private final GetGroupLimit getGroupLimit;
 
     private static final String ADDRESS_COUNTRY_PROPERTY_NAME = "address.country";
     private static final List<Country> HOLD_LIMIT_INTERESTED_ADDRESS_COUNTRY_LIST = List.of(Country.MY);
@@ -74,6 +78,18 @@ public class ProfileUpdatedEventHandlingConfiguration {
             ProfileEvent.class,
             evt -> isAddressChange(evt) && shouldProcessHoldLimitRemediation((ProfileUpdatedEvent) evt),
             this::profileUpdatedHoldLimitRemediationTaskParamProvider
+        );
+    }
+
+    @Bean
+    public MessageBucket<String, byte[]> profileUpdatedEventMoveGroupExcessFundsWkpTask(WkpDsl wkpDsl) {
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "profileUpdatedEventMoveGroupExcessFunds",
+            KafkaTopics.PROFILE_UPDATED,
+            ProfileEvent.class,
+            evt -> isAddressChange(evt) && hasGroupExcessFunds(evt),
+            this::profileUpdatedEventProfileGroupExcessFundsTaskParamProvider
         );
     }
 
@@ -118,6 +134,11 @@ public class ProfileUpdatedEventHandlingConfiguration {
         return taskConfigurationHelper.buildTaskHandler(
             task -> TaskType.RECEIVE_ONLY_PROFILE_ADDRESS_COUNTRY_UPDATED.name().equals(task.getType()), receiveOnlyProfileAddressCountryUpdatedTaskProcessor
         );
+    }
+
+    private boolean hasGroupExcessFunds(ProfileEvent event) {
+        var updateEvent = (ProfileUpdatedEvent) event;
+        return getGroupLimit.hasGroupExcessFunds(updateEvent.getNewProfile().getId());
     }
 
     private boolean isInterestedInEvent(ProfileEvent event) {
@@ -280,6 +301,18 @@ public class ProfileUpdatedEventHandlingConfiguration {
             null,
             reservationIdempotencyId
             ));
+    }
+
+    private ProfileGroupExcessFundCommand getProfileGroupExcessFundCommandFromProfileUpdatedEvent(ProfileEvent event){
+        return new ProfileGroupExcessFundCommand(((ProfileUpdatedEvent) event).getNewProfile().getId());
+    }
+
+    private WkpTwTaskParams<Object> profileUpdatedEventProfileGroupExcessFundsTaskParamProvider(ProfileEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.PROFILE_GROUP_EXCESS_FUND.name())
+            .uniqueId(profileUpdatedUniqueIdProvider(event, "profile-group-excess-funds-"))
+            .taskPayload(getProfileGroupExcessFundCommandFromProfileUpdatedEvent(event))
+            .build();
     }
 
     private WkpTwTaskParams<Object> profileUpdatedMcaActivationTaskParamProvider(ProfileEvent event) {

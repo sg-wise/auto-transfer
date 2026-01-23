@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.client.balance
 
 import com.transferwise.balance.presentation.api.models.MultiCurrencyAccount
+import com.transferwise.balance.presentation.api.models.MultiCurrencyAccountsResponse
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand
 import com.wise.balance.interfaces.command.MovementCommand
 import com.wise.balance.interfaces.command.UpdateAccountCommand
@@ -70,6 +71,11 @@ class FakeBalanceClient implements BalanceClient {
 
     @Override
     ConversionResponse moneyMovementForProfile(Long profileId, UUID idempotenceUUID, MovementCommand movementCommand) {
+        return null
+    }
+
+    @Override
+    MultiCurrencyAccountsResponse getMultiCurrencyAccounts(Long profileId) {
         return null
     }
 }

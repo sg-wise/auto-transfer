@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.infrastructure.service.common.RateService;
 import com.transferwise.autotransfer.model.grouplimit.GroupLimit;
 import com.transferwise.autotransfer.model.grouplimit.MoneyHeldGroupLimit;
 import com.transferwise.balance.presentation.api.models.MultiCurrencyAccount;
+import com.transferwise.balance.presentation.api.models.MultiCurrencyAccountsResponse;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 @Component
@@ -54,6 +56,47 @@ public class GetGroupLimit {
         return groupLimit.moneyHeldInLimitCurrency().compareTo(groupLimit.groupLimit().amount()) > 0;
     }
 
+    public boolean hasGroupExcessFunds(Long profileId) {
+        List<MoneyHeldGroupLimit> groupLimits = execute(profileId);
+        return groupLimits.stream()
+            .anyMatch(groupLimit -> groupLimit.moneyHeldInLimitCurrency().compareTo(groupLimit.groupLimit().amount()) > 0);
+    }
+
+    public List<MoneyHeldGroupLimit> execute(Long profileId) {
+        Profile profile = profileService.getProfileById(profileId);
+        Country profileCountry = Country.findByIso3Code(profile.getAddress().getCountryIso3Code()).orElse(null);
+        List<GroupLimit> potentialGroupLimits = GROUP_LIMIT_CONFIG.getOrDefault(profileCountry, List.of());
+        List<String> groupTypes = potentialGroupLimits.stream().map(GroupLimit::groupType).toList();
+
+        if (potentialGroupLimits.isEmpty()) {
+            return List.of();
+        }
+
+        MultiCurrencyAccountsResponse allMca = balanceClient.getMultiCurrencyAccounts(profileId);
+
+        List<MultiCurrencyAccount> relevantMca = allMca.getMultiCurrencyAccounts().stream()
+            .filter(account -> groupTypes.contains(account.getType().value()))
+            .toList();
+
+        if (relevantMca.isEmpty()) {
+            log.info("[GetGroupLimit] No MultiCurrencyAccount found for profileId: {} with group types: {}", profileId, groupTypes);
+            return List.of();
+        }
+
+        return relevantMca.stream()
+            .map(mca -> {
+                Optional<GroupLimit> maybeGroupLimit = getApplicableGroupLimit(potentialGroupLimits, mca);
+                return maybeGroupLimit.map(groupLimit -> new MoneyHeldGroupLimit(
+                    groupLimit,
+                    getTotalGroupBalanceInLimitCurrency(mca.getTotalWorth(), groupLimit.currency()),
+                    mca.getId()
+                )).orElse(null);
+            })
+            .filter(Objects::nonNull)
+            .toList();
+
+    }
+
     public Optional<MoneyHeldGroupLimit> execute(Long profileId, Long balanceId, Long groupId) {
         Profile profile = profileService.getProfileById(profileId);
         Country profileCountry = Country.findByIso3Code(profile.getAddress().getCountryIso3Code()).orElse(null);
@@ -69,7 +112,6 @@ public class GetGroupLimit {
         } else {
             return getGroupLimitForBalanceId(profile, balanceId, potentialGroupLimits);
         }
-
     }
 
     public Optional<MoneyHeldGroupLimit> execute(Long profileId, Long balanceId) {
@@ -104,7 +146,8 @@ public class GetGroupLimit {
 
         return Optional.of(new MoneyHeldGroupLimit(
             maybeGroupLimit.get(),
-            getTotalGroupBalanceInLimitCurrency(maybeMca.get().getTotalWorth(), maybeGroupLimit.get().currency())
+            getTotalGroupBalanceInLimitCurrency(maybeMca.get().getTotalWorth(), maybeGroupLimit.get().currency()),
+            groupId
         ));
     }
 
