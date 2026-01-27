@@ -36,8 +36,8 @@ class ProfileGroupExcessFundsIntegrationTest extends BaseIntegrationSpec {
         and:
             rateClient.addRate(SiteCurrency.AUD, SiteCurrency.AUD, 1.0)
             when(profileClient.getProfileById(profileId)).thenReturn(profile)
-            when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(mcaResponse)
-
+            when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(Optional.of(mcaResponse))
+            when(balanceClient.getMultiCurrencyAccountById(profileId, groupId1)).thenReturn(Optional.of(mca1))
         when:
             profileGroupExcessFunds.execute(profileId)
 
@@ -68,7 +68,9 @@ class ProfileGroupExcessFundsIntegrationTest extends BaseIntegrationSpec {
         and:
             when(profileClient.getProfileById(profileId)).thenReturn(profile)
             if (mcaResponse != null) {
-                when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(mcaResponse)
+                when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(Optional.of(mcaResponse))
+            } else {
+                when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(Optional.empty())
             }
 
         when:

@@ -72,9 +72,13 @@ public class GetGroupLimit {
             return List.of();
         }
 
-        MultiCurrencyAccountsResponse allMca = balanceClient.getMultiCurrencyAccounts(profileId);
+        Optional<MultiCurrencyAccountsResponse> maybeAllMca = balanceClient.getMultiCurrencyAccounts(profileId);
+        if (maybeAllMca.isEmpty()) {
+            log.info("[GetGroupLimit] No MultiCurrencyAccounts found for profileId: {}", profileId);
+            return List.of();
+        }
 
-        List<MultiCurrencyAccount> relevantMca = allMca.getMultiCurrencyAccounts().stream()
+        List<MultiCurrencyAccount> relevantMca = maybeAllMca.get().getMultiCurrencyAccounts().stream()
             .filter(account -> groupTypes.contains(account.getType().value()))
             .toList();
 

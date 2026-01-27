@@ -87,7 +87,7 @@ public class CachedRestBalanceClient implements BalanceClient {
     }
 
     @Override
-    public MultiCurrencyAccountsResponse getMultiCurrencyAccounts(Long profileId) {
+    public Optional<MultiCurrencyAccountsResponse> getMultiCurrencyAccounts(Long profileId) {
         return balanceClient.getMultiCurrencyAccounts(profileId);
     }
 }

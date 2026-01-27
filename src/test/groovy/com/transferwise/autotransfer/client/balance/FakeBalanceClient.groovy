@@ -75,7 +75,7 @@ class FakeBalanceClient implements BalanceClient {
     }
 
     @Override
-    MultiCurrencyAccountsResponse getMultiCurrencyAccounts(Long profileId) {
-        return null
+    Optional<MultiCurrencyAccountsResponse> getMultiCurrencyAccounts(Long profileId) {
+        return Optional.empty()
     }
 }

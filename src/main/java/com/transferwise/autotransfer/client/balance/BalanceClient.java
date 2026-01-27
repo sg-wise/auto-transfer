@@ -38,5 +38,5 @@ public interface BalanceClient {
 
     ConversionResponse moneyMovementForProfile(Long profileId, UUID idempotenceUUID, MovementCommand movementCommand);
 
-    MultiCurrencyAccountsResponse getMultiCurrencyAccounts(Long profileId);
+    Optional<MultiCurrencyAccountsResponse> getMultiCurrencyAccounts(Long profileId);
 }

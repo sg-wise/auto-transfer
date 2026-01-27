@@ -119,7 +119,7 @@ class GetGroupLimitIntegrationTest extends BaseIntegrationSpec {
             rateClient.addRate(SiteCurrency.NZD, SiteCurrency.NZD, 1.0)
             rateClient.addRate(SiteCurrency.SGD, SiteCurrency.SGD, 1.0)
             when(profileClient.getProfileById(profileId)).thenReturn(profile)
-            when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(mcaResponse)
+            when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(Optional.of(mcaResponse))
 
         when:
             def result = getGroupLimit.execute(profileId)
@@ -151,7 +151,7 @@ class GetGroupLimitIntegrationTest extends BaseIntegrationSpec {
         and:
             rateClient.addRate(SiteCurrency.AUD, SiteCurrency.AUD, 1.0)
             when(profileClient.getProfileById(profileId)).thenReturn(profile)
-            when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(mcaResponse)
+            when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(Optional.of(mcaResponse))
 
         when:
             def result = getGroupLimit.execute(profileId)

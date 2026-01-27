@@ -47,7 +47,7 @@ class ProfileGroupExcessFundsTaskIntegrationTest extends BaseIntegrationSpec {
                 )
             }
             def mcaResponse = BalanceHelper.makeMultiCurrencyAccountsResponse(mcas)
-            when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(mcaResponse)
+            when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(Optional.of(mcaResponse))
         and: "rate setup"
             rateClient.addRate(currency, currency, 1.0)
         when: "profile updated event is processed"
@@ -83,7 +83,9 @@ class ProfileGroupExcessFundsTaskIntegrationTest extends BaseIntegrationSpec {
             doReturn(newProfile).when(profileClient).getProfileById(profileId)
         and: "MCA setup"
             if (mcaResponse != null) {
-                when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(mcaResponse)
+                when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(Optional.of(mcaResponse))
+            } else {
+                when(balanceClient.getMultiCurrencyAccounts(profileId)).thenReturn(Optional.empty())
             }
         and: "rate setup"
             rateClient.addRate(SiteCurrency.AUD, SiteCurrency.AUD, 1.0)

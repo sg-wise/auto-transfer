@@ -218,7 +218,9 @@ public class RestBalanceClient implements BalanceClient {
     }
 
     @Override
-    public MultiCurrencyAccountsResponse getMultiCurrencyAccounts(Long profileId) {
-        return balanceClient.getMultiCurrencyAccounts(profileId).block();
+    public Optional<MultiCurrencyAccountsResponse> getMultiCurrencyAccounts(Long profileId) {
+        return balanceClient.getMultiCurrencyAccounts(profileId)
+            .onErrorResume(t -> t instanceof WebClientResponseException.NotFound, t -> Mono.empty())
+            .blockOptional();
     }
 }

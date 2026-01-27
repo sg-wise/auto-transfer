@@ -5,7 +5,6 @@ import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService
 import com.transferwise.autotransfer.infrastructure.service.common.RateService
 import com.transferwise.autotransfer.utils.BalanceHelper
-import com.transferwise.balance.presentation.api.models.MultiCurrencyAccountsResponse
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import spock.lang.Specification
@@ -57,11 +56,11 @@ class GetGroupLimitSpec extends Specification {
             result.get().moneyHeldInLimitCurrency() == BigDecimal.valueOf(expectedMoneyHeld)
 
         where:
-            country     | currency         | limitCurrency    | exchangeRate | expectedLimitAmount | expectedMoneyHeld
-            Country.AU  | SiteCurrency.AUD | SiteCurrency.AUD | 1.0         | 999                 | 500
-            Country.NZ  | SiteCurrency.NZD | SiteCurrency.NZD | 1.0         | 999                 | 500
-            Country.SG  | SiteCurrency.SGD | SiteCurrency.SGD | 1.0         | 1000                | 500
-            Country.SG  | SiteCurrency.USD | SiteCurrency.SGD | 1.4         | 1000                | 700
+            country    | currency         | limitCurrency    | exchangeRate | expectedLimitAmount | expectedMoneyHeld
+            Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 1.0          | 999                 | 500
+            Country.NZ | SiteCurrency.NZD | SiteCurrency.NZD | 1.0          | 999                 | 500
+            Country.SG | SiteCurrency.SGD | SiteCurrency.SGD | 1.0          | 1000                | 500
+            Country.SG | SiteCurrency.USD | SiteCurrency.SGD | 1.4          | 1000                | 700
     }
 
     @Unroll
@@ -95,11 +94,11 @@ class GetGroupLimitSpec extends Specification {
             result.get().moneyHeldInLimitCurrency() == BigDecimal.valueOf(expectedMoneyHeld)
 
         where:
-            country     | currency         | limitCurrency    | exchangeRate | expectedLimitAmount | expectedMoneyHeld
-            Country.AU  | SiteCurrency.AUD | SiteCurrency.AUD | 1.0         | 999                 | 500
-            Country.NZ  | SiteCurrency.NZD | SiteCurrency.NZD | 1.0         | 999                 | 500
-            Country.SG  | SiteCurrency.SGD | SiteCurrency.SGD | 1.0         | 1000                | 500
-            Country.SG  | SiteCurrency.USD | SiteCurrency.SGD | 1.4         | 1000                | 700
+            country    | currency         | limitCurrency    | exchangeRate | expectedLimitAmount | expectedMoneyHeld
+            Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 1.0          | 999                 | 500
+            Country.NZ | SiteCurrency.NZD | SiteCurrency.NZD | 1.0          | 999                 | 500
+            Country.SG | SiteCurrency.SGD | SiteCurrency.SGD | 1.0          | 1000                | 500
+            Country.SG | SiteCurrency.USD | SiteCurrency.SGD | 1.4          | 1000                | 700
     }
 
     @Unroll
@@ -129,7 +128,7 @@ class GetGroupLimitSpec extends Specification {
 
         then:
             1 * profileService.getProfileById(profileId) >> profile
-            1 * balanceClient.getMultiCurrencyAccounts(profileId) >> allMca
+            1 * balanceClient.getMultiCurrencyAccounts(profileId) >> Optional.of(allMca)
             2 * rateService.getRate(currency, limitCurrency) >> BigDecimal.valueOf(exchangeRate)
 
         and:
@@ -144,11 +143,11 @@ class GetGroupLimitSpec extends Specification {
             result[1].moneyHeldInLimitCurrency() == BigDecimal.valueOf(expectedMoneyHeld2)
 
         where:
-            country     | currency         | limitCurrency    | exchangeRate | expectedLimitAmount | expectedMoneyHeld1 | expectedMoneyHeld2
-            Country.AU  | SiteCurrency.AUD | SiteCurrency.AUD | 1.0         | 999                 | 500                | 1200
-            Country.NZ  | SiteCurrency.NZD | SiteCurrency.NZD | 1.0         | 999                 | 500                | 1200
-            Country.SG  | SiteCurrency.SGD | SiteCurrency.SGD | 1.0         | 1000                | 500                | 1200
-            Country.SG  | SiteCurrency.USD | SiteCurrency.SGD | 1.4         | 1000                | 700                | 1680
+            country    | currency         | limitCurrency    | exchangeRate | expectedLimitAmount | expectedMoneyHeld1 | expectedMoneyHeld2
+            Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 1.0          | 999                 | 500                | 1200
+            Country.NZ | SiteCurrency.NZD | SiteCurrency.NZD | 1.0          | 999                 | 500                | 1200
+            Country.SG | SiteCurrency.SGD | SiteCurrency.SGD | 1.0          | 1000                | 500                | 1200
+            Country.SG | SiteCurrency.USD | SiteCurrency.SGD | 1.4          | 1000                | 700                | 1680
     }
 
     @Unroll
@@ -191,9 +190,9 @@ class GetGroupLimitSpec extends Specification {
             result.isEmpty()
 
         where:
-            scenario                        | balanceResponse
-            "Optional.empty()"              | Optional.empty()
-            "balance with null groupId"     | Optional.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(100), SiteCurrency.SGD, 456L, null))
+            scenario                    | balanceResponse
+            "Optional.empty()"          | Optional.empty()
+            "balance with null groupId" | Optional.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(100), SiteCurrency.SGD, 456L, null))
     }
 
     def "[execute] Returns empty when getMCAbyId returns empty"() {
@@ -242,10 +241,10 @@ class GetGroupLimitSpec extends Specification {
             result.isEmpty()
 
         where:
-            country     | accountType
-            Country.AU  | "TEAM"
-            Country.NZ  | "SHARED"
-            Country.SG  | "MAIN"
+            country    | accountType
+            Country.AU | "TEAM"
+            Country.NZ | "SHARED"
+            Country.SG | "MAIN"
     }
 
     @Unroll
@@ -260,17 +259,17 @@ class GetGroupLimitSpec extends Specification {
 
         then:
             1 * profileService.getProfileById(profileId) >> profile
-            balanceClientCallCount * balanceClient.getMultiCurrencyAccounts(profileId) >> allMca
+            balanceClientCallCount * balanceClient.getMultiCurrencyAccounts(profileId) >> Optional.of(allMca)
             0 * rateService.getRate(_, _)
 
         and:
             result.isEmpty()
 
         where:
-            scenario                            | country    | mcaList                                                                                      | balanceClientCallCount
-            "profile country has no limit"      | Country.US | [BalanceHelper.makeMultiCurrencyAccount(1L, "KID", BigDecimal.valueOf(1000), SiteCurrency.USD)] | 0
-            "profile has no MCA"                | Country.AU | []                                                                                           | 1
-            "profile has no MCA of correct type"| Country.SG | [BalanceHelper.makeMultiCurrencyAccount(1L, "TEAM", BigDecimal.valueOf(1000), SiteCurrency.SGD)] | 1
+            scenario                             | country    | mcaList                                                                                          | balanceClientCallCount
+            "profile country has no limit"       | Country.US | [BalanceHelper.makeMultiCurrencyAccount(1L, "KID", BigDecimal.valueOf(1000), SiteCurrency.USD)]  | 0
+            "profile has no MCA"                 | Country.AU | []                                                                                               | 1
+            "profile has no MCA of correct type" | Country.SG | [BalanceHelper.makeMultiCurrencyAccount(1L, "TEAM", BigDecimal.valueOf(1000), SiteCurrency.SGD)] | 1
     }
 
     @Unroll
@@ -353,18 +352,18 @@ class GetGroupLimitSpec extends Specification {
 
         then:
             1 * profileService.getProfileById(profileId) >> profile
-            balanceClientCallCount * balanceClient.getMultiCurrencyAccounts(profileId) >> allMca
-            rateCallCount * rateService.getRate(_, _) >> BigDecimal.ONE
+            balanceClientCallCount * balanceClient.getMultiCurrencyAccounts(profileId) >> Optional.of(allMca)
+            rateClientCallCount * rateService.getRate(_, _) >> BigDecimal.ONE
 
         and:
             !result
 
         where:
-            scenario                                                  | country    | mcaList                                                                                        | balanceClientCallCount | rateCallCount
-            "profile country has no limit"                            | Country.US | [BalanceHelper.makeMultiCurrencyAccount(1L, "KID", BigDecimal.valueOf(1000), SiteCurrency.USD)] | 0                      | 0
-            "profile has no MCA"                                      | Country.AU | []                                                                                             | 1                      | 0
-            "profile has no MCA of correct type"                      | Country.SG | [BalanceHelper.makeMultiCurrencyAccount(1L, "TEAM", BigDecimal.valueOf(1000), SiteCurrency.SGD)] | 1                      | 0
-            "profile has no MCA with correct type that breaches limit"| Country.AU | [BalanceHelper.makeMultiCurrencyAccount(1L, "KID", BigDecimal.valueOf(500), SiteCurrency.AUD)]  | 1                      | 1
+            scenario                                                   | country    | mcaList                                                                                          | balanceClientCallCount | rateClientCallCount
+            "profile country has no limit"                             | Country.US | [BalanceHelper.makeMultiCurrencyAccount(1L, "KID", BigDecimal.valueOf(1000), SiteCurrency.USD)]  | 0                      | 0
+            "profile has no MCA"                                       | Country.AU | []                                                                                               | 1                      | 0
+            "profile has no MCA of correct type"                       | Country.SG | [BalanceHelper.makeMultiCurrencyAccount(1L, "TEAM", BigDecimal.valueOf(1000), SiteCurrency.SGD)] | 1                      | 0
+            "profile has no MCA with correct type that breaches limit" | Country.AU | [BalanceHelper.makeMultiCurrencyAccount(1L, "KID", BigDecimal.valueOf(500), SiteCurrency.AUD)]   | 1                      | 1
     }
 
 }
