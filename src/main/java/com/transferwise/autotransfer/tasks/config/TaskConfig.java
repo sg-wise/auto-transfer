@@ -93,4 +93,9 @@ public class TaskConfig {
     ITaskHandler moveGroupExcessFundsTaskHandler(MoveGroupExcessFundTaskProcessor processor) {
         return new MoveGroupExcessFundTaskHandler(processor);
     }
+
+    @Bean
+    ITaskHandler profileGroupExcessFundTaskHandler(ProfileGroupExcessFundTaskProcessor processor) {
+        return new ProfileGroupExcessFundTaskHandler(processor);
+    }
 }
