@@ -22,6 +22,8 @@ wise:
           partitions: 1
         - name: balance.transactionStep.v2.reservationRelease
           partitions: 1
+        - name: balance.transactionStep.v2.movement
+          partitions: 1
 
   task-client:
     baseUrl: http://localhost:${wiremock.server.port}

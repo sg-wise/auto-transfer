@@ -1,8 +1,10 @@
 package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
+import com.transferwise.autotransfer.infrastructure.service.grouplimit.GetGroupLimit;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
 import com.transferwise.autotransfer.model.ExcessMoney;
+import com.transferwise.autotransfer.model.grouplimit.MoveGroupExcessFundCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.CloseLaunchpadTaskCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
@@ -11,6 +13,7 @@ import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.wise.balance.interfaces.event.v2.MovementEvent;
 import com.wise.balance.interfaces.event.v2.ReservationReleaseEvent;
 import com.wise.balance.interfaces.vo.BalanceLedgerEntryValue;
 import com.wise.kafka.processor.api.MessageBucket;
@@ -32,6 +35,19 @@ public class ReservationReleaseHandlingConfiguration {
     private final TaskConfigurationHelper taskConfigurationHelper;
     private final GetExcessMoney getExcessMoney;
     private final LaunchpadTaskRecordService launchpadTaskRecordService;
+    private final GetGroupLimit getGroupLimit;
+
+    @Bean
+    public MessageBucket<String, byte[]> reservationReleaseToMoveGroupExcessFundsWkpTask(WkpDsl wkpDsl) {
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "reservationReleaseToMoveGroupExcessFunds",
+            KafkaTopics.BALANCE_RESERVATION_RELEASE_EVENT_TOPIC,
+            ReservationReleaseEvent.class,
+            this::isEligibleForGroupExcessFundsCheck,
+            this::movementEventToMoveGroupExcessFundsTaskParamProvider
+        );
+    }
 
     @Bean
     public MessageBucket<String, byte[]> reservationReleaseToHoldLimitRemediationWkpTask(WkpDsl wkpDsl) {
@@ -125,5 +141,39 @@ public class ReservationReleaseHandlingConfiguration {
 
     private UUID closeLaunchpadTaskIdProviderWkp(ReservationReleaseEvent event) {
         return UUID.nameUUIDFromBytes(("close-launchpad-task-" + event.getStepId()).getBytes());
+    }
+
+    // MOVE GROUP EXCESS FUNDS
+    private boolean isEligibleForGroupExcessFundsCheck(ReservationReleaseEvent event) {
+        Long profileId = event.getProfileId();
+        Long balanceId = event.getTarget() instanceof BalanceLedgerEntryValue
+            ? ((BalanceLedgerEntryValue) event.getTarget()).getBalanceId()
+            : null;
+        Long groupId = event.getTarget() instanceof BalanceLedgerEntryValue
+            ? ((BalanceLedgerEntryValue) event.getTarget()).getGroupId()
+            : null;
+        return getGroupLimit.hasGroupExcessFunds(profileId, balanceId, groupId);
+    }
+
+    private WkpTwTaskParams<Object> movementEventToMoveGroupExcessFundsTaskParamProvider(ReservationReleaseEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.MOVE_GROUP_EXCESS_FUND.name())
+            .uniqueId(moveGroupExcessFundsEventIdProviderWkp(event))
+            .taskPayload(getMoveGroupExcessFundCommandFromReservationReleaseEvent(event))
+            .build();
+    }
+
+    private UUID moveGroupExcessFundsEventIdProviderWkp(ReservationReleaseEvent event) {
+        return UUID.nameUUIDFromBytes(("move-group-excess-funds-" + event.getStepId()).getBytes());
+    }
+
+    private MoveGroupExcessFundCommand getMoveGroupExcessFundCommandFromReservationReleaseEvent(ReservationReleaseEvent event) {
+        Long balanceId = event.getTarget() instanceof BalanceLedgerEntryValue
+            ? ((BalanceLedgerEntryValue) event.getTarget()).getBalanceId()
+            : null;
+        Long groupId = event.getTarget() instanceof BalanceLedgerEntryValue
+            ? ((BalanceLedgerEntryValue) event.getTarget()).getGroupId()
+            : null;
+        return new MoveGroupExcessFundCommand(event.getProfileId(), balanceId, groupId);
     }
 }
