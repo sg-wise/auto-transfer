@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.utils
 
 import com.transferwise.balance.presentation.api.models.AccountState
 import com.transferwise.balance.presentation.api.models.AccountType
+import com.transferwise.balance.presentation.api.models.Balance
 import com.transferwise.balance.presentation.api.models.MultiCurrencyAccount
 import com.transferwise.balance.presentation.api.models.MultiCurrencyAccountsResponse
 import com.transferwise.balance.presentation.api.models.Presentation
@@ -93,6 +94,40 @@ class BalanceHelper {
             now, // creationTime
             now  // modificationTime
         )
+    }
+
+    static MultiCurrencyAccount makeMultiCurrencyAccountWithBalances(
+        Long groupId,
+        String accountType = "KID",
+        BigDecimal totalWorthValue = BigDecimal.valueOf(1000),
+        SiteCurrency totalWorthCurrency = SiteCurrency.SGD,
+        List<Balance> balances = []
+    ) {
+        def now = Instant.now()
+        return new MultiCurrencyAccount(
+            groupId,
+            new Presentation("name", SiteCurrency.SGD, new IconValue("kid", "child")),
+            new AccountType(accountType),
+            AccountState.ACTIVE, // state
+            new MoneyValue(totalWorthValue, totalWorthCurrency),
+            balances,
+            [], // owners
+            now, // creationTime
+            now  // modificationTime
+        )
+    }
+
+    static Balance makeBalance(
+        Long balanceId,
+        SiteCurrency currency,
+        BigDecimal availableAmount
+    ) {
+        def balance = new Balance()
+        balance.id = balanceId
+        balance.currency = currency
+        balance.availableAmount = new MoneyValue(availableAmount, currency)
+        balance.reservedAmount = new MoneyValue(BigDecimal.ZERO, currency)
+        return balance
     }
 
     static MultiCurrencyAccountsResponse makeMultiCurrencyAccountsResponse(

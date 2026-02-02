@@ -34,19 +34,35 @@ public class MoveGroupExcessFunds {
     public void execute(Long profileId, Long balanceId, Long groupId) {
         Optional<MoneyHeldGroupLimit> maybeGroupLimit = getGroupLimit.execute(profileId, balanceId, groupId);
         if (maybeGroupLimit.isEmpty()) {
-            log.info("No group limit found for profileId: {} and balanceId: {}", profileId, balanceId);
+            log.info("[MoveGroupExcessFunds] No group limit found for profileId: {}, balanceId: {}, groupId: {}", profileId, balanceId, groupId);
             return;
         }
         MoneyHeldGroupLimit groupLimit = maybeGroupLimit.get();
         // Get Excess Funds
         SiteCurrency limitCurrency = groupLimit.groupLimit().currency();
         Optional<BigDecimal> excessGroupFunds = calculateExcessFundsInLimitCurrency(groupLimit);
+
         // Move Excess Funds
         if (excessGroupFunds.isPresent()) {
-            SiteCurrency currency = getCurrency(profileId, balanceId);
-            BigDecimal value = getExcessFundsInBalanceCurrency(excessGroupFunds.get(), limitCurrency, currency);
-            moveExcessFunds(profileId, balanceId, currency, value);
-            sendNotification(profileId, value, currency, groupLimit.groupLimit().amount(), groupLimit.groupLimit().currency());
+            log.info("[MoveGroupExcessFunds] Excess funds detected: {} {} for profileId: {}, balanceId: {}",
+                excessGroupFunds.get(), limitCurrency, profileId, balanceId);
+
+            var balance = balanceClient.getBalance(profileId, balanceId)
+                .orElseThrow(() -> new IllegalArgumentException("Balance not found for profileId " + profileId + " and balanceId " + balanceId));
+
+            SiteCurrency balanceCurrency = SiteCurrency.findByAlpha3Code(balance.getCurrency().getAlpha3Code());
+            BigDecimal currentBalanceAmount = balance.getAmount().getValue();
+
+            BigDecimal excessFundsInBalanceCurrency = getExcessFundsInBalanceCurrency(excessGroupFunds.get(), limitCurrency, balanceCurrency);
+            BigDecimal moveAmount = excessFundsInBalanceCurrency.min(currentBalanceAmount);
+            log.info("[MoveGroupExcessFunds] Calculated move amount: {} {} (excess in balance currency: {}, current balance: {})",
+                moveAmount, balanceCurrency, excessFundsInBalanceCurrency, currentBalanceAmount);
+
+            moveExcessFunds(profileId, balanceId, balanceCurrency, moveAmount);
+            sendNotification(profileId, moveAmount, balanceCurrency, groupLimit.groupLimit().amount(), groupLimit.groupLimit().currency());
+            log.info("[MoveGroupExcessFunds] Successfully completed for profileId: {}, balanceId: {}", profileId, balanceId);
+        } else {
+            log.info("[MoveGroupExcessFunds] No excess funds to move for profileId: {}, balanceId: {}", profileId, balanceId);
         }
     }
 
@@ -84,11 +100,5 @@ public class MoveGroupExcessFunds {
         } else {
             return excessFundsInLimitCurrency.multiply(rateService.getRate(limitCurrency, balanceCurrency));
         }
-    }
-
-    private SiteCurrency getCurrency(Long profileId, Long balanceId) {
-        return balanceClient.getBalance(profileId, balanceId)
-            .map(balanceValue -> SiteCurrency.findByAlpha3Code(balanceValue.getCurrency().getAlpha3Code()))
-            .orElseThrow(() -> new IllegalArgumentException("Balance not found for profileId " + profileId + " and balanceId " + balanceId));
     }
 }

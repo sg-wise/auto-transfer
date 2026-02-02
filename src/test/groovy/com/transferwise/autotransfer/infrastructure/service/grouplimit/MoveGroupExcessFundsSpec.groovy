@@ -97,10 +97,11 @@ class MoveGroupExcessFundsSpec extends Specification {
             def limitCurrency = SiteCurrency.SGD
             def balanceCurrency = SiteCurrency.GBP
             def moneyHeld = new BigDecimal("1500")
-            def expectedExcess = new BigDecimal("300") // (1500 - 1000) * 0.6 = 500 * 0.6
+            def currentBalanceAmount = BigDecimal.valueOf(50)
+            def expectedMoveAmount = currentBalanceAmount // min(300, 50) = 50
             def groupLimit = new GroupLimit(limitAmount, limitCurrency, "KID")
             def moneyHeldGroupLimit = new MoneyHeldGroupLimit(groupLimit, moneyHeld)
-            def balance = BalanceHelper.makeBalanceValue(BigDecimal.valueOf(50), balanceCurrency, balanceId, groupId)
+            def balance = BalanceHelper.makeBalanceValue(currentBalanceAmount, balanceCurrency, balanceId, groupId)
             def profile = ProfileFactory.aProfileWithProperties([id: profileId, userId: userId, country: Country.AU])
             def notificationCommand = CreateMessageCommand.builder()
                 .id("123")
@@ -117,12 +118,12 @@ class MoveGroupExcessFundsSpec extends Specification {
             1 * balanceClient.getBalance(profileId, balanceId) >> Optional.of(balance)
             1 * rateService.getRate(limitCurrency, balanceCurrency) >> new BigDecimal("0.6")
             1 * balanceClient.moneyMovementForProfile(profileId, _, { MovementCommand command ->
-                command.amount.value == expectedExcess &&
+                command.amount.value == expectedMoveAmount &&
                 command.amount.currency == balanceCurrency &&
                 command.sourceBalanceId == balanceId
             })
             1 * profileService.getProfileById(profileId) >> profile
-            1 * notificationHandlerService.buildNotificationCommandForMoveGroupExcessFunds(profileId, userId, expectedExcess, balanceCurrency, limitAmount, limitCurrency) >> notificationCommand
+            1 * notificationHandlerService.buildNotificationCommandForMoveGroupExcessFunds(profileId, userId, expectedMoveAmount, balanceCurrency, limitAmount, limitCurrency) >> notificationCommand
             1 * notificationServiceClient.sendNotification(notificationCommand)
     }
 
@@ -135,10 +136,11 @@ class MoveGroupExcessFundsSpec extends Specification {
             def userId = 999L
             def limitAmount = new BigDecimal("1000")
             def moneyHeld = new BigDecimal("1500")
-            def expectedExcess = new BigDecimal("500") // 1500 - 1000 (no conversion needed)
+            def currentBalanceAmount = BigDecimal.valueOf(600)
+            def expectedMoveAmount = new BigDecimal("500") // min(500, 600) = 500
             def groupLimit = new GroupLimit(limitAmount, currency, "KID")
             def moneyHeldGroupLimit = new MoneyHeldGroupLimit(groupLimit, moneyHeld)
-            def balance = BalanceHelper.makeBalanceValue(BigDecimal.valueOf(50), currency, balanceId, groupId)
+            def balance = BalanceHelper.makeBalanceValue(currentBalanceAmount, currency, balanceId, groupId)
             def profile = ProfileFactory.aProfileWithProperties([id: profileId, userId: userId, country: Country.AU])
             def notificationCommand = CreateMessageCommand.builder()
                 .id("123")
@@ -155,12 +157,12 @@ class MoveGroupExcessFundsSpec extends Specification {
             1 * balanceClient.getBalance(profileId, balanceId) >> Optional.of(balance)
             0 * rateService.getRate(_, _) // No conversion needed when currencies match
             1 * balanceClient.moneyMovementForProfile(profileId, _, { MovementCommand command ->
-                command.amount.value == expectedExcess &&
+                command.amount.value == expectedMoveAmount &&
                 command.amount.currency == currency &&
                 command.sourceBalanceId == balanceId
             })
             1 * profileService.getProfileById(profileId) >> profile
-            1 * notificationHandlerService.buildNotificationCommandForMoveGroupExcessFunds(profileId, userId, expectedExcess, currency, limitAmount, currency) >> notificationCommand
+            1 * notificationHandlerService.buildNotificationCommandForMoveGroupExcessFunds(profileId, userId, expectedMoveAmount, currency, limitAmount, currency) >> notificationCommand
             1 * notificationServiceClient.sendNotification(notificationCommand)
 
         where:

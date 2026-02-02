@@ -90,7 +90,7 @@ class MoveGroupExcessFundsIntegrationTest extends BaseIntegrationSpec {
             moveGroupExcessFunds.execute(profileId, balanceId, groupId)
         then:
             noExceptionThrown()
-            verify(balanceClient).getBalance(eq(profileId), eq(balanceId)) || true
+            verify(balanceClient, times(1)).getBalance(eq(profileId), eq(balanceId)) || true
             verify(balanceClient).moneyMovementForProfile(eq(profileId), any(), any()) || true
             verify(notificationServiceClient).sendNotification(any()) || true
         where:

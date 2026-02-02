@@ -57,9 +57,13 @@ public class GetGroupLimit {
     }
 
     public boolean hasGroupExcessFunds(Long profileId) {
+        log.debug("[GetGroupLimit] Checking for excess funds for profileId: {}", profileId);
         List<MoneyHeldGroupLimit> groupLimits = execute(profileId);
-        return groupLimits.stream()
-            .anyMatch(groupLimit -> groupLimit.moneyHeldInLimitCurrency().compareTo(groupLimit.groupLimit().amount()) > 0);
+        boolean hasExcess = groupLimits.stream()
+            .anyMatch(limit -> limit.moneyHeldInLimitCurrency().compareTo(limit.groupLimit().amount()) > 0);
+
+        log.info("[GetGroupLimit] ProfileId: {} has excess funds: {}", profileId, hasExcess);
+        return hasExcess;
     }
 
     public List<MoneyHeldGroupLimit> execute(Long profileId) {
@@ -69,8 +73,12 @@ public class GetGroupLimit {
         List<String> groupTypes = potentialGroupLimits.stream().map(GroupLimit::groupType).toList();
 
         if (potentialGroupLimits.isEmpty()) {
+            log.info("[GetGroupLimit] No group limit configuration for country: {}", profileCountry);
             return List.of();
         }
+
+        log.debug("[GetGroupLimit] Found {} potential group limits for country: {}, group types: {}",
+            potentialGroupLimits.size(), profileCountry, groupTypes);
 
         Optional<MultiCurrencyAccountsResponse> maybeAllMca = balanceClient.getMultiCurrencyAccounts(profileId);
         if (maybeAllMca.isEmpty()) {
@@ -87,6 +95,8 @@ public class GetGroupLimit {
             return List.of();
         }
 
+        log.info("[GetGroupLimit] Found {} relevant MCAs for profileId: {}", relevantMca.size(), profileId);
+
         return relevantMca.stream()
             .map(mca -> {
                 Optional<GroupLimit> maybeGroupLimit = getApplicableGroupLimit(potentialGroupLimits, mca);
@@ -102,6 +112,8 @@ public class GetGroupLimit {
     }
 
     public Optional<MoneyHeldGroupLimit> execute(Long profileId, Long balanceId, Long groupId) {
+        log.info("[GetGroupLimit] Starting execute for profileId: {}, balanceId: {}, groupId: {}", profileId, balanceId, groupId);
+
         Profile profile = profileService.getProfileById(profileId);
         Country profileCountry = Country.findByIso3Code(profile.getAddress().getCountryIso3Code()).orElse(null);
         List<GroupLimit> potentialGroupLimits = GROUP_LIMIT_CONFIG.getOrDefault(profileCountry, List.of());
@@ -112,8 +124,10 @@ public class GetGroupLimit {
         }
 
         if (groupId != null) {
+            log.debug("[GetGroupLimit] GroupId provided, fetching group limit directly");
             return getGroupLimitForGroupId(profile, groupId, potentialGroupLimits);
         } else {
+            log.debug("[GetGroupLimit] GroupId not provided, fetching from balanceId: {}", balanceId);
             return getGroupLimitForBalanceId(profile, balanceId, potentialGroupLimits);
         }
     }
@@ -123,6 +137,7 @@ public class GetGroupLimit {
     }
 
     private Optional<MoneyHeldGroupLimit> getGroupLimitForBalanceId(Profile profile, Long balanceId, List<GroupLimit> groupLimits) {
+        log.debug("[GetGroupLimit] Fetching balance for profileId: {}, balanceId: {}", profile.getId(), balanceId);
         Optional<BalanceValue> maybeBalance = balanceClient.getBalance(profile.getId(), balanceId);
 
         if (maybeBalance.isEmpty() || maybeBalance.get().getGroupId() == null) {
@@ -130,10 +145,13 @@ public class GetGroupLimit {
             return Optional.empty();
         }
 
-        return getGroupLimitForGroupId(profile, maybeBalance.get().getGroupId(), groupLimits);
+        Long groupId = maybeBalance.get().getGroupId();
+        log.debug("[GetGroupLimit] Found groupId: {} for balanceId: {}", groupId, balanceId);
+        return getGroupLimitForGroupId(profile, groupId, groupLimits);
     }
 
     private Optional<MoneyHeldGroupLimit> getGroupLimitForGroupId(Profile profile, Long groupId, List<GroupLimit> groupLimits) {
+        log.debug("[GetGroupLimit] Fetching MultiCurrencyAccount for profileId: {}, groupId: {}", profile.getId(), groupId);
         Optional<MultiCurrencyAccount> maybeMca = balanceClient.getMultiCurrencyAccountById(profile.getId(), groupId);
 
         if (maybeMca.isEmpty()) {
@@ -148,11 +166,13 @@ public class GetGroupLimit {
             return Optional.empty();
         }
 
-        return Optional.of(new MoneyHeldGroupLimit(
-            maybeGroupLimit.get(),
-            getTotalGroupBalanceInLimitCurrency(maybeMca.get().getTotalWorth(), maybeGroupLimit.get().currency()),
-            groupId
-        ));
+        GroupLimit groupLimit = maybeGroupLimit.get();
+        BigDecimal moneyHeld = getTotalGroupBalanceInLimitCurrency(maybeMca.get().getTotalWorth(), groupLimit.currency());
+
+        log.info("[GetGroupLimit] Found group limit for profileId: {}, groupId: {}, limit: {} {}, money held: {} {}",
+            profile.getId(), groupId, groupLimit.amount(), groupLimit.currency(), moneyHeld, groupLimit.currency());
+
+        return Optional.of(new MoneyHeldGroupLimit(groupLimit, moneyHeld, groupId));
     }
 
     private Optional<GroupLimit> getApplicableGroupLimit(List<GroupLimit> potentialGroupLimit, MultiCurrencyAccount mca) {
