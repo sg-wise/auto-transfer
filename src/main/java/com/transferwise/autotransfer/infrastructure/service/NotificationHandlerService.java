@@ -76,7 +76,7 @@ public class NotificationHandlerService {
     }
 
     public CreateMessageCommand buildNotificationCommandForMoveGroupExcessFunds(Long profileId, Long userId, BigDecimal excessAmount, SiteCurrency excessAmountCurrency, BigDecimal limitAmount, SiteCurrency limitAmountCurrency) {
-        String notificationId = "kids-card-hold-limit-exceeded";
+        String notificationId = "young-explorer-account-limit-reached";
         Notification notification = new Notification(notificationId, Map.of("sweepAmount", new NotificationAmount(excessAmount, excessAmountCurrency), "regulatoryAmount", new NotificationAmount(limitAmount, limitAmountCurrency)));
 
         return CreateMessageCommand.builder()
