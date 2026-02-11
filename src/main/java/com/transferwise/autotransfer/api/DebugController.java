@@ -5,7 +5,6 @@ import com.transferwise.autotransfer.config.security.policy.backoffice.DebugDevP
 import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
 import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.SendJpyDefaultHoldingLimitNotif;
 import com.transferwise.autotransfer.receiveonly.tasks.IndiaReceiveOnlyProfileHandler;
-import com.transferwise.autotransfer.service.AutoWithdrawalService;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
@@ -44,7 +43,6 @@ public class DebugController {
     private final SelfServiceClient selfServiceClient;
     private final MmRuleExecutorClient mmRuleExecutorClient;
     private final SendJpyDefaultHoldingLimitNotif sendJpyDefaultHoldingLimitNotif;
-    private final AutoWithdrawalService autoWithdrawalService;
 
     // temporary endpoint added to retrigger processing a deposit event
     @PostMapping(path = "/auto-transfer-receive-only-deposit-event", consumes = "application/json")
@@ -106,13 +104,5 @@ public class DebugController {
     public ResponseEntity sendJpyDefaultHoldingLimitNotif(@PathVariable Long profileId, @RequestParam Instant expiryTime) {
         sendJpyDefaultHoldingLimitNotif.execute(profileId, expiryTime);
         return ResponseEntity.ok("Notification sent");
-    }
-
-    /**
-     * Temporary endpoint to be deleted after auto balance payout for India customer is complete
-     */
-    @PostMapping(path = "/profiles/{profileId}/inr-auto-withdrawal", consumes = "application/json")
-    public ResponseEntity<String> triggerInrAutoWithdrawal(@PathVariable Long profileId, @RequestBody AutoWithdrawal request) {
-        return ResponseEntity.ok(autoWithdrawalService.autoInrWithdrawal(profileId, request));
     }
 }
