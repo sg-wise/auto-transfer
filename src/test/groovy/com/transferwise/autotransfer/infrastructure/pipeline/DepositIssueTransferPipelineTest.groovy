@@ -342,7 +342,6 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .required(false)
                     .build()
             }
-            depositIssueTransferPipeline.features.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> false
         when:
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_BACKOFFICE_ACTOR)
         then:
@@ -374,7 +373,6 @@ class DepositIssueTransferPipelineTest extends Specification {
                     .required(false)
                     .build()
             }
-            depositIssueTransferPipeline.features.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
         when:
             depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_BACKOFFICE_ACTOR)
         then:
@@ -776,7 +774,6 @@ class DepositIssueTransferPipelineTest extends Specification {
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             depositIssueFoundEvent.currency = JPY
             depositIssueFoundEvent.amount = 1000000
-            depositIssueTransferPipeline.features.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
             doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
                 return DoubleApprovalResponse.builder()
                     .required(false)
@@ -815,7 +812,6 @@ class DepositIssueTransferPipelineTest extends Specification {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.DEPOSIT_NO_ORDER, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
             depositIssueFoundEvent.currency = JPY
-            depositIssueTransferPipeline.features.isEnabledForProfile("jpy-depo-no-order-top-up", TEST_PROFILE_ID) >> true
             doubleApprovalService.shouldRequireDoubleApproval(_, _, _, _, _) >> { args ->
                 return DoubleApprovalResponse.builder()
                     .required(false)

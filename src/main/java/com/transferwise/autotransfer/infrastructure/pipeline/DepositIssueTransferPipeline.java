@@ -134,9 +134,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     private static final String ADMIN_NO_PAYMENT_REFUND = "admin-no-payment-refund";
     private static final String ADMIN_DEPO_NO_ORDER_BALANCE = "admin-depo-no-order-balance";
 
-    // Features
-    private static final String JPY_DEPO_NO_ORDER_TOP_UP = "jpy-depo-no-order-top-up";
-
+    //Features
     static final String SKIP_EXISTING_BALANCE_CHECK = "skip-existing-balance-check";
 
     private static final String BALANCE_FALLBACK_REFUND_FULLY_ENABLED = "BALANCE_FALLBACK_REFUND_FULLY_ENABLED";
@@ -630,12 +628,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             return true;
         }
 
-        if (features.isEnabledForProfile(JPY_DEPO_NO_ORDER_TOP_UP, profile.getId())) {
-            log.info("[JPY DEPO NO ORDER] Permitted JPY depo no order topup for amount {}, profile {}", amount, profile.getId());
-            return amount <= MAX_JPY_NO_DEPO_TOP_UP_AMOUNT && profileAddressIsCountry(profile, Country.JP);
-        } else {
-            return false;
-        }
+        return amount <= MAX_JPY_NO_DEPO_TOP_UP_AMOUNT && profileAddressIsCountry(profile, Country.JP);
     }
 
     private boolean profileAddressIsCountry(Profile profile, Country country) {
