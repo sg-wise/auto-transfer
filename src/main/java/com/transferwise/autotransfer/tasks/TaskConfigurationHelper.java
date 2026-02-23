@@ -94,7 +94,7 @@ public class TaskConfigurationHelper {
                 ).concurrency(cb -> cb.simple(1))
                 // Optimisation no duplicates handling is needed as that is done by tw-tasks.
                 // No DLT is needed as tw-tasks creation will not fail, and we already use key-as-lane.
-            )
+            ).withoutDeadLetters()
         );
     }
 
@@ -141,7 +141,7 @@ public class TaskConfigurationHelper {
                 ).retryPolicy((rp, t) -> Duration.ofSeconds(5 + 30L * rp.getRetriesCount())
                 ).duplicatesHandling(dhb -> dhb.transactional(true)
                 ).concurrency(cb -> cb.simple(1))
-            )
+            ).withoutDeadLetters()
         );
     }
 
