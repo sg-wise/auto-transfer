@@ -61,7 +61,7 @@ public class SingaporeLimitProvider implements LimitProvider {
             return OLD_LIMIT;
         }
 
-        if (features.isEnabledForProfile(WP_SHARED_HOLD_LIMIT_ENABLED, profile.getId())) {
+        if (features.assignForProfile(WP_SHARED_HOLD_LIMIT_ENABLED, profile.getId())) {
             log.info("Feature {} for profile {} is enabled, applying full limit {}", WP_SHARED_HOLD_LIMIT_ENABLED, profile.getId(), FULL_LIMIT);
             return FULL_LIMIT;
         }
@@ -84,7 +84,7 @@ public class SingaporeLimitProvider implements LimitProvider {
 
     @Override
     public boolean shouldAggregateRelatedProfiles(Profile profile) {
-        boolean isEnabled = features.isEnabledForProfile(WP_SHARED_HOLD_LIMIT_ENABLED, profile.getId());
+        boolean isEnabled = features.assignForProfile(WP_SHARED_HOLD_LIMIT_ENABLED, profile.getId());
         if (isEnabled) {
             log.info("Feature {} for profile {} is enabled", WP_SHARED_HOLD_LIMIT_ENABLED, profile.getId());
         }
