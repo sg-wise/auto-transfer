@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.persistence.model.holdlimitexceeded;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -40,4 +41,10 @@ public class LaunchpadTask {
 
     @Column
     private LaunchpadTaskClosingReason closingReason;
+
+    @Column
+    private String currency;
+
+    @Column
+    private BigDecimal amount;
 }
