@@ -36,6 +36,9 @@ class OpenLaunchpadTaskIntegrationTest extends BaseIntegrationSpec {
             verify(notificationServiceClient).sendNotification(argThat { it ->
                 it.notificationId == "myr-limit-transfer-requires-action"
             })
-            launchpadTaskRepository.findLaunchpadTaskByBalanceReservationId(reservationId).get(0).getProfileId() == profileId
+            def launchpadTask = launchpadTaskRepository.findLaunchpadTaskByBalanceReservationId(reservationId).get(0)
+            launchpadTask.getProfileId() == profileId
+            launchpadTask.getCurrency() == currency.name()
+            launchpadTask.getAmount() == amount
     }
 }

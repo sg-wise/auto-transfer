@@ -3,12 +3,14 @@ package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded;
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason;
 import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository;
+import com.wise.service.task.interfaces.Money;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -18,8 +20,17 @@ public class LaunchpadTaskRecordService {
 
     private final LaunchpadTaskRepository repository;
 
-    public LaunchpadTask createLaunchpadTaskEntry(Long profileId, Long balanceReservationId) {
-        LaunchpadTask task = LaunchpadTask.builder().profileId(profileId).balanceReservationId(balanceReservationId).build();
+    public LaunchpadTask createLaunchpadTaskEntry(Long profileId, Long balanceReservationId, @Nullable Money launchpadTaskAmount) {
+        LaunchpadTask.LaunchpadTaskBuilder builder = LaunchpadTask.builder()
+            .profileId(profileId)
+            .balanceReservationId(balanceReservationId);
+
+        if (launchpadTaskAmount != null) {
+            builder.currency(launchpadTaskAmount.getCurrency().name())
+                .amount(launchpadTaskAmount.getAmount());
+        }
+
+        LaunchpadTask task = builder.build();
         repository.save(task);
         return task;
     }

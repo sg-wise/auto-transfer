@@ -3,6 +3,8 @@ package com.transferwise.autotransfer.integration.holdlimitexceeded
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason
+import com.transferwise.fx.payment.SiteCurrency
+import com.wise.service.task.interfaces.Money
 
 import java.time.temporal.ChronoUnit
 import spock.lang.Unroll
@@ -21,7 +23,7 @@ class LaunchpadTaskRecordServiceIntSpec extends BaseIntegrationSpec {
             Long profileId = 2L
             Long balanceReservationId = reservationId
         when:
-            def addedLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId)
+            def addedLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId, null)
         then:
             var launchpadTask = launchpadTaskRepository.findLaunchpadTaskById(addedLaunchpadTask.getId())
             launchpadTask.id == addedLaunchpadTask.getId()
@@ -30,6 +32,8 @@ class LaunchpadTaskRecordServiceIntSpec extends BaseIntegrationSpec {
             launchpadTask.createdAt == launchpadTask.updatedAt
             launchpadTask.createdAt.truncatedTo(ChronoUnit.MILLIS) == addedLaunchpadTask.getCreatedAt().truncatedTo(ChronoUnit.MILLIS)
             launchpadTask.closedAt == null
+            launchpadTask.currency == null
+            launchpadTask.amount == null
         where:
             reservationId << [3L, null]
     }
@@ -40,7 +44,7 @@ class LaunchpadTaskRecordServiceIntSpec extends BaseIntegrationSpec {
             Long profileId = 2L
             Long balanceReservationId = reservationId
         when:
-            def addedLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId)
+            def addedLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId, null)
             def closedLaunchpadTask = launchpadTaskRecordService.markLaunchpadTaskEntryAsClosed(addedLaunchpadTask.getId(), closingReason)
         then:
             var launchpadTask = launchpadTaskRepository.findLaunchpadTaskById(addedLaunchpadTask.getId())
@@ -71,8 +75,8 @@ class LaunchpadTaskRecordServiceIntSpec extends BaseIntegrationSpec {
             Long balanceReservationId1 = 3L
             Long balanceReservationId2 = 6L
         when:
-            def addedLaunchpadTaskId1 = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId1)
-            def addedLaunchpadTaskId2 = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId2)
+            def addedLaunchpadTaskId1 = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId1, null)
+            def addedLaunchpadTaskId2 = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId2, null)
             def closedLaunchpadTaskId1 = launchpadTaskRecordService.markLaunchpadTaskEntryAsClosed(addedLaunchpadTaskId1.getId(), null)
         then:
             var launchpadTasks = launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(profileId)
@@ -90,7 +94,7 @@ class LaunchpadTaskRecordServiceIntSpec extends BaseIntegrationSpec {
             Long profileId = 2L
             Long balanceReservationId = 3L
         when:
-            def addedLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId)
+            def addedLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId, null)
         then:
             var launchpadTask = launchpadTaskRecordService.getLaunchpadTaskById(addedLaunchpadTask.getId())
             launchpadTask.id == addedLaunchpadTask.id
@@ -104,7 +108,7 @@ class LaunchpadTaskRecordServiceIntSpec extends BaseIntegrationSpec {
             Long profileId = 2L
             Long balanceReservationId = 3L
         when:
-            def addedLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId)
+            def addedLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId, null)
         then:
             var launchpadTask = launchpadTaskRecordService.getLaunchpadTaskByBalanceReservationId(addedLaunchpadTask.getBalanceReservationId())
             launchpadTask.get().id == addedLaunchpadTask.id
@@ -126,9 +130,9 @@ class LaunchpadTaskRecordServiceIntSpec extends BaseIntegrationSpec {
             Long sameBalanceReservationId = 5L
 
         when:
-            def firstLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, sameBalanceReservationId)
+            def firstLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, sameBalanceReservationId, null)
             sleep(1)
-            def secondLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, sameBalanceReservationId)
+            def secondLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, sameBalanceReservationId, null)
 
         then:
             var result = launchpadTaskRecordService.getLaunchpadTaskByBalanceReservationId(sameBalanceReservationId)
@@ -137,5 +141,40 @@ class LaunchpadTaskRecordServiceIntSpec extends BaseIntegrationSpec {
             result.get().profileId == firstLaunchpadTask.profileId
             result.get().balanceReservationId == sameBalanceReservationId
             result.get().createdAt.isBefore(secondLaunchpadTask.createdAt)
+    }
+
+    def "createLaunchpadTaskEntry persists currency and amount when Money is provided"() {
+        given:
+            Long profileId = 2L
+            Long balanceReservationId = 3L
+            Money money = new Money(SiteCurrency.MYR, BigDecimal.valueOf(100.50))
+        when:
+            def addedLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId, money)
+        then:
+            var launchpadTask = launchpadTaskRepository.findLaunchpadTaskById(addedLaunchpadTask.getId())
+            launchpadTask.currency == "MYR"
+            launchpadTask.amount == BigDecimal.valueOf(100.50)
+            launchpadTask.profileId == profileId
+            launchpadTask.balanceReservationId == balanceReservationId
+    }
+
+    @Unroll
+    def "createLaunchpadTaskEntry handles different currencies and amounts"() {
+        given:
+            Long profileId = 2L
+            Long balanceReservationId = 3L
+            Money money = new Money(currency, amount)
+        when:
+            def addedLaunchpadTask = launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId, money)
+        then:
+            var launchpadTask = launchpadTaskRepository.findLaunchpadTaskById(addedLaunchpadTask.getId())
+            launchpadTask.currency == expectedCurrency
+            launchpadTask.amount == amount
+        where:
+            currency            | amount                        | expectedCurrency
+            SiteCurrency.MYR    | BigDecimal.valueOf(100.50)    | "MYR"
+            SiteCurrency.GBP    | BigDecimal.valueOf(250.75)    | "GBP"
+            SiteCurrency.USD    | BigDecimal.valueOf(1000.00)   | "USD"
+            SiteCurrency.SGD    | BigDecimal.valueOf(50.25)     | "SGD"
     }
 }

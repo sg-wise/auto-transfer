@@ -67,7 +67,7 @@ class LaunchpadTaskServiceSpec extends Specification {
         then:
             1 * profileService.getProfileById(profileId) >> profile
             1 * launchpadTaskRecordService.getLaunchpadTaskByBalanceReservationId(balanceReservationId) >> existingTask
-            shouldCreateNewTask * launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId) >> launchpadTask
+            shouldCreateNewTask * launchpadTaskRecordService.createLaunchpadTaskEntry(profileId, balanceReservationId, launchpadTaskAmount) >> launchpadTask
             1 * taskServiceClient.saveTask({
                 it instanceof SaveCollectExcessMoneyTransferRecipientCommand
                 it.resource.id == "1"
