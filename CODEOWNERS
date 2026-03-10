@@ -48,3 +48,7 @@ src/test/groovy/com/transferwise/autotransfer/**/holdlimitexceeded              
 # Move Group Excess Funds
 src/main/java/com/transferwise/autotransfer/**/grouplimit                                                       @transferwise/apac-mature-markets
 src/test/groovy/com/transferwise/autotransfer/**/grouplimit                                                     @transferwise/apac-mature-markets
+
+# JPY LAD Unused Funds Tracking
+src/main/java/com/transferwise/autotransfer/**/jpyladunusedfundstracking                                        @transferwise/apac-mature-markets
+src/test/groovy/com/transferwise/autotransfer/**/jpyladunusedfundstracking                                      @transferwise/apac-mature-markets

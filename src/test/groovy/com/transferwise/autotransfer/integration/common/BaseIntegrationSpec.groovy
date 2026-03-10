@@ -36,12 +36,14 @@ import com.transferwise.autotransfer.infrastructure.service.grouplimit.GetGroupL
 import com.transferwise.autotransfer.infrastructure.service.grouplimit.MoveGroupExcessFunds
 import com.transferwise.autotransfer.infrastructure.service.grouplimit.ProfileGroupExcessFunds
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.*
+import com.transferwise.autotransfer.infrastructure.service.jpyladunusedfundstracking.JpyLadUnusedFundsTrackingRecordService
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
 import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository
 import com.transferwise.autotransfer.persistence.repository.NotificationLogRepository
 import com.transferwise.autotransfer.persistence.repository.ProfileReceiveOnlyAccountRepository
 import com.transferwise.autotransfer.persistence.repository.jpydefaultholdinglimitnotif.JpyDefaultHoldingLimitTrackingActivityRepository
+import com.transferwise.autotransfer.persistence.repository.jpyladunusedfundstracking.JpyLadUnusedFundsTrackingRepository
 import com.transferwise.autotransfer.switchoff.condition.bankaccount.BankAccountMatchesConditionParameters
 import com.transferwise.autotransfer.switchoff.condition.currency.SourceCurrencyMatchesConditionParameters
 import com.transferwise.autotransfer.switchoff.condition.profileId.ProfileIdMatchesConditionParameters
@@ -289,6 +291,12 @@ class BaseIntegrationSpec extends Specification {
     @Autowired
     JpyDefaultHoldingLimitTrackingActivityRepository jpyDefaultHoldingLimitTrackingActivityRepository
 
+    @Autowired
+    JpyLadUnusedFundsTrackingRepository jpyLadUnusedFundsTrackingRepository
+
+    @Autowired
+    JpyLadUnusedFundsTrackingRecordService jpyLadUnusedFundsTrackingRecordService
+
     TransferOperations transferOperations
 
     StateOperations stateOperations
@@ -383,6 +391,7 @@ class BaseIntegrationSpec extends Specification {
         notificationLogRepository.deleteAll()
         jpyDefaultHoldingLimitTrackingActivityRepository.deleteAll()
         launchpadTaskRepository.deleteAll()
+        jpyLadUnusedFundsTrackingRepository.deleteAll()
         testTaskHelper.resetTasks()
         wkpTestService.clear()
         testTasksService.reset()

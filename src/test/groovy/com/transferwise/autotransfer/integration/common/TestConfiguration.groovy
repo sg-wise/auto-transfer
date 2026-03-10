@@ -37,8 +37,10 @@ import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExces
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService
+import com.transferwise.autotransfer.infrastructure.service.jpyladunusedfundstracking.JpyLadUnusedFundsTrackingRecordService
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository
+import com.transferwise.autotransfer.persistence.repository.jpyladunusedfundstracking.JpyLadUnusedFundsTrackingRepository
 import com.transferwise.autotransfer.service.messaging.notification.SlackNotificationService
 import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.deliveryestimator.api.client.DeliveryEstimatorClient
@@ -387,5 +389,11 @@ class TestConfiguration {
     @Primary
     InternalMmRuleExecutorClient InternalMmRuleExecutorClientSpy() {
         return mock(InternalMmRuleExecutorClient.class)
+    }
+
+    @Bean
+    @Primary
+    JpyLadUnusedFundsTrackingRecordService jpyLadUnusedFundsTrackingRecordService(JpyLadUnusedFundsTrackingRepository repository) {
+        return new JpyLadUnusedFundsTrackingRecordService(repository);
     }
 }
