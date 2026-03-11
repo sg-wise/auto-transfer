@@ -10,6 +10,8 @@ import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnerAutoDefundMetrics;
 import com.transferwise.autotransfer.model.AutoDefundPartnerConfig;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
+import com.transferwise.autotransfer.util.SystemOptions;
+import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.PublicTransferDto;
@@ -29,7 +31,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class BankingPartnerBalanceAutoDefundingService {
 
-    private static final String AUTO_DEFUND_PAYMENT_REFERENCE = "defunding";
+    private static final String DEFAULT_AUTO_DEFUND_PAYMENT_REFERENCE = "DEFUNDING";
 
     @Qualifier("non-cached")
     private final BalanceClient balanceClient;
@@ -40,6 +42,7 @@ public class BankingPartnerBalanceAutoDefundingService {
     private final PayinServiceClient payinServiceClient;
     private final NotificationService notificationService;
     private final PartnerAutoDefundMetrics partnerAutoDefundMetrics;
+    private final ISystemOptionService systemOptionService;
 
     public void execute(AutoDefundPartnerConfig partnerConfig, UUID indempotencyId, Long balanceId) {
         log.info("Attempting balance auto-defunding process for partner {}", partnerConfig.partnerId());
@@ -125,13 +128,24 @@ public class BankingPartnerBalanceAutoDefundingService {
         transferCreationCommand.setQuoteUuid(quoteResponse.getId());
         transferCreationCommand.setRecipientId(recipientId);
         transferCreationCommand.setUserId(userId);
-        transferCreationCommand.setPaymentReference(AUTO_DEFUND_PAYMENT_REFERENCE);
+        transferCreationCommand.setPaymentReference(getPaymentReference());
 
         transferCreationCommand.setTransferMetadata(TransferMetadata.builder()
             .clientId(partnerId)
             .build());
 
         return transferCreationCommand;
+    }
+
+    private String getPaymentReference() {
+        String reference = systemOptionService.getStringValue(
+            SystemOptions.AUTO_DEFUND_PAYMENT_REFERENCE,
+            DEFAULT_AUTO_DEFUND_PAYMENT_REFERENCE
+        );
+        if (reference == null || reference.isBlank()) {
+            return DEFAULT_AUTO_DEFUND_PAYMENT_REFERENCE;
+        }
+        return reference;
     }
 
     private void notifySuccessSlack(BigDecimal amount, SiteCurrency currency, Long profileId, Long recipientId, Long transferId) {

@@ -11,7 +11,9 @@ import com.transferwise.autotransfer.factory.QuoteResponseFactory
 import com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnerAutoDefundMetrics
 import com.transferwise.autotransfer.model.AutoDefundPartnerConfig
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
+import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.autotransfer.utils.BalanceHelper
+import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.publictransfer.api.PublicTransferDto
@@ -30,6 +32,7 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
     private PublicTransferClient publicTransferClient = Mock()
     private PayinServiceClient payinServiceClient = Mock()
     private PartnerAutoDefundMetrics partnerAutoDefundMetrics = Mock()
+    private ISystemOptionService systemOptionService = Mock()
 
     // Test data
     private static final String PARTNER_ID = "testPartner123"
@@ -43,7 +46,7 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
     private static final BigDecimal THRESHOLD = new BigDecimal("500.00")
     private static final BigDecimal AMOUNT_TO_DEFUND = new BigDecimal("500.00") // current balance - threshold
     private static final SiteCurrency CURRENCY = SiteCurrency.EUR
-    private static final String AUTO_DEFUND_PAYMENT_REFERENCE = "defunding"
+    private static final String DEFAULT_AUTO_DEFUND_PAYMENT_REFERENCE = "DEFUNDING"
 
     private AutoDefundPartnerConfig partnerConfig
     private BalanceValue balance
@@ -61,8 +64,11 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
                 publicTransferClient,
                 payinServiceClient,
                 notificationService,
-                partnerAutoDefundMetrics
+                partnerAutoDefundMetrics,
+                systemOptionService
         )
+
+        systemOptionService.getStringValue(SystemOptions.AUTO_DEFUND_PAYMENT_REFERENCE, DEFAULT_AUTO_DEFUND_PAYMENT_REFERENCE) >> DEFAULT_AUTO_DEFUND_PAYMENT_REFERENCE
 
         // Create common test objects
         partnerConfig = AutoDefundPartnerConfig.builder()
@@ -155,11 +161,12 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
     }
 
     private static boolean verifyTransferCommand(TransferCreationCommand cmd, UUID expectedQuoteId,
-                                         Long expectedRecipientId, Long expectedUserId, String expectedPartnerId) {
+                                         Long expectedRecipientId, Long expectedUserId, String expectedPartnerId,
+                                         String expectedPaymentReference = DEFAULT_AUTO_DEFUND_PAYMENT_REFERENCE) {
         return cmd.quoteUuid.toString() == expectedQuoteId.toString() &&
                cmd.recipientId == expectedRecipientId &&
                cmd.userId == expectedUserId &&
-               cmd.paymentReference == AUTO_DEFUND_PAYMENT_REFERENCE &&
+               cmd.paymentReference == expectedPaymentReference &&
                cmd.transferMetadata?.clientId == expectedPartnerId
     }
 
@@ -240,5 +247,54 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
 
         and: "Success metric should be incremented"
             1 * partnerAutoDefundMetrics.incrementSuccessfulDefundingCompleted(PARTNER_ID, BALANCE_ID)
+    }
+
+    def "execute should use custom payment reference from system option"() {
+        given: "A custom payment reference is configured in system options"
+            def customReference = "CUSTOM_TEST_REFERENCE"
+
+        when: "Executing the defunding service"
+            defundingService.execute(partnerConfig, INDEMPOTENCY_ID, BALANCE_ID)
+
+        then: "System option should be called for payment reference"
+            1 * systemOptionService.getStringValue(SystemOptions.AUTO_DEFUND_PAYMENT_REFERENCE, DEFAULT_AUTO_DEFUND_PAYMENT_REFERENCE) >> customReference
+
+        and: "Balance and profile should be fetched"
+            1 * balanceClient.getBalance(PROFILE_ID, BALANCE_ID) >> Optional.of(balance)
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+
+        and: "Quote should be created"
+            1 * quoteClient.newQuote(CURRENCY, CURRENCY, AMOUNT_TO_DEFUND, profile) >> quoteResponse
+
+        and: "Transfer should be created with custom payment reference"
+            1 * publicTransferClient.createTransfer({ TransferCreationCommand cmd ->
+                cmd.paymentReference == customReference
+            }, INDEMPOTENCY_ID) >> transferDto
+
+        and: "Payment should be initiated"
+            1 * payinServiceClient.makePayment(TRANSFER_ID)
+    }
+
+    def "execute should use default payment reference when system option is empty"() {
+        when: "Executing the defunding service"
+            defundingService.execute(partnerConfig, INDEMPOTENCY_ID, BALANCE_ID)
+
+        then: "System option should be called and return empty string"
+            1 * systemOptionService.getStringValue(SystemOptions.AUTO_DEFUND_PAYMENT_REFERENCE, DEFAULT_AUTO_DEFUND_PAYMENT_REFERENCE) >> ""
+
+        and: "Balance and profile should be fetched"
+            1 * balanceClient.getBalance(PROFILE_ID, BALANCE_ID) >> Optional.of(balance)
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+
+        and: "Quote should be created"
+            1 * quoteClient.newQuote(CURRENCY, CURRENCY, AMOUNT_TO_DEFUND, profile) >> quoteResponse
+
+        and: "Transfer should be created with default payment reference"
+            1 * publicTransferClient.createTransfer({ TransferCreationCommand cmd ->
+                cmd.paymentReference == DEFAULT_AUTO_DEFUND_PAYMENT_REFERENCE
+            }, INDEMPOTENCY_ID) >> transferDto
+
+        and: "Payment should be initiated"
+            1 * payinServiceClient.makePayment(TRANSFER_ID)
     }
 }
