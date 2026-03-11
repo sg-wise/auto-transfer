@@ -6,7 +6,9 @@ import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExces
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
 import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.ShouldStartJpyLimitTrackingActivity;
 import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.ShouldStopJpyLimitTrackingActivity;
+import com.transferwise.autotransfer.infrastructure.service.jpyladunusedfundstracking.JpyLadUnusedFundsTrackingRecordService;
 import com.transferwise.autotransfer.model.BalanceLimitActivationCommand;
+import com.transferwise.autotransfer.model.JpyLadUnusedFundsTrackingStopCommand;
 import com.transferwise.autotransfer.model.StopBalanceLimitExceedCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitReservationReleaseCommand;
 import com.transferwise.autotransfer.model.jpydefaultholdinglimitnotif.StartJpyLimitTrackingActivityCommand;
@@ -36,6 +38,7 @@ public class WithdrawalEventHandlingConfiguration {
     private final StopBalanceLimitExceed stopBalanceLimitExceed;
     private final ShouldStartJpyLimitTrackingActivity shouldStartJpyLimitTrackingActivity;
     private final ShouldStopJpyLimitTrackingActivity shouldStopJpyLimitTrackingActivity;
+    private final JpyLadUnusedFundsTrackingRecordService jpyLadUnusedFundsTrackingRecordService;
 
     @Bean
     public MessageBucket<String, byte[]> withdrawalEventTaskToMCAActivateWkpTaskMessageHandler(WkpDsl wkpDsl) {
@@ -141,6 +144,31 @@ public class WithdrawalEventHandlingConfiguration {
         return WkpTwTaskParams.builder()
             .taskType(TaskType.STOP_JPY_LIMIT_ACTIVITY_TRACKING.name())
             .uniqueId(UUID.nameUUIDFromBytes(("withdraw-stop-jpy-limit-limit-tracking-activity" + event.getStepId()).getBytes()))
+            .taskPayload(command)
+            .build();
+    }
+
+    @Bean
+    public MessageBucket<String, byte[]> withdrawalEventToStopJpyLadUnusedFundsTrackingWkpTask(WkpDsl wkpDsl) {
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "withdrawalEventToStopJpyLadUnusedFundsTracking",
+            KafkaTopics.BALANCE_WITHDRAWAL_EVENT_TOPIC,
+            WithdrawalEvent.class,
+            event -> jpyLadUnusedFundsTrackingRecordService.hasOpenTracking(event.getProfileId()),
+            this::withdrawalEventToStopJpyLadUnusedFundsTrackingParamProvider
+        );
+    }
+
+    private WkpTwTaskParams<Object> withdrawalEventToStopJpyLadUnusedFundsTrackingParamProvider(WithdrawalEvent event) {
+        JpyLadUnusedFundsTrackingStopCommand command = new JpyLadUnusedFundsTrackingStopCommand(
+            event.getProfileId(),
+            JpyLadUnusedFundsTrackingStopCommand.StopReason.FUNDS_USED
+        );
+
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.STOP_JPY_LAD_UNUSED_FUNDS_TRACKING.name())
+            .uniqueId(UUID.nameUUIDFromBytes(("withdrawal-stop-jpy-lad-unused-funds-tracking-" + event.getStepId()).getBytes()))
             .taskPayload(command)
             .build();
     }
