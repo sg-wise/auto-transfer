@@ -185,7 +185,6 @@ dependencies {
     testImplementation(group: "com.transferwise.bank-statements", name: "bss-grpc-client-starter", classifier: "tests")
     testImplementation 'io.grpc:grpc-inprocess'  // Import InProcessChannelBuilder and InProcessServerBuilder until bss-grpc-client-starter updated
 
-    implementation 'com.transferwise.security:user-security-interface'
     implementation 'com.transferwise.common:tw-country-state'
     implementation 'com.transferwise.common:tw-system-option'
     implementation 'com.transferwise:feature-api-interface'

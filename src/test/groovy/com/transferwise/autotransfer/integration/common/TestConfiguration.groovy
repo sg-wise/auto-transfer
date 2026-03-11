@@ -3,7 +3,6 @@ package com.transferwise.autotransfer.integration.common
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.common.ConsoleNotifier
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration
-import com.github.tomakehurst.wiremock.extension.responsetemplating.ResponseTemplateTransformer
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient
 import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
@@ -24,7 +23,6 @@ import com.transferwise.autotransfer.client.rate.FakeSimpleRateClient
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
-import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
 import com.transferwise.autotransfer.infrastructure.pipeline.ExcessMoneyCheckPipeline
@@ -89,7 +87,7 @@ class TestConfiguration {
     WireMockServer wireMockServer(@Value('${wiremock.server.port}') int wireMockPort) {
         WireMockConfiguration config = WireMockConfiguration.wireMockConfig()
             .notifier(new ConsoleNotifier(true))
-            .extensions(new ResponseTemplateTransformer(true))
+            .globalTemplating(true)
             .port(wireMockPort)
 
         WireMockServer wireMockServer = new WireMockServer(config)
@@ -183,12 +181,6 @@ class TestConfiguration {
     @Bean
     RateService rateService() {
         return new RateService(mockRateClient())
-    }
-
-    @Bean
-    @Primary
-    UserSecurityClient userSecurityClient() {
-        return mock(UserSecurityClient.class)
     }
 
     @Bean

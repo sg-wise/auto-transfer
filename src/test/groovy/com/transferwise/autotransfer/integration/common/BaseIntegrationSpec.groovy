@@ -20,7 +20,6 @@ import com.transferwise.autotransfer.client.rate.FakeSimpleRateClient
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient
 import com.transferwise.autotransfer.client.transfer.TransferClient
-import com.transferwise.autotransfer.client.usersecurity.UserSecurityClient
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient
 import com.transferwise.autotransfer.config.GetMoneyHeld
 import com.transferwise.autotransfer.infrastructure.pipeline.DepositIssueTransferPipeline
@@ -158,9 +157,6 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     TransferClient transferClient
-
-    @Autowired
-    UserSecurityClient userSecurityClient
 
     @Autowired
     FakeSimpleRateClient rateClient
@@ -370,7 +366,6 @@ class BaseIntegrationSpec extends Specification {
             quoteClient,
             publicTransferClient,
             transferClient,
-            userSecurityClient,
             japanVerificationServiceClientSpy,
             selfServiceClient,
             inrOrchestratorClient,

@@ -45,7 +45,6 @@ transferwise.payout-coordinator.baseUri: "http://localhost:${wiremock.server.por
 japan-verification-service.url: "http://localhost:${wiremock.server.port}/japan-verification-service"
 transferwise.inr-orchestrator-client.base-url: "http://localhost:${wiremock.server.port}"
 approved-sender-accounts.url: "http://localhost:${wiremock.server.port}/approved-sender-accounts"
-transferwise.user-security.baseUri: "http://localhost:${wiremock.server.port}/user-security"
 transferwise.deposit-account.baseUri: "http://localhost:${wiremock.server.port}/deposit-account"
 transferwise.deactivation.baseUri: "http://localhost:${wiremock.server.port}/deactivation"
 manual-linker.url: "http://localhost:${wiremock.server.port}/manual-linker"
