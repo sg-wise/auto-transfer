@@ -4,7 +4,7 @@ import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoneyRefundRule;
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitRemediationContextResponse;
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach;
 import com.wise.balance.interfaces.vo.MoneyValue;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -21,7 +21,7 @@ public class GetHoldLimitRemediationContext {
         this.profileService = profileService;
     }
 
-    public HoldLimitRemediationContextResponse get(LaunchpadTask task, Long profileId) {
+    public HoldLimitRemediationContextResponse get(HoldLimitBreach task, Long profileId) {
         var profile = profileService.getProfileById(profileId);
         var balanceReservation = balanceClient.getBalanceReservation(task.getBalanceReservationId());
         var limit = getExcessMoneyRefundRule.getApplicableRule(profile).map(rule -> new MoneyValue(rule.getLimitAmount(profile), rule.getLimitCurrency())).orElse(null);

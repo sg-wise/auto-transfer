@@ -1,13 +1,12 @@
 package com.transferwise.autotransfer.utils
 
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
-import java.math.BigDecimal
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach
 import java.time.Instant
 
-class LaunchpadTaskFactory {
+class HoldLimitBreachFactory {
 
     static aLaunchpadTask(Long launchpadTaskId, Long profileId, Long balanceReservationId, Instant createdAt, Instant updatedAt, Instant closedAt) {
-        return LaunchpadTask.builder().id(launchpadTaskId)
+        return HoldLimitBreach.builder().id(launchpadTaskId)
             .profileId(profileId)
             .balanceReservationId(balanceReservationId)
             .createdAt(createdAt)
@@ -21,7 +20,7 @@ class LaunchpadTaskFactory {
     }
 
     static aLaunchpadTaskWithCurrencyAndAmount(Long launchpadTaskId, Long profileId, Long balanceReservationId, Instant createdAt, String currency, BigDecimal amount) {
-        return LaunchpadTask.builder().id(launchpadTaskId)
+        return HoldLimitBreach.builder().id(launchpadTaskId)
             .profileId(profileId)
             .balanceReservationId(balanceReservationId)
             .createdAt(createdAt)

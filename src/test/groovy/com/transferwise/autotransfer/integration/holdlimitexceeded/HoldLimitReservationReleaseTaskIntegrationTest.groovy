@@ -4,7 +4,7 @@ import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitReservationReleaseCommand
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.utils.BalanceHelper
@@ -41,8 +41,8 @@ class HoldLimitReservationReleaseTaskIntegrationTest extends BaseIntegrationSpec
             profileUpdatedEvent.setNewProfile(newProfile)
             profileUpdatedEvent.setUpdatedPropertyNames(["address.country"])
         and: "existing tasks setup"
-            launchpadTaskRepository.save(LaunchpadTask.builder().profileId(profileId).balanceReservationId(99L).build())
-            launchpadTaskRepository.save(LaunchpadTask.builder().profileId(profileId).balanceReservationId(919L).build())
+            holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(99L).build())
+            holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(919L).build())
         and: "mocks are set up"
             doReturn(newProfile).when(profileClient).getProfileById(profileId)
         when: "profile updated event is processed"
@@ -68,7 +68,7 @@ class HoldLimitReservationReleaseTaskIntegrationTest extends BaseIntegrationSpec
             profileUpdatedEvent.setUpdatedPropertyNames(updatedProperties)
         and: "existing tasks if specified"
             if (hasOpenTasks) {
-                launchpadTaskRepository.save(LaunchpadTask.builder().profileId(profileId).balanceReservationId(99L).build())
+                holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(99L).build())
             }
         and: "mocks are set up"
             doReturn(newProfile).when(profileClient).getProfileById(profileId)
@@ -89,8 +89,8 @@ class HoldLimitReservationReleaseTaskIntegrationTest extends BaseIntegrationSpec
         given: "a profile with open tasks"
             def profileId = 125L
             def profile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.MY])
-            launchpadTaskRepository.save(LaunchpadTask.builder().profileId(profileId).balanceReservationId(456L).build())
-            launchpadTaskRepository.save(LaunchpadTask.builder().profileId(profileId).balanceReservationId(789L).build())
+            holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(456L).build())
+            holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(789L).build())
         and: "a withdrawal event"
             def withdrawalEvent = EventFactory.aWithdrawalEvent()
             withdrawalEvent.setProfileId(profileId)
@@ -119,7 +119,7 @@ class HoldLimitReservationReleaseTaskIntegrationTest extends BaseIntegrationSpec
             def profileId = 126L
             def profile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.MY])
             if (hasOpenTasks) {
-                launchpadTaskRepository.save(LaunchpadTask.builder().profileId(profileId).balanceReservationId(456L).build())
+                holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(456L).build())
             }
         and: "a withdrawal event"
             def withdrawalEvent = EventFactory.aWithdrawalEvent()

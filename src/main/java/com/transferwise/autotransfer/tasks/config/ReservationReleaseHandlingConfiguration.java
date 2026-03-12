@@ -2,18 +2,17 @@ package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.infrastructure.service.grouplimit.GetGroupLimit;
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.HoldLimitBreachRecordService;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.grouplimit.MoveGroupExcessFundCommand;
-import com.transferwise.autotransfer.model.holdlimitexceeded.CloseLaunchpadTaskCommand;
+import com.transferwise.autotransfer.model.holdlimitexceeded.CloseHoldLimitBreachTaskCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.fx.payment.SiteCurrency;
-import com.wise.balance.interfaces.event.v2.MovementEvent;
 import com.wise.balance.interfaces.event.v2.ReservationReleaseEvent;
 import com.wise.balance.interfaces.vo.BalanceLedgerEntryValue;
 import com.wise.kafka.processor.api.MessageBucket;
@@ -34,7 +33,7 @@ public class ReservationReleaseHandlingConfiguration {
 
     private final TaskConfigurationHelper taskConfigurationHelper;
     private final GetExcessMoney getExcessMoney;
-    private final LaunchpadTaskRecordService launchpadTaskRecordService;
+    private final HoldLimitBreachRecordService holdLimitBreachRecordService;
     private final GetGroupLimit getGroupLimit;
 
     @Bean
@@ -68,7 +67,7 @@ public class ReservationReleaseHandlingConfiguration {
                 "reservationReleaseToCloseLaunchpadTask",
                 KafkaTopics.BALANCE_RESERVATION_RELEASE_EVENT_TOPIC,
                 ReservationReleaseEvent.class,
-                this::shouldCloseLaunchpadTask,
+                this::shouldCloseHoldLimitBreachTask,
                 this::reservationReleaseEventToCloseLaunchpadTaskParamProvider
         );
     }
@@ -82,10 +81,10 @@ public class ReservationReleaseHandlingConfiguration {
     }
 
     private boolean isRefundToSenderReservationRelease(ReservationReleaseEvent event) {
-        Optional<LaunchpadTask> maybeLaunchpadTask = launchpadTaskRecordService.getLaunchpadTaskByBalanceReservationId(event.getTransactionId());
-        return maybeLaunchpadTask.isPresent()
-            && maybeLaunchpadTask.get().getClosingReason() != null
-            && (maybeLaunchpadTask.get().getClosingReason().equals(LaunchpadTaskClosingReason.REFUND_TO_SENDER));
+        Optional<HoldLimitBreach> maybeHoldLimitBreachTask = holdLimitBreachRecordService.getHoldLimitBreachByBalanceReservationId(event.getTransactionId());
+        return maybeHoldLimitBreachTask.isPresent()
+            && maybeHoldLimitBreachTask.get().getClosingReason() != null
+            && (maybeHoldLimitBreachTask.get().getClosingReason().equals(HoldLimitBreachClosingReason.REFUND_TO_SENDER));
     }
 
     private WkpTwTaskParams<Object> reservationReleaseEventToHoldLimitRemediationTaskParamProvider(ReservationReleaseEvent event) {
@@ -119,9 +118,9 @@ public class ReservationReleaseHandlingConfiguration {
     }
 
     // CLOSE LAUNCHPAD TASK
-    private boolean shouldCloseLaunchpadTask(ReservationReleaseEvent event) {
-        Optional<LaunchpadTask> maybeLaunchpadTask = launchpadTaskRecordService.getLaunchpadTaskByBalanceReservationId(event.getTransactionId());
-        return maybeLaunchpadTask.isPresent() && maybeLaunchpadTask.get().getClosedAt() == null;
+    private boolean shouldCloseHoldLimitBreachTask(ReservationReleaseEvent event) {
+        Optional<HoldLimitBreach> maybeHoldLimitBreachTask = holdLimitBreachRecordService.getHoldLimitBreachByBalanceReservationId(event.getTransactionId());
+        return maybeHoldLimitBreachTask.isPresent() && maybeHoldLimitBreachTask.get().getClosedAt() == null;
     }
 
     private WkpTwTaskParams<Object> reservationReleaseEventToCloseLaunchpadTaskParamProvider(ReservationReleaseEvent event) {
@@ -132,11 +131,11 @@ public class ReservationReleaseHandlingConfiguration {
                 .build();
     }
 
-    private Optional<CloseLaunchpadTaskCommand> getCloseLaunchpadTaskCommandFromReservationReleaseEvent(ReservationReleaseEvent event) {
-        Optional<LaunchpadTask> maybeLaunchpadTask = launchpadTaskRecordService.getLaunchpadTaskByBalanceReservationId(event.getTransactionId());
-        return maybeLaunchpadTask.map(launchpadTask -> new CloseLaunchpadTaskCommand(
-                launchpadTask.getId(),
-                LaunchpadTaskClosingReason.RESERVATION_RELEASED));
+    private Optional<CloseHoldLimitBreachTaskCommand> getCloseLaunchpadTaskCommandFromReservationReleaseEvent(ReservationReleaseEvent event) {
+        Optional<HoldLimitBreach> maybeHoldLimitBreach = holdLimitBreachRecordService.getHoldLimitBreachByBalanceReservationId(event.getTransactionId());
+        return maybeHoldLimitBreach.map(holdLimitBreach -> new CloseHoldLimitBreachTaskCommand(
+                holdLimitBreach.getId(),
+                HoldLimitBreachClosingReason.RESERVATION_RELEASED));
     }
 
     private UUID closeLaunchpadTaskIdProviderWkp(ReservationReleaseEvent event) {

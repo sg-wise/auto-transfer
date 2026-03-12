@@ -4,11 +4,10 @@ import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.infrastructure.service.grouplimit.GetGroupLimit;
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.HoldLimitBreachRecordService;
 import com.transferwise.autotransfer.model.BalanceLimitActivationCommand;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
-import com.transferwise.autotransfer.model.grouplimit.MoveGroupExcessFundCommand;
 import com.transferwise.autotransfer.model.grouplimit.ProfileGroupExcessFundCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitReservationReleaseCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
@@ -50,7 +49,7 @@ public class ProfileUpdatedEventHandlingConfiguration {
     private final BalanceClient balanceClient;
     private final BalanceLimitService balanceLimitService;
     private final GetExcessMoney getExcessMoney;
-    private final LaunchpadTaskRecordService launchpadTaskRecordService;
+    private final HoldLimitBreachRecordService holdLimitBreachRecordService;
     private final GetGroupLimit getGroupLimit;
 
     private static final String ADDRESS_COUNTRY_PROPERTY_NAME = "address.country";
@@ -201,7 +200,7 @@ public class ProfileUpdatedEventHandlingConfiguration {
         Optional<Country> oldAddressCountry = Country.findByIso3Code(event.getOldProfile().getAddress().getCountryIso3Code());
         boolean isRelevantAddressChange = HOLD_LIMIT_INTERESTED_ADDRESS_COUNTRY_LIST.contains(oldAddressCountry.get()) && !HOLD_LIMIT_INTERESTED_ADDRESS_COUNTRY_LIST.contains(newAddressCountry.get());
         if (isRelevantAddressChange) {
-            return !launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(event.getNewProfile().getId()).isEmpty();
+            return !holdLimitBreachRecordService.getAllOpenHoldLimitBreachForProfileId(event.getNewProfile().getId()).isEmpty();
         }
         return false;
     }

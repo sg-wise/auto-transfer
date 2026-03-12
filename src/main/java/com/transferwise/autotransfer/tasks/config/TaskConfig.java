@@ -25,12 +25,12 @@ public class TaskConfig {
     }
 
     @Bean
-    ITaskHandler closeLaunchpadTaskTaskHandler(CloseLaunchpadTaskTaskProcessor processor) {
-        return new CloseLaunchpadTaskTaskHandler(processor);
+    ITaskHandler closeHoldLimitBreachTaskHandler(CloseHoldLimitBreachTaskTaskProcessor processor) {
+        return new CloseHoldLimitBreachTaskTaskHandler(processor);
     }
 
     @Bean
-    ITaskHandler openLaunchpadTaskTaskHandler(OpenLaunchpadTaskTaskProcessor processor) {
+    ITaskHandler openHoldLimitBreachTaskTaskHandler(OpenHoldLimitBreachTaskTaskProcessor processor) {
         return new OpenLaunchpadTaskTaskHandler(processor);
     }
 

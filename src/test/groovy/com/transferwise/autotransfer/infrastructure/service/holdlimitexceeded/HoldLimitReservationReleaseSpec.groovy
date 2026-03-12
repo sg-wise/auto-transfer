@@ -5,8 +5,8 @@ import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeC
 import com.transferwise.autotransfer.factory.BalanceTestFactory
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitReservationReleaseCommand
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.vo.MoneyValue
 import spock.lang.Specification
@@ -18,16 +18,16 @@ import static com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitRes
 class HoldLimitReservationReleaseSpec extends Specification {
 
     private HoldLimitReservationRelease holdLimitReservationRelease
-    private LaunchpadTaskService launchpadTaskService = Mock()
-    private LaunchpadTaskRecordService launchpadTaskRecordService = Mock()
+    private HoldLimitBreachService holdLimitBreachService = Mock()
+    private HoldLimitBreachRecordService holdLimitBreachRecordService = Mock()
     private BalanceBackofficeClient balanceBackofficeClient = Mock()
     private BalanceClient balanceClient = Mock()
     private GetExcessMoney getExcessMoney = Mock()
 
     def setup() {
         holdLimitReservationRelease = new HoldLimitReservationRelease(
-            launchpadTaskService,
-            launchpadTaskRecordService,
+            holdLimitBreachService,
+            holdLimitBreachRecordService,
             balanceBackofficeClient,
             balanceClient,
             getExcessMoney
@@ -43,14 +43,14 @@ class HoldLimitReservationReleaseSpec extends Specification {
         when:
             holdLimitReservationRelease.execute(command)
         then:
-            1 * launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(profileId) >> tasks
+            1 * holdLimitBreachRecordService.getAllOpenHoldLimitBreachForProfileId(profileId) >> tasks
             numberOfTasks * balanceBackofficeClient.releaseReservation(profileId, _)
-            numberOfTasks * launchpadTaskService.closeLaunchpadTask(_, LaunchpadTaskClosingReason.RESERVATION_RELEASED)
+            numberOfTasks * holdLimitBreachService.closeHoldLimitBreachTask(_, HoldLimitBreachClosingReason.RESERVATION_RELEASED)
         where:
             scenario      | tasks                                                                                                                                                                                                                                                     | numberOfTasks
             "no tasks"    | []                                                                                                                                                                                                                                                        | 0
-            "single task" | [LaunchpadTask.builder().id(1L).balanceReservationId(456L).profileId(123L).build()]                                                                                                                                                                       | 1
-            "three tasks" | [LaunchpadTask.builder().id(1L).balanceReservationId(456L).profileId(123L).build(), LaunchpadTask.builder().id(2L).balanceReservationId(789L).profileId(123L).build(), LaunchpadTask.builder().id(3L).balanceReservationId(999L).profileId(123L).build()] | 3
+            "single task" | [HoldLimitBreach.builder().id(1L).balanceReservationId(456L).profileId(123L).build()]                                                                                                                                                                       | 1
+            "three tasks" | [HoldLimitBreach.builder().id(1L).balanceReservationId(456L).profileId(123L).build(), HoldLimitBreach.builder().id(2L).balanceReservationId(789L).profileId(123L).build(), HoldLimitBreach.builder().id(3L).balanceReservationId(999L).profileId(123L).build()] | 3
     }
 
     def "should release no tasks when BELOW_HOLD_LIMIT and no open tasks"() {
@@ -60,11 +60,11 @@ class HoldLimitReservationReleaseSpec extends Specification {
         when:
             holdLimitReservationRelease.execute(command)
         then:
-            1 * launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(profileId) >> []
+            1 * holdLimitBreachRecordService.getAllOpenHoldLimitBreachForProfileId(profileId) >> []
             0 * balanceClient.getBalanceReservation(_ as Long)
             0 * getExcessMoney.willAmountBreachLimit(profileId, _)
             0 * balanceBackofficeClient.releaseReservation(profileId, _)
-            0 * launchpadTaskService.closeLaunchpadTask(_, LaunchpadTaskClosingReason.RESERVATION_RELEASED)
+            0 * holdLimitBreachService.closeHoldLimitBreachTask(_, HoldLimitBreachClosingReason.RESERVATION_RELEASED)
     }
 
     @Unroll
@@ -72,19 +72,19 @@ class HoldLimitReservationReleaseSpec extends Specification {
         given:
             def profileId = 123L
             def command = new HoldLimitReservationReleaseCommand(profileId, BELOW_HOLD_LIMIT)
-            def launchpadTask = LaunchpadTask.builder().id(1L).balanceReservationId(456L).profileId(123L).build()
+            def holdLimitBreach = HoldLimitBreach.builder().id(1L).balanceReservationId(456L).profileId(123L).build()
         when:
             holdLimitReservationRelease.execute(command)
         then:
-            1 * launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(profileId) >> [launchpadTask]
-            1 * balanceClient.getBalanceReservation(launchpadTask.getBalanceReservationId()) >> BalanceTestFactory.aWithdrawalResponse(BigDecimal.valueOf(100), SiteCurrency.USD, launchpadTask.getBalanceReservationId())
+            1 * holdLimitBreachRecordService.getAllOpenHoldLimitBreachForProfileId(profileId) >> [holdLimitBreach]
+            1 * balanceClient.getBalanceReservation(holdLimitBreach.getBalanceReservationId()) >> BalanceTestFactory.aWithdrawalResponse(BigDecimal.valueOf(100), SiteCurrency.USD, holdLimitBreach.getBalanceReservationId())
             1 * getExcessMoney.willAmountBreachLimit(profileId, List.of(new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.USD))) >> willBreach
             if (willBreach) {
                 0 * balanceBackofficeClient.releaseReservation(profileId, _)
-                0 * launchpadTaskService.closeLaunchpadTask(_, LaunchpadTaskClosingReason.RESERVATION_RELEASED)
+                0 * holdLimitBreachService.closeHoldLimitBreachTask(_, HoldLimitBreachClosingReason.RESERVATION_RELEASED)
             } else {
                 1 * balanceBackofficeClient.releaseReservation(profileId, _)
-                1 * launchpadTaskService.closeLaunchpadTask(_, LaunchpadTaskClosingReason.RESERVATION_RELEASED)
+                1 * holdLimitBreachService.closeHoldLimitBreachTask(_, HoldLimitBreachClosingReason.RESERVATION_RELEASED)
             }
         where:
             willBreach | numberOfReleased
@@ -97,35 +97,35 @@ class HoldLimitReservationReleaseSpec extends Specification {
         given:
             def profileId = 123L
             def command = new HoldLimitReservationReleaseCommand(profileId, BELOW_HOLD_LIMIT)
-            def launchpadTask1 = LaunchpadTask.builder().id(1L).balanceReservationId(456L).profileId(123L).build()
-            def launchpadTask2 = LaunchpadTask.builder().id(2L).balanceReservationId(457L).profileId(123L).build()
-            def launchpadTask3 = LaunchpadTask.builder().id(3L).balanceReservationId(458L).profileId(123L).build()
-            def tasks = [launchpadTask1, launchpadTask2, launchpadTask3]
+            def HoldLimitBreach1 = HoldLimitBreach.builder().id(1L).balanceReservationId(456L).profileId(123L).build()
+            def HoldLimitBreach2 = HoldLimitBreach.builder().id(2L).balanceReservationId(457L).profileId(123L).build()
+            def HoldLimitBreach3 = HoldLimitBreach.builder().id(3L).balanceReservationId(458L).profileId(123L).build()
+            def tasks = [HoldLimitBreach1, HoldLimitBreach2, HoldLimitBreach3]
         when:
             holdLimitReservationRelease.execute(command)
         then:
-            1 * launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(profileId) >> tasks
-            1 * balanceClient.getBalanceReservation(launchpadTask1.getBalanceReservationId()) >> BalanceTestFactory.aWithdrawalResponse(BigDecimal.valueOf(100), SiteCurrency.USD, launchpadTask1.getBalanceReservationId())
+            1 * holdLimitBreachRecordService.getAllOpenHoldLimitBreachForProfileId(profileId) >> tasks
+            1 * balanceClient.getBalanceReservation(HoldLimitBreach1.getBalanceReservationId()) >> BalanceTestFactory.aWithdrawalResponse(BigDecimal.valueOf(100), SiteCurrency.USD, HoldLimitBreach1.getBalanceReservationId())
             1 * getExcessMoney.willAmountBreachLimit(profileId, List.of(new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.USD))) >> willBreachWithTask1
 
             if (!willBreachWithTask1) {
-                1 * balanceClient.getBalanceReservation(launchpadTask2.getBalanceReservationId()) >> BalanceTestFactory.aWithdrawalResponse(BigDecimal.valueOf(100), SiteCurrency.USD, launchpadTask2.getBalanceReservationId())
+                1 * balanceClient.getBalanceReservation(HoldLimitBreach2.getBalanceReservationId()) >> BalanceTestFactory.aWithdrawalResponse(BigDecimal.valueOf(100), SiteCurrency.USD, HoldLimitBreach2.getBalanceReservationId())
                 1 * getExcessMoney.willAmountBreachLimit(profileId, List.of(new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.USD), new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.USD))) >> willBreachWithTask2
             } else {
-                0 * balanceClient.getBalanceReservation(launchpadTask2.getBalanceReservationId())
+                0 * balanceClient.getBalanceReservation(HoldLimitBreach2.getBalanceReservationId())
                 0 * getExcessMoney.willAmountBreachLimit(profileId, _)
             }
 
             if (!willBreachWithTask2) {
-                1 * balanceClient.getBalanceReservation(launchpadTask3.getBalanceReservationId()) >> BalanceTestFactory.aWithdrawalResponse(BigDecimal.valueOf(100), SiteCurrency.USD, launchpadTask3.getBalanceReservationId())
+                1 * balanceClient.getBalanceReservation(HoldLimitBreach3.getBalanceReservationId()) >> BalanceTestFactory.aWithdrawalResponse(BigDecimal.valueOf(100), SiteCurrency.USD, HoldLimitBreach3.getBalanceReservationId())
                 1 * getExcessMoney.willAmountBreachLimit(profileId, List.of(new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.USD), new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.USD), new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.USD))) >> willBreachWithTask3
             } else {
-                0 * balanceClient.getBalanceReservation(launchpadTask3.getBalanceReservationId())
+                0 * balanceClient.getBalanceReservation(HoldLimitBreach3.getBalanceReservationId())
                 0 * getExcessMoney.willAmountBreachLimit(profileId, _)
             }
 
             numberOfReleases * balanceBackofficeClient.releaseReservation(profileId, _)
-            numberOfReleases * launchpadTaskService.closeLaunchpadTask(_, LaunchpadTaskClosingReason.RESERVATION_RELEASED)
+            numberOfReleases * holdLimitBreachService.closeHoldLimitBreachTask(_, HoldLimitBreachClosingReason.RESERVATION_RELEASED)
         where:
             scenario                      | willBreachWithTask1 | willBreachWithTask2 | willBreachWithTask3 | numberOfReleases
             "will breach on task 1"       | true                | _                   | _                   | 0

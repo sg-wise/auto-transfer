@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.model.holdlimitexceeded;
 
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach;
 import com.wise.balance.interfaces.vo.MoneyValue;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -13,7 +13,7 @@ public class HoldLimitRemediationContextResponse {
     private final MoneyValue reserved;
     private final MoneyValue limit;
 
-    public static HoldLimitRemediationContextResponse from(LaunchpadTask task, MoneyValue deposit, MoneyValue limit) {
+    public static HoldLimitRemediationContextResponse from(HoldLimitBreach task, MoneyValue deposit, MoneyValue limit) {
         return new HoldLimitRemediationContextResponse(
             task.getId(),
             task.getProfileId(),

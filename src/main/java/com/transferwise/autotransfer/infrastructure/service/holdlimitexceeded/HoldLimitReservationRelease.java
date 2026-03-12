@@ -4,8 +4,8 @@ import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeClient;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitReservationReleaseCommand;
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason;
 import com.wise.balance.interfaces.response.WithdrawalResponse;
 import com.wise.balance.interfaces.vo.MoneyValue;
 import lombok.AllArgsConstructor;
@@ -15,15 +15,14 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 @Component
 @Slf4j
 @AllArgsConstructor
 public class HoldLimitReservationRelease {
 
-    private final LaunchpadTaskService launchpadTaskService;
-    private final LaunchpadTaskRecordService launchpadTaskRecordService;
+    private final HoldLimitBreachService holdLimitBreachService;
+    private final HoldLimitBreachRecordService holdLimitBreachRecordService;
     private final BalanceBackofficeClient balanceBackofficeClient;
     @Qualifier("non-cached")
     private final BalanceClient balanceClient;
@@ -43,25 +42,25 @@ public class HoldLimitReservationRelease {
     }
 
     private void releaseAllReservationsForProfile(Long profileId) {
-        launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(profileId)
-            .forEach(task -> releaseReservationAndCloseLaunchpadTask(profileId, task.getBalanceReservationId(), task.getId()));
+        holdLimitBreachRecordService.getAllOpenHoldLimitBreachForProfileId(profileId)
+            .forEach(task -> releaseReservationAndCloseHoldLimitBreach(profileId, task.getBalanceReservationId(), task.getId()));
     }
 
     private void releaseReservationsBelowThreshold(Long profileId) {
-        List<LaunchpadTask> reservationsToRelease = reservationsToRelease(profileId);
+        List<HoldLimitBreach> reservationsToRelease = reservationsToRelease(profileId);
         releaseReservations(reservationsToRelease);
     }
 
-    private List<LaunchpadTask> reservationsToRelease(Long profileId) {
-        List<LaunchpadTask> openLaunchpadTasks = launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(profileId);
-        List<LaunchpadTask> reservationsToRelease = new ArrayList<>();
+    private List<HoldLimitBreach> reservationsToRelease(Long profileId) {
+        List<HoldLimitBreach> openHoldLimitBreach = holdLimitBreachRecordService.getAllOpenHoldLimitBreachForProfileId(profileId);
+        List<HoldLimitBreach> reservationsToRelease = new ArrayList<>();
         List<MoneyValue> reservationAmounts = new ArrayList<>();
 
-        for (LaunchpadTask launchpadTask : openLaunchpadTasks) {
-            MoneyValue amount = getReservationAmount(launchpadTask.getBalanceReservationId());
+        for (HoldLimitBreach holdLimitBreach : openHoldLimitBreach) {
+            MoneyValue amount = getReservationAmount(holdLimitBreach.getBalanceReservationId());
             reservationAmounts.add(amount);
             if (canReleaseReservation(profileId, reservationAmounts)) {
-                reservationsToRelease.add(launchpadTask);
+                reservationsToRelease.add(holdLimitBreach);
             } else {
                 // Can improve this by removing the last added amount if we can't release the reservation and continuing through the loop to find all the reservations that can be released
                 // reservationAmounts.remove(amount);
@@ -71,19 +70,19 @@ public class HoldLimitReservationRelease {
         return reservationsToRelease;
     }
 
-    private void releaseReservations(List<LaunchpadTask> launchpadTasks) {
-        launchpadTasks.forEach(launchpadTask ->
-            releaseReservationAndCloseLaunchpadTask(
-                launchpadTask.getProfileId(),
-                launchpadTask.getBalanceReservationId(),
-                launchpadTask.getId()
+    private void releaseReservations(List<HoldLimitBreach> holdLimitBreaches) {
+        holdLimitBreaches.forEach(holdLimitBreach ->
+            releaseReservationAndCloseHoldLimitBreach(
+                holdLimitBreach.getProfileId(),
+                holdLimitBreach.getBalanceReservationId(),
+                holdLimitBreach.getId()
             )
         );
     }
 
-    private void releaseReservationAndCloseLaunchpadTask(Long profileId, Long balanceReservationId, Long launchpadTaskId) {
+    private void releaseReservationAndCloseHoldLimitBreach(Long profileId, Long balanceReservationId, Long holdLimitBreachId) {
         balanceBackofficeClient.releaseReservation(profileId, balanceReservationId);
-        launchpadTaskService.closeLaunchpadTask(launchpadTaskId, LaunchpadTaskClosingReason.RESERVATION_RELEASED);
+        holdLimitBreachService.closeHoldLimitBreachTask(holdLimitBreachId, HoldLimitBreachClosingReason.RESERVATION_RELEASED);
     }
 
     private MoneyValue getReservationAmount(Long balanceReservationId) {

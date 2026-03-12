@@ -1,16 +1,16 @@
 package com.transferwise.autotransfer.persistence.repository;
 
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach;
 import java.util.List;
 import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
 
-public interface LaunchpadTaskRepository extends CrudRepository<LaunchpadTask, Long> {
+public interface HoldLimitBreachRepository extends CrudRepository<HoldLimitBreach, Long> {
 
-    LaunchpadTask findLaunchpadTaskById(Long id);
+    HoldLimitBreach findHoldLimitBreachById(Long id);
 
-    List<LaunchpadTask> findLaunchpadTaskByBalanceReservationId(Long balanceReservationId);
+    List<HoldLimitBreach> findHoldLimitBreachByBalanceReservationId(Long balanceReservationId);
 
     @Query(
         "SELECT * " +
@@ -19,6 +19,6 @@ public interface LaunchpadTaskRepository extends CrudRepository<LaunchpadTask, L
             "AND task.closed_at IS NULL " +
             "ORDER BY task.created_at ASC"
     )
-    List<LaunchpadTask> findOpenLaunchpadTaskByProfileId(@Param("profileId") Long profileId);
+    List<HoldLimitBreach> findOpenHoldLimitBreachByProfileId(@Param("profileId") Long profileId);
 
 }

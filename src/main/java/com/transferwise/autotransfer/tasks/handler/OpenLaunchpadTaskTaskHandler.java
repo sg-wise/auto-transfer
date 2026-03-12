@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.tasks.handler;
 
 import com.transferwise.autotransfer.tasks.TaskType;
-import com.transferwise.autotransfer.tasks.processor.OpenLaunchpadTaskTaskProcessor;
+import com.transferwise.autotransfer.tasks.processor.OpenHoldLimitBreachTaskTaskProcessor;
 import com.transferwise.tasks.domain.IBaseTask;
 import com.transferwise.tasks.handler.NoRetryPolicy;
 import com.transferwise.tasks.handler.SimpleTaskConcurrencyPolicy;
@@ -17,7 +17,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class OpenLaunchpadTaskTaskHandler implements ITaskHandler {
 
-    private final OpenLaunchpadTaskTaskProcessor processor;
+    private final OpenHoldLimitBreachTaskTaskProcessor processor;
     private final ITaskConcurrencyPolicy concurrencyPolicy = new SimpleTaskConcurrencyPolicy(10);
     private final ITaskProcessingPolicy processingPolicy = new SimpleTaskProcessingPolicy().setMaxProcessingDuration(Duration.ofMinutes(1));
 

@@ -8,15 +8,13 @@ import com.transferwise.autotransfer.factory.BalanceTestFactory
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
-import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommandDto
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitRemediationMethod
 import com.transferwise.autotransfer.model.holdlimitexceeded.InvalidExternalAccountDto
 import com.transferwise.autotransfer.model.holdlimitexceeded.ManualHoldLimitRemediationCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason
-import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason
 import com.transferwise.autotransfer.util.DefaultJsonConverter
 import com.transferwise.common.baseutils.jackson.JsonConverter
 import com.transferwise.common.domain.Country
@@ -59,9 +57,9 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
 
     def "completeRemediation endpoint processes CompleteHoldLimitRemediationDto for actors with correct roles"() {
         given:
-            def recipientId = 5L
-            LaunchpadTask launchpadTask1 = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(PROFILE_ID).balanceReservationId(1L).build())
-            def completeHoldLimitRemediationDto = new CompleteHoldLimitRemediationCommandDto(HoldLimitRemediationMethod.EXCESS_MONEY_ACCOUNT, launchpadTask1.getId(), recipientId, null)
+            def recipientId = 5
+            HoldLimitBreach holdLimitBreach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(PROFILE_ID).balanceReservationId(1L).build())
+            def completeHoldLimitRemediationDto = new CompleteHoldLimitRemediationCommandDto(HoldLimitRemediationMethod.EXCESS_MONEY_ACCOUNT, holdLimitBreach.getId(), recipientId, null)
             doReturn(TestFixtures.aExcessMoneyRefundAccount(PROFILE_ID)).when(asiaGatewayClient).getExcessMoneyAccount(PROFILE_ID)
         expect:
             webTestClient.post()
@@ -71,9 +69,9 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
                 .expectStatus().isOk()
     }
 
-    def "getOpenLaunchpadTasksForProfile for actors with correct roles"() {
+    def "getOpenHoldLimitBreachForProfile for actors with correct roles"() {
         given:
-            LaunchpadTask launchpadTask1 = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(PROFILE_ID).balanceReservationId(1L).build())
+            HoldLimitBreach HoldLimitBreach1 = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(PROFILE_ID).balanceReservationId(1L).build())
         expect:
             webTestClient.get()
                 .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/openedTasks")
@@ -81,7 +79,7 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .jsonPath("\$[0].id").isEqualTo(launchpadTask1.getId())
+                .jsonPath("\$[0].id").isEqualTo(HoldLimitBreach1.getId())
     }
 
     def "get task returns NO CONTENT 204 when launchpad task id doesn't exist"() {
@@ -95,10 +93,10 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
 
     def "get task returns FORBIDDEN 403 when querying for task owned by another profile id"() {
         given:
-            LaunchpadTask launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(PROFILE_ID + 1).balanceReservationId(12L).build())
+            HoldLimitBreach holdLimitBreach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(PROFILE_ID + 1).balanceReservationId(12L).build())
         expect:
             webTestClient.get()
-                .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/context/tasks/" + launchpadTask.id)
+                .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/context/tasks/" + holdLimitBreach.id)
                 .headers(spiffeAuthMocking.headersFor(Services.ASIA_GATEWAY).rest())
                 .exchange()
                 .expectStatus().isEqualTo(HttpStatusCode.valueOf(403))
@@ -107,17 +105,17 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
     def "get task returns 200 with correct task when querying for task owned by profile"() {
         given:
             MoneyValue deposit = new MoneyValue(BigDecimal.ONE, SiteCurrency.MYR)
-            LaunchpadTask launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(PROFILE_ID).balanceReservationId(12L).build())
+            HoldLimitBreach holdLimitBreach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(PROFILE_ID).balanceReservationId(12L).build())
             doReturn(ProfileFactory.aProfileWithProperties(country: Country.MY)).when(profileClient).getProfileById(PROFILE_ID)
-            doReturn(BalanceTestFactory.aWithdrawalResponse(deposit.value, deposit.currency, 1000L)).when(balanceClient).getBalanceReservation(launchpadTask.balanceReservationId)
+            doReturn(BalanceTestFactory.aWithdrawalResponse(deposit.value, deposit.currency, 1000L)).when(balanceClient).getBalanceReservation(holdLimitBreach.getBalanceReservationId())
         expect:
             webTestClient.get()
-                .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/context/tasks/" + launchpadTask.id)
+                .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/context/tasks/" + holdLimitBreach.getId())
                 .headers(spiffeAuthMocking.headersFor(Services.ASIA_GATEWAY).rest())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .jsonPath('launchpadTaskId').isEqualTo(launchpadTask.getId())
+                .jsonPath('launchpadTaskId').isEqualTo(holdLimitBreach.getId())
                 .jsonPath('profileId').isEqualTo(PROFILE_ID)
                 .jsonPath('$.reserved.value').isEqualTo(deposit.value.toString())
                 .jsonPath('$.reserved.currency').isEqualTo(deposit.currency.alpha3Code)
@@ -130,7 +128,7 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
             def recipientId = 5L
             def balanceReservationId = 12L
             def command = new ManualHoldLimitRemediationCommand(PROFILE_ID, recipientId, balanceReservationId)
-            launchpadTaskRepository.save(LaunchpadTask.builder().profileId(PROFILE_ID).balanceReservationId(balanceReservationId).build())
+            holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(PROFILE_ID).balanceReservationId(balanceReservationId).build())
         expect:
             webTestClient.post()
                 .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/manual/complete")
@@ -145,7 +143,7 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
             def recipientId = 5L
             def balanceReservationId = 12L
             def command = new ManualHoldLimitRemediationCommand(PROFILE_ID, recipientId, balanceReservationId)
-            launchpadTaskRepository.save(LaunchpadTask.builder().profileId(PROFILE_ID).balanceReservationId(balanceReservationId).build())
+            holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(PROFILE_ID).balanceReservationId(balanceReservationId).build())
         expect:
             webTestClient.post()
                 .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/manual/complete")
@@ -185,20 +183,20 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
                 .expectStatus().isNotFound()
     }
 
-    def "closeLaunchpadTask endpoint returns 200"() {
+    def "closeHoldLimitBreach endpoint returns 200"() {
         given:
-            def launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(PROFILE_ID).balanceReservationId(99L).build())
+            def holdLimitBreach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(PROFILE_ID).balanceReservationId(99L).build())
         expect:
             webTestClient.post()
-                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/launchpadTask/${launchpadTask.getId()}/close")
+                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/launchpadTask/${holdLimitBreach.getId()}/close")
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
 
-            launchpadTaskRepository.findLaunchpadTaskById(launchpadTask.getId()).closingReason == LaunchpadTaskClosingReason.MANUALLY_CLOSED
+            holdLimitBreachRepository.findHoldLimitBreachById(holdLimitBreach.getId()).closingReason == HoldLimitBreachClosingReason.MANUALLY_CLOSED
     }
 
-    def "closeLaunchpadTask endpoint returns 404 when task not found"() {
+    def "closeHoldLimitBreach endpoint returns 404 when task not found"() {
         expect:
             webTestClient.post()
                 .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/launchpadTask/99999/close")
@@ -209,22 +207,22 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
                 .isEqualTo("Invalid request for launchpadTask 99999")
     }
 
-    def "closeLaunchpadTask endpoint returns 400 when task does not belong to profile"() {
+    def "closeHoldLimitBreach endpoint returns 400 when task does not belong to profile"() {
         given:
             def otherProfileId = PROFILE_ID + 1
-            def launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(otherProfileId).balanceReservationId(99L).build())
+            def holdLimitBreach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(otherProfileId).balanceReservationId(99L).build())
         expect:
             webTestClient.post()
-                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/launchpadTask/${launchpadTask.getId()}/close")
+                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/launchpadTask/${holdLimitBreach.getId()}/close")
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isBadRequest()
     }
 
-    def "closeLaunchpadTask endpoint returns 400 when task is already closed"() {
+    def "closeHoldLimitBreach endpoint returns 400 when task is already closed"() {
         given:
-            def launchpadTask = launchpadTaskRepository.save(
-                LaunchpadTask.builder()
+            def holdLimitBreach = holdLimitBreachRepository.save(
+                HoldLimitBreach.builder()
                     .profileId(PROFILE_ID)
                     .balanceReservationId(99L)
                     .closedAt(Instant.now())
@@ -232,7 +230,7 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
             )
         expect:
             webTestClient.post()
-                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/launchpadTask/${launchpadTask.getId()}/close")
+                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/launchpadTask/${holdLimitBreach.getId()}/close")
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isBadRequest()

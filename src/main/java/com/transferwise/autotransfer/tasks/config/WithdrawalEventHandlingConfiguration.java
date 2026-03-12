@@ -3,7 +3,7 @@ package com.transferwise.autotransfer.tasks.config;
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
 import com.transferwise.autotransfer.infrastructure.service.StopBalanceLimitExceed;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
-import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.LaunchpadTaskRecordService;
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.HoldLimitBreachRecordService;
 import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.ShouldStartJpyLimitTrackingActivity;
 import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.ShouldStopJpyLimitTrackingActivity;
 import com.transferwise.autotransfer.infrastructure.service.jpyladunusedfundstracking.JpyLadUnusedFundsTrackingRecordService;
@@ -34,7 +34,7 @@ public class WithdrawalEventHandlingConfiguration {
     private final TaskConfigurationHelper taskConfigurationHelper;
     private final BalanceLimitService balanceLimitService;
     private final GetExcessMoney getExcessMoney;
-    private final LaunchpadTaskRecordService launchpadTaskRecordService;
+    private final HoldLimitBreachRecordService holdLimitBreachRecordService;
     private final StopBalanceLimitExceed stopBalanceLimitExceed;
     private final ShouldStartJpyLimitTrackingActivity shouldStartJpyLimitTrackingActivity;
     private final ShouldStopJpyLimitTrackingActivity shouldStopJpyLimitTrackingActivity;
@@ -65,7 +65,7 @@ public class WithdrawalEventHandlingConfiguration {
     }
 
     private boolean shouldReleaseHoldLimitReservations(Long profileId) {
-        return !launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(profileId).isEmpty() && !getExcessMoney.exists(profileId);
+        return !holdLimitBreachRecordService.getAllOpenHoldLimitBreachForProfileId(profileId).isEmpty() && !getExcessMoney.exists(profileId);
     }
 
     private WkpTwTaskParams<Object> withdrawalEventToHoldLimitReservationReleaseParamProvider(WithdrawalEvent event) {

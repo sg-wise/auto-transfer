@@ -8,7 +8,7 @@ import com.transferwise.autotransfer.client.notification.INotificationServiceCli
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService;
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService;
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand;
-import com.transferwise.autotransfer.model.holdlimitexceeded.OpenLaunchpadTaskCommand;
+import com.transferwise.autotransfer.model.holdlimitexceeded.OpenHoldLimitBreachTaskCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.common.baseutils.clock.ClockHolder;
@@ -56,7 +56,7 @@ public class StartHoldLimitRemediation {
         ExcessMoneyAccountModel externalAccount = asiaGatewayClient.getExcessMoneyAccount(command.profileId());
 
         if (externalAccount == null) {
-            createLaunchpadTask(balanceReservationId, command);
+            createHoldLimitBreachTask(balanceReservationId, command);
             return;
         }
 
@@ -69,7 +69,7 @@ public class StartHoldLimitRemediation {
         }
 
         processInvalidExternalAccountForProfile(profile, externalAccount);
-        createLaunchpadTask(balanceReservationId, command);
+        createHoldLimitBreachTask(balanceReservationId, command);
     }
 
     private boolean isValidExternalAccountForProfile(Profile profile, ExcessMoneyAccountModel externalAccount) {
@@ -114,13 +114,13 @@ public class StartHoldLimitRemediation {
             .setRunAfterTime(now));
     }
 
-    private void createLaunchpadTask(Long balanceReservationId, StartHoldLimitRemediationCommand command) {
+    private void createHoldLimitBreachTask(Long balanceReservationId, StartHoldLimitRemediationCommand command) {
         Long profileId = command.profileId();
         Long transferId = command.transferId();
         Money transferAmount = new Money(command.launchpadTaskAmountCurrency(), command.launchpadTaskAmountValue());
 
         ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
-        OpenLaunchpadTaskCommand data = new OpenLaunchpadTaskCommand(profileId, balanceReservationId, transferAmount, transferId);
+        OpenHoldLimitBreachTaskCommand data = new OpenHoldLimitBreachTaskCommand(profileId, balanceReservationId, transferAmount, transferId);
 
         UUID taskId = UUID.nameUUIDFromBytes(("start-hold-limit-remediation-" + "open-launchpad-task-" + profileId + "-" + balanceReservationId).getBytes());
         log.info("[StartHoldLimitRemediation] Scheduling OPEN_LAUNCHPAD_TASK task {} for profile {}", taskId, profileId);

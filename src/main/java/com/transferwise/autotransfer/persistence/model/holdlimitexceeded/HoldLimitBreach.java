@@ -12,13 +12,15 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.relational.core.mapping.Column;
+import org.springframework.data.relational.core.mapping.Table;
 
 @Getter
 @Builder(toBuilder = true)
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class LaunchpadTask {
+@Table("launchpad_task")
+public class HoldLimitBreach {
 
     @Id
     private Long id;
@@ -40,7 +42,7 @@ public class LaunchpadTask {
     private Instant closedAt;
 
     @Column
-    private LaunchpadTaskClosingReason closingReason;
+    private HoldLimitBreachClosingReason closingReason;
 
     @Column
     private String currency;

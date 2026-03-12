@@ -5,7 +5,7 @@ import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand
-import com.transferwise.autotransfer.model.holdlimitexceeded.OpenLaunchpadTaskCommand
+import com.transferwise.autotransfer.model.holdlimitexceeded.OpenHoldLimitBreachTaskCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.common.domain.Country
@@ -77,16 +77,16 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
         when:
             startHoldLimitRemediation.execute(new StartHoldLimitRemediationCommand(profileId, amount, currency, transferId, balanceId, groupId, reservationIdempotencyId))
         then:
-            def openLaunchpadTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.OPEN_LAUNCHPAD_TASK.name(), null, 1)
+            def openHoldLimitBreachTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.OPEN_LAUNCHPAD_TASK.name(), null, 1)
             noExceptionThrown()
-            def openLaunchpadTaskCommand = jsonConverter.toObject(openLaunchpadTask[0].getData(), OpenLaunchpadTaskCommand.class)
-            openLaunchpadTaskCommand.profileId() == profileId
-            openLaunchpadTaskCommand.balanceReservationId() == reservationTransactionId
-            openLaunchpadTaskCommand.launchpadTaskAmount().getAmount() == amount
-            openLaunchpadTaskCommand.launchpadTaskAmount().getCurrency() == currency
-            openLaunchpadTaskCommand.transferId() == transferId
+            def openHoldLimitBreachTaskCommand = jsonConverter.toObject(openHoldLimitBreachTask[0].getData(), OpenHoldLimitBreachTaskCommand.class)
+            openHoldLimitBreachTaskCommand.profileId() == profileId
+            openHoldLimitBreachTaskCommand.balanceReservationId() == reservationTransactionId
+            openHoldLimitBreachTaskCommand.launchpadTaskAmount().getAmount() == amount
+            openHoldLimitBreachTaskCommand.launchpadTaskAmount().getCurrency() == currency
+            openHoldLimitBreachTaskCommand.transferId() == transferId
 
-            openLaunchpadTask[0].getId().toString() == UUID.nameUUIDFromBytes(("start-hold-limit-remediation-" + "open-launchpad-task-" + profileId + "-" + reservationTransactionId).getBytes()).toString()
+            openHoldLimitBreachTask[0].getId().toString() == UUID.nameUUIDFromBytes(("start-hold-limit-remediation-" + "open-launchpad-task-" + profileId + "-" + reservationTransactionId).getBytes()).toString()
 
             verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId) || true
             verify(asiaGatewayClient).getExcessMoneyAccount(profileId) || true
@@ -114,16 +114,16 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
         when:
             startHoldLimitRemediation.execute(new StartHoldLimitRemediationCommand(profileId, amount, currency, transferId, balanceId, groupId, reservationIdempotencyId))
         then:
-            def openLaunchpadTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.OPEN_LAUNCHPAD_TASK.name(), null, 1)
+            def openHoldLimitBreachTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.OPEN_LAUNCHPAD_TASK.name(), null, 1)
             noExceptionThrown()
-            def openLaunchpadTaskCommand = jsonConverter.toObject(openLaunchpadTask[0].getData(), OpenLaunchpadTaskCommand.class)
-            openLaunchpadTaskCommand.profileId() == profileId
-            openLaunchpadTaskCommand.balanceReservationId() == reservationTransactionId
-            openLaunchpadTaskCommand.launchpadTaskAmount().getAmount() == amount
-            openLaunchpadTaskCommand.launchpadTaskAmount().getCurrency() == currency
-            openLaunchpadTaskCommand.transferId() == transferId
+            def openHoldLimitBreachTaskCommand = jsonConverter.toObject(openHoldLimitBreachTask[0].getData(), OpenHoldLimitBreachTaskCommand.class)
+            openHoldLimitBreachTaskCommand.profileId() == profileId
+            openHoldLimitBreachTaskCommand.balanceReservationId() == reservationTransactionId
+            openHoldLimitBreachTaskCommand.launchpadTaskAmount().getAmount() == amount
+            openHoldLimitBreachTaskCommand.launchpadTaskAmount().getCurrency() == currency
+            openHoldLimitBreachTaskCommand.transferId() == transferId
 
-            openLaunchpadTask[0].getId().toString() == UUID.nameUUIDFromBytes(("start-hold-limit-remediation-" + "open-launchpad-task-" + profileId + "-" + reservationTransactionId).getBytes()).toString()
+            openHoldLimitBreachTask[0].getId().toString() == UUID.nameUUIDFromBytes(("start-hold-limit-remediation-" + "open-launchpad-task-" + profileId + "-" + reservationTransactionId).getBytes()).toString()
 
             verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId) || true
             verify(asiaGatewayClient).getExcessMoneyAccount(profileId) || true

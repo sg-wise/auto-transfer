@@ -8,13 +8,12 @@ import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayP
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService;
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.*;
 import com.transferwise.autotransfer.model.holdlimitexceeded.*;
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason;
 import com.wise.common.security.annotations.AllOf;
 import com.wise.common.security.annotations.SecurityPolicy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.crossstore.ChangeSetPersister;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -31,7 +30,7 @@ public class HoldLimitExceededRemediationController {
     @Autowired
     private CompleteHoldLimitRemediation completeHoldLimitRemediation;
     @Autowired
-    private LaunchpadTaskRecordService launchpadTaskRecordService;
+    private HoldLimitBreachRecordService holdLimitBreachRecordService;
     @Autowired
     private GetHoldLimitRemediationContext getHoldLimitRemediationContext;
     @Autowired
@@ -45,7 +44,7 @@ public class HoldLimitExceededRemediationController {
     @Autowired
     private ManualHoldLimitRemediationComplete manualHoldLimitRemediationComplete;
     @Autowired
-    private LaunchpadTaskService launchpadTaskService;
+    private HoldLimitBreachService holdLimitBreachService;
 
 
     @SecurityPolicy(anyOf = {
@@ -56,7 +55,7 @@ public class HoldLimitExceededRemediationController {
         try {
             startHoldLimitRemediation.execute(taskCommand);
         } catch (Exception e) {
-            log.error("[HoldLimitExceededRemediationController] Error while opening launchpad task for profileId: {}, amount: {}, currency: {}, transferId: {}",
+            log.error("[HoldLimitExceededRemediationController] Error while opening holdLimitRemediation task for profileId: {}, amount: {}, currency: {}, transferId: {}",
                 profileId,
                 taskCommand.launchpadTaskAmountValue(),
                 taskCommand.launchpadTaskAmountCurrency(),
@@ -90,7 +89,7 @@ public class HoldLimitExceededRemediationController {
 
             return ResponseEntity.ok().build();
         } catch (Exception e) {
-            log.error("[HoldLimitExceededRemediationController] Error while closing launchpad tasks for profile {}",
+            log.error("[HoldLimitExceededRemediationController] Error while closing holdLimitRemediation tasks for profile {}",
                 profileId, e);
             return ResponseEntity.internalServerError().build();
         }
@@ -100,12 +99,12 @@ public class HoldLimitExceededRemediationController {
         @AllOf(SouthEastAsiaDevPolicy.class)
     })
     @GetMapping(path = "/openedTasks")
-    public ResponseEntity<List<LaunchpadTask>> getOpenLaunchpadTasksForProfile(@PathVariable Long profileId) {
+    public ResponseEntity<List<HoldLimitBreach>> getOpenHoldLimitBreachForProfile(@PathVariable Long profileId) {
         try {
-            List<LaunchpadTask> response = launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(profileId);
+            List<HoldLimitBreach> response = holdLimitBreachRecordService.getAllOpenHoldLimitBreachForProfileId(profileId);
             return ResponseEntity.ok(response);
         } catch (Exception e) {
-            log.error("[HoldLimitExceededRemediationController] Error while fetching open launchpad tasks for profileId: {}", profileId, e);
+            log.error("[HoldLimitExceededRemediationController] Error while fetching open holdLimitRemediation tasks for profileId: {}", profileId, e);
             throw e;
         }
     }
@@ -114,17 +113,17 @@ public class HoldLimitExceededRemediationController {
         @AllOf(SouthEastAsiaDevPolicy.class),
         @AllOf(AsiaGatewayPolicy.class)
     })
-    @GetMapping(path = "/context/tasks/{launchpadTaskId}")
-    public ResponseEntity<HoldLimitRemediationContextResponse> getContextForLaunchpadTaskId(@PathVariable Long profileId, @PathVariable Long launchpadTaskId) {
-        LaunchpadTask task = launchpadTaskRecordService.getLaunchpadTaskById(launchpadTaskId);
+    @GetMapping(path = "/context/tasks/{holdLimitBreachId}")
+    public ResponseEntity<HoldLimitRemediationContextResponse> getContextForHoldLimitBreachId(@PathVariable Long profileId, @PathVariable Long holdLimitBreachId) {
+        HoldLimitBreach holdLimitBreach = holdLimitBreachRecordService.getHoldLimitBreachById(holdLimitBreachId);
 
-        if (task == null) {
+        if (holdLimitBreach == null) {
             return ResponseEntity.noContent().build();
-        } else if (!task.getProfileId().equals(profileId)) {
+        } else if (!holdLimitBreach.getProfileId().equals(profileId)) {
             return ResponseEntity.status(403).build();
         }
 
-        return ResponseEntity.ok(getHoldLimitRemediationContext.get(task, profileId));
+        return ResponseEntity.ok(getHoldLimitRemediationContext.get(holdLimitBreach, profileId));
     }
 
     @PostMapping(path = "/manual/complete")
@@ -159,26 +158,26 @@ public class HoldLimitExceededRemediationController {
     }
 
     // Only use when you are sure that the task is not needed anymore and the funds for the customer have been returned.
-    @PostMapping(path = "/launchpadTask/{launchpadTaskId}/close")
+    @PostMapping(path = "/launchpadTask/{holdLimitBreachId}/close")
     @SecurityPolicy(anyOf = {
         @AllOf(SouthEastAsiaDevPolicy.class)
     })
-    public ResponseEntity<String> closeLaunchpadTask(@PathVariable Long profileId, @PathVariable Long launchpadTaskId) {
+    public ResponseEntity<String> closeHoldLimitBreach(@PathVariable Long profileId, @PathVariable Long holdLimitBreachId) {
         try {
-            LaunchpadTask launchpadTask = launchpadTaskRecordService.getLaunchpadTaskById(launchpadTaskId);
-            if (launchpadTask == null) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Invalid request for launchpadTask " + launchpadTaskId);
+            HoldLimitBreach holdLimitBreach = holdLimitBreachRecordService.getHoldLimitBreachById(holdLimitBreachId);
+            if (holdLimitBreach == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Invalid request for launchpadTask " + holdLimitBreachId);
             }
-            if (!launchpadTask.getProfileId().equals(profileId)) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("launchpadTask " + launchpadTaskId + " does not belong to profile " + profileId);
+            if (!holdLimitBreach.getProfileId().equals(profileId)) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("launchpadTask " + holdLimitBreachId + " does not belong to profile " + profileId);
             }
-            if( launchpadTask.getClosedAt() != null) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("launchpadTask " + launchpadTaskId + " is already closed");
+            if( holdLimitBreach.getClosedAt() != null) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("launchpadTask " + holdLimitBreachId + " is already closed");
             }
-            launchpadTaskService.closeLaunchpadTask(launchpadTaskId, LaunchpadTaskClosingReason.MANUALLY_CLOSED);
+            holdLimitBreachService.closeHoldLimitBreachTask(holdLimitBreachId, HoldLimitBreachClosingReason.MANUALLY_CLOSED);
             return ResponseEntity.ok().build();
         } catch (Exception e) {
-            log.error("[HoldLimitExceededRemediationController] Error while closing launchpad task {} for profile: {} ", launchpadTaskId, profileId, e);
+            log.error("[HoldLimitExceededRemediationController] Error while closing holdLimitBreach task {} for profile: {} ", holdLimitBreachId, profileId, e);
             return ResponseEntity.internalServerError().build();
         }
     }

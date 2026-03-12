@@ -38,7 +38,7 @@ import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.*
 import com.transferwise.autotransfer.infrastructure.service.jpyladunusedfundstracking.JpyLadUnusedFundsTrackingRecordService
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
-import com.transferwise.autotransfer.persistence.repository.LaunchpadTaskRepository
+import com.transferwise.autotransfer.persistence.repository.HoldLimitBreachRepository
 import com.transferwise.autotransfer.persistence.repository.NotificationLogRepository
 import com.transferwise.autotransfer.persistence.repository.ProfileReceiveOnlyAccountRepository
 import com.transferwise.autotransfer.persistence.repository.jpydefaultholdinglimitnotif.JpyDefaultHoldingLimitTrackingActivityRepository
@@ -198,7 +198,7 @@ class BaseIntegrationSpec extends Specification {
     NotificationLogRepository notificationLogRepository
 
     @Autowired
-    LaunchpadTaskRepository launchpadTaskRepository
+    HoldLimitBreachRepository holdLimitBreachRepository
 
     @Autowired
     InternalVerificationClient verificationClient
@@ -234,10 +234,10 @@ class BaseIntegrationSpec extends Specification {
     CreateTransferFromBalanceReservation createTransferFromBalanceReservation
 
     @Autowired
-    LaunchpadTaskService launchpadTaskService
+    HoldLimitBreachService holdLimitBreachService
 
     @Autowired
-    LaunchpadTaskRecordService launchpadTaskRecordService
+    HoldLimitBreachRecordService holdLimitBreachRecordService
 
     @Autowired
     ExcessMoneyTransferService excessMoneyTransferService
@@ -385,7 +385,7 @@ class BaseIntegrationSpec extends Specification {
         autoTransferRepository.deleteAll()
         notificationLogRepository.deleteAll()
         jpyDefaultHoldingLimitTrackingActivityRepository.deleteAll()
-        launchpadTaskRepository.deleteAll()
+        holdLimitBreachRepository.deleteAll()
         jpyLadUnusedFundsTrackingRepository.deleteAll()
         testTaskHelper.resetTasks()
         wkpTestService.clear()

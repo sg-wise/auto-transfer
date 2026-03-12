@@ -5,8 +5,8 @@ import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.utils.BalanceHelper
@@ -186,7 +186,7 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             def reservationReleaseEvent = EventFactory.aReservationReleaseEvent()
             reservationReleaseEvent.setProfileId(profileId)
             def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: Country.MY)
-            LaunchpadTask launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(profileId).balanceReservationId(reservationReleaseEvent.transactionId).build())
+            HoldLimitBreach holdLimitBreach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(reservationReleaseEvent.transactionId).build())
         and: "profile is Malaysian"
             doReturn(profile).when(profileClient).getProfileById(profileId)
         and: "total balance is over the MYR limit"
@@ -219,7 +219,7 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             reservationReleaseEvent.setProfileId(profileId)
             reservationReleaseEvent.setTransactionId(transactionId)
             def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: addressCountry)
-            LaunchpadTask launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(profileId).balanceReservationId(reservationId).closingReason(reason).build())
+            HoldLimitBreach holdLimitBreach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(reservationId).closingReason(reason).build())
         and:
             doReturn(profile).when(profileClient).getProfileById(profileId)
         and:
@@ -238,7 +238,7 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             "profile country has no limits"              | Country.IN     | 20001L        | 999L          | null
             "balance is below the limit"                 | Country.MY     | 20000L        | 999L          | null
             "excess balance rule is not MY"              | Country.SG     | 20001L        | 999L          | null
-            "not refund to transfer reservation release" | Country.MY     | 20001L        | 111L          | LaunchpadTaskClosingReason.REFUND_TO_SENDER
+            "not refund to transfer reservation release" | Country.MY     | 20001L        | 111L          | HoldLimitBreachClosingReason.REFUND_TO_SENDER
     }
 
     def "Verify StartHoldLimitRemediationTask queued for a qualifying Investment State Change Event"() {

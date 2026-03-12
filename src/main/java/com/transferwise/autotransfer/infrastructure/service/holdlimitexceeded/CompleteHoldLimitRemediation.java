@@ -3,10 +3,10 @@ package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded;
 import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeClient;
 import com.transferwise.autotransfer.client.bankdetailspayment.BankDetailsPaymentClient;
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand;
-import com.transferwise.autotransfer.model.holdlimitexceeded.CloseLaunchpadTaskCommand;
+import com.transferwise.autotransfer.model.holdlimitexceeded.CloseHoldLimitBreachTaskCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand;
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.tasks.ITaskDataSerializer;
@@ -25,49 +25,49 @@ import java.util.stream.Collectors;
 @AllArgsConstructor
 public class CompleteHoldLimitRemediation {
 
-    private final LaunchpadTaskService launchpadTaskService;
+    private final HoldLimitBreachService holdLimitBreachService;
     private final ITaskDataSerializer taskDataSerializer;
     private final ITasksService tasksService;
-    private final LaunchpadTaskRecordService launchpadTaskRecordService;
+    private final HoldLimitBreachRecordService holdLimitBreachRecordService;
     private final BalanceBackofficeClient balanceBackofficeClient;
     private final BankDetailsPaymentClient bankDetailsPaymentClient;
 
     public void execute(CompleteHoldLimitRemediationCommand command) {
         switch (command.method()) {
             case ONE_TIME_REFUND_TO_SPECIFIED_RECIPIENT:
-                closeLaunchPadTaskAndScheduleATransfer(command.launchpadTaskId(), command.recipientId(), LaunchpadTaskClosingReason.ONE_TIME_REFUND_TO_SPECIFIED_RECIPIENT);
+                closeHoldLimitBreachAndScheduleATransfer(command.launchpadTaskId(), command.recipientId(), HoldLimitBreachClosingReason.ONE_TIME_REFUND_TO_SPECIFIED_RECIPIENT);
                 break;
             case EXCESS_MONEY_ACCOUNT:
-                closeAllOpenLaunchpadTasksAndScheduleTransfers(command.profileId(), command.recipientId());
+                closeAllOpenHoldLimitBreachAndScheduleTransfers(command.profileId(), command.recipientId());
                 break;
             case REFUND_TO_SENDER:
                 // We want to (in order)
                 // 1. Close launchpad task
                 // 2. Release the reservation
                 // 3. Create the payment return with the unreserved funds
-                closeLaunchpadTask(command.launchpadTaskId(), LaunchpadTaskClosingReason.REFUND_TO_SENDER);
-                LaunchpadTask launchpadTask = launchpadTaskRecordService.getLaunchpadTaskById(command.launchpadTaskId());
-                balanceBackofficeClient.releaseReservation(command.profileId(), launchpadTask.getBalanceReservationId());
+                closeHoldLimitBreach(command.launchpadTaskId(), HoldLimitBreachClosingReason.REFUND_TO_SENDER);
+                HoldLimitBreach holdLimitBreach = holdLimitBreachRecordService.getHoldLimitBreachById(command.launchpadTaskId());
+                balanceBackofficeClient.releaseReservation(command.profileId(), holdLimitBreach.getBalanceReservationId());
 
                 bankDetailsPaymentClient.createPaymentReturn(command.depositPaymentId(), command.profileId());
                 break;
         }
     }
 
-    private void closeAllOpenLaunchpadTasksAndScheduleTransfers(Long profileId, Long recipientId) {
-        List<LaunchpadTask> openLaunchpadTasksForProfile = launchpadTaskRecordService.getAllOpenLaunchpadTaskForProfileId(profileId);
+    private void closeAllOpenHoldLimitBreachAndScheduleTransfers(Long profileId, Long recipientId) {
+        List<HoldLimitBreach> openHoldLimitBreachForProfile = holdLimitBreachRecordService.getAllOpenHoldLimitBreachForProfileId(profileId);
         log.info("[CompleteHoldLimitRemediationOrchestrator] Given recipient: {} is External Account for profileId: {}, closing {} tasks for profile.",
             recipientId, profileId,
-            openLaunchpadTasksForProfile.stream().map(LaunchpadTask::getId).collect(Collectors.toList()));
-        for (LaunchpadTask launchpadTask : openLaunchpadTasksForProfile) {
-            closeLaunchPadTaskAndScheduleATransfer(launchpadTask.getId(), recipientId, LaunchpadTaskClosingReason.EXCESS_MONEY_ACCOUNT);
+            openHoldLimitBreachForProfile.stream().map(HoldLimitBreach::getId).collect(Collectors.toList()));
+        for (HoldLimitBreach holdLimitBreach : openHoldLimitBreachForProfile) {
+            closeHoldLimitBreachAndScheduleATransfer(holdLimitBreach.getId(), recipientId, HoldLimitBreachClosingReason.EXCESS_MONEY_ACCOUNT);
         }
     }
 
-    private void closeLaunchPadTaskAndScheduleATransfer(Long launchpadTaskId, Long recipientId, LaunchpadTaskClosingReason closingReason) {
-        LaunchpadTask launchpadTask = launchpadTaskService.getLaunchpadTask(launchpadTaskId);
-        scheduleTransfer(launchpadTask.getProfileId(), launchpadTask.getBalanceReservationId(), recipientId);
-        closeLaunchpadTask(launchpadTask.getId(), closingReason);
+    private void closeHoldLimitBreachAndScheduleATransfer(Long holdLimitBreachId, Long recipientId, HoldLimitBreachClosingReason closingReason) {
+        HoldLimitBreach holdLimitBreach = holdLimitBreachService.getHoldLimitBreach(holdLimitBreachId);
+        scheduleTransfer(holdLimitBreach.getProfileId(), holdLimitBreach.getBalanceReservationId(), recipientId);
+        closeHoldLimitBreach(holdLimitBreach.getId(), closingReason);
     }
 
     private void scheduleTransfer(Long profileId, Long balanceReservationId, Long recipientId) {
@@ -85,12 +85,12 @@ public class CompleteHoldLimitRemediation {
             .setRunAfterTime(now));
     }
 
-    private void closeLaunchpadTask(Long launchpadTaskId, LaunchpadTaskClosingReason closingReason) {
+    private void closeHoldLimitBreach(Long holdLimitBreachId, HoldLimitBreachClosingReason closingReason) {
         ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
-        CloseLaunchpadTaskCommand data = new CloseLaunchpadTaskCommand(launchpadTaskId, closingReason);
+        CloseHoldLimitBreachTaskCommand data = new CloseHoldLimitBreachTaskCommand(holdLimitBreachId, closingReason);
 
-        UUID taskId = UUID.nameUUIDFromBytes(("close-launchpad-task-" + "complete-hold-limit-remediation" + launchpadTaskId).getBytes());
-        log.info("[CompleteHoldLimitRemediation] Scheduling CLOSE_LAUNCHPAD_TASK task {} for launchpadTaskId {}", taskId, launchpadTaskId);
+        UUID taskId = UUID.nameUUIDFromBytes(("close-launchpad-task-" + "complete-hold-limit-remediation" + holdLimitBreachId).getBytes());
+        log.info("[CompleteHoldLimitRemediation] Scheduling CLOSE_LAUNCHPAD_TASK task {} for holdLimitBreachId {}", taskId, holdLimitBreachId);
 
         tasksService.addTask(new ITasksService
             .AddTaskRequest()

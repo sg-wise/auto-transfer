@@ -1,15 +1,15 @@
 package com.transferwise.autotransfer.persistence.repository
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason
 import org.springframework.beans.factory.annotation.Autowired
 import spock.lang.Unroll
 
-class LaunchpadTaskRepositoryIntSpec extends BaseIntegrationSpec {
+class HoldLimitBreachRepositoryIntSpec extends BaseIntegrationSpec {
 
     @Autowired
-    LaunchpadTaskRepository repository
+    HoldLimitBreachRepository repository
 
     def setup() {
         repository.deleteAll()
@@ -22,7 +22,7 @@ class LaunchpadTaskRepositoryIntSpec extends BaseIntegrationSpec {
             def balanceReservationId = 3L
         when:
             var createdEntry = repository.save(
-                LaunchpadTask.builder()
+                HoldLimitBreach.builder()
                     .profileId(profileId)
                     .balanceReservationId(balanceReservationId)
                     .build()
@@ -42,6 +42,6 @@ class LaunchpadTaskRepositoryIntSpec extends BaseIntegrationSpec {
         where:
             description | closingReason
             "null"      | null
-            "valid"     | LaunchpadTaskClosingReason.REFUND_TO_SENDER
+            "valid"     | HoldLimitBreachClosingReason.REFUND_TO_SENDER
     }
 }

@@ -2,10 +2,10 @@ package com.transferwise.autotransfer.integration.holdlimitexceeded
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand
-import com.transferwise.autotransfer.model.holdlimitexceeded.CloseLaunchpadTaskCommand
+import com.transferwise.autotransfer.model.holdlimitexceeded.CloseHoldLimitBreachTaskCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.ManualHoldLimitRemediationCommand
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason
 import com.transferwise.autotransfer.tasks.TaskType
 import org.awaitility.core.ConditionTimeoutException
 
@@ -18,7 +18,7 @@ class ManualHoldLimitRemediationCompleteIntegrationTest extends BaseIntegrationS
             def recipientId = 22L
             def profileId = 10L
             def reservationId = 1L
-            LaunchpadTask launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(profileId).balanceReservationId(reservationId).build())
+            HoldLimitBreach holdLimitBreach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(reservationId).build())
 
             def command = ManualHoldLimitRemediationCommand.builder()
                 .profileId(profileId)
@@ -29,17 +29,17 @@ class ManualHoldLimitRemediationCompleteIntegrationTest extends BaseIntegrationS
             manualHoldLimitRemediationComplete.execute(command)
         then:
             def scheduleTransferTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name(), null)
-            def closeLaunchpadTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.CLOSE_LAUNCHPAD_TASK.name(), null)
+            def closeHoldLimitBreachTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.CLOSE_LAUNCHPAD_TASK.name(), null)
 
             def transferCommand = jsonConverter.toObject(scheduleTransferTask[0].getData(), TransferFromBalanceReservationCommand.class)
-            def closeLaunchpadTaskCommand = jsonConverter.toObject(closeLaunchpadTask[0].getData(), CloseLaunchpadTaskCommand.class)
+            def closeHoldLimitBreachTaskCommand = jsonConverter.toObject(closeHoldLimitBreachTask[0].getData(), CloseHoldLimitBreachTaskCommand.class)
 
             transferCommand.profileId() == profileId
             transferCommand.balanceReservationId() == reservationId
             transferCommand.recipientId() == recipientId
 
-            closeLaunchpadTaskCommand.launchpadTaskId() == launchpadTask.getId()
-            closeLaunchpadTaskCommand.closingReason() == LaunchpadTaskClosingReason.MANUALLY_CLOSED
+            closeHoldLimitBreachTaskCommand.launchpadTaskId() == holdLimitBreach.getId()
+            closeHoldLimitBreachTaskCommand.closingReason() == HoldLimitBreachClosingReason.MANUALLY_CLOSED
     }
 
     def "Verify that correct tasks are launched when ManualHoldLimitRemediationComplete is called when launchpad task is CLOSED"() {
@@ -47,7 +47,7 @@ class ManualHoldLimitRemediationCompleteIntegrationTest extends BaseIntegrationS
             def recipientId = 22L
             def profileId = 10L
             def reservationId = 1L
-            LaunchpadTask launchpadTask = launchpadTaskRepository.save(LaunchpadTask.builder().profileId(profileId).balanceReservationId(reservationId).closedAt(Instant.now()).closingReason(LaunchpadTaskClosingReason.ONE_TIME_REFUND_TO_SPECIFIED_RECIPIENT).build())
+            HoldLimitBreach holdLimitBreach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(reservationId).closedAt(Instant.now()).closingReason(HoldLimitBreachClosingReason.ONE_TIME_REFUND_TO_SPECIFIED_RECIPIENT).build())
 
             def command = ManualHoldLimitRemediationCommand.builder()
                 .profileId(profileId)

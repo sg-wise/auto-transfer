@@ -2,7 +2,7 @@ package com.transferwise.autotransfer.integration
 
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
-import com.transferwise.autotransfer.model.holdlimitexceeded.OpenLaunchpadTaskCommand
+import com.transferwise.autotransfer.model.holdlimitexceeded.OpenHoldLimitBreachTaskCommand
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.service.task.interfaces.Money
@@ -12,9 +12,9 @@ import static org.mockito.Mockito.doNothing
 import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.verify
 
-class OpenLaunchpadTaskIntegrationTest extends BaseIntegrationSpec {
+class OpenHoldLimitBreachTaskIntegrationTest extends BaseIntegrationSpec {
 
-    def "Verify full pipeline works for OpenLaunchpadTaskCommand"() {
+    def "Verify full pipeline works for OpenHoldLimitBreachTaskCommand"() {
         given:
             def profileId = 11L
             def reservationId = 3L
@@ -28,7 +28,7 @@ class OpenLaunchpadTaskIntegrationTest extends BaseIntegrationSpec {
         when:
             testTaskHelper.submitTask(TaskType.OPEN_LAUNCHPAD_TASK.name(),
                 null,
-                new OpenLaunchpadTaskCommand(profileId, reservationId, new Money(currency, amount), null))
+                new OpenHoldLimitBreachTaskCommand(profileId, reservationId, new Money(currency, amount), null))
         then:
             testTaskHelper.waitForTaskToFinish(TaskType.OPEN_LAUNCHPAD_TASK.name(), null)
         and:
@@ -36,9 +36,9 @@ class OpenLaunchpadTaskIntegrationTest extends BaseIntegrationSpec {
             verify(notificationServiceClient).sendNotification(argThat { it ->
                 it.notificationId == "myr-limit-transfer-requires-action"
             })
-            def launchpadTask = launchpadTaskRepository.findLaunchpadTaskByBalanceReservationId(reservationId).get(0)
-            launchpadTask.getProfileId() == profileId
-            launchpadTask.getCurrency() == currency.name()
-            launchpadTask.getAmount() == amount
+            def holdLimitBreachTask = holdLimitBreachRepository.findHoldLimitBreachByBalanceReservationId(reservationId).get(0)
+            holdLimitBreachTask.getProfileId() == profileId
+            holdLimitBreachTask.getCurrency() == currency.name()
+            holdLimitBreachTask.getAmount() == amount
     }
 }

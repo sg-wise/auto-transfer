@@ -1,10 +1,10 @@
 package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded;
 
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand;
-import com.transferwise.autotransfer.model.holdlimitexceeded.CloseLaunchpadTaskCommand;
+import com.transferwise.autotransfer.model.holdlimitexceeded.CloseHoldLimitBreachTaskCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.ManualHoldLimitRemediationCommand;
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTask;
-import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.LaunchpadTaskClosingReason;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach;
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.tasks.ITaskDataSerializer;
@@ -24,23 +24,23 @@ public class ManualHoldLimitRemediationComplete {
 
     private final ITaskDataSerializer taskDataSerializer;
     private final ITasksService tasksService;
-    private final LaunchpadTaskRecordService launchpadTaskRecordService;
+    private final HoldLimitBreachRecordService holdLimitBreachRecordService;
 
     public void execute(ManualHoldLimitRemediationCommand command) {
         log.info("[ManualHoldLimitRemediationComplete] Running manual HoldLimitRemediation for profileId: {}, to recipient {}, with balanceReservationId {}", command.profileId(), command.recipientId(), command.balanceReservationId());
         scheduleTransfer(command.profileId(), command.recipientId(), command.balanceReservationId());
-        closeLaunchpadTaskIfOpen(command.balanceReservationId());
+        closeHoldLimitBreachIfOpen(command.balanceReservationId());
     }
 
-    private void closeLaunchpadTaskIfOpen(Long balanceReservationId) {
-        Optional<LaunchpadTask> launchpadTaskOptional = launchpadTaskRecordService.getLaunchpadTaskByBalanceReservationId(balanceReservationId);
-        if (launchpadTaskOptional.isPresent()) {
-            LaunchpadTask launchpadTask = launchpadTaskOptional.get();
-            if (launchpadTask.getClosedAt() == null) {
-                log.info("[ManualHoldLimitRemediationComplete] Closing open launchpad task with ID: {} for balanceReservationId: {}", launchpadTask.getId(), balanceReservationId);
-                closeLaunchpadTask(launchpadTask.getId());
+    private void closeHoldLimitBreachIfOpen(Long balanceReservationId) {
+        Optional<HoldLimitBreach> holdLimitBreachOptional = holdLimitBreachRecordService.getHoldLimitBreachByBalanceReservationId(balanceReservationId);
+        if (holdLimitBreachOptional.isPresent()) {
+            HoldLimitBreach holdLimitBreach = holdLimitBreachOptional.get();
+            if (holdLimitBreach.getClosedAt() == null) {
+                log.info("[ManualHoldLimitRemediationComplete] Closing open hold limit breach with ID: {} for balanceReservationId: {}", holdLimitBreach.getId(), balanceReservationId);
+                closeHoldLimitBreach(holdLimitBreach.getId());
             } else {
-                log.info("[ManualHoldLimitRemediationComplete] Launchpad task with ID: {} for balanceReservationId: {} is already closed.", launchpadTask.getId(), balanceReservationId);
+                log.info("[ManualHoldLimitRemediationComplete] Hold limit breach with ID: {} for balanceReservationId: {} is already closed.", holdLimitBreach.getId(), balanceReservationId);
             }
         }
     }
@@ -60,12 +60,12 @@ public class ManualHoldLimitRemediationComplete {
             .setRunAfterTime(now));
     }
 
-    private void closeLaunchpadTask(Long launchpadTaskId) {
+    private void closeHoldLimitBreach(Long holdLimitBreachId) {
         ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
-        CloseLaunchpadTaskCommand data = new CloseLaunchpadTaskCommand(launchpadTaskId, LaunchpadTaskClosingReason.MANUALLY_CLOSED);
+        CloseHoldLimitBreachTaskCommand data = new CloseHoldLimitBreachTaskCommand(holdLimitBreachId, HoldLimitBreachClosingReason.MANUALLY_CLOSED);
 
         UUID taskId = UUID.randomUUID();
-        log.info("[ManualHoldLimitRemediationComplete] Scheduling CLOSE_LAUNCHPAD_TASK task {} for launchpadTaskId {} ", taskId, launchpadTaskId);
+        log.info("[ManualHoldLimitRemediationComplete] Scheduling CLOSE_LAUNCHPAD_TASK task {} for holdLimitBreachId {} ", taskId, holdLimitBreachId);
 
         tasksService.addTask(new ITasksService
             .AddTaskRequest()
