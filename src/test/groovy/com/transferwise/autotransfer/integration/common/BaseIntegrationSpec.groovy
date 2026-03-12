@@ -35,6 +35,7 @@ import com.transferwise.autotransfer.infrastructure.service.grouplimit.GetGroupL
 import com.transferwise.autotransfer.infrastructure.service.grouplimit.MoveGroupExcessFunds
 import com.transferwise.autotransfer.infrastructure.service.grouplimit.ProfileGroupExcessFunds
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.*
+import com.transferwise.autotransfer.infrastructure.service.jpyladunusedfundstracking.JpyLadUnusedFundsReminderService
 import com.transferwise.autotransfer.infrastructure.service.jpyladunusedfundstracking.JpyLadUnusedFundsTrackingRecordService
 import com.transferwise.autotransfer.infrastructure.service.limits.SingaporeLimitProvider
 import com.transferwise.autotransfer.persistence.repository.AutoTransferRepository
@@ -292,6 +293,10 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     JpyLadUnusedFundsTrackingRecordService jpyLadUnusedFundsTrackingRecordService
+
+    @Autowired
+    JpyLadUnusedFundsReminderService jpyLadUnusedFundsReminderService
+
 
     TransferOperations transferOperations
 

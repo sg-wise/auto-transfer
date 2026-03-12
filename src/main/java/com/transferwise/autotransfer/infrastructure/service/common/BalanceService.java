@@ -23,6 +23,14 @@ public class BalanceService {
     private final RateService rateService;
 
     public Optional<MoneyValue> getTotalCashBalanceValue(Long profileId, SiteCurrency cumulativeCurrency) {
+        return getBalanceValue(profileId, cumulativeCurrency, true);
+    }
+
+    public Optional<MoneyValue> getTotalBalanceValue(Long profileId, SiteCurrency cumulativeCurrency) {
+        return getBalanceValue(profileId, cumulativeCurrency, false);
+    }
+
+    private Optional<MoneyValue> getBalanceValue(Long profileId, SiteCurrency cumulativeCurrency, boolean cashOnly) {
         BalancesQuery query = BalancesQuery.builder()
             .types(List.of(BalanceTypeValue.STANDARD, BalanceTypeValue.SAVINGS))
             .build();
@@ -33,8 +41,14 @@ public class BalanceService {
             return Optional.empty();
         }
 
-        var balanceList = balanceResponse.stream()
-            .filter(balance -> InvestmentStateValue.NOT_INVESTED.name().equals(balance.getInvestmentState()))
+        var balanceStream = balanceResponse.stream();
+
+        if (cashOnly) {
+            balanceStream = balanceStream.filter(balance ->
+                InvestmentStateValue.NOT_INVESTED.name().equals(balance.getInvestmentState()));
+        }
+
+        var balanceList = balanceStream
             .map(balance -> new MoneyValue(balance.getAmount().getValue(), balance.getAmount().getCurrency()))
             .toList();
 
