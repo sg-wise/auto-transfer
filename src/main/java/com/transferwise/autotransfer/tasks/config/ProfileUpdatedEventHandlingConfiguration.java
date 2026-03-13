@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.infrastructure.service.grouplimit.GetGroupLimit;
@@ -15,6 +16,7 @@ import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.tasks.processor.ReceiveOnlyProfileAddressCountryUpdatedTaskProcessor;
+import com.transferwise.autotransfer.util.ExcessMoneyUtil;
 import com.transferwise.autotransfer.util.SystemOptions;
 import com.transferwise.common.domain.Country;
 import com.transferwise.common.systemoption.domain.ISystemOptionService;
@@ -51,10 +53,11 @@ public class ProfileUpdatedEventHandlingConfiguration {
     private final GetExcessMoney getExcessMoney;
     private final HoldLimitBreachRecordService holdLimitBreachRecordService;
     private final GetGroupLimit getGroupLimit;
+    private final Features features;
 
     private static final String ADDRESS_COUNTRY_PROPERTY_NAME = "address.country";
-    private static final List<Country> HOLD_LIMIT_INTERESTED_ADDRESS_COUNTRY_LIST = List.of(Country.MY);
-    private static final Map<Country, SiteCurrency> DEPOSIT_CURRENCY_BY_COUNTRY = Map.of(Country.MY, SiteCurrency.MYR);
+    private static final List<Country> HOLD_LIMIT_INTERESTED_ADDRESS_COUNTRY_LIST = List.of(Country.MY, Country.SG);
+    private static final Map<Country, SiteCurrency> DEPOSIT_CURRENCY_BY_COUNTRY = Map.of(Country.MY, SiteCurrency.MYR, Country.SG, SiteCurrency.SGD);
 
     @Bean
     public MessageBucket<String, byte[]> profileUpdatedEventExcessMoneyWkpTask(WkpDsl wkpDsl) {
@@ -190,7 +193,13 @@ public class ProfileUpdatedEventHandlingConfiguration {
         boolean isRelevantAddressChange = HOLD_LIMIT_INTERESTED_ADDRESS_COUNTRY_LIST.contains(newAddressCountry.get());
         if (isRelevantAddressChange) {
             Optional<ExcessMoney> excessMoney = getExcessMoney.execute(event.getNewProfile().getId(), DEPOSIT_CURRENCY_BY_COUNTRY.get(newAddressCountry.get()));
-            return excessMoney.isPresent();
+            if (excessMoney.isEmpty()) {
+                return false;
+            }
+            if (Country.SG == newAddressCountry.get()) {
+                return ExcessMoneyUtil.isProfileEnabledForSgHoldLimitRemediation(event.getNewProfile(), features);
+            }
+            return true;
         }
         return false;
     }
@@ -200,6 +209,7 @@ public class ProfileUpdatedEventHandlingConfiguration {
         Optional<Country> oldAddressCountry = Country.findByIso3Code(event.getOldProfile().getAddress().getCountryIso3Code());
         boolean isRelevantAddressChange = HOLD_LIMIT_INTERESTED_ADDRESS_COUNTRY_LIST.contains(oldAddressCountry.get()) && !HOLD_LIMIT_INTERESTED_ADDRESS_COUNTRY_LIST.contains(newAddressCountry.get());
         if (isRelevantAddressChange) {
+            // This should be safe without feature check as it is based on presence of hold limit record which is only for profiles with feature enabled
             return !holdLimitBreachRecordService.getAllOpenHoldLimitBreachForProfileId(event.getNewProfile().getId()).isEmpty();
         }
         return false;
@@ -207,7 +217,13 @@ public class ProfileUpdatedEventHandlingConfiguration {
 
     public boolean shouldProcessExcessMoney(ProfileUpdatedEvent event) {
         Optional<Country> newAddressCountry = Country.findByIso3Code(event.getNewProfile().getAddress().getCountryIso3Code());
-        return Country.SG.equals(newAddressCountry.get()) || Country.JP.equals(newAddressCountry.get());
+        if (newAddressCountry.isEmpty()) {
+            return false;
+        }
+        if (Country.SG == newAddressCountry.get()) {
+            return !ExcessMoneyUtil.isProfileEnabledForSgHoldLimitRemediation(event.getNewProfile(), features);
+        }
+        return Country.JP.equals(newAddressCountry.get());
     }
 
     public boolean shouldProcessMcaActivationTask(ProfileUpdatedEvent event) {
@@ -324,7 +340,7 @@ public class ProfileUpdatedEventHandlingConfiguration {
 
     private WkpTwTaskParams<Object> profileUpdatedHoldLimitRemediationTaskParamProvider(ProfileEvent event) {
         return WkpTwTaskParams.builder()
-            .taskType(TaskType.START_HOLD_LIMIT_REMEDIATION.name())
+            .taskType(ExcessMoneyUtil.getRemediationTaskType(((ProfileUpdatedEvent) event).getNewProfile()))
             .uniqueId(holdLimitRemediationUniqueIdProvider(event))
             .taskPayload(getStartHoldLimitRemediationCommandFromProfileUpdatedEvent(event))
             .build();

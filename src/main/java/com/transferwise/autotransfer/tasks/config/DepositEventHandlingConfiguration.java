@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.tasks.config;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.config.NearHoldLimit;
 import com.transferwise.autotransfer.infrastructure.service.HoldLimitExcessMoneyEligibilityService;
+import com.transferwise.autotransfer.infrastructure.service.common.ProfileService;
 import com.transferwise.autotransfer.infrastructure.service.grouplimit.GetGroupLimit;
 import com.transferwise.autotransfer.infrastructure.service.ineligibledepositautorefund.IneligibleDepositShouldAutoRefund;
 import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.ShouldStartJpyLimitTrackingActivity;
@@ -17,6 +18,7 @@ import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.util.BorderlessDepositUtil;
+import com.transferwise.autotransfer.util.ExcessMoneyUtil;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
@@ -49,6 +51,7 @@ public class DepositEventHandlingConfiguration {
     private final ShouldStartJpyLimitTrackingActivity shouldStartJpyLimitTrackingActivity;
     private final IneligibleDepositShouldAutoRefund ineligibleDepositShouldAutoRefund;
     private final GetGroupLimit getGroupLimit;
+    private final ProfileService profileService;
 
     public final ITaskRetryPolicy receiveOnlyDepositProcessingRetryPolicy =
         new ExponentialTaskRetryPolicy().setDelay(Duration.ofSeconds(15))
@@ -268,10 +271,12 @@ public class DepositEventHandlingConfiguration {
     }
 
     private WkpTwTaskParams<Object> depositEventToHoldLimitRemediationTaskParamProvider(DepositEvent event) {
+        var command = getStartHoldLimitRemediationCommandFromDepositEvent(event);
+        var profile = profileService.getProfileById(event.getProfileId());
         return WkpTwTaskParams.builder()
-            .taskType(TaskType.START_HOLD_LIMIT_REMEDIATION.name())
+            .taskType(ExcessMoneyUtil.getRemediationTaskType(profile))
             .uniqueId(holdLimitRemediationIdProviderWkp(event))
-            .taskPayload(getStartHoldLimitRemediationCommandFromDepositEvent(event))
+            .taskPayload(command)
             .build();
     }
 

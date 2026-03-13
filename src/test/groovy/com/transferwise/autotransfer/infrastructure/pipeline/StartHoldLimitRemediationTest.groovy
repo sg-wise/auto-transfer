@@ -7,17 +7,25 @@ import com.transferwise.autotransfer.client.notification.INotificationServiceCli
 import com.transferwise.autotransfer.factory.AccountFactory
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService
+import com.transferwise.autotransfer.infrastructure.service.common.BalanceService
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService
+import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.StartHoldLimitRemediation
+import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
+import com.transferwise.autotransfer.service.messaging.notification.Notification
+import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.utils.BalanceHelper
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
 import com.transferwise.tasks.ITasksService
 import com.transferwise.tasks.TaskDataSerializer
+import com.wise.balance.interfaces.vo.MoneyValue
+import com.wise.balance.interfaces.vo.v4.BalanceValue
 import spock.lang.Specification
 
 class StartHoldLimitRemediationTest extends Specification {
@@ -31,9 +39,24 @@ class StartHoldLimitRemediationTest extends Specification {
     CreateBalanceReservation createBalanceReservation = Mock()
     TaskDataSerializer taskDataSerializer = Mock()
     ITasksService tasksService = Mock()
+    GetExcessMoney getExcessMoney = Mock()
+    BalanceService balanceService = Mock()
+    NotificationService notificationService = Mock()
 
     def setup() {
-        startHoldLimitRemediation = new StartHoldLimitRemediation(asiaGatewayClient, accountDetailsClient, notificationHandlerService, notificationServiceClient, profileService, createBalanceReservation, taskDataSerializer, tasksService)
+        startHoldLimitRemediation = new StartHoldLimitRemediation(
+            asiaGatewayClient,
+            accountDetailsClient,
+            notificationHandlerService,
+            notificationServiceClient,
+            profileService,
+            createBalanceReservation,
+            taskDataSerializer,
+            tasksService,
+            getExcessMoney,
+            balanceService,
+            notificationService
+        )
     }
 
     def "pipeline works as expected when valid external account already exists"() {
@@ -47,14 +70,16 @@ class StartHoldLimitRemediationTest extends Specification {
             Long groupId = 77L
             Long balanceReservationId = 99L
             String reservationIdempotencyId = "abcd"
+            Profile profile = ProfileFactory.aProfileWithProperties(id: profileId, country: Country.MY)
             def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId)
         when:
             startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
         then:
+            1 * getExcessMoney.execute(profileId) >> Optional.of(anExcessMoneyAccount(new MoneyValue(100.00, SiteCurrency.MYR), profile))
             1 * createBalanceReservation.reserve(profileId, balanceId, groupId, launchpadTaskAmountCurrency, launchpadTaskAmountValue, reservationIdempotencyId) >> balanceReservationId
             1 * asiaGatewayClient.getExcessMoneyAccount(profileId) >> new ExcessMoneyAccountModel(userProfileId: profileId, recipientId: externalAccountRecipientId)
             1 * accountDetailsClient.getAccount(externalAccountRecipientId) >> AccountFactory.anAccount(profileId, SiteCurrency.MYR)
-            1 * profileService.getProfileById(profileId) >> ProfileFactory.aProfileWithProperties(profileId: profileId, country: Country.MY)
+            1 * profileService.getProfileById(profileId) >> profile
             0 * asiaGatewayClient.deleteExcessMoneyAccount(profileId)
             0 * notificationHandlerService.buildNotificationCommandForDeletingInvalidExternalAccount(_, _, _)
             0 * notificationServiceClient.sendNotification(_)
@@ -76,10 +101,12 @@ class StartHoldLimitRemediationTest extends Specification {
             Long groupId = 77L
             Long balanceReservationId = 99L
             String reservationIdempotencyId = "abcd"
+            Profile profile = ProfileFactory.aProfileWithProperties(id: profileId, country: Country.MY)
             def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId)
         when:
             startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
         then:
+            1 * getExcessMoney.execute(profileId) >> Optional.of(anExcessMoneyAccount(new MoneyValue(100.00, SiteCurrency.MYR), profile))
             1 * createBalanceReservation.reserve(profileId, balanceId, groupId, launchpadTaskAmountCurrency, launchpadTaskAmountValue, reservationIdempotencyId) >> balanceReservationId
             1 * asiaGatewayClient.getExcessMoneyAccount(profileId) >> null
             0 * accountDetailsClient.getAccount(_)
@@ -106,12 +133,13 @@ class StartHoldLimitRemediationTest extends Specification {
             Long groupId = 77L
             Long balanceReservationId = 99L
             String reservationIdempotencyId = "abcd"
-            Profile profile = ProfileFactory.aProfileWithProperties(profileId: profileId, country: Country.MY)
+            Profile profile = ProfileFactory.aProfileWithProperties(id: profileId, country: Country.MY)
             def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId)
             def command = CreateMessageCommand.builder().id("1231").notificationId("myr-limit-external-account-deleted").profileId(profileId).build()
         when:
             startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
         then:
+            1 * getExcessMoney.execute(profileId) >> Optional.of(anExcessMoneyAccount(new MoneyValue(100.00, SiteCurrency.MYR), profile))
             1 * createBalanceReservation.reserve(profileId, balanceId, groupId, launchpadTaskAmountCurrency, launchpadTaskAmountValue, reservationIdempotencyId) >> balanceReservationId
             1 * asiaGatewayClient.getExcessMoneyAccount(profileId) >> new ExcessMoneyAccountModel(userProfileId: profileId, recipientId: externalAccountRecipientId)
             1 * profileService.getProfileById(profileId) >> ProfileFactory.aProfileWithProperties(profileId: profileId, country: Country.MY)
@@ -125,5 +153,141 @@ class StartHoldLimitRemediationTest extends Specification {
             1 * tasksService.addTask({ task ->
                 task.getType().equals(TaskType.OPEN_LAUNCHPAD_TASK.name())
             })
+    }
+
+    def "pipeline skips processing when no excess money exists"() {
+        given:
+            Long profileId = 1L
+            BigDecimal launchpadTaskAmountValue = BigDecimal.TEN
+            SiteCurrency launchpadTaskAmountCurrency = SiteCurrency.MYR
+            Long transferId = 5L
+            Long balanceId = 88L
+            Long groupId = 77L
+            String reservationIdempotencyId = "abcd"
+            def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId)
+        when:
+            startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
+        then:
+            1 * getExcessMoney.execute(profileId) >> Optional.empty()
+            0 * createBalanceReservation.reserve(_, _, _, _, _, _)
+            0 * asiaGatewayClient.getExcessMoneyAccount(_)
+            0 * accountDetailsClient.getAccount(_)
+            0 * profileService.getProfileById(_)
+            0 * asiaGatewayClient.deleteExcessMoneyAccount(_)
+            0 * notificationHandlerService.buildNotificationCommandForDeletingInvalidExternalAccount(_, _, _)
+            0 * notificationServiceClient.sendNotification(_)
+            0 * tasksService.addTask(_)
+    }
+
+    def "sends Slack notification when balance is insufficient for SGD limit"() {
+        given:
+            Long profileId = 123L
+            Long userId = 456L
+            BigDecimal excessAmountValue = BigDecimal.valueOf(1000)
+            SiteCurrency depositCurrency = SiteCurrency.SGD
+            Long transferId = 789L
+            Long balanceId = 111L
+            Long groupId = 222L
+            String reservationIdempotencyId = "test-idempotency"
+            Long balanceReservationId = 999L
+            Profile profile = ProfileFactory.aProfileWithProperties(id: profileId, userId: userId, country: Country.SG)
+
+            MoneyValue excessAmount = new MoneyValue(excessAmountValue, depositCurrency)
+            ExcessMoney excessMoney = anExcessMoneyAccount(excessAmount, profile)
+
+            BalanceValue selectedBalance = BalanceHelper.makeBalanceValue(BigDecimal.valueOf(500L), SiteCurrency.USD)
+            selectedBalance.groupId = groupId
+            selectedBalance.id = balanceId
+
+            MoneyValue reservedAmount = new MoneyValue(BigDecimal.valueOf(500), SiteCurrency.USD)
+            BalanceService.BalanceToReserve balanceToReserve = new BalanceService.BalanceToReserve(
+                selectedBalance,
+                reservedAmount,
+                true // Balance is insufficient
+            )
+
+            def command = new StartHoldLimitRemediationCommand(
+                profileId,
+                excessAmountValue,
+                depositCurrency,
+                transferId,
+                balanceId,
+                groupId,
+                reservationIdempotencyId
+            )
+
+        when:
+            startHoldLimitRemediation.execute(command)
+
+        then:
+            1 * getExcessMoney.execute(profileId) >> Optional.of(excessMoney)
+            1 * balanceService.getBalanceToReserveForExcessMoney(profileId, excessAmount) >> Optional.of(balanceToReserve)
+            1 * profileService.getProfileById(profileId) >> profile
+            1 * notificationService.notify({ Notification notification ->
+                notification.username == "auto-transfer" &&
+                notification.channel == "#sg-balance-limit-cs-handling" &&
+                notification.text.contains("Insufficient balance") &&
+                notification.text.contains("1000") &&
+                notification.text.contains("500")
+            })
+            1 * createBalanceReservation.reserve(profileId, balanceId, groupId, SiteCurrency.USD, BigDecimal.valueOf(500), reservationIdempotencyId) >> balanceReservationId
+            1 * asiaGatewayClient.getExcessMoneyAccount(profileId) >> null
+    }
+
+    def "does not send Slack notification when balance is sufficient for SGD limit"() {
+        given:
+            Long profileId = 123L
+            Long userId = 456L
+            BigDecimal excessAmountValue = BigDecimal.valueOf(1000)
+            SiteCurrency depositCurrency = SiteCurrency.SGD
+            Long transferId = 789L
+            Long balanceId = 111L
+            Long groupId = 222L
+            String reservationIdempotencyId = "test-idempotency"
+            Long balanceReservationId = 999L
+            Profile profile = ProfileFactory.aProfileWithProperties(id: profileId, userId: userId, country: Country.SG)
+
+            MoneyValue excessAmount = new MoneyValue(excessAmountValue, depositCurrency)
+            ExcessMoney excessMoney = anExcessMoneyAccount(excessAmount, profile)
+
+            BalanceValue selectedBalance = BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1500L), SiteCurrency.SGD)
+            selectedBalance.groupId = groupId
+            selectedBalance.id = balanceId
+
+            BalanceService.BalanceToReserve balanceToReserve = new BalanceService.BalanceToReserve(
+                selectedBalance,
+                excessAmount,
+                false // Balance is sufficient
+            )
+
+            def command = new StartHoldLimitRemediationCommand(
+                profileId,
+                excessAmountValue,
+                depositCurrency,
+                transferId,
+                balanceId,
+                groupId,
+                reservationIdempotencyId
+            )
+
+        when:
+            startHoldLimitRemediation.execute(command)
+
+        then:
+            1 * getExcessMoney.execute(profileId) >> Optional.of(excessMoney)
+            1 * balanceService.getBalanceToReserveForExcessMoney(profileId, excessAmount) >> Optional.of(balanceToReserve)
+            0 * profileService.getProfileById(_)
+            0 * notificationService.notify(_ as Notification)
+            1 * createBalanceReservation.reserve(profileId, balanceId, groupId, depositCurrency, excessAmountValue, reservationIdempotencyId) >> balanceReservationId
+            1 * asiaGatewayClient.getExcessMoneyAccount(profileId) >> null
+    }
+
+    def anExcessMoneyAccount(MoneyValue excessMoney, Profile profile) {
+        new ExcessMoney(
+            null,
+            excessMoney,
+            excessMoney,
+            profile
+        )
     }
 }

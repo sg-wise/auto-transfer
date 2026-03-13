@@ -1,0 +1,8 @@
+package com.transferwise.autotransfer.util;
+
+import lombok.experimental.UtilityClass;
+
+@UtilityClass
+public class Feature {
+    public static final String SG_HOLD_LIMIT_REMEDIATION_FEATURE = "sg-hold-limit-remediation";
+}

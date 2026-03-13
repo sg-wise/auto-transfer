@@ -254,30 +254,4 @@ class ExcessMoneyCheckPipelineTest extends Specification {
             0 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.RECURRING_EXCESS_MONEY_CHECK.name()) })
             0 * excessMoneyCheckPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.MISSING_EXTERNAL_ACCOUNT_NOTIFICATION.name()) })
     }
-
-    @Unroll
-    def "getNextTaskRuntime() returns 11:30PM at refund TZ time"() {
-        given:
-            ClockHolder.setClock(Clock.fixed(LocalDateTime.of(LocalDate.of(2021, 3, 5), currentTimeOfDayUTC).toInstant(ZoneOffset.UTC), ZoneOffset.UTC))
-        when:
-            def nextDailyTaskTime = excessMoneyCheckPipeline.getNextTaskRuntime(
-                new ExcessMoneyRefundRule.RefundTime(refundFrequency, refundTz, null)
-            )
-        then:
-            nextDailyTaskTime == expectedNextRunTime
-
-        where:
-            refundFrequency                                             | refundTz                    | currentTimeOfDayUTC    || expectedNextRunTime
-            // utc 12PM, sgt 8PM - run immediately
-            ExcessMoneyRefundRule.RefundTime.RefundFrequency.IMMEDIATE  | ZoneId.of("Asia/Singapore") | LocalTime.of(12, 0)    || ZonedDateTime.of(2021, 3, 5, 20, 0, 0, 0, ZoneId.of("Asia/Singapore"))
-
-            // utc 10AM, sgt 6PM - run at EOD 11:30PM SGT
-            ExcessMoneyRefundRule.RefundTime.RefundFrequency.END_OF_DAY | ZoneId.of("Asia/Singapore") | LocalTime.of(10, 0)    || ZonedDateTime.of(2021, 3, 5, 23, 30, 0, 0, ZoneId.of("Asia/Singapore"))
-
-            // utc 3:59PM, sgt 11:59PM - run immediately at 11:59PM SGT
-            ExcessMoneyRefundRule.RefundTime.RefundFrequency.END_OF_DAY | ZoneId.of("Asia/Singapore") | LocalTime.of(15, 59)   || ZonedDateTime.of(2021, 3, 5, 23, 59, 0, 0, ZoneId.of("Asia/Singapore"))
-
-            // utc 4PM, sgt T+1 00:00AM - run T+1 at 11:30PM SGT
-            ExcessMoneyRefundRule.RefundTime.RefundFrequency.END_OF_DAY | ZoneId.of("Asia/Singapore") | LocalTime.of(16, 0, 0) || ZonedDateTime.of(2021, 3, 6, 23, 30, 0, 0, ZoneId.of("Asia/Singapore"))
-    }
 }

@@ -10,6 +10,7 @@ import com.transferwise.autotransfer.model.ExcessMoneyTransferEvent;
 import com.transferwise.autotransfer.model.MissingExcessMoneyRecipientNotificationEvent;
 import com.transferwise.autotransfer.model.RecurringExcessMoneyEvent;
 import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.autotransfer.util.ExcessMoneyUtil;
 import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.japan.balances.interfaces.BalanceLimitExcess;
@@ -23,7 +24,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
-import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.Optional;
@@ -36,8 +36,6 @@ import static com.transferwise.autotransfer.infrastructure.service.excessmoney.G
 @Slf4j
 @Component
 public class ExcessMoneyCheckPipeline {
-
-    private static final LocalTime EOD_REFUND_WINDOW_START = LocalTime.of(23, 30); // 11:30 PM at local TZ
 
     @Autowired
     protected ExcessMoneyTransferService excessMoneyTransferService;
@@ -153,7 +151,7 @@ public class ExcessMoneyCheckPipeline {
 
     private void scheduleTransfer(Long profileId, SiteCurrency currency, Long excessMoneyProfileId, RefundTime refundTime) {
 
-        ZonedDateTime scheduledTime = getNextTaskRuntime(refundTime);
+        ZonedDateTime scheduledTime = ExcessMoneyUtil.getExcessMoneyTaskRunTime(refundTime);
         ExcessMoneyTransferEvent data = new ExcessMoneyTransferEvent(profileId, excessMoneyProfileId, currency);
 
         UUID taskId = UUID.randomUUID();
@@ -165,23 +163,6 @@ public class ExcessMoneyCheckPipeline {
             .setData(taskDataSerializer.serializeToJson(data))
             .setType(TaskType.EXCESS_MONEY_TRANSFER.name())
             .setRunAfterTime(scheduledTime));
-    }
-
-    private ZonedDateTime getNextTaskRuntime(RefundTime refundTime) {
-
-        ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock().withZone(refundTime.getRefundTimeZone()));
-        LocalTime localTimeNow = now.toLocalTime();
-
-        if (refundTime.getRefundFrequency() == RefundFrequency.IMMEDIATE ||
-            localTimeNow.compareTo(EOD_REFUND_WINDOW_START) >= 0) {
-            return now;
-        }
-
-        return now
-            .withHour(EOD_REFUND_WINDOW_START.getHour())
-            .withMinute(EOD_REFUND_WINDOW_START.getMinute())
-            .withSecond(EOD_REFUND_WINDOW_START.getSecond())
-            .withNano(0);
     }
 
     private boolean shouldStartNewRecurringExcessCheckChain(Long profileId) {

@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.tasks.config;
 
+import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.model.BalanceLimitActivationCommand;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
@@ -7,6 +8,7 @@ import com.transferwise.autotransfer.model.ProcessInvestmentStateChangeForHoldLi
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.autotransfer.util.ExcessMoneyUtil;
 import com.transferwise.balance.investments.api.event.InvestedBalanceInvestmentStateChangeEvent;
 import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
@@ -30,11 +32,13 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
 
     private static final List<Country> INVESTED_BALANCE_SUPPORTING_COUNTRY = List.of(Country.SG);
     private static final SiteCurrency INVESTED_BALANCE_SUPPORTING_COUNTRY_CURRENCY = SiteCurrency.SGD;
+    private static final List<Country> DIVESTED_BALANCE_SUPPORTED_COUNTRY = List.of(Country.SG, Country.MY);
     private static final String NOT_INVESTED = "NOT_INVESTED";
     private static final String INVESTED = "INVESTED";
     @Qualifier("cached")
     private final ProfileClient profileClient;
     private final TaskConfigurationHelper taskConfigurationHelper;
+    private final Features features;
 
     @Bean
     public MessageBucket<String, byte[]> investmentStateChangeEventWkpTask(WkpDsl wkpDsl) {
@@ -49,19 +53,29 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
     }
 
     private boolean shouldProcessInvestedStateChangeEvent(InvestedBalanceInvestmentStateChangeEvent event) {
-        boolean profileCountrySupportsAssets = profileCountrySupportsAssets(event.getProfileId());
+        Profile profile = profileClient.getProfileById(event.getProfileId());
+        boolean profileCountrySupportsAssets = profileCountrySupportsAssets(profile);
         log.info("[InvestedBalanceInvestmentStateChangeEventHandlingConfiguration] profileCountrySupportsAssets {} for profile {} with newState {}",
             profileCountrySupportsAssets, event.getProfileId(), event.getNewState());
+        if (Country.SG.countryISO3code().equalsIgnoreCase(profile.getAddress().getCountryIso3Code())
+            && ExcessMoneyUtil.isProfileEnabledForSgHoldLimitRemediation(profile, features)) {
+            return false;
+        }
         return profileCountrySupportsAssets
             && (event.getNewState().equals(INVESTED)
             || event.getNewState().equals(NOT_INVESTED));
     }
 
-    private boolean profileCountrySupportsAssets(Long profileId) {
-        Profile profile = profileClient.getProfileById(profileId);
+    private boolean profileCountrySupportsAssets(Profile profile) {
         Optional<Country> profileCountry = Country.findByIso3Code(profile.getAddress().getCountryIso3Code());
-        log.info("[InvestedBalanceInvestmentStateChangeEventHandlingConfiguration] profileCountry is {} for profileId {}", profileCountry, profileId);
+        log.info("[InvestedBalanceInvestmentStateChangeEventHandlingConfiguration] profileCountry is {} for profileId {}", profileCountry, profile.getId());
         return profileCountry.isPresent() && INVESTED_BALANCE_SUPPORTING_COUNTRY.contains(profileCountry.get());
+    }
+
+    private boolean profileCountrySupportsDivestment(Profile profile) {
+        Optional<Country> profileCountry = Country.findByIso3Code(profile.getAddress().getCountryIso3Code());
+        log.info("[InvestedBalanceInvestmentStateChangeEventHandlingConfiguration] profileCountry is {} for profileId {}  for divestment", profileCountry, profile.getId());
+        return profileCountry.isPresent() && DIVESTED_BALANCE_SUPPORTED_COUNTRY.contains(profileCountry.get());
     }
 
     private ExcessMoneyCheckCommand getExcessMoneyCheckCommandFromInvestedBalanceInvestmentStateChangeEvent(InvestedBalanceInvestmentStateChangeEvent event) {
@@ -109,7 +123,15 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
     }
 
     private boolean shouldProcessHoldLimitRemediation(InvestedBalanceInvestmentStateChangeEvent event) {
-        return event.getNewState().equals(NOT_INVESTED);
+        Profile profile = profileClient.getProfileById(event.getProfileId());
+        if (!profileCountrySupportsDivestment(profile)) {
+            return false;
+        }
+        if (Country.SG.countryISO3code().equalsIgnoreCase(profile.getAddress().getCountryIso3Code()) &&
+            !ExcessMoneyUtil.isProfileEnabledForSgHoldLimitRemediation(profile, features)) {
+            return false;
+        }
+        return event.getNewState().equals(NOT_INVESTED) || (event.getNewState().equals(INVESTED));
     }
 
     private ProcessInvestmentStateChangeForHoldLimitRemediationCommand getProcessInvestmentStateChangeForHoldLimitRemediationCommandFromEvent(InvestedBalanceInvestmentStateChangeEvent event) {

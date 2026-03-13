@@ -4,14 +4,16 @@ import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.HoldLimitBreachRecordService;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ProcessInvestmentStateChangeForHoldLimitRemediationCommand;
+import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitReservationReleaseCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.autotransfer.util.ExcessMoneyUtil;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.common.domain.Country;
-import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.tasks.ITasksService;
 import com.transferwise.tasks.domain.ITask;
 import com.transferwise.tasks.domain.Task;
@@ -28,13 +30,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.transferwise.balance.investments.api.vo.InvestedBalanceStateValue.INVESTED;
+import static com.transferwise.balance.investments.api.vo.InvestedBalanceStateValue.NOT_INVESTED;
+
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor implements ISyncTaskProcessor {
 
     private static final String INVESTMENT_STATE_CHANGE_EVENT_HOLD_REMEDIATION_CHECK = "investment_state_change_event_hold_remediation_check";
-    private static final List<Country> DIVESTMENT_HOLD_LIMIT_SUPPORTING_COUNTRY = List.of(Country.MY);
 
     @Qualifier("cached")
     private final ProfileClient profileClient;
@@ -42,6 +46,7 @@ public class ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor im
     private final BalanceClient balanceClient;
     private final Features features;
     private final GetExcessMoney getExcessMoney;
+    private final HoldLimitBreachRecordService holdLimitBreachRecordService;
     private final ITasksService tasksService;
 
     private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
@@ -53,8 +58,10 @@ public class ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor im
             log.info("[ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor] processing ProcessInvestmentStateChangeForHoldLimitRemediationCommand");
             ProcessInvestmentStateChangeForHoldLimitRemediationCommand command = jsonConverter.toObject(task.getData(), ProcessInvestmentStateChangeForHoldLimitRemediationCommand.class);
 
-            if (shouldStartHoldLimitRemediation(command)) {
+            if (NOT_INVESTED.name().equalsIgnoreCase(command.newState()) && shouldStartHoldLimitRemediation(command)) {
                 createStartHoldLimitRemediationTask(command);
+            } else if (INVESTED.name().equalsIgnoreCase(command.newState()) && shouldStartHoldLimitReservationRelease(command)) {
+                createReservationReleaseTask(command);
             } else {
                 log.info("[ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor] Conditions not met for starting hold limit remediation for profile {}", command.profileId());
             }
@@ -67,14 +74,6 @@ public class ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor im
     }
 
     private boolean shouldStartHoldLimitRemediation(ProcessInvestmentStateChangeForHoldLimitRemediationCommand command) {
-        Profile profile = profileClient.getProfileById(command.profileId());
-        Optional<Country> profileCountry = Country.findByIso3Code(profile.getAddress().getCountryIso3Code());
-        if (profileCountry.isEmpty() || !DIVESTMENT_HOLD_LIMIT_SUPPORTING_COUNTRY.contains(profileCountry.get())) {
-            log.info("[ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor] Profile {} country {} is not supported",
-                command.profileId(), profileCountry);
-            return false;
-        }
-
         boolean isProfileWithExcessMoney = getExcessMoney.exists(command.profileId());
         if (!isProfileWithExcessMoney) {
             log.info("[ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor] Profile {} does not have excess money",
@@ -93,11 +92,26 @@ public class ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor im
         return true;
     }
 
+    private boolean shouldStartHoldLimitReservationRelease(ProcessInvestmentStateChangeForHoldLimitRemediationCommand command) {
+        var profile = profileClient.getProfileById(command.profileId());
+        if (!Country.SG.countryISO3code().equalsIgnoreCase(profile.getAddress().getCountryIso3Code())) {
+            return false;
+        }
+        boolean isProfileWithExcessMoney = getExcessMoney.exists(command.profileId());
+        if (isProfileWithExcessMoney) {
+            log.info("[ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor] Profile {} has excess money", command.profileId());
+            return false;
+        }
+
+        return !holdLimitBreachRecordService.getAllOpenHoldLimitBreachForProfileId(command.profileId()).isEmpty();
+    }
+
     private void createStartHoldLimitRemediationTask(ProcessInvestmentStateChangeForHoldLimitRemediationCommand command) {
         Optional<StartHoldLimitRemediationCommand> startCommand = createStartHoldLimitRemediationCommand(command);
+        var profile = profileClient.getProfileById(command.profileId());
         if (startCommand.isPresent()) {
             tasksService.addTask(new ITasksService.AddTaskRequest()
-                .setType(TaskType.START_HOLD_LIMIT_REMEDIATION.name())
+                .setType(ExcessMoneyUtil.getRemediationTaskType(profile))
                 .setTaskId(UUID.randomUUID())
                 .setData(jsonConverter.fromObjectToBytes(startCommand.get()))
             );
@@ -105,6 +119,16 @@ public class ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor im
             log.info("[ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor] Created START_HOLD_LIMIT_REMEDIATION task for profile {}",
                 command.profileId());
         }
+    }
+
+    private void createReservationReleaseTask(ProcessInvestmentStateChangeForHoldLimitRemediationCommand command) {
+        tasksService.addTask(new ITasksService.AddTaskRequest()
+            .setType(TaskType.HOLD_LIMIT_RESERVATION_RELEASE.name())
+            .setTaskId(UUID.randomUUID())
+            .setData(jsonConverter.fromObjectToBytes(new HoldLimitReservationReleaseCommand(command.profileId(), HoldLimitReservationReleaseCommand.ReleaseReason.BELOW_HOLD_LIMIT)))
+        );
+        log.info("[ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor] Created HOLD_LIMIT_RESERVATION_RELEASE task for profile {}",
+            command.profileId());
     }
 
     private Optional<StartHoldLimitRemediationCommand> createStartHoldLimitRemediationCommand(ProcessInvestmentStateChangeForHoldLimitRemediationCommand command) {

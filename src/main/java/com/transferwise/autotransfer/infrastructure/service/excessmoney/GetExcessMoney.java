@@ -6,16 +6,17 @@ import com.transferwise.autotransfer.infrastructure.service.common.BalanceServic
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService;
 import com.transferwise.autotransfer.infrastructure.service.common.RateService;
 import com.transferwise.autotransfer.model.ExcessMoney;
-import com.transferwise.common.domain.Country;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
-import com.transferwise.profile.interfaces.ProfileType;
+import com.wise.balance.interfaces.vo.InvestmentStateValue;
 import com.wise.balance.interfaces.vo.MoneyValue;
+import com.wise.balance.interfaces.vo.v4.BalanceValue;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -76,21 +77,31 @@ public class GetExcessMoney {
     }
 
     private boolean isAmountBreachingLimit(ExcessMoneyRefundRule config, Profile profile, List<MoneyValue> newAmounts) {
-        Optional<MoneyValue> totalCashBalanceValueOptional = balanceService.getTotalCashBalanceValue(profile.getId(), config.getLimitCurrency());
+        var balances = balanceService.getAllBalances(profile.getId());
+        var investedBalanceCurrencies = balances.stream()
+            .filter(balance -> !InvestmentStateValue.NOT_INVESTED.name().equals(balance.getInvestmentState()))
+            .map(BalanceValue::getCurrency)
+            .toList();
+
+        var uninvestedNewAmounts = newAmounts.stream()
+            .filter(newAmount -> !investedBalanceCurrencies.contains(newAmount.getCurrency()))
+            .toList();
+
+        Optional<MoneyValue> totalCashBalanceValueOptional = balanceService.getTotalCashBalanceValue(config.getLimitCurrency(), balances);
         if (totalCashBalanceValueOptional.isEmpty()) {
             return false;
         }
 
         BigDecimal totalCashBalanceValue = totalCashBalanceValueOptional.get().getValue();
 
-        BigDecimal totalNewAmountsInLimitCurrency = newAmounts.stream()
+        BigDecimal totalNewAmountsInLimitCurrency = uninvestedNewAmounts.stream()
             .map(amount -> amount.getValue().multiply(rateService.getRate(amount.getCurrency(), config.getLimitCurrency())))
             .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal newTotalBalance = totalCashBalanceValue.add(totalNewAmountsInLimitCurrency);
 
         log.info("[EXCESS MONEY] Total balance for profile={} after adding {} amounts will be={} {}",
-            profile.getId(), newAmounts.size(), newTotalBalance, config.getLimitCurrency());
+            profile.getId(), uninvestedNewAmounts.size(), newTotalBalance, config.getLimitCurrency());
 
         return newTotalBalance.compareTo(config.getLimitAmount(profile)) > 0;
     }
@@ -102,7 +113,8 @@ public class GetExcessMoney {
         }
 
         BigDecimal excessMoney = excessMoneyInLimitCurrencyOptional.get().getExcessAmount().getValue();
-        BigDecimal excessMoneyInDepositCurrency = excessMoney.multiply(rateService.getRate(config.getLimitCurrency(), currency));
+        BigDecimal excessMoneyInDepositCurrency = excessMoney.multiply(rateService.getRate(config.getLimitCurrency(), currency))
+            .setScale(2, RoundingMode.HALF_UP);
 
         return Optional.of(new ExcessMoney(config, new MoneyValue(excessMoneyInDepositCurrency, currency),
             excessMoneyInLimitCurrencyOptional.get().getExcessAmountInLimitCurrency(), profile));
@@ -123,7 +135,8 @@ public class GetExcessMoney {
             return Optional.empty();
         }
 
-        BigDecimal excessMoney = totalCashBalanceValue.getValue().subtract(config.getTargetBalanceAmountAfterExcessRefund(profile));
+        BigDecimal excessMoney = totalCashBalanceValue.getValue().subtract(config.getTargetBalanceAmountAfterExcessRefund(profile))
+            .setScale(2, RoundingMode.HALF_UP);
         return Optional.of(new ExcessMoney(config, new MoneyValue(excessMoney, config.getLimitCurrency()), new MoneyValue(excessMoney, config.getLimitCurrency()), profile));
     }
 
@@ -155,7 +168,8 @@ public class GetExcessMoney {
                 .filter(Optional::isPresent)
                 .map(Optional::get)
                 .map(MoneyValue::getValue)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
 
         log.info("Total aggregated balance for profile={} is {} {}", profile.getId(), totalBalance, config.getLimitCurrency());
 

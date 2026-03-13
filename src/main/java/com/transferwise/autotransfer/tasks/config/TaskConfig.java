@@ -15,6 +15,11 @@ public class TaskConfig {
     }
 
     @Bean
+    ITaskHandler startHoldLimitRemediationDelayedTaskHandler(StartHoldLimitRemediationDelayedTaskProcessor processor) {
+        return new StartHoldLimitRemediationDelayedTaskHandler(processor);
+    }
+
+    @Bean
     ITaskHandler processInvestmentStateChangeForHoldLimitRemediationTaskHandler(ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor processor) {
         return new ProcessInvestmentStateChangeForHoldLimitRemediationTaskHandler(processor);
     }

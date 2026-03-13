@@ -79,8 +79,8 @@ class HoldLimitReservationReleaseTaskIntegrationTest extends BaseIntegrationSpec
             thrown(ConditionTimeoutException)
         where:
             scenario                                     | oldCountry   | newCountry   | updatedProperties   | hasOpenTasks
-            "moving to hold-limit country"               | Country.SG   | Country.MY   | ["address.country"] | true
-            "moving from non hold-limit country"         | Country.SG   | Country.AU   | ["address.country"] | true
+            "moving to hold-limit country"               | Country.AU   | Country.MY   | ["address.country"] | true
+            "moving from non hold-limit country"         | Country.AU   | Country.SG   | ["address.country"] | true
             "non-address property updated"               | Country.MY   | Country.MY   | ["phone"]           | true
             "no open launchpad tasks for profile"        | Country.MY   | Country.GB   | ["address.country"] | false
     }
