@@ -27,22 +27,9 @@ public class StopJpyLadUnusedFundsTrackingTaskProcessor implements ISyncTaskProc
             JpyLadUnusedFundsTrackingStopCommand command = jsonConverter.toObject(task.getData(), JpyLadUnusedFundsTrackingStopCommand.class);
 
             Long profileId = command.profileId();
-            JpyLadUnusedFundsTrackingStopCommand.StopReason stopReason = command.stopReason();
 
-            switch (stopReason) {
-                case FUNDS_USED:
-                    trackingRecordService.closeTrackingFundsUsed(profileId);
-                    log.info("Closed JPY LAD unused funds tracking for profile {} with reason FUNDS_USED", profileId);
-                    break;
-                case NEW_RECEIVE:
-                    trackingRecordService.closeTrackingNewReceive(profileId);
-                    trackingRecordService.startTracking(profileId);
-                    log.info("Closed old tracking and started new tracking for profile {} with reason NEW_RECEIVE", profileId);
-                    break;
-                default:
-                    log.error("Unknown stop reason: {}", stopReason);
-                    return new ProcessResult().setResultCode(ProcessResult.ResultCode.COMMIT_AND_RETRY);
-            }
+            trackingRecordService.closeTrackingFundsUsed(profileId);
+            log.info("Closed JPY LAD unused funds tracking for profile {} with reason FUNDS_USED", profileId);
 
             return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
         } catch (Exception e) {

@@ -31,4 +31,12 @@ public class GrpcBssClient implements BssClient {
             .filter(transaction -> StringUtils.hasText(transaction.getCreditorAccountNumber()))
             .map(transaction -> new BankTransactionAccountNumber(transaction.getCreditorAccountNumber()));
     }
+
+    @Override
+    public Optional<String> getSource(Long bankTransactionId) {
+        BankTransactions.BankTransaction transaction = bankTransactionsClient.findById(bankTransactionId);
+        return StringUtils.hasText(transaction.getSource())
+            ? Optional.of(transaction.getSource())
+            : Optional.empty();
+    }
 }

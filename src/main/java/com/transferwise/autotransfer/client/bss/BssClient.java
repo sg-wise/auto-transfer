@@ -9,4 +9,6 @@ public interface BssClient {
     Optional<String> getReference(Long bankTransactionId);
 
     Optional<BankTransactionAccountNumber> getCreditorAccountNumber(Long bankTransactionId);
+
+    Optional<String> getSource(Long bankTransactionId);
 }

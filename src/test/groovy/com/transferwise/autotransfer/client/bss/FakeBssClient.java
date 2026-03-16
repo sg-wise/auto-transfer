@@ -15,4 +15,9 @@ class FakeBssClient implements BssClient {
     public Optional<BankTransactionAccountNumber> getCreditorAccountNumber(Long bankTransactionId) {
         return Optional.empty();
     }
+
+    @Override
+    public Optional<String> getSource(Long bankTransactionId) {
+        return Optional.empty();
+    }
 }

@@ -50,7 +50,14 @@ public class JpyLadUnusedFundsTrackingRecordService {
     }
 
     public void closeTrackingNewReceive(Long profileId) {
-        closeTracking(profileId, JpyLadUnusedFundsTrackingState.TRACKING_STOPPED_NEW_RECEIVE);
+        Optional<JpyLadUnusedFundsTracking> openTracking = getOpenTrackingForProfileId(profileId);
+
+        if (openTracking.isEmpty()) {
+            log.info("No open tracking found for profile {} on NEW_RECEIVE. Skipping close operation.", profileId);
+            return;
+        }
+
+        closeTrackingEntity(openTracking.get(), JpyLadUnusedFundsTrackingState.TRACKING_STOPPED_NEW_RECEIVE);
     }
 
     public Optional<JpyLadUnusedFundsTracking> getOpenTrackingForProfileId(Long profileId) {

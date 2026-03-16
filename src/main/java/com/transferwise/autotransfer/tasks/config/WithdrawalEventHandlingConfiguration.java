@@ -162,8 +162,7 @@ public class WithdrawalEventHandlingConfiguration {
 
     private WkpTwTaskParams<Object> withdrawalEventToStopJpyLadUnusedFundsTrackingParamProvider(WithdrawalEvent event) {
         JpyLadUnusedFundsTrackingStopCommand command = new JpyLadUnusedFundsTrackingStopCommand(
-            event.getProfileId(),
-            JpyLadUnusedFundsTrackingStopCommand.StopReason.FUNDS_USED
+            event.getProfileId()
         );
 
         return WkpTwTaskParams.builder()
