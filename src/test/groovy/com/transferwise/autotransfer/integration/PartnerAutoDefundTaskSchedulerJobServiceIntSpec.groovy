@@ -179,6 +179,66 @@ class PartnerAutoDefundTaskSchedulerJobServiceIntSpec extends BaseIntegrationSpe
         verify(partnerAutoDefundMetrics, times(1)).incrementAutoDefundCronJobCreated(any(), any())
     }
 
+    def "should not throw exception when getJobFor is called with non-auto-defund task"() {
+        given:
+        BaseTask nonAutoDefundTask = new BaseTask().setType("TaskJob|SomeOtherCronJob")
+
+        when:
+        def result = service.getJobFor(nonAutoDefundTask)
+
+        then:
+        notThrown(NumberFormatException)
+        result == null
+    }
+
+    def "should not throw exception when task type has no hash separator"() {
+        given:
+        BaseTask malformedTask = new BaseTask().setType("TaskJob|TriggerBalanceAutoDefundFlowCronJob")
+
+        when:
+        def result = service.getJobFor(malformedTask)
+
+        then:
+        notThrown(NumberFormatException)
+        result == null
+    }
+
+    def "should not throw exception when task type has empty balanceId"() {
+        given:
+        BaseTask malformedTask = new BaseTask().setType("TaskJob|TriggerBalanceAutoDefundFlowCronJob#partner-123_")
+
+        when:
+        def result = service.getJobFor(malformedTask)
+
+        then:
+        notThrown(NumberFormatException)
+        result == null
+    }
+
+    def "should not throw exception when task type has non-numeric balanceId"() {
+        given:
+        BaseTask malformedTask = new BaseTask().setType("TaskJob|TriggerBalanceAutoDefundFlowCronJob#partner-123_abc")
+
+        when:
+        def result = service.getJobFor(malformedTask)
+
+        then:
+        notThrown(NumberFormatException)
+        result == null
+    }
+
+    def "should not throw exception when task type has empty partnerId"() {
+        given:
+        BaseTask malformedTask = new BaseTask().setType("TaskJob|TriggerBalanceAutoDefundFlowCronJob#_123")
+
+        when:
+        def result = service.getJobFor(malformedTask)
+
+        then:
+        notThrown(NumberFormatException)
+        result == null
+    }
+
     private static IBaseTask createTask(String partnerId, Long balanceId) {
         new BaseTask().setType("TaskJob|" + TriggerBalanceAutoDefundFlowCronJob.getUniqueNameFor(partnerId, balanceId))
     }

@@ -63,9 +63,19 @@ public class PartnerAutoDefundTaskSchedulerJobService extends JobsService {
     }
 
     private void ensureAutoDefundTaskSchedulerRegistered(IBaseTask task) {
+        if (!isAutoDefundTask(task)) {
+            return;
+        }
+
         IJob activeJob = super.getJobFor(task);
         if (activeJob == null) {
             String taskData = StringUtils.substringAfter(task.getType(), "#");
+
+            if (!isValidTaskDataFormat(taskData)) {
+                log.warn("Invalid task data format, cannot extract partnerId and balanceId. taskType={}", task.getType());
+                return;
+            }
+
             String partnerId = extractPartnerId(taskData);
             Long balanceId = extractBalanceId(taskData);
 
@@ -73,9 +83,33 @@ public class PartnerAutoDefundTaskSchedulerJobService extends JobsService {
             log.info("No active job detected. Initializing auto-defund task scheduler for partner {} with balance {}", partnerId, balanceId);
             initJobs(false);
             partnerAutoDefundMetrics.incrementAutoDefundCronJobCreated(partnerId, balanceId);
-            }
-        else {
+        } else {
             log.info("Auto-defund task scheduler already registered. taskId={}", activeJob.getTaskId());
+        }
+    }
+
+    private boolean isAutoDefundTask(IBaseTask task) {
+        if (task.getType() == null) {
+            return false;
+        }
+        String uniqueName = StringUtils.substringAfter(task.getType(), "|");
+        return uniqueName.startsWith(TriggerBalanceAutoDefundFlowCronJob.class.getSimpleName() + "#");
+    }
+
+    private boolean isValidTaskDataFormat(String taskData) {
+        if (StringUtils.isBlank(taskData) || !taskData.contains("_")) {
+            return false;
+        }
+        String partnerId = StringUtils.substringBefore(taskData, "_");
+        if (StringUtils.isBlank(partnerId)) {
+            return false;
+        }
+        String balanceIdStr = StringUtils.substringAfter(taskData, "_");
+        try {
+            Long.parseLong(balanceIdStr);
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
         }
     }
 
