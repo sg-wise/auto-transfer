@@ -45,6 +45,7 @@ import com.transferwise.autotransfer.persistence.repository.ProfileReceiveOnlyAc
 import com.transferwise.autotransfer.persistence.repository.jpydefaultholdinglimitnotif.JpyDefaultHoldingLimitTrackingActivityRepository
 import com.transferwise.autotransfer.persistence.repository.jpyladunusedfundstracking.JpyLadUnusedFundsTrackingRepository
 import com.transferwise.autotransfer.switchoff.condition.bankaccount.BankAccountMatchesConditionParameters
+import com.transferwise.apiauthorization.spring.test.authorization.TestAuthorizationService
 import com.transferwise.autotransfer.switchoff.condition.currency.SourceCurrencyMatchesConditionParameters
 import com.transferwise.autotransfer.switchoff.condition.profileId.ProfileIdMatchesConditionParameters
 import com.transferwise.autotransfer.util.DefaultJsonConverter
@@ -97,6 +98,9 @@ class BaseIntegrationSpec extends Specification {
 
     @Autowired
     WireMockServer wireMockServer
+
+    @Autowired
+    TestAuthorizationService testAuthorizationService
 
     @Autowired
     ITransactionsHelper transactionsHelper
@@ -395,6 +399,7 @@ class BaseIntegrationSpec extends Specification {
         testTaskHelper.resetTasks()
         wkpTestService.clear()
         testTasksService.reset()
+        testAuthorizationService.reset()
     }
 
     def setClock(int day, int month, int year, int hour, int minute, ZoneId zone) {

@@ -1,7 +1,9 @@
 package com.transferwise.autotransfer.integration.common
 
 import com.wise.common.security.testutils.BackofficeAuthMocking
+import com.wise.common.security.testutils.PublicApiAuthMocking
 import com.wise.common.security.testutils.SpiffeAuthMocking
+import com.wise.common.security.testutils.TestPublicAuthToken
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpHeaders
 import org.springframework.test.web.reactive.server.WebTestClient
@@ -17,6 +19,9 @@ class BaseControllerSpec extends BaseIntegrationSpec {
     SpiffeAuthMocking spiffeAuthMocking
 
     @Autowired
+    PublicApiAuthMocking publicApiAuthMocking
+
+    @Autowired
     WebTestClient webTestClient
 
     protected Consumer<HttpHeaders> getBackofficeHeaders(String permission) {
@@ -27,5 +32,10 @@ class BaseControllerSpec extends BaseIntegrationSpec {
             token.boId("foo")
             token.roles([permission])
         }).rest()
+    }
+
+    protected Consumer<HttpHeaders> getPublicApiHeaders(Long userId, Long profileId, String clientId) {
+        TestPublicAuthToken token = TestPublicAuthToken.forUser(userId).clientId(clientId)
+        return publicApiAuthMocking.headersForJwt(token).rest()
     }
 }

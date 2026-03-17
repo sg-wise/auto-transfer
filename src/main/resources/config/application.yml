@@ -185,6 +185,10 @@ wise:
       enabled: true
     spiffe:
       enabled: true
+    public-api:
+      enabled: true
+      key-id: ${TRANSFERWISE_SECURITY_IDENTITY_SERVICE_PUBLIC_KEY_ID}
+      public-key: ${TRANSFERWISE_SECURITY_IDENTITY_SERVICE_PUBLIC_KEY}
   task-client:
     kafka:
       enabled: true

@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.integration.common
 
 import com.wise.common.security.testutils.BackofficeAuthMocking
+import com.wise.common.security.testutils.PublicApiAuthMocking
 import com.wise.common.security.testutils.SpiffeAuthMocking
 import org.junit.jupiter.api.TestInstance
 import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability
@@ -20,7 +21,8 @@ import java.lang.annotation.*
 @ContextConfiguration(loader = SpringBootContextLoader.class,
     classes = [
         SpiffeAuthMocking.UseMockingConfig.class,
-        BackofficeAuthMocking.UseMockingConfig.class
+        BackofficeAuthMocking.UseMockingConfig.class,
+        PublicApiAuthMocking.UseMockingConfig.class
     ],
     initializers = WiremockPortInitializer.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

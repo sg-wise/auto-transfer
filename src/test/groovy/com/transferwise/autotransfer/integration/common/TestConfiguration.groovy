@@ -3,6 +3,8 @@ package com.transferwise.autotransfer.integration.common
 import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.common.ConsoleNotifier
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration
+import com.github.tomakehurst.wiremock.extension.responsetemplating.ResponseTemplateTransformer
+import com.transferwise.apiauthorization.spring.test.authorization.TestAuthorizationService
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient
 import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
@@ -78,6 +80,12 @@ class TestConfiguration {
 
     @Bean
     @Primary
+    TestAuthorizationService testAuthorizationService() {
+        return new TestAuthorizationService()
+    }
+
+    @Bean
+    @Primary
     ITestTasksService testTasksService() {
         return new TestTasksService()
     }
@@ -87,7 +95,7 @@ class TestConfiguration {
     WireMockServer wireMockServer(@Value('${wiremock.server.port}') int wireMockPort) {
         WireMockConfiguration config = WireMockConfiguration.wireMockConfig()
             .notifier(new ConsoleNotifier(true))
-            .globalTemplating(true)
+            .extensions(new ResponseTemplateTransformer(true))
             .port(wireMockPort)
 
         WireMockServer wireMockServer = new WireMockServer(config)

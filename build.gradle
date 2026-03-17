@@ -142,6 +142,10 @@ dependencies {
     implementation "com.wise.common.security:wise-security-spring-starter"
     implementation "com.wise.common.security:wise-security-tasks-starter"
     testImplementation 'org.springframework.security:spring-security-test'
+    implementation "com.transferwise:tw-api-authorization-spring-wise-security-starter"
+    implementation "com.transferwise:domain-authorization-permissions"
+    testImplementation "com.transferwise:tw-api-authorization-spring-wise-security-test-starter"
+    testImplementation "com.transferwise:tw-api-authorization-spring-wise-security-test"
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui'
 
     // DB
@@ -225,6 +229,8 @@ dependencies {
 
     implementation("com.wise.service.capability-hub:capability-hub-client-starter")
     implementation 'com.wise.urn:urn'
+
+    implementation 'com.wise.api:wise-api-contracts-errors-starter'
 
     // TW Deps
     implementation "com.transferwise.common:tw-graceful-shutdown"
