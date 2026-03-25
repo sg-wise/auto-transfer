@@ -14,4 +14,5 @@ public class KafkaTopics {
     public static final String LIMIT_CHANGED_EVENT = "MMRuleExecutor.out.limitChangedEvent";
     public static final String BALANCE_RESERVATION_RELEASE_EVENT_TOPIC = "balance.transactionStep.v2.reservationRelease";
     public static final String BALANCE_MONEY_MOVED_EVENT_TOPIC = "balance.transactionStep.v2.movement";
+    public static final String AUTO_TRANSFER_OUT_HOLD_LIMIT_BREACH_UPDATE = "AutoTransfer.out.HoldLimitBreachUpdate";
 }

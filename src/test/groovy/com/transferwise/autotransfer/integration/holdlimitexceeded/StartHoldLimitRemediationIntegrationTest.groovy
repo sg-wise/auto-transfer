@@ -101,7 +101,7 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId) || true
             verify(asiaGatewayClient).getExcessMoneyAccount(profileId) || true
             verify(accountDetailsClient, times(2)).getAccount(excessAccount.getRecipientId()) || true
-            verify(profileClient, times(3)).getProfileById(profileId) || true
+            verify(profileClient, times(2)).getProfileById(profileId) || true
             verify(asiaGatewayClient).deleteExcessMoneyAccount(profileId) || true
             verify(notificationServiceClient).sendNotification(argThat { it ->
                 it.notificationId == "myr-limit-external-account-deleted"
@@ -138,7 +138,7 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             openHoldLimitBreachTask[0].getId().toString() == UUID.nameUUIDFromBytes(("start-hold-limit-remediation-" + "open-launchpad-task-" + profileId + "-" + reservationTransactionId).getBytes()).toString()
 
             verify(balanceClient).getProfileBalances(profileId, BALANCE_QUERY) || true
-            verify(profileClient, times(1)).getProfileById(profileId) || true
+            verify(profileClient, times(2)).getProfileById(profileId) || true
             verify(createBalanceReservation).reserve(profileId, balanceId, groupId, currency, amount, reservationIdempotencyId) || true
             verify(asiaGatewayClient).getExcessMoneyAccount(profileId) || true
     }

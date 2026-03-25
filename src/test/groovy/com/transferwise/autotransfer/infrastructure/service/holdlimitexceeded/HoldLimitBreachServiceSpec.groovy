@@ -1,11 +1,21 @@
 package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded
 
+import com.transferwise.autotransfer.api.holdlimitexceeded.HoldLimitBreachTransformCommand
+import com.transferwise.autotransfer.api.holdlimitexceeded.PublicHoldLimitBreach
+import com.transferwise.autotransfer.api.holdlimitexceeded.PublicHoldLimitBreachClosingReason
+import com.transferwise.autotransfer.api.holdlimitexceeded.PublicHoldLimitBreachState
+import com.transferwise.autotransfer.api.holdlimitexceeded.PublicHoldLimitBreachTransformer
+import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService
+import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitBreachUpdateEvent
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach
+import com.transferwise.autotransfer.service.messaging.IKafkaHelper
+import com.transferwise.autotransfer.tasks.KafkaTopics
+import com.transferwise.autotransfer.util.Feature
 import com.transferwise.autotransfer.utils.HoldLimitBreachFactory
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
@@ -27,9 +37,12 @@ class HoldLimitBreachServiceSpec extends Specification {
     NotificationHandlerService notificationHandlerService = Mock()
     INotificationServiceClient notificationClient = Mock(INotificationServiceClient)
     ProfileService profileService = Mock(ProfileService)
+    Features features = Mock(Features)
+    IKafkaHelper kafkaHelper = Mock(IKafkaHelper)
+    PublicHoldLimitBreachTransformer publicHoldLimitBreachTransformer = Mock(PublicHoldLimitBreachTransformer)
 
     def setup() {
-        holdLimitBreachService = new HoldLimitBreachService(holdLimitBreachRecordService, taskServiceClient, notificationHandlerService, notificationClient, profileService)
+        holdLimitBreachService = new HoldLimitBreachService(holdLimitBreachRecordService, taskServiceClient, notificationHandlerService, notificationClient, profileService, features, kafkaHelper, publicHoldLimitBreachTransformer)
     }
 
     @Unroll
@@ -49,7 +62,7 @@ class HoldLimitBreachServiceSpec extends Specification {
     }
 
     @Unroll
-    def "openHoldLimitBreach works as expected"() {
+    def "openHoldLimitBreach when feature is disabled saves task and sends notification"() {
         given:
             Long holdLimitBreachId = 1L
             Long profileId = 2L
@@ -66,6 +79,7 @@ class HoldLimitBreachServiceSpec extends Specification {
             holdLimitBreachService.openHoldLimitBreach(profileId, balanceReservationId, holdLimitBreachTaskAmount, transferId)
         then:
             1 * profileService.getProfileById(profileId) >> profile
+            1 * features.assignForProfile(Feature.WP_HOLD_LIMIT_REMEDIATION_ENABLED, profileId) >> false
             1 * holdLimitBreachRecordService.getHoldLimitBreachByBalanceReservationId(balanceReservationId) >> existingTask
             shouldCreateNewTask * holdLimitBreachRecordService.createHoldLimitBreachEntry(profileId, balanceReservationId, holdLimitBreachTaskAmount) >> holdLimitBreach
             1 * taskServiceClient.saveTask({
@@ -82,11 +96,51 @@ class HoldLimitBreachServiceSpec extends Specification {
             } as SaveCollectExcessMoneyTransferRecipientCommand)
             1 * notificationHandlerService.buildNotificationCommandForBalanceReservation(profileId, profile.getUserId(), holdLimitBreachId, holdLimitBreachTaskAmount.getAmount(), holdLimitBreachTaskAmount.getCurrency()) >> command
             1 * notificationClient.sendNotification(command)
+            0 * kafkaHelper.sendTransactionalJsonMessage(*_)
         where:
             taskExists << [true, false]
     }
 
-    def "closeHoldLimitBreach works as expected"() {
+    @Unroll
+    def "openHoldLimitBreach when feature is enabled sends kafka event instead of saving task and notification"() {
+        given:
+            Long holdLimitBreachId = 1L
+            Long profileId = 2L
+            Long balanceReservationId = 3L
+            Money holdLimitBreachTaskAmount = new Money(SiteCurrency.MYR, BigDecimal.TEN)
+            Long transferId = 4L
+            Instant now = Instant.now()
+
+            Profile profile = ProfileFactory.aProfileWithProperties([id: profileId])
+            HoldLimitBreach holdLimitBreach = HoldLimitBreachFactory.aNewLaunchpadTask(holdLimitBreachId, profileId, balanceReservationId, now)
+            Optional<HoldLimitBreach> existingTask = taskExists ? Optional.of(holdLimitBreach) : Optional.empty() as Optional<HoldLimitBreach>
+            Long shouldCreateNewTask = taskExists ? 0L : 1L
+            PublicHoldLimitBreach publicHoldLimitBreach = PublicHoldLimitBreach.builder()
+                .id(holdLimitBreachId).profileId(profileId).amount(holdLimitBreachTaskAmount.getAmount()).currency(holdLimitBreachTaskAmount.getCurrency().name())
+                .createdAt(now).updatedAt(now).closingReason(null).state(PublicHoldLimitBreachState.OPEN).build()
+        when:
+            holdLimitBreachService.openHoldLimitBreach(profileId, balanceReservationId, holdLimitBreachTaskAmount, transferId)
+        then:
+            0 * profileService.getProfileById(profileId)
+            1 * features.assignForProfile(Feature.WP_HOLD_LIMIT_REMEDIATION_ENABLED, profileId) >> true
+            1 * holdLimitBreachRecordService.getHoldLimitBreachByBalanceReservationId(balanceReservationId) >> existingTask
+            shouldCreateNewTask * holdLimitBreachRecordService.createHoldLimitBreachEntry(profileId, balanceReservationId, holdLimitBreachTaskAmount) >> holdLimitBreach
+            1 * publicHoldLimitBreachTransformer.toPresentation(new HoldLimitBreachTransformCommand(holdLimitBreach)) >> publicHoldLimitBreach
+            1 * kafkaHelper.sendTransactionalJsonMessage(KafkaTopics.AUTO_TRANSFER_OUT_HOLD_LIMIT_BREACH_UPDATE, {
+                it instanceof HoldLimitBreachUpdateEvent
+                it.id() == holdLimitBreachId
+                it.profileId() == profileId
+                it.state() == PublicHoldLimitBreachState.OPEN
+                it.closingReason() == null
+            } as HoldLimitBreachUpdateEvent, profileId.toString())
+            0 * taskServiceClient.saveTask(*_)
+            0 * notificationHandlerService.buildNotificationCommandForBalanceReservation(*_)
+            0 * notificationClient.sendNotification(*_)
+        where:
+            taskExists << [true, false]
+    }
+
+    def "closeHoldLimitBreach when feature is disabled saves task"() {
         given:
             Long holdLimitBreachId = 1L
             Long profileId = 2L
@@ -96,6 +150,7 @@ class HoldLimitBreachServiceSpec extends Specification {
             holdLimitBreachService.closeHoldLimitBreachTask(holdLimitBreachId, null)
         then:
             1 * holdLimitBreachRecordService.markHoldLimitBreachAsClosed(holdLimitBreachId, null) >> holdLimitBreach
+            1 * features.assignForProfile(Feature.WP_HOLD_LIMIT_REMEDIATION_ENABLED, profileId) >> false
             1 * taskServiceClient.saveTask({
                 it instanceof SaveCollectExcessMoneyTransferRecipientCommand
                 it.resource.id == "1"
@@ -108,6 +163,34 @@ class HoldLimitBreachServiceSpec extends Specification {
                 it.money == null
                 it.transferId == null
             } as SaveCollectExcessMoneyTransferRecipientCommand)
+            0 * kafkaHelper.sendTransactionalJsonMessage(*_)
+    }
+
+    def "closeHoldLimitBreach when feature is enabled sends kafka event instead of saving task"() {
+        given:
+            Long holdLimitBreachId = 1L
+            Long profileId = 2L
+            Long balanceReservationId = 3L
+            Instant createdAt = Instant.now().minusSeconds(20)
+            Instant closedAt = Instant.now()
+            HoldLimitBreach holdLimitBreach = HoldLimitBreachFactory.aLaunchpadTask(holdLimitBreachId, profileId, balanceReservationId, createdAt, closedAt, closedAt)
+            PublicHoldLimitBreach publicHoldLimitBreach = PublicHoldLimitBreach.builder()
+                .id(holdLimitBreachId).profileId(profileId).amount(null).currency(null)
+                .createdAt(createdAt).updatedAt(closedAt).closingReason(PublicHoldLimitBreachClosingReason.AUTOMATICALLY_RESOLVED).state(PublicHoldLimitBreachState.CLOSED).build()
+        when:
+            holdLimitBreachService.closeHoldLimitBreachTask(holdLimitBreachId, null)
+        then:
+            1 * holdLimitBreachRecordService.markHoldLimitBreachAsClosed(holdLimitBreachId, null) >> holdLimitBreach
+            1 * features.assignForProfile(Feature.WP_HOLD_LIMIT_REMEDIATION_ENABLED, profileId) >> true
+            1 * publicHoldLimitBreachTransformer.toPresentation(new HoldLimitBreachTransformCommand(holdLimitBreach)) >> publicHoldLimitBreach
+            1 * kafkaHelper.sendTransactionalJsonMessage(KafkaTopics.AUTO_TRANSFER_OUT_HOLD_LIMIT_BREACH_UPDATE, {
+                it instanceof HoldLimitBreachUpdateEvent
+                it.id() == holdLimitBreachId
+                it.profileId() == profileId
+                it.state() == PublicHoldLimitBreachState.CLOSED
+                it.closingReason() == PublicHoldLimitBreachClosingReason.AUTOMATICALLY_RESOLVED
+            } as HoldLimitBreachUpdateEvent, profileId.toString())
+            0 * taskServiceClient.saveTask(*_)
     }
 
 }
