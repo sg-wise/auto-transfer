@@ -4,6 +4,11 @@ import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
 import com.transferwise.autotransfer.config.security.policy.backoffice.DebugDevPolicy;
 import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEastAsiaDevPolicy;
 import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.SendJpyDefaultHoldingLimitNotif;
+import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountError;
+import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountRequest;
+import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountResponse;
+import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyAccountService;
+import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyAccountValidationException;
 import com.transferwise.autotransfer.receiveonly.tasks.IndiaReceiveOnlyProfileHandler;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
@@ -43,6 +48,7 @@ public class DebugController {
     private final SelfServiceClient selfServiceClient;
     private final MmRuleExecutorClient mmRuleExecutorClient;
     private final SendJpyDefaultHoldingLimitNotif sendJpyDefaultHoldingLimitNotif;
+    private final ReceiveOnlyAccountService receiveOnlyAccountService;
 
     // temporary endpoint added to retrigger processing a deposit event
     @PostMapping(path = "/auto-transfer-receive-only-deposit-event", consumes = "application/json")
@@ -95,6 +101,25 @@ public class DebugController {
         ProfileLimit profileLimit = mmRuleExecutorClient.getProfileLimit(query).block();
         log.info("Profile limit for profileId: {} and limitKey: {} is: {}", profileId, limitKey, profileLimit);
         return ResponseEntity.ok(profileLimit);
+    }
+
+    @PostMapping(path = "/receive-only-account/{profileId}", consumes = "application/json")
+    public ResponseEntity<CreateReceiveOnlyAccountResponse> submitReceiveOnlyAccount(
+        @PathVariable Long profileId,
+        @RequestBody CreateReceiveOnlyAccountRequest request
+    ) {
+        try {
+            var account = receiveOnlyAccountService.setReceiveOnlyBankAccountForProfile(profileId, request);
+            return ResponseEntity.ok(CreateReceiveOnlyAccountResponse.builder().account(account).build());
+        } catch (ReceiveOnlyAccountValidationException e) {
+            return ResponseEntity.unprocessableEntity()
+                .body(CreateReceiveOnlyAccountResponse.builder().error(e.getError()).build());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                .body(CreateReceiveOnlyAccountResponse.builder()
+                    .error(CreateReceiveOnlyAccountError.builder().message(e.getMessage()).build())
+                    .build());
+        }
     }
 
     @PostMapping(path = "/jpy-limit-2-month-notification/{profileId}/send")
