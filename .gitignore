@@ -31,3 +31,5 @@ application.pid
 /dist/
 /nbdist/
 /.nb-gradle/
+
+.worktrees/
