@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.cron
 
+import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.tasks.impl.jobs.interfaces.IJob
 import spock.lang.Specification
@@ -11,15 +12,29 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 class JpyLadUnusedFundsReminderCronJobTest extends Specification {
-    private final IJob job = new JpyLadUnusedFundsReminderCronJob(null, null, null, null)
+    private final Features features = Mock(Features)
+    private final IJob job = new JpyLadUnusedFundsReminderCronJob(null, null, null, null, features)
 
     def cleanup() {
         ClockHolder.setClock(Clock.systemUTC())
     }
 
-    @Unroll
-    def "test get next run time"(String nowDatetime, String expectedExecutionDatetime) {
+    def "test get next run time when test cron schedule is enabled runs every 5 minutes"() {
         given:
+            features.isEnabled("jpy-lad-test-cron-schedule-enabled") >> true
+            def now = Instant.parse("2025-01-01T03:00:00Z")
+            ClockHolder.setClock(Clock.fixed(now, ZoneId.of("UTC")))
+        when:
+            def executionTime = job.getNextRunTime()
+        then:
+            executionTime.isAfter(ZonedDateTime.now(ZoneId.of("Asia/Tokyo")))
+            executionTime.isBefore(ZonedDateTime.now(ZoneId.of("Asia/Tokyo")).plusMinutes(6))
+    }
+
+    @Unroll
+    def "test get next run time when test cron schedule is disabled runs daily at 12pm Japan time"(String nowDatetime, String expectedExecutionDatetime) {
+        given:
+            features.isEnabled("jpy-lad-test-cron-schedule-enabled") >> false
             Instant now = Instant.parse(nowDatetime)
             ClockHolder.setClock(Clock.fixed(now, ZoneId.of("UTC")))
         when:

@@ -13,6 +13,11 @@ public class FeatureGateway implements Features {
     }
 
     @Override
+    public boolean isEnabled(String featureName) {
+        return featureServiceClient.isEnabled(featureName);
+    }
+
+    @Override
     public boolean isEnabledForProfile(String featureName, Long profileId) {
         return featureServiceClient.isEnabledForProfile(featureName, profileId);
     }

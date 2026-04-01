@@ -1,6 +1,8 @@
 package com.transferwise.autotransfer.client.feature;
 
 public interface Features {
+  boolean isEnabled(String featureName);
+
   boolean isEnabledForProfile(String featureName, Long profileId);
 
   boolean assignForProfile(String featureName, Long profileId);

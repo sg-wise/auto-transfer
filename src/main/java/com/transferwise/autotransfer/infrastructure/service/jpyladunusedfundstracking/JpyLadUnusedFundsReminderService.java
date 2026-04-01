@@ -42,6 +42,8 @@ public class JpyLadUnusedFundsReminderService {
         Profile profile = profileService.getProfileById(profileId);
         MoneyValue balance = getProfileBalance(profileId, profile);
         CreateMessageCommand command = buildReminderNotificationCommand(profileId, profile, balance);
+        log.info("Sending email notification for profileId: {}, notificationId: {}, balance: {} {}",
+            profileId, REMINDER_NOTIFICATION_ID, balance.getValue(), balance.getCurrency().getCode());
         notificationServiceClient.sendNotification(command);
     }
 

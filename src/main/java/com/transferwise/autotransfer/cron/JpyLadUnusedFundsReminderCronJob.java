@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.cron;
 
+import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.model.JpyLadUnusedFundsReminderCommand;
 import com.transferwise.autotransfer.persistence.model.jpyladunusedfundstracking.JpyLadUnusedFundsTracking;
 import com.transferwise.autotransfer.persistence.model.jpyladunusedfundstracking.JpyLadUnusedFundsTrackingState;
@@ -30,24 +31,43 @@ import java.util.UUID;
 @Component
 public class JpyLadUnusedFundsReminderCronJob implements IJob {
 
+    private static final int FIRST_REMINDER_DAYS = 30;
+    private static final int SECOND_REMINDER_DAYS = 60;
+    private static final int THIRD_REMINDER_DAYS = 90;
+
+    private static final int TEST_FIRST_REMINDER_MINUTES = 10;
+    private static final int TEST_SECOND_REMINDER_MINUTES = 20;
+    private static final int TEST_THIRD_REMINDER_MINUTES = 30;
+
+    private static final String TEST_CRON_SCHEDULE_FEATURE_FLAG = "jpy-lad-test-cron-schedule-enabled";
+    private static final String TEST_REMINDER_INTERVALS_FEATURE_FLAG = "jpy-lad-test-intervals-enabled";
+
     private final JpyLadUnusedFundsTrackingRepository repository;
     private final ITasksService tasksService;
     private final ITransactionsHelper transactionsHelper;
     private final TaskDataSerializer taskDataSerializer;
+    private final Features features;
 
     public JpyLadUnusedFundsReminderCronJob(
         JpyLadUnusedFundsTrackingRepository repository,
         ITasksService tasksService,
         ITransactionsHelper transactionsHelper,
-        TaskDataSerializer taskDataSerializer) {
+        TaskDataSerializer taskDataSerializer,
+        Features features) {
         this.repository = repository;
         this.tasksService = tasksService;
         this.transactionsHelper = transactionsHelper;
         this.taskDataSerializer = taskDataSerializer;
+        this.features = features;
     }
 
     @Override
     public ZonedDateTime getNextRunTime() {
+        if (isTestCronScheduleEnabled()) {
+            // Run every 5 minutes in test mode
+            return ZonedDateTime.now(ZoneId.of("Asia/Tokyo")).plusMinutes(5);
+        }
+
         // Run daily at 12pm Japan Time
         return CronExpression.parse("0 0 12 ? * *").next(ZonedDateTime.ofInstant(ClockHolder.getClock().instant(), ZoneId.of("Asia/Tokyo")));
     }
@@ -55,53 +75,72 @@ public class JpyLadUnusedFundsReminderCronJob implements IJob {
     @Override
     public ProcessResult process(ITask task) {
         Instant now = ClockHolder.getClock().instant();
-        Instant thirtyDaysAgo = now.minus(30, ChronoUnit.DAYS);
-        Instant sixtyDaysAgo = now.minus(60, ChronoUnit.DAYS);
-        Instant ninetyDaysAgo = now.minus(90, ChronoUnit.DAYS);
 
-        // Process first reminders (30+ days in TRACKING_STARTED)
-        List<JpyLadUnusedFundsTracking> needingFirstReminder = repository.findTrackingNeedingReminderByState(
+        // Query with most aggressive thresholds (test mode) to capture all candidates
+        Instant tenMinutesAgo = now.minus(TEST_FIRST_REMINDER_MINUTES, ChronoUnit.MINUTES);
+        Instant twentyMinutesAgo = now.minus(TEST_SECOND_REMINDER_MINUTES, ChronoUnit.MINUTES);
+        Instant thirtyMinutesAgo = now.minus(TEST_THIRD_REMINDER_MINUTES, ChronoUnit.MINUTES);
+
+        // Process first reminders
+        List<JpyLadUnusedFundsTracking> firstReminderCandidates = repository.findTrackingNeedingReminderByState(
             JpyLadUnusedFundsTrackingState.TRACKING_STARTED,
-            thirtyDaysAgo
+            tenMinutesAgo
         );
-        enqueueReminderTasks(needingFirstReminder);
+        processReminderCandidates(firstReminderCandidates, now, TEST_FIRST_REMINDER_MINUTES, FIRST_REMINDER_DAYS);
 
-        // Process second reminders (60+ days in FIRST_REMINDER_SENT)
-        List<JpyLadUnusedFundsTracking> needingSecondReminder = repository.findTrackingNeedingReminderByState(
+        // Process second reminders
+        List<JpyLadUnusedFundsTracking> secondReminderCandidates = repository.findTrackingNeedingReminderByState(
             JpyLadUnusedFundsTrackingState.FIRST_REMINDER_SENT,
-            sixtyDaysAgo
+            twentyMinutesAgo
         );
-        enqueueReminderTasks(needingSecondReminder);
+        processReminderCandidates(secondReminderCandidates, now, TEST_SECOND_REMINDER_MINUTES, SECOND_REMINDER_DAYS);
 
-        // Process third reminders (90+ days in SECOND_REMINDER_SENT)
-        List<JpyLadUnusedFundsTracking> needingThirdReminder = repository.findTrackingNeedingReminderByState(
+        // Process third reminders
+        List<JpyLadUnusedFundsTracking> thirdReminderCandidates = repository.findTrackingNeedingReminderByState(
             JpyLadUnusedFundsTrackingState.SECOND_REMINDER_SENT,
-            ninetyDaysAgo
+            thirtyMinutesAgo
         );
-        enqueueReminderTasks(needingThirdReminder);
+        processReminderCandidates(thirdReminderCandidates, now, TEST_THIRD_REMINDER_MINUTES, THIRD_REMINDER_DAYS);
 
         return new ProcessResult().setResultCode(ProcessResult.ResultCode.SUCCESS);
+    }
+
+    private void processReminderCandidates(List<JpyLadUnusedFundsTracking> candidates, Instant now,
+                                           int testMinutes, int prodDays) {
+        for (JpyLadUnusedFundsTracking tracking : candidates) {
+            boolean isTestProfile = features.isEnabledForProfile(
+                TEST_REMINDER_INTERVALS_FEATURE_FLAG,
+                tracking.getProfileId()
+            );
+
+            Instant applicableThreshold = isTestProfile
+                ? now.minus(testMinutes, ChronoUnit.MINUTES)
+                : now.minus(prodDays, ChronoUnit.DAYS);
+
+            // Only enqueue if tracking started at or before the applicable threshold
+            if (!tracking.getStartedAt().isAfter(applicableThreshold)) {
+                transactionsHelper.withTransaction().asNew().call(() -> {
+                    try {
+                        enqueueReminderTask(tracking);
+                        log.info("[JpyLadUnusedFundsReminderCronJob] Enqueued reminder task for profile {} (tracking id: {}, state: {}, isTestProfile: {})",
+                            tracking.getProfileId(), tracking.getId(), tracking.getState(), isTestProfile);
+                    } catch (Exception e) {
+                        log.error("[JpyLadUnusedFundsReminderCronJob] Error enqueueing task for tracking {}: {}", tracking.getId(), e.getMessage());
+                        throw new RuntimeException("Error enqueueing reminder task", e);
+                    }
+                    return null;
+                });
+            }
+        }
+    }
+
+    private boolean isTestCronScheduleEnabled() {
+        return features.isEnabled(TEST_CRON_SCHEDULE_FEATURE_FLAG);
     }
 
     @Override
     public ITaskRetryPolicy getFailureRetryPolicy() {
         return new ExponentialTaskRetryPolicy().setDelay(Duration.ofMinutes(1)).setMaxCount(3);
-    }
-
-    private void enqueueReminderTasks(List<JpyLadUnusedFundsTracking> trackings) {
-        for (JpyLadUnusedFundsTracking tracking : trackings) {
-            transactionsHelper.withTransaction().asNew().call(() -> {
-                try {
-                    enqueueReminderTask(tracking);
-                    log.info("[JpyLadUnusedFundsReminderCronJob] Enqueued reminder task for profile {} (tracking id: {}, state: {})",
-                        tracking.getProfileId(), tracking.getId(), tracking.getState());
-                } catch (Exception e) {
-                    log.error("[JpyLadUnusedFundsReminderCronJob] Error enqueueing task for tracking {}: {}", tracking.getId(), e.getMessage());
-                    throw new RuntimeException("Error enqueueing reminder task", e);
-                }
-                return null;
-            });
-        }
     }
 
     private void enqueueReminderTask(JpyLadUnusedFundsTracking tracking) {
