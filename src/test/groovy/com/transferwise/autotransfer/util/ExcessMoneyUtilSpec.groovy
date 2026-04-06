@@ -33,7 +33,7 @@ class ExcessMoneyUtilSpec extends Specification {
         then:
             result == currentDateTime
         where:
-            currentDate                     | currentTime
+            currentDate              | currentTime
             LocalDate.of(2025, 3, 9) | LocalTime.of(10, 30)
             LocalDate.of(2025, 3, 9) | LocalTime.of(23, 45)
             LocalDate.of(2025, 3, 9) | LocalTime.of(0, 15)
@@ -41,7 +41,7 @@ class ExcessMoneyUtilSpec extends Specification {
 
     @Unroll
     def "getExcessMoneyTaskRunTime returns immediate time when current time is after EOD window start (#currentTime)"() {
-        given: "current time is #currentTime which is after 23:30"
+        given: "current time is #currentTime which is after 23:15"
             def zoneId = ZoneId.of("Asia/Singapore")
             def currentDate = LocalDate.of(2025, 3, 9)
             def currentDateTime = ZonedDateTime.of(currentDate.atTime(currentTime), zoneId)
@@ -57,6 +57,7 @@ class ExcessMoneyUtilSpec extends Specification {
             result == currentDateTime
         where:
             currentTime << [
+                LocalTime.of(23, 15),
                 LocalTime.of(23, 30),
                 LocalTime.of(23, 45),
                 LocalTime.of(23, 59, 59)
@@ -64,8 +65,8 @@ class ExcessMoneyUtilSpec extends Specification {
     }
 
     @Unroll
-    def "getExcessMoneyTaskRunTime schedules for EOD window when current time is before 23:30 (#currentTime)"() {
-        given: "current time is #currentTime which is before 23:30"
+    def "getExcessMoneyTaskRunTime schedules for EOD window when current time is before 23:15 (#currentTime)"() {
+        given: "current time is #currentTime which is before 23:15"
             def zoneId = ZoneId.of("Asia/Kuala_Lumpur")
             def currentDate = LocalDate.of(2025, 3, 9)
             def currentDateTime = ZonedDateTime.of(currentDate.atTime(currentTime), zoneId)
@@ -75,8 +76,8 @@ class ExcessMoneyUtilSpec extends Specification {
                 getRefundFrequency() >> ExcessMoneyRefundRule.RefundTime.RefundFrequency.END_OF_DAY
                 getRefundTimeZone() >> zoneId
             }
-        and: "expected time is 23:30 on the same day"
-            def expectedDateTime = ZonedDateTime.of(currentDate.atTime(LocalTime.of(23, 30, 0, 0)), zoneId)
+        and: "expected time is 23:15 on the same day"
+            def expectedDateTime = ZonedDateTime.of(currentDate.atTime(LocalTime.of(23, 15, 0, 0)), zoneId)
         when:
             def result = ExcessMoneyUtil.getExcessMoneyTaskRunTime(refundTime)
         then:
@@ -86,7 +87,7 @@ class ExcessMoneyUtilSpec extends Specification {
                 LocalTime.of(0, 0),
                 LocalTime.of(10, 30),
                 LocalTime.of(18, 45),
-                LocalTime.of(23, 29, 59)
+                LocalTime.of(23, 14, 59)
             ]
     }
 
@@ -107,6 +108,6 @@ class ExcessMoneyUtilSpec extends Specification {
             def result = ExcessMoneyUtil.getExcessMoneyTaskRunTime(refundTime)
         then: "result should be in Singapore timezone"
             result.getZone() == singaporeZone
-            result.toLocalTime() == LocalTime.of(23, 30, 0, 0)
+            result.toLocalTime() == LocalTime.of(23, 15, 0, 0)
     }
 }

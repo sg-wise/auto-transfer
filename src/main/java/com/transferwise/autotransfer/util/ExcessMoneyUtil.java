@@ -13,7 +13,8 @@ import java.time.ZonedDateTime;
 
 @UtilityClass
 public class ExcessMoneyUtil {
-    private static final LocalTime EOD_REFUND_WINDOW_START = LocalTime.of(23, 30); // 11:30 PM at local TZ
+    // 11:15PM has been set as the current excess money flow runs at 11:30PM which will deactivate MCA if balance is above threshold
+    private static final LocalTime EOD_REFUND_WINDOW_START = LocalTime.of(23, 15); // 11:15 PM at local TZ
     private static final String TIGER_BROKERS_CLIENT_ID = "tigerbrokers-cards";
 
     public ZonedDateTime getExcessMoneyTaskRunTime(ExcessMoneyRefundRule.RefundTime refundTime) {

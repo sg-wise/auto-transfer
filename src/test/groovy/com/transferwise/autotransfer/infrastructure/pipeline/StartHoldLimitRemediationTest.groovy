@@ -1,9 +1,12 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
+import com.google.common.collect.ImmutableSet
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
+import com.transferwise.autotransfer.config.ExcessMoneyRefundRule
+import com.transferwise.autotransfer.config.notification.restricted.SetExternalAccountToRestoreMca
 import com.transferwise.autotransfer.factory.AccountFactory
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService
@@ -12,6 +15,7 @@ import com.transferwise.autotransfer.infrastructure.service.common.ProfileServic
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.StartHoldLimitRemediation
+import com.transferwise.autotransfer.infrastructure.service.limits.DefaultLimitProvider
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
@@ -22,11 +26,14 @@ import com.transferwise.autotransfer.utils.BalanceHelper
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
+import com.transferwise.profile.interfaces.ProfileType
 import com.transferwise.tasks.ITasksService
 import com.transferwise.tasks.TaskDataSerializer
 import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.balance.interfaces.vo.v4.BalanceValue
 import spock.lang.Specification
+
+import java.time.ZoneId
 
 class StartHoldLimitRemediationTest extends Specification {
 
@@ -283,8 +290,16 @@ class StartHoldLimitRemediationTest extends Specification {
     }
 
     def anExcessMoneyAccount(MoneyValue excessMoney, Profile profile) {
+        def rule = ExcessMoneyRefundRule.builder()
+            .profileCountry(Country.findByIso3Code(profile.getAddress().getCountryIso3Code()).orElse(Country.MY))
+            .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
+            .limitProvider(new DefaultLimitProvider(new BigDecimal(5000), excessMoney.getCurrency()))
+            .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
+            .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
+            .build()
+
         new ExcessMoney(
-            null,
+            rule,
             excessMoney,
             excessMoney,
             profile

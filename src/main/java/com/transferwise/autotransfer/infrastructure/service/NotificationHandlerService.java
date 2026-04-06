@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.infrastructure.service;
 
 import com.transferwise.autotransfer.config.notification.Notification;
 import com.transferwise.autotransfer.config.notification.holdlimitexceeded.ActionRequiredToReleaseReservation;
+import com.transferwise.autotransfer.config.notification.holdlimitexceeded.HoldLimitExceededBalanceReservationNotificationTemplate;
 import com.transferwise.autotransfer.config.notification.restricted.McaRestrictedNotificationTemplate;
 import com.transferwise.autotransfer.config.notification.warning.HoldLimitBreachedNotificationTemplate;
 import com.transferwise.autotransfer.model.ExcessMoney;
@@ -50,14 +51,14 @@ public class NotificationHandlerService {
             .build();
     }
 
-    public CreateMessageCommand buildNotificationCommandForBalanceReservation(Long profileId, Long userId, Long launchpadTaskId, BigDecimal reservationAmount, SiteCurrency reservationCurrency) {
-        Notification notification = new ActionRequiredToReleaseReservation().fillWith(profileId, launchpadTaskId, reservationAmount, reservationCurrency);
+    public CreateMessageCommand buildNotificationCommandForBalanceReservation(HoldLimitExceededBalanceReservationNotificationTemplate.HoldLimitExceededNotificationPayload payload) {
+        Notification notification = new ActionRequiredToReleaseReservation().fillWith(payload);
 
         return CreateMessageCommand.builder()
             .notificationId(notification.notificationId())
             .id(UUID.randomUUID().toString())
-            .profileId(profileId)
-            .userId(userId)
+            .profileId(payload.getProfileId())
+            .userId(payload.getUserId())
             .payload(notification.payload())
             .build();
     }

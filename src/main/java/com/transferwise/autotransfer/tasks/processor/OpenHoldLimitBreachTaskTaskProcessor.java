@@ -31,7 +31,10 @@ public class OpenHoldLimitBreachTaskTaskProcessor implements ISyncTaskProcessor 
                 command.profileId(),
                 command.balanceReservationId(),
                 command.launchpadTaskAmount(),
-                command.transferId());
+                command.transferId(),
+                command.limitAmount(),
+                command.excessAmount()
+            );
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
         } catch (Exception ex) {
             log.error("Error occurred while processing. Will commit and retry. Exception: {}", ex.getMessage(), ex);

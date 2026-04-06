@@ -5,17 +5,21 @@ import com.transferwise.autotransfer.api.holdlimitexceeded.PublicHoldLimitBreach
 import com.transferwise.autotransfer.api.holdlimitexceeded.PublicHoldLimitBreachTransformer;
 import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
+import com.transferwise.autotransfer.config.notification.holdlimitexceeded.ActionRequiredToReleaseReservation;
+import com.transferwise.autotransfer.config.notification.holdlimitexceeded.HoldLimitExceededBalanceReservationNotificationTemplate;
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService;
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService;
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitBreachUpdateEvent;
+import com.transferwise.autotransfer.model.notification.AmountInformationPayload;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach;
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason;
 import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
 import com.transferwise.autotransfer.util.Feature;
-import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.common.domain.Country;
 import com.transferwise.profile.interfaces.Profile;
+import com.wise.balance.interfaces.vo.MoneyValue;
 import com.wise.service.task.client.TaskServiceClient;
 import com.wise.service.task.interfaces.Money;
 import com.wise.service.task.interfaces.TaskAssignee;
@@ -49,7 +53,8 @@ public class HoldLimitBreachService {
         return holdLimitBreachRecordService.getHoldLimitBreachById(holdLimitBreachId);
     }
 
-    public void openHoldLimitBreach(Long profileId, Long balanceReservationId, Money holdLimitBreachAmount, Long transferId) {
+    public void openHoldLimitBreach(Long profileId, Long balanceReservationId, Money holdLimitBreachAmount, Long transferId,
+                                    MoneyValue limitAmount, MoneyValue excessAmount) {
         boolean isWPHoldLimitRemediationEnabled = isWPHoldLimitRemediationEnabled(profileId);
         HoldLimitBreach holdLimitBreachTask = getHoldLimitBreachEntry(profileId, balanceReservationId, holdLimitBreachAmount);
         log.info("[openHoldLimitBreachTask] holdLimitBreachTask opened: {} for profile {}", holdLimitBreachTask.getId(), profileId);
@@ -58,7 +63,28 @@ public class HoldLimitBreachService {
         } else {
             Profile profile = profileService.getProfileById(profileId);
             taskServiceClient.saveTask(getNewTaskCommand(holdLimitBreachTask.getId(), holdLimitBreachTask.getCreatedAt(), profileId, holdLimitBreachAmount, transferId));
-            notifyCustomerToActionOnBalanceReservation(profileId, profile.getUserId(), holdLimitBreachTask.getId(), holdLimitBreachAmount.getAmount(), holdLimitBreachAmount.getCurrency());
+            String countryIso3Code = profile.getAddress() != null ? profile.getAddress().getCountryIso3Code() : null;
+            var notificationId = Country.SG.countryISO3code().equalsIgnoreCase(countryIso3Code)
+                ? ActionRequiredToReleaseReservation.SG_NOTIFICATION_ID : ActionRequiredToReleaseReservation.MY_NOTIFICATION_ID;
+
+            // Backward compatibility: handle null limitAmount/excessAmount for old tasks
+            AmountInformationPayload excessAmountPayload = excessAmount != null
+                ? AmountInformationPayload.builder().amount(excessAmount.getValue()).currency(excessAmount.getCurrency().name()).build()
+                : null;
+            AmountInformationPayload limitAmountPayload = limitAmount != null
+                ? AmountInformationPayload.builder().amount(limitAmount.getValue()).currency(limitAmount.getCurrency().name()).build()
+                : null;
+
+            var payload = HoldLimitExceededBalanceReservationNotificationTemplate.HoldLimitExceededNotificationPayload.builder()
+                .profileId(profileId)
+                .userId(profile.getUserId())
+                .launchpadTaskId(holdLimitBreachTask.getId())
+                .reservationAmount(holdLimitBreachAmount.getAmount())
+                .reservationCurrency(holdLimitBreachAmount.getCurrency())
+                .excessAmount(excessAmountPayload)
+                .limitAmount(limitAmountPayload)
+                .notificationId(notificationId).build();
+            notifyCustomerToActionOnBalanceReservation(payload);
         }
     }
 
@@ -140,9 +166,9 @@ public class HoldLimitBreachService {
         kafkaHelper.sendTransactionalJsonMessage(KafkaTopics.AUTO_TRANSFER_OUT_HOLD_LIMIT_BREACH_UPDATE, event, holdLimitBreach.getProfileId().toString());
     }
 
-    private void notifyCustomerToActionOnBalanceReservation(Long profileId, Long userId, Long holdLimitBreachId, BigDecimal reservationAmount, SiteCurrency reservationCurrency) {
-        CreateMessageCommand command = notificationHandlerService.buildNotificationCommandForBalanceReservation(profileId, userId, holdLimitBreachId, reservationAmount, reservationCurrency);
-        log.info("[openHoldLimitBreach] Sending email on balance reservation {} with id {} for profile {}", command.getNotificationId(), command.getId(), profileId);
+    private void notifyCustomerToActionOnBalanceReservation(HoldLimitExceededBalanceReservationNotificationTemplate.HoldLimitExceededNotificationPayload payload) {
+        CreateMessageCommand command = notificationHandlerService.buildNotificationCommandForBalanceReservation(payload);
+        log.info("[openHoldLimitBreach] Sending email on balance reservation {} with id {} for profile {}", command.getNotificationId(), command.getId(), payload.getProfileId());
         notificationClient.sendNotification(command);
     }
 }

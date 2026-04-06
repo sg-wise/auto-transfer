@@ -17,8 +17,10 @@ import com.transferwise.autotransfer.service.messaging.IKafkaHelper
 import com.transferwise.autotransfer.tasks.KafkaTopics
 import com.transferwise.autotransfer.util.Feature
 import com.transferwise.autotransfer.utils.HoldLimitBreachFactory
+import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
+import com.wise.balance.interfaces.vo.MoneyValue
 import com.wise.service.task.client.TaskServiceClient
 import com.wise.service.task.interfaces.Money
 import com.wise.service.task.interfaces.TaskResourceType
@@ -62,21 +64,23 @@ class HoldLimitBreachServiceSpec extends Specification {
     }
 
     @Unroll
-    def "openHoldLimitBreach when feature is disabled saves task and sends notification"() {
+    def "openHoldLimitBreach when feature is disabled saves task and sends notification with correct notification ID for #profileCountry"() {
         given:
             Long holdLimitBreachId = 1L
             Long profileId = 2L
             Long balanceReservationId = 3L
             Money holdLimitBreachTaskAmount = new Money(SiteCurrency.MYR, BigDecimal.TEN)
             Long transferId = 4L
+            MoneyValue limitAmount = new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.MYR)
+            MoneyValue excessAmount = new MoneyValue(BigDecimal.valueOf(10), SiteCurrency.MYR)
 
-            Profile profile = ProfileFactory.aProfileWithProperties([id: profileId])
+            Profile profile = ProfileFactory.aProfileWithProperties([id: profileId, country: profileCountry])
             HoldLimitBreach holdLimitBreach = HoldLimitBreachFactory.aNewLaunchpadTask(holdLimitBreachId, profileId, balanceReservationId, Instant.now())
             Optional<HoldLimitBreach> existingTask = taskExists ? Optional.of(holdLimitBreach) : Optional.empty() as Optional<HoldLimitBreach>
             Long shouldCreateNewTask = taskExists ? 0L : 1L
-            def command = CreateMessageCommand.builder().id("1231").notificationId("myr-limit-transfer-requires-action").build()
+            def command = CreateMessageCommand.builder().id("1231").notificationId(expectedNotificationId).build()
         when:
-            holdLimitBreachService.openHoldLimitBreach(profileId, balanceReservationId, holdLimitBreachTaskAmount, transferId)
+            holdLimitBreachService.openHoldLimitBreach(profileId, balanceReservationId, holdLimitBreachTaskAmount, transferId, limitAmount, excessAmount)
         then:
             1 * profileService.getProfileById(profileId) >> profile
             1 * features.assignForProfile(Feature.WP_HOLD_LIMIT_REMEDIATION_ENABLED, profileId) >> false
@@ -94,11 +98,26 @@ class HoldLimitBreachServiceSpec extends Specification {
                 it.money == holdLimitBreachTaskAmount
                 it.transferId == transferId
             } as SaveCollectExcessMoneyTransferRecipientCommand)
-            1 * notificationHandlerService.buildNotificationCommandForBalanceReservation(profileId, profile.getUserId(), holdLimitBreachId, holdLimitBreachTaskAmount.getAmount(), holdLimitBreachTaskAmount.getCurrency()) >> command
+            1 * notificationHandlerService.buildNotificationCommandForBalanceReservation({
+                it.profileId == profileId
+                it.userId == profile.getUserId()
+                it.launchpadTaskId == holdLimitBreachId
+                it.reservationAmount == holdLimitBreachTaskAmount.getAmount()
+                it.reservationCurrency == holdLimitBreachTaskAmount.getCurrency()
+                it.excessAmount.amount == excessAmount.getValue()
+                it.excessAmount.currency == excessAmount.getCurrency().name()
+                it.limitAmount.amount == limitAmount.getValue()
+                it.limitAmount.currency == limitAmount.getCurrency().name()
+                it.notificationId == expectedNotificationId
+            }) >> command
             1 * notificationClient.sendNotification(command)
             0 * kafkaHelper.sendTransactionalJsonMessage(*_)
         where:
-            taskExists << [true, false]
+            taskExists | profileCountry | expectedNotificationId
+            true       | Country.SG     | "sgd-limit-transfer-requires-action"
+            false      | Country.SG     | "sgd-limit-transfer-requires-action"
+            true       | Country.MY     | "myr-limit-transfer-requires-action"
+            false      | Country.MY     | "myr-limit-transfer-requires-action"
     }
 
     @Unroll
@@ -109,6 +128,8 @@ class HoldLimitBreachServiceSpec extends Specification {
             Long balanceReservationId = 3L
             Money holdLimitBreachTaskAmount = new Money(SiteCurrency.MYR, BigDecimal.TEN)
             Long transferId = 4L
+            MoneyValue limitAmount = new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.MYR)
+            MoneyValue excessAmount = new MoneyValue(BigDecimal.valueOf(10), SiteCurrency.MYR)
             Instant now = Instant.now()
 
             Profile profile = ProfileFactory.aProfileWithProperties([id: profileId])
@@ -119,7 +140,7 @@ class HoldLimitBreachServiceSpec extends Specification {
                 .id(holdLimitBreachId).profileId(profileId).amount(holdLimitBreachTaskAmount.getAmount()).currency(holdLimitBreachTaskAmount.getCurrency().name())
                 .createdAt(now).updatedAt(now).closingReason(null).state(PublicHoldLimitBreachState.OPEN).build()
         when:
-            holdLimitBreachService.openHoldLimitBreach(profileId, balanceReservationId, holdLimitBreachTaskAmount, transferId)
+            holdLimitBreachService.openHoldLimitBreach(profileId, balanceReservationId, holdLimitBreachTaskAmount, transferId, limitAmount, excessAmount)
         then:
             0 * profileService.getProfileById(profileId)
             1 * features.assignForProfile(Feature.WP_HOLD_LIMIT_REMEDIATION_ENABLED, profileId) >> true
@@ -191,6 +212,48 @@ class HoldLimitBreachServiceSpec extends Specification {
                 it.closingReason() == PublicHoldLimitBreachClosingReason.AUTOMATICALLY_RESOLVED
             } as HoldLimitBreachUpdateEvent, profileId.toString())
             0 * taskServiceClient.saveTask(*_)
+    }
+
+    def "openHoldLimitBreach when feature is disabled handles null limitAmount and excessAmount for backward compatibility"() {
+        given:
+            Long holdLimitBreachId = 1L
+            Long profileId = 2L
+            Long balanceReservationId = 3L
+            Money holdLimitBreachTaskAmount = new Money(SiteCurrency.MYR, BigDecimal.TEN)
+            Long transferId = 4L
+            MoneyValue limitAmount = null
+            MoneyValue excessAmount = null
+
+            Profile profile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.MY])
+            HoldLimitBreach holdLimitBreach = HoldLimitBreachFactory.aNewLaunchpadTask(holdLimitBreachId, profileId, balanceReservationId, Instant.now())
+            def command = CreateMessageCommand.builder().id("1231").notificationId("myr-limit-transfer-requires-action").build()
+        when:
+            holdLimitBreachService.openHoldLimitBreach(profileId, balanceReservationId, holdLimitBreachTaskAmount, transferId, limitAmount, excessAmount)
+        then:
+            1 * profileService.getProfileById(profileId) >> profile
+            1 * features.assignForProfile(Feature.WP_HOLD_LIMIT_REMEDIATION_ENABLED, profileId) >> false
+            1 * holdLimitBreachRecordService.getHoldLimitBreachByBalanceReservationId(balanceReservationId) >> Optional.empty()
+            1 * holdLimitBreachRecordService.createHoldLimitBreachEntry(profileId, balanceReservationId, holdLimitBreachTaskAmount) >> holdLimitBreach
+            1 * taskServiceClient.saveTask({
+                it instanceof SaveCollectExcessMoneyTransferRecipientCommand
+                it.resource.id == "1"
+                it.resource.type == TaskResourceType.HOLD_LIMIT_EXCEEDED
+                it.status == TaskStatus.NEW
+                it.money == holdLimitBreachTaskAmount
+                it.transferId == transferId
+            } as SaveCollectExcessMoneyTransferRecipientCommand)
+            1 * notificationHandlerService.buildNotificationCommandForBalanceReservation({
+                it.profileId == profileId
+                it.userId == profile.getUserId()
+                it.launchpadTaskId == holdLimitBreachId
+                it.reservationAmount == holdLimitBreachTaskAmount.getAmount()
+                it.reservationCurrency == holdLimitBreachTaskAmount.getCurrency()
+                it.excessAmount == null
+                it.limitAmount == null
+                it.notificationId == "myr-limit-transfer-requires-action"
+            }) >> command
+            1 * notificationClient.sendNotification(command)
+            0 * kafkaHelper.sendTransactionalJsonMessage(*_)
     }
 
 }

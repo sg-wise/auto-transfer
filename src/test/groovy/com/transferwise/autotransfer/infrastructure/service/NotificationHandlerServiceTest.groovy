@@ -2,12 +2,14 @@ package com.transferwise.autotransfer.infrastructure.service
 
 import com.google.common.collect.ImmutableSet
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule
+import com.transferwise.autotransfer.config.notification.holdlimitexceeded.HoldLimitExceededBalanceReservationNotificationTemplate
 import com.transferwise.autotransfer.config.notification.restricted.SetExternalAccountOrUseAssetsToRestoreMca
 import com.transferwise.autotransfer.config.notification.restricted.SetExternalAccountToRestoreMca
 import com.transferwise.autotransfer.config.notification.warning.SetExternalAccountOrUseAssetsToAvoidMcaRestriction
 import com.transferwise.autotransfer.config.notification.warning.SetExternalAccountToAvoidMcaRestriction
 import com.transferwise.autotransfer.infrastructure.service.limits.DefaultLimitProvider
 import com.transferwise.autotransfer.model.ExcessMoney
+import com.transferwise.autotransfer.model.notification.AmountInformationPayload
 import com.transferwise.common.domain.Country
 import com.transferwise.profile.interfaces.Address
 import com.transferwise.profile.interfaces.PersonalProfile
@@ -165,13 +167,56 @@ class NotificationHandlerServiceTest extends Specification {
             def launchpadTaskId = 11L
             def reservationAmount = BigDecimal.TEN
             def reservationCurrency = SiteCurrency.MYR
+            def limitAmount = AmountInformationPayload.builder().amount(BigDecimal.valueOf(100)).currency("MYR").build()
+            def excessAmount = AmountInformationPayload.builder().amount(BigDecimal.valueOf(10)).currency("MYR").build()
+            def payload = HoldLimitExceededBalanceReservationNotificationTemplate.HoldLimitExceededNotificationPayload.builder()
+                .profileId(profileId)
+                .userId(userId)
+                .launchpadTaskId(launchpadTaskId)
+                .reservationAmount(reservationAmount)
+                .reservationCurrency(reservationCurrency)
+                .limitAmount(limitAmount)
+                .excessAmount(excessAmount)
+                .notificationId("myr-limit-transfer-requires-action")
+                .build()
         when:
-            def command = notificationHandlerService.buildNotificationCommandForBalanceReservation(profileId, userId, launchpadTaskId, reservationAmount, reservationCurrency)
+            def command = notificationHandlerService.buildNotificationCommandForBalanceReservation(payload)
         then:
             command.notificationId == "myr-limit-transfer-requires-action"
             command.payload.action_urn == "https://wise.com/app-link?urn=urn%3Awise%3Adynamic-flow%3F%3Dpath%3D%252Fv1%252Fprofiles%252F10%252Fhold-limit-remediation%252Fflow%253FlaunchpadTaskId%253D11"
             command.payload.transfer.target.amount == reservationAmount.toString()
             command.payload.transfer.target.currency == reservationCurrency.toString()
+            command.payload.limitAmount == limitAmount
+            command.payload.excessAmount == excessAmount
+            command.userId == userId
+    }
+
+    def "ActionRequiredToReleaseReservation notification handles null limitAmount and excessAmount for backward compatibility"() {
+        given:
+            def profileId = 10L
+            def userId = 11L
+            def launchpadTaskId = 11L
+            def reservationAmount = BigDecimal.TEN
+            def reservationCurrency = SiteCurrency.MYR
+            def payload = HoldLimitExceededBalanceReservationNotificationTemplate.HoldLimitExceededNotificationPayload.builder()
+                .profileId(profileId)
+                .userId(userId)
+                .launchpadTaskId(launchpadTaskId)
+                .reservationAmount(reservationAmount)
+                .reservationCurrency(reservationCurrency)
+                .limitAmount(null)
+                .excessAmount(null)
+                .notificationId("myr-limit-transfer-requires-action")
+                .build()
+        when:
+            def command = notificationHandlerService.buildNotificationCommandForBalanceReservation(payload)
+        then:
+            command.notificationId == "myr-limit-transfer-requires-action"
+            command.payload.action_urn == "https://wise.com/app-link?urn=urn%3Awise%3Adynamic-flow%3F%3Dpath%3D%252Fv1%252Fprofiles%252F10%252Fhold-limit-remediation%252Fflow%253FlaunchpadTaskId%253D11"
+            command.payload.transfer.target.amount == reservationAmount.toString()
+            command.payload.transfer.target.currency == reservationCurrency.toString()
+            !command.payload.containsKey("limitAmount")
+            !command.payload.containsKey("excessAmount")
             command.userId == userId
     }
 }
