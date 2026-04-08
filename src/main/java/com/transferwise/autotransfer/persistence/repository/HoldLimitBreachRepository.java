@@ -1,9 +1,8 @@
 package com.transferwise.autotransfer.persistence.repository;
 
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach;
-import java.util.List;
-
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason;
+import java.util.List;
 import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;

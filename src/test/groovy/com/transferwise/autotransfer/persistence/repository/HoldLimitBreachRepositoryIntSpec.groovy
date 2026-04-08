@@ -44,4 +44,5 @@ class HoldLimitBreachRepositoryIntSpec extends BaseIntegrationSpec {
             "null"      | null
             "valid"     | HoldLimitBreachClosingReason.REFUND_TO_SENDER
     }
+
 }

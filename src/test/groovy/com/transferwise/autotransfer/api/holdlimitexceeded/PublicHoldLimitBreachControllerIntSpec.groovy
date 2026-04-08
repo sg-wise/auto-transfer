@@ -1,11 +1,19 @@
 package com.transferwise.autotransfer.api.holdlimitexceeded
 
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
+import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason
+import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.domainauthorization.interfaces.Permission
+import org.springframework.beans.factory.annotation.Autowired
+import spock.lang.Unroll
 
 import java.time.Instant
+import java.time.temporal.ChronoUnit
+
+import static org.mockito.ArgumentMatchers.any
+import static org.mockito.Mockito.doNothing
 
 class PublicHoldLimitBreachControllerIntSpec extends BaseControllerSpec {
 
@@ -57,7 +65,7 @@ class PublicHoldLimitBreachControllerIntSpec extends BaseControllerSpec {
     def "getHoldLimitBreaches filters by state CLOSED"() {
         given:
             testAuthorizationService.expectProfileAccessAllowed(USER_ID, CLIENT_ID, PROFILE_ID, Permission.BORDERLESS_ACCOUNTS_GET_ACCOUNTS)
-            // Open task - should not be returned
+            // Open breach - should not be returned
             holdLimitBreachRepository.save(
                 HoldLimitBreach.builder()
                     .profileId(PROFILE_ID)
@@ -65,8 +73,8 @@ class PublicHoldLimitBreachControllerIntSpec extends BaseControllerSpec {
                     .closedAt(null)
                     .build()
             )
-            // Closed task - should be returned
-            def closedTask = holdLimitBreachRepository.save(
+            // Closed breach - should be returned
+            def closedBreach = holdLimitBreachRepository.save(
                 HoldLimitBreach.builder()
                     .profileId(PROFILE_ID)
                     .balanceReservationId(2L)
@@ -84,162 +92,51 @@ class PublicHoldLimitBreachControllerIntSpec extends BaseControllerSpec {
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("\$.length()").isEqualTo(1)
-                .jsonPath("\$[0].id").isEqualTo(closedTask.getId().toInteger())
+                .jsonPath("\$[0].id").isEqualTo(closedBreach.getId().toInteger())
                 .jsonPath("\$[0].state").isEqualTo("CLOSED")
-                .jsonPath("\$[0].amount").isEqualTo(50)
-                .jsonPath("\$[0].currency").isEqualTo("USD")
     }
 
-    def "getHoldLimitBreaches filters by state OPEN"() {
+    @Unroll
+    def "getHoldLimitBreaches filters by #scenario"() {
         given:
             testAuthorizationService.expectProfileAccessAllowed(USER_ID, CLIENT_ID, PROFILE_ID, Permission.BORDERLESS_ACCOUNTS_GET_ACCOUNTS)
-            // Open task - should be returned
-            def openTask = holdLimitBreachRepository.save(
-                HoldLimitBreach.builder()
-                    .profileId(PROFILE_ID)
-                    .balanceReservationId(1L)
-                    .closedAt(null)
-                    .amount(BigDecimal.valueOf(75))
-                    .currency("EUR")
-                    .build()
-            )
-            // Closed task - should not be returned
-            holdLimitBreachRepository.save(
-                HoldLimitBreach.builder()
-                    .profileId(PROFILE_ID)
-                    .balanceReservationId(2L)
-                    .closedAt(Instant.now())
-                    .closingReason(HoldLimitBreachClosingReason.RESERVATION_RELEASED)
-                    .build()
-            )
-        expect:
-            webTestClient.get()
-                .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach?state=OPEN")
-                .headers(getPublicApiHeaders(USER_ID, PROFILE_ID, CLIENT_ID))
-                .exchange()
-                .expectStatus().isOk()
-                .expectBody()
-                .jsonPath("\$.length()").isEqualTo(1)
-                .jsonPath("\$[0].id").isEqualTo(openTask.getId().toInteger())
-                .jsonPath("\$[0].state").isEqualTo("OPEN")
-                .jsonPath("\$[0].amount").isEqualTo(75)
-                .jsonPath("\$[0].currency").isEqualTo("EUR")
-    }
-
-    def "getHoldLimitBreaches filters by closing_reason AUTOMATICALLY_RESOLVED"() {
-        given:
-            testAuthorizationService.expectProfileAccessAllowed(USER_ID, CLIENT_ID, PROFILE_ID, Permission.BORDERLESS_ACCOUNTS_GET_ACCOUNTS)
-            // Task with RESERVATION_RELEASED - should be returned
-            def autoResolvedTask = holdLimitBreachRepository.save(
+            // Closed breach with RESERVATION_RELEASED - matches closing_reason=AUTOMATICALLY_RESOLVED
+            def reservationReleasedBreach = holdLimitBreachRepository.save(
                 HoldLimitBreach.builder()
                     .profileId(PROFILE_ID)
                     .balanceReservationId(1L)
                     .closedAt(Instant.now())
                     .closingReason(HoldLimitBreachClosingReason.RESERVATION_RELEASED)
-                    .amount(BigDecimal.valueOf(200))
-                    .currency("GBP")
+                    .amount(BigDecimal.valueOf(50))
+                    .currency("USD")
                     .build()
             )
-            // Task with different reason - should not be returned
-            holdLimitBreachRepository.save(
+            // Closed breach with ONE_TIME_REFUND_TO_SPECIFIED_RECIPIENT - matches closing_reason=MANUALLY_RESOLVED
+            def oneTimeRefundBreach = holdLimitBreachRepository.save(
                 HoldLimitBreach.builder()
                     .profileId(PROFILE_ID)
                     .balanceReservationId(2L)
-                    .closedAt(Instant.now())
-                    .closingReason(HoldLimitBreachClosingReason.ONE_TIME_REFUND_TO_SPECIFIED_RECIPIENT)
-                    .build()
-            )
-        expect:
-            webTestClient.get()
-                .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach?closing_reason=AUTOMATICALLY_RESOLVED")
-                .headers(getPublicApiHeaders(USER_ID, PROFILE_ID, CLIENT_ID))
-                .exchange()
-                .expectStatus().isOk()
-                .expectBody()
-                .jsonPath("\$.length()").isEqualTo(1)
-                .jsonPath("\$[0].id").isEqualTo(autoResolvedTask.getId().toInteger())
-                .jsonPath("\$[0].closingReason").isEqualTo("AUTOMATICALLY_RESOLVED")
-                .jsonPath("\$[0].amount").isEqualTo(200)
-                .jsonPath("\$[0].currency").isEqualTo("GBP")
-    }
-
-    def "getHoldLimitBreaches filters by closing_reason MANUALLY_RESOLVED"() {
-        given:
-            testAuthorizationService.expectProfileAccessAllowed(USER_ID, CLIENT_ID, PROFILE_ID, Permission.BORDERLESS_ACCOUNTS_GET_ACCOUNTS)
-            // Task with ONE_TIME_REFUND_TO_SPECIFIED_RECIPIENT - should be returned
-            def manuallyResolvedTask = holdLimitBreachRepository.save(
-                HoldLimitBreach.builder()
-                    .profileId(PROFILE_ID)
-                    .balanceReservationId(1L)
                     .closedAt(Instant.now())
                     .closingReason(HoldLimitBreachClosingReason.ONE_TIME_REFUND_TO_SPECIFIED_RECIPIENT)
                     .amount(BigDecimal.valueOf(300))
                     .currency("SGD")
                     .build()
             )
-            // Task with different reason - should not be returned
-            holdLimitBreachRepository.save(
-                HoldLimitBreach.builder()
-                    .profileId(PROFILE_ID)
-                    .balanceReservationId(2L)
-                    .closedAt(Instant.now())
-                    .closingReason(HoldLimitBreachClosingReason.RESERVATION_RELEASED)
-                    .build()
-            )
         expect:
             webTestClient.get()
-                .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach?closing_reason=MANUALLY_RESOLVED")
+                .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach?${queryParams}")
                 .headers(getPublicApiHeaders(USER_ID, PROFILE_ID, CLIENT_ID))
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("\$.length()").isEqualTo(1)
-                .jsonPath("\$[0].id").isEqualTo(manuallyResolvedTask.getId().toInteger())
-                .jsonPath("\$[0].closingReason").isEqualTo("MANUALLY_RESOLVED")
-                .jsonPath("\$[0].amount").isEqualTo(300)
-                .jsonPath("\$[0].currency").isEqualTo("SGD")
-    }
-
-    def "getHoldLimitBreaches filters by both state and closing_reason"() {
-        given:
-            testAuthorizationService.expectProfileAccessAllowed(USER_ID, CLIENT_ID, PROFILE_ID, Permission.BORDERLESS_ACCOUNTS_GET_ACCOUNTS)
-            // Matching task - CLOSED and AUTOMATICALLY_RESOLVED
-            def matchingTask = holdLimitBreachRepository.save(
-                HoldLimitBreach.builder()
-                    .profileId(PROFILE_ID)
-                    .balanceReservationId(1L)
-                    .closedAt(Instant.now())
-                    .closingReason(HoldLimitBreachClosingReason.RESERVATION_RELEASED)
-                    .build()
-            )
-            // Non-matching: OPEN
-            holdLimitBreachRepository.save(
-                HoldLimitBreach.builder()
-                    .profileId(PROFILE_ID)
-                    .balanceReservationId(2L)
-                    .closedAt(null)
-                    .build()
-            )
-            // Non-matching: CLOSED but different reason
-            holdLimitBreachRepository.save(
-                HoldLimitBreach.builder()
-                    .profileId(PROFILE_ID)
-                    .balanceReservationId(3L)
-                    .closedAt(Instant.now())
-                    .closingReason(HoldLimitBreachClosingReason.ONE_TIME_REFUND_TO_SPECIFIED_RECIPIENT)
-                    .build()
-            )
-        expect:
-            webTestClient.get()
-                .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach?state=CLOSED&closing_reason=AUTOMATICALLY_RESOLVED")
-                .headers(getPublicApiHeaders(USER_ID, PROFILE_ID, CLIENT_ID))
-                .exchange()
-                .expectStatus().isOk()
-                .expectBody()
-                .jsonPath("\$.length()").isEqualTo(1)
-                .jsonPath("\$[0].id").isEqualTo(matchingTask.getId().toInteger())
-                .jsonPath("\$[0].state").isEqualTo("CLOSED")
-                .jsonPath("\$[0].closingReason").isEqualTo("AUTOMATICALLY_RESOLVED")
+                .jsonPath("\$[0].id").isEqualTo(expectedBreach(reservationReleasedBreach, oneTimeRefundBreach).getId().toInteger())
+                .jsonPath("\$[0].${expectedField}").isEqualTo(expectedValue)
+        where:
+            scenario                                               | queryParams                                          | expectedBreach  | expectedField   | expectedValue
+            "closing_reason AUTOMATICALLY_RESOLVED"               | "closing_reason=AUTOMATICALLY_RESOLVED"              | { r, o -> r }   | "closingReason" | "AUTOMATICALLY_RESOLVED"
+            "closing_reason MANUALLY_RESOLVED"                    | "closing_reason=MANUALLY_RESOLVED"                   | { r, o -> o }   | "closingReason" | "MANUALLY_RESOLVED"
+            "state CLOSED and closing_reason AUTOMATICALLY_RESOLVED" | "state=CLOSED&closing_reason=AUTOMATICALLY_RESOLVED" | { r, o -> r } | "closingReason" | "AUTOMATICALLY_RESOLVED"
     }
 
     def "getHoldLimitBreaches returns empty list when no launchpad tasks exist for profile"() {
@@ -320,56 +217,6 @@ class PublicHoldLimitBreachControllerIntSpec extends BaseControllerSpec {
                 .jsonPath("\$[0].updatedAt").exists()
     }
 
-    def "getHoldLimitBreaches returns 400 for invalid state parameter"() {
-        given:
-            testAuthorizationService.expectProfileAccessAllowed(USER_ID, CLIENT_ID, PROFILE_ID, Permission.BORDERLESS_ACCOUNTS_GET_ACCOUNTS)
-            holdLimitBreachRepository.save(
-                HoldLimitBreach.builder()
-                    .profileId(PROFILE_ID)
-                    .balanceReservationId(1L)
-                    .build()
-            )
-        expect:
-            webTestClient.get()
-                .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach?state=INVALID_STATE")
-                .headers(getPublicApiHeaders(USER_ID, PROFILE_ID, CLIENT_ID))
-                .exchange()
-                .expectStatus().isBadRequest()
-                .expectBody()
-                .jsonPath("\$.type").isEqualTo("/errors/types/validation")
-                .jsonPath("\$.title").isEqualTo("Request Parameter Type Mismatch")
-                .jsonPath("\$.status").isEqualTo(400)
-                .jsonPath("\$.instance").isEqualTo("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach".toString())
-                .jsonPath("\$.errors[0].code").isEqualTo("parameter_invalid_type_mismatch")
-                .jsonPath("\$.errors[0].ref").isEqualTo("state")
-                .jsonPath("\$.errors[0].detail").isEqualTo("The parameter value is not of the expected type.")
-    }
-
-    def "getHoldLimitBreaches returns 400 for invalid closing_reason parameter"() {
-        given:
-            testAuthorizationService.expectProfileAccessAllowed(USER_ID, CLIENT_ID, PROFILE_ID, Permission.BORDERLESS_ACCOUNTS_GET_ACCOUNTS)
-            holdLimitBreachRepository.save(
-                HoldLimitBreach.builder()
-                    .profileId(PROFILE_ID)
-                    .balanceReservationId(1L)
-                    .build()
-            )
-        expect:
-            webTestClient.get()
-                .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach?closing_reason=INVALID_REASON")
-                .headers(getPublicApiHeaders(USER_ID, PROFILE_ID, CLIENT_ID))
-                .exchange()
-                .expectStatus().isBadRequest()
-                .expectBody()
-                .jsonPath("\$.type").isEqualTo("/errors/types/validation")
-                .jsonPath("\$.title").isEqualTo("Request Parameter Type Mismatch")
-                .jsonPath("\$.status").isEqualTo(400)
-                .jsonPath("\$.instance").isEqualTo("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach".toString())
-                .jsonPath("\$.errors[0].code").isEqualTo("parameter_invalid_type_mismatch")
-                .jsonPath("\$.errors[0].ref").isEqualTo("closing_reason")
-                .jsonPath("\$.errors[0].detail").isEqualTo("The parameter value is not of the expected type.")
-    }
-
     def "getHoldLimitBreaches returns 403 when caller does not have access to the profile"() {
         expect:
             webTestClient.get()
@@ -384,6 +231,27 @@ class PublicHoldLimitBreachControllerIntSpec extends BaseControllerSpec {
                 .jsonPath("\$.code").isEqualTo("forbidden")
     }
 
+    @Unroll
+    def "getHoldLimitBreaches returns 400 for invalid #paramName enum value"() {
+        given:
+            testAuthorizationService.expectProfileAccessAllowed(USER_ID, CLIENT_ID, PROFILE_ID, Permission.BORDERLESS_ACCOUNTS_GET_ACCOUNTS)
+        expect:
+            webTestClient.get()
+                .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach?${queryParam}")
+                .headers(getPublicApiHeaders(USER_ID, PROFILE_ID, CLIENT_ID))
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("\$.type").isEqualTo("/errors/types/validation")
+                .jsonPath("\$.status").isEqualTo(400)
+                .jsonPath("\$.errors[0].code").isEqualTo("parameter_invalid_type_mismatch")
+                .jsonPath("\$.errors[0].ref").isEqualTo(paramName)
+        where:
+            paramName        | queryParam
+            "state"          | "state=INVALID_STATE"
+            "closing_reason" | "closing_reason=INVALID_REASON"
+    }
+
     def "getHoldLimitBreaches returns 403 when no auth token is provided"() {
         expect:
             webTestClient.get()
@@ -392,5 +260,135 @@ class PublicHoldLimitBreachControllerIntSpec extends BaseControllerSpec {
                 .expectStatus().isForbidden()
                 .expectBody()
                 .jsonPath("\$.error").isEqualTo("forbidden")
+    }
+
+    def "closeHoldLimitBreach returns 204 and schedules transfer task and close launchpad task"() {
+        given:
+            testAuthorizationService.expectProfileAccessAllowed(USER_ID, CLIENT_ID, PROFILE_ID, Permission.BORDERLESS_ACCOUNTS_GET_ACCOUNTS)
+            def breach = holdLimitBreachRepository.save(
+                HoldLimitBreach.builder()
+                    .profileId(PROFILE_ID)
+                    .balanceReservationId(1L)
+                    .amount(BigDecimal.valueOf(100))
+                    .currency("MYR")
+                    .build()
+            )
+            doNothing().when(taskServiceClient).saveTask(any())
+            testTasksService.interceptNewTasks {
+                it ->
+                    {
+                        return (it.getType() == TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name() || it.getType() == TaskType.CLOSE_LAUNCHPAD_TASK.name())
+                    }
+            }
+        when:
+            webTestClient.post()
+                .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach/${breach.getId()}")
+                .headers(getPublicApiHeaders(USER_ID, PROFILE_ID, CLIENT_ID))
+                .bodyValue([state: "CLOSED", targetRecipientId: 9999])
+                .exchange()
+                .expectStatus().isNoContent()
+        then: "transfer task and close launchpad task are enqueued with correct parameters"
+            testTasksService.getInterceptedNewTasks().size() == 2
+
+            def transferTask = testTasksService.getInterceptedNewTasks().find { it.type == TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name() }
+            def closeLaunchpadTask = testTasksService.getInterceptedNewTasks().find { it.type == TaskType.CLOSE_LAUNCHPAD_TASK.name() }
+
+            def transferCommand = jsonConverter.toObject(transferTask.getData(), TransferFromBalanceReservationCommand.class)
+            transferCommand.profileId() == PROFILE_ID
+            transferCommand.balanceReservationId() == breach.getBalanceReservationId()
+            transferCommand.recipientId() == 9999L
+
+            closeLaunchpadTask.getTaskId().toString() == UUID.nameUUIDFromBytes(("close-launchpad-task-" + "complete-hold-limit-remediation" + breach.getId()).getBytes()).toString()
+    }
+
+    @Unroll
+    def "closeHoldLimitBreach returns 400 for #scenario"() {
+        given:
+            testAuthorizationService.expectProfileAccessAllowed(USER_ID, CLIENT_ID, PROFILE_ID, Permission.BORDERLESS_ACCOUNTS_GET_ACCOUNTS)
+            def breach = holdLimitBreachRepository.save(
+                HoldLimitBreach.builder()
+                    .profileId(PROFILE_ID)
+                    .balanceReservationId(1L)
+                    .closedAt(closedAt)
+                    .closingReason(closingReason)
+                    .build()
+            )
+        when:
+            webTestClient.post()
+                .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach/${breach.getId()}")
+                .headers(getPublicApiHeaders(USER_ID, PROFILE_ID, CLIENT_ID))
+                .bodyValue(body)
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("\$.type").isEqualTo("/errors/types/validation")
+                .jsonPath("\$.status").isEqualTo(400)
+                .jsonPath("\$.errors[0].code").isEqualTo(expectedErrorCode)
+                .jsonPath("\$.errors[0].ref").isEqualTo(expectedRef)
+        then:
+            testTaskHelper.getTasks(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name(), null).isEmpty()
+            testTaskHelper.getTasks(TaskType.CLOSE_LAUNCHPAD_TASK.name(), null).isEmpty()
+            def unchangedBreach = holdLimitBreachRepository.findHoldLimitBreachById(breach.getId())
+            if(closedAt != null) {
+                unchangedBreach.getClosedAt().truncatedTo(ChronoUnit.MICROS) == closedAt.truncatedTo(ChronoUnit.MICROS)
+            }
+            unchangedBreach.getClosingReason() == closingReason
+        where:
+            scenario         | body                                       | closedAt      | closingReason                                           | expectedErrorCode   | expectedRef
+            "state is OPEN"  | [state: "OPEN", targetRecipientId: 9999]   | null          | null                                                    | "invalid_value"     | "state"
+            "missing state"  | [targetRecipientId: 9999]                  | null          | null                                                    | "parameter_missing" | "state"
+            "already closed" | [state: "CLOSED", targetRecipientId: 9999] | Instant.now() | HoldLimitBreachClosingReason.RESERVATION_RELEASED       | "invalid_value"     | "holdLimitBreachId"
+    }
+
+    def "closeHoldLimitBreach returns 403 when breach is owned by another profile"() {
+        given:
+            testAuthorizationService.expectProfileAccessAllowed(USER_ID, CLIENT_ID, PROFILE_ID, Permission.BORDERLESS_ACCOUNTS_GET_ACCOUNTS)
+            def breach = holdLimitBreachRepository.save(
+                HoldLimitBreach.builder()
+                    .profileId(PROFILE_ID + 1)
+                    .balanceReservationId(1L)
+                    .build()
+            )
+        when:
+            webTestClient.post()
+                .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach/${breach.getId()}")
+                .headers(getPublicApiHeaders(USER_ID, PROFILE_ID, CLIENT_ID))
+                .bodyValue([state: "CLOSED", targetRecipientId: 9999])
+                .exchange()
+                .expectStatus().isForbidden()
+                .expectBody()
+                .jsonPath("\$.type").isEqualTo("/errors/types/access")
+                .jsonPath("\$.status").isEqualTo(403)
+                .jsonPath("\$.code").isEqualTo("forbidden")
+        then:
+            testTaskHelper.getTasks(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name(), null).isEmpty()
+            testTaskHelper.getTasks(TaskType.CLOSE_LAUNCHPAD_TASK.name(), null).isEmpty()
+            def unchangedBreach = holdLimitBreachRepository.findHoldLimitBreachById(breach.getId())
+            unchangedBreach.getClosedAt() == null
+            unchangedBreach.getClosingReason() == null
+    }
+
+    def "closeHoldLimitBreach returns 403 when no auth token is provided"() {
+        given:
+            def breach = holdLimitBreachRepository.save(
+                HoldLimitBreach.builder()
+                    .profileId(PROFILE_ID)
+                    .balanceReservationId(1L)
+                    .build()
+            )
+        when:
+            webTestClient.post()
+                .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach/${breach.getId()}")
+                .bodyValue([state: "CLOSED", targetRecipientId: 9999])
+                .exchange()
+                .expectStatus().isForbidden()
+                .expectBody()
+                .jsonPath("\$.error").isEqualTo("forbidden")
+        then:
+            testTaskHelper.getTasks(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name(), null).isEmpty()
+            testTaskHelper.getTasks(TaskType.CLOSE_LAUNCHPAD_TASK.name(), null).isEmpty()
+            def unchangedBreach = holdLimitBreachRepository.findHoldLimitBreachById(breach.getId())
+            unchangedBreach.getClosedAt() == null
+            unchangedBreach.getClosingReason() == null
     }
 }

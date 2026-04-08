@@ -30,20 +30,26 @@ class CompleteHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
                 .launchpadTaskId(holdLimitBreach.id)
                 .recipientId(recipientId)
                 .build()
+
+            testTasksService.interceptNewTasks {
+                it ->
+                    {
+                        return (it.getType() == TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name() || it.getType() == TaskType.CLOSE_LAUNCHPAD_TASK.name())
+                    }
+            }
         when:
             completeHoldLimitRemediation.execute(command)
         then:
-            def scheduleTransferTasks = testTaskHelper.waitForTaskToBeEnqueued(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name(), null)
-            def closeHoldLimitBreachTasks = testTaskHelper.waitForTaskToBeEnqueued(TaskType.CLOSE_LAUNCHPAD_TASK.name(), null)
+            testTasksService.getInterceptedNewTasks().size() == 2
 
-            def scheduleTransferTask = scheduleTransferTasks[0]
-            def closeHoldLimitBreach = closeHoldLimitBreachTasks[0]
+            def scheduleTransferTask = testTasksService.getInterceptedNewTasks().find { it.type == TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name() }
+            def closeHoldLimitBreachTask = testTasksService.getInterceptedNewTasks().find { it.type == TaskType.CLOSE_LAUNCHPAD_TASK.name() }
 
-            scheduleTransferTask.getId().toString() == UUID.nameUUIDFromBytes(("transfer-from-balance-reservation-" + "complete-hold-limit-remediation" + profileId + reservationId + recipientId).getBytes()).toString()
-            closeHoldLimitBreach.getId().toString() == UUID.nameUUIDFromBytes(("close-launchpad-task-" + "complete-hold-limit-remediation" + holdLimitBreach.getId()).getBytes()).toString()
+            scheduleTransferTask.getTaskId().toString() == UUID.nameUUIDFromBytes(("transfer-from-balance-reservation-" + "complete-hold-limit-remediation" + profileId + reservationId + recipientId).getBytes()).toString()
+            closeHoldLimitBreachTask.getTaskId().toString() == UUID.nameUUIDFromBytes(("close-launchpad-task-" + "complete-hold-limit-remediation" + holdLimitBreach.getId()).getBytes()).toString()
 
-            def transferCommand = jsonConverter.toObject(scheduleTransferTasks[0].getData(), TransferFromBalanceReservationCommand.class)
-            def closeHoldLimitBreachTaskCommand = jsonConverter.toObject(closeHoldLimitBreachTasks[0].getData(), CloseHoldLimitBreachTaskCommand.class)
+            def transferCommand = jsonConverter.toObject(scheduleTransferTask.getData(), TransferFromBalanceReservationCommand.class)
+            def closeHoldLimitBreachTaskCommand = jsonConverter.toObject(closeHoldLimitBreachTask.getData(), CloseHoldLimitBreachTaskCommand.class)
 
             transferCommand.profileId() == profileId
             transferCommand.balanceReservationId() == reservationId
@@ -93,12 +99,12 @@ class CompleteHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             def reservationId = 1L
             def paymentId = "some-payment-uuid-123"
             def paymentReturnId = "some-payment-return-uuid-123"
-            HoldLimitBreach closeHoldLimitBreach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(reservationId).build())
+            HoldLimitBreach holdLimitBreach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(reservationId).build())
 
             def createPaymentReturnCommand = new CreatePaymentReturnCommand(profileId, ReturnReason.REGULATORY, null)
             def paymentReturn = new PaymentReturn(paymentReturnId, paymentId, null, null, null, null)
 
-            wireMockServer.stubFor(delete(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/1")).willReturn(ok()))
+            wireMockServer.stubFor(delete(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/${reservationId}")).willReturn(ok()))
 
             wireMockServer
                 .stubFor(
@@ -111,20 +117,27 @@ class CompleteHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
 
             def completeHoldLimitRemediationCommand = CompleteHoldLimitRemediationCommand.builder()
                 .method(HoldLimitRemediationMethod.REFUND_TO_SENDER)
-                .launchpadTaskId(closeHoldLimitBreach.getId())
+                .launchpadTaskId(holdLimitBreach.getId())
                 .depositPaymentId(paymentId)
                 .profileId(profileId)
                 .build()
+
+            testTasksService.interceptNewTasks {
+                it -> it.getType() == TaskType.CLOSE_LAUNCHPAD_TASK.name()
+            }
         when:
             completeHoldLimitRemediation.execute(completeHoldLimitRemediationCommand)
         then:
             wireMockServer.verify(postRequestedFor(urlEqualTo("/bank-details-payment/v1/payments/${paymentId}/returns")))
             wireMockServer.verify(deleteRequestedFor(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/${reservationId}")))
 
-            def closeHoldLimitBreachTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.CLOSE_LAUNCHPAD_TASK.name(), null)
+            testTasksService.getInterceptedNewTasks().size() == 1
 
-            def closeHoldLimitBreachTaskCommand = jsonConverter.toObject(closeHoldLimitBreachTask[0].getData(), CloseHoldLimitBreachTaskCommand.class)
-            closeHoldLimitBreachTaskCommand.launchpadTaskId() == closeHoldLimitBreach.getId()
+            def interceptedTask = testTasksService.getInterceptedNewTasks()[0]
+            interceptedTask.getTaskId().toString() == UUID.nameUUIDFromBytes(("close-launchpad-task-" + "complete-hold-limit-remediation" + holdLimitBreach.getId()).getBytes()).toString()
+
+            def closeHoldLimitBreachTaskCommand = jsonConverter.toObject(interceptedTask.getData(), CloseHoldLimitBreachTaskCommand.class)
+            closeHoldLimitBreachTaskCommand.launchpadTaskId() == holdLimitBreach.getId()
             closeHoldLimitBreachTaskCommand.closingReason() == HoldLimitBreachClosingReason.REFUND_TO_SENDER
     }
 }
