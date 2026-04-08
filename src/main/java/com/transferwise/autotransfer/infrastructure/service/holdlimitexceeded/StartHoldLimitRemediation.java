@@ -5,6 +5,8 @@ import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.asiagateway.AsiaGatewayClient;
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
+import com.transferwise.autotransfer.infrastructure.service.MCADeactivationLogService;
+import com.transferwise.autotransfer.infrastructure.service.MCADeactivationService;
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService;
 import com.transferwise.autotransfer.infrastructure.service.common.BalanceService;
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService;
@@ -34,6 +36,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.transferwise.autotransfer.persistence.model.MCADeactivationLog.activationStatus.ACTIVATE;
+
 @Component
 @Slf4j
 @AllArgsConstructor
@@ -50,6 +54,8 @@ public class StartHoldLimitRemediation {
     private final GetExcessMoney getExcessMoney;
     private final BalanceService balanceService;
     private final NotificationService notificationService;
+    private final MCADeactivationLogService mcaDeactivationLogService;
+    private final MCADeactivationService mcaDeactivationService;
 
     private static final Map<Country, List<SiteCurrency>> VALID_CURRENCIES_FOR_PROFILE_COUNTRY = Map.of(
         Country.MY, List.of(SiteCurrency.MYR),
@@ -64,6 +70,9 @@ public class StartHoldLimitRemediation {
             log.info("Excess money for profile with id {} does not exist. Skip task creation", command.profileId());
             return;
         }
+
+        // activate MCA if deactivated for balance reservation to work
+        activateMcaIfDeactivated(command.profileId());
 
         if (SiteCurrency.SGD == excessMoney.get().getExcessAmountInLimitCurrency().getCurrency()) {
             // overrides the command with balance with most balance
@@ -210,6 +219,16 @@ public class StartHoldLimitRemediation {
 
         notificationService.notify(notification);
         log.info("[StartHoldLimitRemediation] Slack notification sent for insufficient balance - profile: {}, country: {}", profile.getId(), country);
+    }
+
+    private void activateMcaIfDeactivated(Long profileId) {
+        if (!mcaDeactivationLogService.latestLogIsDeactivate(profileId)) {
+            log.info("[StartHoldLimitRemediation] Profile {} Latest log isn't deactivated", profileId);
+            return;
+        }
+        log.info("[StartHoldLimitRemediation] mcaActivating {}", profileId);
+        mcaDeactivationService.activate(profileId);
+        mcaDeactivationLogService.log(profileId, ACTIVATE);
     }
 
 }

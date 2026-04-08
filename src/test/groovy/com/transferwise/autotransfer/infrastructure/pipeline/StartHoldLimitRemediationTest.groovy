@@ -9,6 +9,8 @@ import com.transferwise.autotransfer.config.ExcessMoneyRefundRule
 import com.transferwise.autotransfer.config.notification.restricted.SetExternalAccountToRestoreMca
 import com.transferwise.autotransfer.factory.AccountFactory
 import com.transferwise.autotransfer.factory.ProfileFactory
+import com.transferwise.autotransfer.infrastructure.service.MCADeactivationLogService
+import com.transferwise.autotransfer.infrastructure.service.MCADeactivationService
 import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerService
 import com.transferwise.autotransfer.infrastructure.service.common.BalanceService
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService
@@ -19,6 +21,7 @@ import com.transferwise.autotransfer.infrastructure.service.limits.DefaultLimitP
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
+import com.transferwise.autotransfer.persistence.model.MCADeactivationLog
 import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.tasks.TaskType
@@ -49,6 +52,8 @@ class StartHoldLimitRemediationTest extends Specification {
     GetExcessMoney getExcessMoney = Mock()
     BalanceService balanceService = Mock()
     NotificationService notificationService = Mock()
+    MCADeactivationLogService mcaDeactivationLogService = Mock()
+    MCADeactivationService mcaDeactivationService = Mock()
 
     def setup() {
         startHoldLimitRemediation = new StartHoldLimitRemediation(
@@ -62,7 +67,9 @@ class StartHoldLimitRemediationTest extends Specification {
             tasksService,
             getExcessMoney,
             balanceService,
-            notificationService
+            notificationService,
+            mcaDeactivationLogService,
+            mcaDeactivationService
         )
     }
 
@@ -87,6 +94,9 @@ class StartHoldLimitRemediationTest extends Specification {
             1 * asiaGatewayClient.getExcessMoneyAccount(profileId) >> new ExcessMoneyAccountModel(userProfileId: profileId, recipientId: externalAccountRecipientId)
             1 * accountDetailsClient.getAccount(externalAccountRecipientId) >> AccountFactory.anAccount(profileId, SiteCurrency.MYR)
             1 * profileService.getProfileById(profileId) >> profile
+            1 * mcaDeactivationLogService.latestLogIsDeactivate(profileId) >> true
+            1 * mcaDeactivationService.activate(profileId)
+            1 * mcaDeactivationLogService.log(profileId, MCADeactivationLog.activationStatus.ACTIVATE)
             0 * asiaGatewayClient.deleteExcessMoneyAccount(profileId)
             0 * notificationHandlerService.buildNotificationCommandForDeletingInvalidExternalAccount(_, _, _)
             0 * notificationServiceClient.sendNotification(_)
@@ -116,6 +126,7 @@ class StartHoldLimitRemediationTest extends Specification {
             1 * getExcessMoney.execute(profileId) >> Optional.of(anExcessMoneyAccount(new MoneyValue(100.00, SiteCurrency.MYR), profile))
             1 * createBalanceReservation.reserve(profileId, balanceId, groupId, launchpadTaskAmountCurrency, launchpadTaskAmountValue, reservationIdempotencyId) >> balanceReservationId
             1 * asiaGatewayClient.getExcessMoneyAccount(profileId) >> null
+            1 * mcaDeactivationLogService.latestLogIsDeactivate(profileId) >> false
             0 * accountDetailsClient.getAccount(_)
             0 * profileService.getProfileById(profileId)
             0 * asiaGatewayClient.deleteExcessMoneyAccount(profileId)
@@ -154,6 +165,7 @@ class StartHoldLimitRemediationTest extends Specification {
             1 * asiaGatewayClient.deleteExcessMoneyAccount(profileId)
             1 * notificationHandlerService.buildNotificationCommandForDeletingInvalidExternalAccount(profileId, profile.getUserId(), SiteCurrency.SGD) >> command
             1 * notificationServiceClient.sendNotification(command)
+            1 * mcaDeactivationLogService.latestLogIsDeactivate(profileId) >> false
             0 * tasksService.addTask({ task ->
                 task.getType().equals(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name())
             })
@@ -176,6 +188,7 @@ class StartHoldLimitRemediationTest extends Specification {
             startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
         then:
             1 * getExcessMoney.execute(profileId) >> Optional.empty()
+            0 * mcaDeactivationLogService.latestLogIsDeactivate(_)
             0 * createBalanceReservation.reserve(_, _, _, _, _, _)
             0 * asiaGatewayClient.getExcessMoneyAccount(_)
             0 * accountDetailsClient.getAccount(_)
@@ -228,6 +241,7 @@ class StartHoldLimitRemediationTest extends Specification {
 
         then:
             1 * getExcessMoney.execute(profileId) >> Optional.of(excessMoney)
+            1 * mcaDeactivationLogService.latestLogIsDeactivate(profileId) >> false
             1 * balanceService.getBalanceToReserveForExcessMoney(profileId, excessAmount) >> Optional.of(balanceToReserve)
             1 * profileService.getProfileById(profileId) >> profile
             1 * notificationService.notify({ Notification notification ->
@@ -282,6 +296,7 @@ class StartHoldLimitRemediationTest extends Specification {
 
         then:
             1 * getExcessMoney.execute(profileId) >> Optional.of(excessMoney)
+            1 * mcaDeactivationLogService.latestLogIsDeactivate(profileId) >> false
             1 * balanceService.getBalanceToReserveForExcessMoney(profileId, excessAmount) >> Optional.of(balanceToReserve)
             0 * profileService.getProfileById(_)
             0 * notificationService.notify(_ as Notification)
