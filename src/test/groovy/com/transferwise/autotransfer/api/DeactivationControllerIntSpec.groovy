@@ -119,4 +119,15 @@ class DeactivationControllerIntSpec extends BaseControllerSpec {
                 .exchange()
                 .expectStatus().isNoContent()
     }
+
+    def "mca deactivation deactivates account for user with correct role"() {
+        when:
+            webTestClient.post()
+                .uri("/deactivation/${profileId}/mca/deactivate").contentType(MediaType.APPLICATION_JSON)
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
+                .exchange()
+                .expectStatus().isOk()
+        then:
+            verify(balanceLimitService, times(1)).performDeactivationWithoutNotification(eq(profileId))
+    }
 }

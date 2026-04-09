@@ -87,6 +87,18 @@ public class BalanceLimitService {
         }
     }
 
+    // DO NOT use this normally, only for rollback of failed hold limit remediation
+    public void performDeactivationWithoutNotification(Long profileId) {
+        try {
+            log.info("[BalanceLimitService] Deactivating MCA without notification for {}", profileId);
+            mcaDeactivationService.deactivate(profileId);
+            mcaDeactivationLogService.log(profileId, DEACTIVATE);
+
+        } catch (BalanceClientException balanceClientException) {
+            throw new DeactivationFailedException(balanceClientException.getMessage());
+        }
+    }
+
     /**
      * MCA Activation is only done when certain criteria are hit
      * 1. SG & MY Personal or JP Personal/Business Profiles
