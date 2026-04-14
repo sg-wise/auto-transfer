@@ -8,6 +8,7 @@ import com.wise.common.security.annotations.SecurityPolicy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,7 +25,7 @@ public class AlipayPlusPartialRefundController {
     @SecurityPolicy(ApacPartnersPolicy.class)
     @PostMapping(path = "/partial-refund", consumes = "application/json", produces = "application/json")
     public ResponseEntity<AlipayPlusPartialRefundResponse> createPartialRefund(
-        @RequestBody AlipayPlusPartialRefundRequest request
+        @Valid @RequestBody AlipayPlusPartialRefundRequest request
     ) {
         log.info("Received Alipay+ partial refund request: refundRequestId={}", request.refundRequestId());
         var response = alipayPlusPartialRefundService.createRefundTransfer(request);

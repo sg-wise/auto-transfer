@@ -39,7 +39,7 @@ class AlipayPlusPartialRefundServiceTest extends Specification {
     def "createRefundTransfer creates transfer and saves mapping"() {
         given:
             def request = new AlipayPlusPartialRefundRequest(
-                123L, BigDecimal.valueOf(100), "USD", "REF-001", "Test Merchant"
+                123L, BigDecimal.valueOf(100), "USD", "REF-001", 789L
             )
             def profile = aProfile(123L, 456L)
             def account = new Account(id: 789L, profileId: 123L)
@@ -52,7 +52,7 @@ class AlipayPlusPartialRefundServiceTest extends Specification {
         then:
             1 * repository.findByRefundRequestId("REF-001") >> Optional.empty()
             1 * profileClient.getProfileById(123L) >> profile
-            1 * accountDetailsClient.createEmptyAccount({ it.name == "Test Merchant" && it.currency == "USD" }) >> account
+            1 * accountDetailsClient.getAccount(789L) >> account
             1 * quoteClient.newQuoteWithRecipient(SiteCurrency.USD, SiteCurrency.USD, BigDecimal.valueOf(100), profile, null, _, _) >> quote
             1 * publicTransferClient.createTransfer(_, _) >> transfer
             1 * repository.save({ it.refundRequestId == "REF-001" && it.refundTransferId == 999L })
@@ -63,7 +63,7 @@ class AlipayPlusPartialRefundServiceTest extends Specification {
     def "createRefundTransfer returns existing mapping when refundRequestId already exists"() {
         given:
             def request = new AlipayPlusPartialRefundRequest(
-                123L, BigDecimal.valueOf(100), "USD", "REF-001", "Test Merchant"
+                123L, BigDecimal.valueOf(100), "USD", "REF-001", 789L
             )
             def existingMapping = AlipayPlusPartialRefund.builder()
                 .refundRequestId("REF-001")
@@ -87,7 +87,7 @@ class AlipayPlusPartialRefundServiceTest extends Specification {
     def "createRefundTransfer uses deterministic idempotence UUID"() {
         given:
             def request = new AlipayPlusPartialRefundRequest(
-                123L, BigDecimal.valueOf(100), "USD", "REF-001", "Test Merchant"
+                123L, BigDecimal.valueOf(100), "USD", "REF-001", 789L
             )
             def expectedUuid = UUID.nameUUIDFromBytes(
                 (ALIPAY_PLUS_PARTIAL_REFUND_NAMESPACE + "REF-001").getBytes(StandardCharsets.UTF_8))
@@ -98,7 +98,7 @@ class AlipayPlusPartialRefundServiceTest extends Specification {
         then:
             1 * repository.findByRefundRequestId(_) >> Optional.empty()
             1 * profileClient.getProfileById(_) >> aProfile(123L, 456L)
-            1 * accountDetailsClient.createEmptyAccount(_) >> new Account(id: 789L, profileId: 123L)
+            1 * accountDetailsClient.getAccount(789L) >> new Account(id: 789L, profileId: 123L)
             1 * quoteClient.newQuoteWithRecipient(_, _, _, _, _, _, _) >> new QuoteClient.QuoteResponse(id: "q-1", profile: 123L)
             1 * publicTransferClient.createTransfer(_, expectedUuid) >> new PublicTransferDto(id: 999L)
             1 * repository.save(_)

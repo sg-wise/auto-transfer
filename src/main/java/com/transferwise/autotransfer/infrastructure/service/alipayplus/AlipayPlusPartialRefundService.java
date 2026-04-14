@@ -1,7 +1,5 @@
 package com.transferwise.autotransfer.infrastructure.service.alipayplus;
 
-import com.transferwise.account.interfaces.v2.Account;
-import com.transferwise.account.interfaces.v2.parameters.EmptyAccount;
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
@@ -11,7 +9,6 @@ import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.persistence.model.AlipayPlusPartialRefund;
 import com.transferwise.autotransfer.persistence.repository.AlipayPlusPartialRefundRepository;
 import com.transferwise.fx.payment.SiteCurrency;
-import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.publictransfer.api.TransferCreationCommand;
 import com.transferwise.publictransfer.api.TransferMetadata;
@@ -54,12 +51,16 @@ public class AlipayPlusPartialRefundService {
 
         var refundCurrency = SiteCurrency.valueOf(request.refundCurrency());
         var profile = profileClient.getProfileById(request.profileId());
-        var emptyAccount = getOrCreateEmptyRecipient(profile, refundCurrency, request);
+        var recipient = accountDetailsClient.getAccount(request.recipientId());
+        if (!request.profileId().equals(recipient.getProfileId())) {
+            throw new IllegalArgumentException(
+                "Recipient %d does not belong to profile %d".formatted(request.recipientId(), request.profileId()));
+        }
         var quoteResponse = quoteClient.newQuoteWithRecipient(
             refundCurrency, refundCurrency, request.refundAmount(), profile, null, QuoteType.OPS, ConfigurationOverrides.noOverrides());
         log.info("Created quote {} for Alipay+ partial refund, refundRequestId={}", quoteResponse.getId(), request.refundRequestId());
 
-        var command = createTransferCommand(quoteResponse.getId(), emptyAccount.getId(), profile.getUserId());
+        var command = createTransferCommand(quoteResponse.getId(), recipient.getId(), profile.getUserId());
         var idempotenceUuid = UUID.nameUUIDFromBytes(
             (ALIPAY_PLUS_PARTIAL_REFUND_NAMESPACE + request.refundRequestId()).getBytes(StandardCharsets.UTF_8));
         var transfer = publicTransferClient.createTransfer(command, idempotenceUuid);
@@ -73,15 +74,6 @@ public class AlipayPlusPartialRefundService {
         log.info("Persisted refund mapping: refundRequestId={} -> refundTransferId={}", request.refundRequestId(), transfer.getId());
 
         return new AlipayPlusPartialRefundResponse(transfer.getId());
-    }
-
-    private Account getOrCreateEmptyRecipient(Profile profile, SiteCurrency currency, AlipayPlusPartialRefundRequest request) {
-        var emptyAccount = new EmptyAccount();
-        emptyAccount.setUserId(profile.getUserId());
-        emptyAccount.setProfileId(profile.getId());
-        emptyAccount.setName(request.merchantName());
-        emptyAccount.setCurrency(currency.getAlpha3Code());
-        return accountDetailsClient.createEmptyAccount(emptyAccount);
     }
 
     private TransferCreationCommand createTransferCommand(String quoteId, Long recipientId, Long userId) {

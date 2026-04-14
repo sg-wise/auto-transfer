@@ -23,7 +23,7 @@ class AlipayPlusPartialRefundControllerSpec extends BaseControllerSpec {
             def publicTransferDto = new PublicTransferDto(id: transferId)
 
             doReturn(profile).when(profileClient).getProfileById(profileId)
-            doReturn(recipient).when(accountDetailsClient).createEmptyAccount(any())
+            doReturn(recipient).when(accountDetailsClient).getAccount(recipient.id)
             doReturn(quote).when(quoteClient).newQuoteWithRecipient(any(), any(), any(), any(), any(), any(), any())
             doReturn(publicTransferDto).when(publicTransferClient).createTransfer(any(), any())
 
@@ -34,7 +34,8 @@ class AlipayPlusPartialRefundControllerSpec extends BaseControllerSpec {
                     profileId: profileId,
                     refundAmount: 100.00,
                     refundCurrency: "USD",
-                    refundRequestId: "REF-" + UUID.randomUUID().toString()
+                    refundRequestId: "REF-" + UUID.randomUUID().toString(),
+                    recipientId: recipient.id
                 ])
                 .headers(spiffeAuthMocking.headersFor(Services.APAC_PARTNERS).rest())
                 .header("Content-Type", "application/json")
