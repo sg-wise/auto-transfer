@@ -25,6 +25,11 @@ class FakeProfileClient implements ProfileClient {
 	}
 
 	@Override
+	List<Profile> getUserProfiles(Long userId) {
+		return List.of()
+	}
+
+	@Override
 	List<Profile> getDuplicatesForProfile(Long profileId) {
 		return List.of(
 				PersonalProfile.builder()

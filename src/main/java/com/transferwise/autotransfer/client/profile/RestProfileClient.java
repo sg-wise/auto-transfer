@@ -24,6 +24,7 @@ import reactor.core.publisher.Mono;
 public class RestProfileClient implements ProfileClient {
 
   private static final String GET_PROFILE_BY_ID_URL = "/v1/profiles/{profileId}";
+  private static final String GET_USER_PROFILES_URL = "/v1/users/{userId}/profiles";
   private static final String GET_DUPLICATE_PROFILES_BY_ID_URL = "/v1/profiles/{profileId}/duplicates";
     private static final String GET_ASSOCIATED_USERS_BY_ID_URL = "/v1/profiles/{profileId}/associated-users";
   private static final Duration TIMEOUT = Duration.ofSeconds(6);
@@ -50,6 +51,26 @@ public class RestProfileClient implements ProfileClient {
                 .onErrorMap(ProfileClientException::new)
                 .blockOptional()
                 .orElse(null)
+        );
+  }
+
+  @Retryable(value = {Exception.class})
+  public List<Profile> getUserProfiles(Long userId) {
+    return serviceCallManager.createServiceCall()
+        .timeout(TIMEOUT)
+        .perTryTimeout(PER_TRY_TIMEOUT)
+        .asIdempotent(true)
+        .endpointName("getUserProfiles")
+        .toContext()
+        .execute(
+            () -> webClient.get().uri(GET_USER_PROFILES_URL, userId)
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .onStatus(HttpStatus.NOT_FOUND::equals, clientResponse -> clientResponse.releaseBody().then(Mono.empty()))
+                .bodyToMono(new ParameterizedTypeReference<List<Profile>>() {})
+                .onErrorMap(ProfileClientException::new)
+                .blockOptional()
+                .orElse(List.of())
         );
   }
 

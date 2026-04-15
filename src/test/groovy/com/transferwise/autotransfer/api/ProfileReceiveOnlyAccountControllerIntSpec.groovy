@@ -34,7 +34,7 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
             CreateReceiveOnlyAccountRequest request = TestFixtures.aReceiveOnlyAccountRequest("first last", SiteCurrency.HKD, AccountDetailsType.HongKongLocal)
             def account = TestFixtures.anAccount()
             account.currency = SiteCurrency.HKD.name()
-            doReturn(account).when(accountDetailsClient).createAccount(any())
+            doReturn(account).when(accountDetailsClient).createAccount(any(), any())
             doReturn(profile).when(profileClient).getProfileById(profileId)
         expect:
             webTestClient.post()
@@ -60,7 +60,7 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
             CreateReceiveOnlyAccountRequest request = TestFixtures.aReceiveOnlyAccountRequest("first last", SiteCurrency.HKD, AccountDetailsType.HongKongLocal)
 
             def errorResponse = new ErrorResponse(errors: [new ErrorResponse.Error(path: "some-path", code: "some-code")])
-            doThrow(new AccountDetailsClientV2Exception(422, "POST", errorResponse)).when(accountDetailsClient).createAccount(any())
+            doThrow(new AccountDetailsClientV2Exception(422, "POST", errorResponse)).when(accountDetailsClient).createAccount(any(), any())
 
             doReturn(profile).when(profileClient).getProfileById(profileId)
         expect:
@@ -85,7 +85,7 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
                 .withLastName("last")
                 .build();
             CreateReceiveOnlyAccountRequest request = TestFixtures.aReceiveOnlyAccountRequest("first last", SiteCurrency.USD, AccountDetailsType.HongKongLocal)
-            doReturn(TestFixtures.anAccount()).when(accountDetailsClient).createAccount(any())
+            doReturn(TestFixtures.anAccount()).when(accountDetailsClient).createAccount(any(), any())
             doReturn(profile).when(profileClient).getProfileById(profileId)
         expect:
             webTestClient.post()

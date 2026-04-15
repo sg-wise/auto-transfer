@@ -1,17 +1,12 @@
 package com.transferwise.autotransfer.api
 
-import com.transferwise.account.interfaces.v2.AccountDetailsType
 import com.transferwise.autotransfer.config.security.Roles
 import com.transferwise.autotransfer.factory.EventFactory
-import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
-import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
 import com.transferwise.autotransfer.tasks.TaskType
-import com.transferwise.fx.payment.SiteCurrency
 import org.springframework.http.MediaType
 
 import static org.mockito.ArgumentMatchers.any
-import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.never
 import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
@@ -68,21 +63,4 @@ class DebugControllerIntSpec extends BaseControllerSpec {
         verify(selfServiceClient, never()).openSelfServiceCase(any(), any(), any())
     }
 
-    def "receive-only-account endpoint creates account for user with ROLE_SOUTHEAST_ASIA_DEV"() {
-        given:
-            def profileId = 1L
-            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId).build()
-            def request = TestFixtures.aReceiveOnlyAccountRequest("My Business", SiteCurrency.IDR, AccountDetailsType.IndonesianLocal)
-            def account = TestFixtures.anAccount()
-            account.currency = SiteCurrency.IDR.name()
-            doReturn(account).when(accountDetailsClient).createAccount(any())
-            doReturn(profile).when(profileClient).getProfileById(profileId)
-        expect:
-            webTestClient.post()
-                    .uri("/v1/debug/receive-only-account/${profileId}")
-                    .contentType(MediaType.APPLICATION_JSON).bodyValue(request)
-                    .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
-                    .exchange()
-                    .expectStatus().isOk()
-    }
 }

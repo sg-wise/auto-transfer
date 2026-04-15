@@ -33,3 +33,4 @@ application.pid
 /.nb-gradle/
 
 .worktrees/
+lib

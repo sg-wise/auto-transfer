@@ -62,6 +62,8 @@ public class ReceiveOnlyAccountService {
     ) throws ReceiveOnlyAccountValidationException {
 
         SiteCurrency currency = SiteCurrency.valueOf(createReceiveOnlyAccountRequest.getCurrency());
+        log.info("Received receive-only account creation request for profileId: {}, currency: {}, accountDetailsType: {}",
+            profileId, currency, createReceiveOnlyAccountRequest.getAccountDetailsType());
 
         Profile profile = profileClient.getProfileById(profileId);
 
@@ -75,7 +77,7 @@ public class ReceiveOnlyAccountService {
         Account account = handler.generateAccountDetails(createReceiveOnlyAccountRequest, profile);
 
         try {
-            account = accountDetailsClient.createAccount(account);
+            account = accountDetailsClient.createAccount(account, handler.getCreateAccountRequestConfiguration());
         } catch (AccountDetailsClientV2Exception ex) {
             var error = CreateReceiveOnlyAccountError.from(ex.getResponse());
             throw new ReceiveOnlyAccountValidationException(error);

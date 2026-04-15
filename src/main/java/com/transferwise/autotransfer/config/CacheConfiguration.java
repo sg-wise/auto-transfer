@@ -19,6 +19,7 @@ public class CacheConfiguration {
 		SimpleCacheManager manager = new SimpleCacheManager();
 		manager.setCaches(Arrays.asList(
 				buildCache("profile", ticker, 20, 10000),
+				buildCache("user-profiles", ticker, 20, 10000),
 				buildCache("balance-client-get-profile-eligibility", ticker, 60, 1000),
 				buildCache("balance-client-is-profile-receive-only", ticker, 60, 1000),
 				buildCache("balance-client-get-active-account", ticker, 60, 1000),

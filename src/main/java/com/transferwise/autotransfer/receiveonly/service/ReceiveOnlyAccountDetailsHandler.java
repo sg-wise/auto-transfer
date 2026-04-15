@@ -3,7 +3,9 @@ package com.transferwise.autotransfer.receiveonly.service;
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.account.interfaces.v2.LegalEntityType;
 import com.transferwise.account.interfaces.v2.Name;
+import com.transferwise.account.interfaces.v2.parameters.create.CreateAccountRequestConfiguration;
 import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountRequest;
+import javax.annotation.Nullable;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.profile.interfaces.ProfileType;
@@ -27,6 +29,11 @@ public abstract class ReceiveOnlyAccountDetailsHandler {
         account.setTwAccount(true);
         account.setName(new Name(createReceiveOnlyAccountRequest.getName(), null, null, null, null, null));
         return account;
+    }
+
+    @Nullable
+    public CreateAccountRequestConfiguration getCreateAccountRequestConfiguration() {
+        return null;
     }
 
     public abstract void postCreateAccount(Long profileId);

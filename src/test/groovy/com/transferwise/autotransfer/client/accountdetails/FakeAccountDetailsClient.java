@@ -4,6 +4,7 @@ import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.account.interfaces.v2.default_account.DefaultAccountParams;
 
 import com.transferwise.account.interfaces.v2.parameters.EmptyAccount;
+import com.transferwise.account.interfaces.v2.parameters.create.CreateAccountRequestConfiguration;
 import java.util.Optional;
 
 public class FakeAccountDetailsClient implements AccountDetailsClient {
@@ -12,6 +13,11 @@ public class FakeAccountDetailsClient implements AccountDetailsClient {
 	public Account createAccount(Account account) {
 		return new Account();
 	}
+
+    @Override
+    public Account createAccount(Account account, CreateAccountRequestConfiguration config) {
+        return new Account();
+    }
 
     @Override
     public Account createEmptyAccount(EmptyAccount account) {

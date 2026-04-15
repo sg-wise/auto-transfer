@@ -3,7 +3,9 @@ package com.transferwise.autotransfer.client.accountdetails;
 import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.account.interfaces.v2.default_account.DefaultAccountParams;
 import com.transferwise.account.interfaces.v2.parameters.EmptyAccount;
+import com.transferwise.account.interfaces.v2.parameters.create.CreateAccountRequestConfiguration;
 import com.transferwise.accountdetails.client.v2.AccountDetailsClientV2;
+import javax.annotation.Nullable;
 
 import java.util.Optional;
 
@@ -19,8 +21,13 @@ public class RestAccountDetailsClient implements AccountDetailsClient {
 
     @Override
     public Account createAccount(Account account) {
+        return createAccount(account, null);
+    }
+
+    @Override
+    public Account createAccount(Account account, @Nullable CreateAccountRequestConfiguration config) {
         log.info("Creating {} recipient for profile {}", account.getType(), account.getProfileId());
-        return accountDetailsClient.createAccount(account, null).block();
+        return accountDetailsClient.createAccount(account, config).block();
     }
 
     @Override

@@ -35,7 +35,7 @@ class HkdReceiveOnlyAccountServiceIntTest extends BaseIntegrationSpec {
         and: "Recipient account"
             Long recipientId = RandomUtils.nextLong()
             Account account = new Account(id: recipientId, type: AccountDetailsType.HongKongLocal.name(), currency: SiteCurrency.HKD.name())
-            when(accountDetailsClient.createAccount(any())).thenReturn(account)
+            when(accountDetailsClient.createAccount(any(), any())).thenReturn(account)
             when(accountDetailsClient.getAccount(recipientId)).thenReturn(account)
 
         and: "Request object"
@@ -107,7 +107,7 @@ class HkdReceiveOnlyAccountServiceIntTest extends BaseIntegrationSpec {
             Long profileId = RandomUtils.nextLong()
             Profile profile = new BusinessProfile(id: profileId, businessName: "My Business")
 
-            when(accountDetailsClient.createAccount(any())).thenReturn(TestFixtures.anAccount())
+            when(accountDetailsClient.createAccount(any(), any())).thenReturn(TestFixtures.anAccount())
             when(profileClient.getProfileById(profileId)).thenReturn(profile)
             CreateReceiveOnlyAccountRequest request = TestFixtures.aReceiveOnlyAccountRequest("Another Business", SiteCurrency.HKD, AccountDetailsType.HongKongLocal)
         when:
