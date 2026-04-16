@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.client.balance;
 
-import com.transferwise.balance.presentation.api.models.MultiCurrencyAccount;
-import com.transferwise.balance.presentation.api.models.MultiCurrencyAccountsResponse;
+import com.transferwise.balance.presentation.api.models.*;
 import com.transferwise.common.servicecomms.ServiceCallManager;
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
 import com.wise.balance.interfaces.command.MovementCommand;

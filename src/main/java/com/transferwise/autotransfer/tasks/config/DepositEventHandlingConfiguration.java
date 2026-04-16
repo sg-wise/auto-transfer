@@ -1,16 +1,21 @@
 package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.feature.Features;
+import com.transferwise.autotransfer.client.profile.ProfileClient;
+import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.config.NearHoldLimit;
 import com.transferwise.autotransfer.infrastructure.service.HoldLimitExcessMoneyEligibilityService;
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService;
 import com.transferwise.autotransfer.infrastructure.service.grouplimit.GetGroupLimit;
 import com.transferwise.autotransfer.infrastructure.service.ineligibledepositautorefund.IneligibleDepositShouldAutoRefund;
 import com.transferwise.autotransfer.infrastructure.service.jpydefaultholdinglimitnotif.ShouldStartJpyLimitTrackingActivity;
+import com.transferwise.autotransfer.tasks.processor.ThbAutoConversionTaskProcessor;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
 import com.transferwise.autotransfer.model.NearHoldLimitCommand;
 import com.transferwise.autotransfer.model.grouplimit.MoveGroupExcessFundCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand;
+import com.transferwise.autotransfer.model.ThbAutoConversionCommand;
 import com.transferwise.autotransfer.model.jpydefaultholdinglimitnotif.StartJpyLimitTrackingActivityCommand;
 import com.transferwise.autotransfer.receiveonly.tasks.AutoTransferCreatedEventReplayProcessor;
 import com.transferwise.autotransfer.receiveonly.tasks.ReceiveOnlyDepositTaskProcessor;
@@ -19,10 +24,18 @@ import com.transferwise.autotransfer.tasks.TaskConfigurationHelper;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.util.BorderlessDepositUtil;
 import com.transferwise.autotransfer.util.ExcessMoneyUtil;
+import com.transferwise.autotransfer.util.SystemOptions;
+import com.transferwise.common.domain.Country;
+import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.fx.payment.SiteCurrency;
+import com.transferwise.profile.interfaces.Profile;
+import com.transferwise.profile.interfaces.ProfileType;
 import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
 import com.transferwise.tasks.handler.interfaces.ITaskRetryPolicy;
+import com.transferwise.transfer.api.entity.TransferAttributeDto;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
+import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
 import com.wise.balance.interfaces.vo.BalanceLedgerEntryValue;
 import com.wise.kafka.processor.api.MessageBucket;
@@ -34,9 +47,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import static com.transferwise.autotransfer.tasks.TaskType.REPLAY_AUTO_TRANSFER_CREATED_EVENT;
+import static com.transferwise.autotransfer.util.BorderlessDepositUtil.getTransferIdFromDepositEvent;
 
 @Slf4j
 @Configuration
@@ -44,6 +59,12 @@ import static com.transferwise.autotransfer.tasks.TaskType.REPLAY_AUTO_TRANSFER_
 public class DepositEventHandlingConfiguration {
 
     private static final String TRANSFER_CHANNEL = "TRANSFER";
+    private static final String TH_MCA_ENABLED = "TH_MCA_ENABLED";
+    private static final LocalDate THAILAND_MCA_ONBOARDING_CLOSURE_DATE = LocalDate.of(2026, 1, 21);
+    private static final TransferAttributeDto INITIATION_FLOW_BALANCE_INCOMING_DEPOSIT = TransferAttributeDto.builder()
+        .type(TransferAttributeType.INITIATION_FLOW.name())
+        .value(TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name())
+        .build();
 
     private final TaskConfigurationHelper taskConfigurationHelper;
     private final HoldLimitExcessMoneyEligibilityService holdLimitExcessMoneyEligibilityService;
@@ -52,6 +73,8 @@ public class DepositEventHandlingConfiguration {
     private final IneligibleDepositShouldAutoRefund ineligibleDepositShouldAutoRefund;
     private final GetGroupLimit getGroupLimit;
     private final ProfileService profileService;
+    private final TransferClient transferClient;
+    private final Features features;
 
     public final ITaskRetryPolicy receiveOnlyDepositProcessingRetryPolicy =
         new ExponentialTaskRetryPolicy().setDelay(Duration.ofSeconds(15))
@@ -60,6 +83,11 @@ public class DepositEventHandlingConfiguration {
 
     @Qualifier("cached")
     private final BalanceClient balanceClient;
+
+    @Qualifier("cached")
+    private final ProfileClient cachedProfileClient;
+
+    private final ISystemOptionService systemOptionService;
 
     @Bean
     public MessageBucket<String, byte[]> depositEventToMoveGroupExcessFundsWkpTask(WkpDsl wkpDsl) {
@@ -122,6 +150,18 @@ public class DepositEventHandlingConfiguration {
     }
 
     @Bean
+    public MessageBucket<String, byte[]> depositEventToThbAutoConversionWkpTask(WkpDsl wkpDsl) {
+        return taskConfigurationHelper.buildWkpToTwTaskHandler(
+            wkpDsl,
+            "thbAutoConversion",
+            KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC,
+            DepositEvent.class,
+            this::isThbAutoConversionEvent,
+            this::depositEventToThbAutoConversionTaskParamProvider
+        );
+    }
+
+    @Bean
     public MessageBucket<String, byte[]> depositEventToStartJpyLimitTrackingActivityWkpTask(WkpDsl wkpDsl) {
         return taskConfigurationHelper.buildWkpToTwTaskHandler(
             wkpDsl,
@@ -145,6 +185,14 @@ public class DepositEventHandlingConfiguration {
     @Bean
     public ITaskHandler autoTransferEventReplayHandler(AutoTransferCreatedEventReplayProcessor autoTransferCreatedEventReplayProcessor) {
         return taskConfigurationHelper.buildTaskHandler(REPLAY_AUTO_TRANSFER_CREATED_EVENT.name(), autoTransferCreatedEventReplayProcessor);
+    }
+
+    @Bean
+    public ITaskHandler thbAutoConversionTaskHandler(ThbAutoConversionTaskProcessor thbAutoConversionTaskProcessor) {
+        return taskConfigurationHelper.buildTaskHandler(
+            TaskType.THB_AUTO_CONVERSION.name(),
+            thbAutoConversionTaskProcessor
+        );
     }
 
     @Bean
@@ -179,6 +227,57 @@ public class DepositEventHandlingConfiguration {
         }
     }
 
+    private boolean isThbAutoConversionEvent(DepositEvent depositEvent) {
+        Long profileId = depositEvent.getProfileId();
+
+        if (!features.isEnabledForProfile(TH_MCA_ENABLED, profileId)) {
+            return false;
+        }
+
+        if (SiteCurrency.THB.equals(depositEvent.getTarget().getAmount().getCurrency())) {
+            log.info("Deposit event for profileId: {} is THB, skipping THB auto-conversion", depositEvent.getProfileId());
+            return false;
+        }
+
+        if (!isProfileEligibleForThbAutoConversion(depositEvent.getProfileId())) {
+            return false;
+        }
+
+        if (!isBalanceIncomingDeposit(depositEvent)) {
+            log.info("Deposit event for profileId: {} is not a BALANCE_INCOMING_DEPOSIT, skipping THB auto-conversion", depositEvent.getProfileId());
+            return false;
+        }
+
+        return true;
+    }
+
+    private boolean isProfileEligibleForThbAutoConversion(Long profileId) {
+        Profile profile = cachedProfileClient.getProfileById(profileId);
+
+        //TODO: remove this check after customer migrations to TH license https://transferwise.atlassian.net/browse/APEX-1743
+        LocalDate profileCreatedDate = profile.getCreatedAt().toLocalDate();
+        if (profileCreatedDate.isBefore(THAILAND_MCA_ONBOARDING_CLOSURE_DATE)) {
+            return false;
+        }
+
+        String profileCountry = profile.getAddress().getCountryIso3Code();
+        ProfileType profileType = profile.getType();
+
+        return Country.TH.countryISO3code().equalsIgnoreCase(profileCountry) && ProfileType.PERSONAL.equals(profileType);
+    }
+
+    private boolean isBalanceIncomingDeposit(DepositEvent depositEvent) {
+        try {
+            return getTransferIdFromDepositEvent(depositEvent)
+                .flatMap(transferClient::findById)
+                .map(transfer -> BorderlessDepositUtil.transferContainsAttribute(transfer, INITIATION_FLOW_BALANCE_INCOMING_DEPOSIT))
+                .orElse(false);
+        } catch (Exception e) {
+            log.error("Failed to check if deposit event is BALANCE_INCOMING_DEPOSIT for profileId={}, stepId={}", depositEvent.getProfileId(), depositEvent.getStepId(), e);
+            return false;
+        }
+    }
+
     private boolean isReceiveOnlyProfile(Long profileId) {
         try {
             return balanceClient.isProfileReceiveOnlyEligible(profileId);
@@ -195,6 +294,10 @@ public class DepositEventHandlingConfiguration {
 
     private UUID eventIdProviderWkp(DepositEvent event) {
         return UUID.nameUUIDFromBytes(("receive-only-deposit-wkp-" + event.getStepId()).getBytes());
+    }
+
+    private UUID thbAutoConversionEventIdProviderWkp(DepositEvent event) {
+        return UUID.nameUUIDFromBytes(("thb-auto-conversion-wkp-" + event.getStepId()).getBytes());
     }
 
     private UUID excessMoneyEventIdProviderWkp(DepositEvent event) {
@@ -295,6 +398,30 @@ public class DepositEventHandlingConfiguration {
             .uniqueId(eventIdProviderWkp(event))
             .taskPayload(event)
             .build();
+    }
+
+    private WkpTwTaskParams<Object> depositEventToThbAutoConversionTaskParamProvider(DepositEvent event) {
+        return WkpTwTaskParams.builder()
+            .taskType(TaskType.THB_AUTO_CONVERSION.name())
+            .uniqueId(thbAutoConversionEventIdProviderWkp(event))
+            .taskPayload(getThbAutoConversionCommandFromDepositEvent(event))
+            .delay(Duration.ofSeconds(1L)) // to ensure deposit shows up before conversion in the frontend
+            .build();
+    }
+
+    private ThbAutoConversionCommand getThbAutoConversionCommandFromDepositEvent(DepositEvent event) {
+        Profile profile = cachedProfileClient.getProfileById(event.getProfileId());
+        BalanceLedgerEntryValue target = event.getTarget() instanceof BalanceLedgerEntryValue balanceLedgerEntryValue
+            ? balanceLedgerEntryValue
+            : null;
+
+        return new ThbAutoConversionCommand(
+            event.getProfileId(),
+            profile.getUserId(),
+            target != null ? target.getBalanceId() : null,
+            event.getTarget().getAmount().getValue(),
+            event.getTarget().getAmount().getCurrency()
+        );
     }
 
     private WkpTwTaskParams<Object> depositEventToStartJpyLimitTrackingActivityParamProvider(DepositEvent event) {

@@ -75,4 +75,39 @@ class RestQuoteClient implements QuoteClient {
                 .orElse(null)
         );
   }
+
+  @Override
+  public QuoteResponse newQuoteForConversion(SiteCurrency sourceCurrency,
+      SiteCurrency targetCurrency, BigDecimal sourceAmount, Long profileId,
+      Long userId, QuoteType type, ConfigurationOverrides quoteConfigurationOverrides) {
+
+    var requestBuilder = ConversionQuoteRequest.builder()
+        .profile(profileId)
+        .user(userId)
+        .sourceCurrency(sourceCurrency.getAlpha3Code())
+        .targetCurrency(targetCurrency.getAlpha3Code())
+        .sourceAmount(sourceAmount)
+        .type(type != null ? type : QuoteType.SPOT)
+        .amountLimits(quoteConfigurationOverrides.isHasAmountLimits());
+
+    var quoteRequest = requestBuilder.build();
+    log.info("QuoteRequest for conversion: {}", quoteRequest);
+
+    return serviceCallManager.createServiceCall()
+        .timeout(TIMEOUT)
+        .endpointName("QuoteClient.newQuote")
+        .perTryTimeout(PER_TRY_TIMEOUT)
+        .asIdempotent(false)
+        .toContext()
+        .execute(
+            () -> webClient.post().uri(CREATE_QUOTE_V2_URL)
+                .bodyValue(quoteRequest)
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .bodyToMono(QuoteResponse.class)
+                .onErrorMap(QuoteClientException::new)
+                .blockOptional()
+                .orElse(null)
+        );
+    }
 }

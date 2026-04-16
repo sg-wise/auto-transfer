@@ -9,9 +9,12 @@ import java.time.Instant;
 import java.util.List;
 
 public interface QuoteClient {
+	String CONVERSION_PAYMENT_METHOD = "BALANCE";
+
 	QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal sourceAmount, Profile profile);
 	QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal sourceAmount, Profile profile, ConfigurationOverrides quoteConfigurationOverrides);
 	QuoteResponse newQuoteWithRecipient(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, Long recipientId, QuoteType type, ConfigurationOverrides quoteConfigurationOverrides);
+	QuoteResponse newQuoteForConversion(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal sourceAmount, Long profileId, Long userId, QuoteType type, ConfigurationOverrides quoteConfigurationOverrides);
 
 	@Getter
 	@Setter
@@ -62,7 +65,7 @@ public interface QuoteClient {
 	}
 
 	enum QuoteType {
-		REGULAR, OPS, RECEIVE
+		REGULAR, OPS, RECEIVE, SPOT
 	}
 
 	@Data
@@ -76,6 +79,22 @@ public interface QuoteClient {
 		private long targetAccount;
 		private QuoteType type;
 		private boolean amountLimits;
+	}
+
+	@Data
+	@Builder
+	class ConversionQuoteRequest {
+		private long user;
+		private long profile;
+		private String sourceCurrency;
+		private String targetCurrency;
+		private BigDecimal sourceAmount;
+		private QuoteType type;
+		private boolean amountLimits;
+		private static final String payInMethod = CONVERSION_PAYMENT_METHOD;
+		private static final String payOut = CONVERSION_PAYMENT_METHOD;
+		private static final String preferredPayIn = CONVERSION_PAYMENT_METHOD;
+		private static final boolean guaranteedTargetAmount = false;
 	}
 
 	@Data

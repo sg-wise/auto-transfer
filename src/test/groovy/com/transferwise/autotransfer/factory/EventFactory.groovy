@@ -435,6 +435,34 @@ class EventFactory {
             return this
         }
 
+        def withTargetBalanceId(Long balanceId) {
+            event.target = LedgerEntryValue.balance(
+                event.target.amount,
+                balanceId,
+                BalanceTypeValue.STANDARD.name(),
+                1,
+                LedgerTypeValue.AVAILABLE.name(),
+                event.target.amount,
+                event.target.amount,
+                event.target.amount
+            )
+            return this
+        }
+
+        def withTargetAmount(MoneyValue targetAmount) {
+            event.target = LedgerEntryValue.balance(
+                targetAmount,
+                event.target instanceof BalanceLedgerEntryValue ? ((BalanceLedgerEntryValue) event.target).balanceId : 1L,
+                BalanceTypeValue.STANDARD.name(),
+                1,
+                LedgerTypeValue.AVAILABLE.name(),
+                targetAmount,
+                targetAmount,
+                targetAmount
+            )
+            return this
+        }
+
         def DepositEvent build() {
             return event
         }

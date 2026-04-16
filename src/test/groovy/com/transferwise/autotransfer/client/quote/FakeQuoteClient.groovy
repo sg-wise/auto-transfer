@@ -30,6 +30,13 @@ class FakeQuoteClient implements QuoteClient {
 		return defaultResponse(sourceCurrency, targetCurrency, amount)
 	}
 
+    @Override
+    QuoteResponse newQuoteForConversion(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal sourceAmount, Long profileId,
+        Long userId, QuoteType type, ConfigurationOverrides quoteConfigurationOverrides) {
+        return defaultResponse(sourceCurrency, targetCurrency, sourceAmount)
+    }
+
+
 	def defaultResponse(
 			SiteCurrency sourceCurrency,
 			SiteCurrency targetCurrency,

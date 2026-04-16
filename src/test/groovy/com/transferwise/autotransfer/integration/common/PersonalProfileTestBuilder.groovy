@@ -7,6 +7,7 @@ import com.transferwise.profile.interfaces.ProfileType
 import com.transferwise.profile.interfaces.occupations.OccupationsFormat
 
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 class PersonalProfileTestBuilder {
 
@@ -117,6 +118,11 @@ class PersonalProfileTestBuilder {
 
     public PersonalProfileTestBuilder withEmail(String email) {
         profile.setEmail(email);
+        return this;
+    }
+
+    public PersonalProfileTestBuilder withCreatedAt(LocalDateTime createdAt) {
+        profile.setCreatedAt(createdAt);
         return this;
     }
 
