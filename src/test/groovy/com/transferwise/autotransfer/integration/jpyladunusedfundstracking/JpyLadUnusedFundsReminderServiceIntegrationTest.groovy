@@ -44,7 +44,7 @@ class JpyLadUnusedFundsReminderServiceIntegrationTest extends BaseIntegrationSpe
             ArgumentCaptor<CreateMessageCommand> commandCaptor = ArgumentCaptor.forClass(CreateMessageCommand)
             verify(notificationServiceClient).sendNotification(commandCaptor.capture())
             def capturedCommand = commandCaptor.getValue()
-            capturedCommand.notificationId == "jpy-high-balance-reminder"
+            capturedCommand.notificationId == "jpy-limit-exceed-reminder"
             capturedCommand.profileId == profileId
             capturedCommand.userId == profile.userId
             capturedCommand.payload.amount == amount

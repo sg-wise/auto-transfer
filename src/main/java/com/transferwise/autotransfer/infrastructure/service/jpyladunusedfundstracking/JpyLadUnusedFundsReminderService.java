@@ -27,7 +27,7 @@ public class JpyLadUnusedFundsReminderService {
     private final ProfileService profileService;
     private final BalanceService balanceService;
 
-    private static final String REMINDER_NOTIFICATION_ID = "jpy-high-balance-reminder";
+    private static final String REMINDER_NOTIFICATION_ID = "jpy-limit-exceed-reminder";
 
     public void execute(Long profileId) {
         JpyLadUnusedFundsTracking tracking = trackingRecordService.getOpenTrackingForProfileId(profileId)
