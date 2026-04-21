@@ -441,12 +441,45 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             doReturn(false).when(getExcessMoney).exists(profileId)
         and: "balance exists for the profile"
             doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(2000L), SiteCurrency.SGD, balanceId))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+        and: "balance is STANDARD type (not a JAR)"
+            doReturn(Optional.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(2000L), SiteCurrency.SGD, balanceId))).when(balanceClient).getBalance(eq(profileId), eq(balanceId))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.INVESTMENT_STATE_CHANGE, investmentStateChangeEvent.profileId, investmentStateChangeEvent)
         and: "schedule holdLimitReservationReleaseTask"
             def reservationReleaseTask = testTaskHelper.waitForTaskToBeEnqueued(TaskType.HOLD_LIMIT_RESERVATION_RELEASE.name(), null, 1)
         then:
             reservationReleaseTask.size() == 1
+    }
+
+    def "Verify HoldLimitReservationRelease task NOT queued for Singapore profile with INVESTED state when balance is SAVINGS (JAR)"() {
+        given:
+            def profileId = 134L
+            def balanceId = 999L
+            def investmentStateChangeEvent = EventFactory.aInvestedBalanceInvestmentStateChangeEvent()
+            investmentStateChangeEvent.setProfileId(profileId)
+            investmentStateChangeEvent.setBalanceId(balanceId)
+            investmentStateChangeEvent.setNewState("INVESTED")
+            def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: Country.SG)
+            holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(111L).build())
+        and: "profile is Singaporean"
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+        and: "feature flag is enabled"
+            doReturn(true).when(features).assignForProfile(eq("investment_state_change_event_hold_remediation_check"), eq(profileId))
+            doReturn(true).when(features).assignForProfile(eq("sg-hold-limit-remediation"), eq(profileId))
+        and: "profile does not have excess money"
+            doReturn(false).when(getExcessMoney).exists(profileId)
+        and: "balance is SAVINGS type (JAR)"
+            def savingsBalance = BalanceHelper.makeBalanceValue(BigDecimal.valueOf(2000L), SiteCurrency.SGD, balanceId)
+            savingsBalance.setType(BalanceTypeValue.SAVINGS.name())
+            doReturn(Optional.of(savingsBalance)).when(balanceClient).getBalance(eq(profileId), eq(balanceId))
+        and: "balance exists for the profile"
+            doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(2000L), SiteCurrency.SGD, balanceId))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
+        when:
+            wkpTestService.sendJsonMessage(KafkaTopics.INVESTMENT_STATE_CHANGE, investmentStateChangeEvent.profileId, investmentStateChangeEvent)
+        and: "schedule holdLimitReservationReleaseTask"
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.HOLD_LIMIT_RESERVATION_RELEASE.name(), null, 1)
+        then: "holdLimitReservationReleaseTask is NOT scheduled because balance is a JAR"
+            thrown(ConditionTimeoutException)
     }
 
     def "Verify StartHoldLimitRemediationTask queued for Singapore profile with NOT_INVESTED state and feature enabled"() {

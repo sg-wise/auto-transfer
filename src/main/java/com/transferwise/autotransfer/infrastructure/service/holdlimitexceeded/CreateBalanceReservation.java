@@ -46,6 +46,7 @@ public class CreateBalanceReservation {
             .groupId(depositEventGroupId)
             .productName(null)
             .productReferenceId(null)
+            .skipLimitCheck(true) // Skip limit check to avoid triggering flow cap limit check on CLS
             .build();
     }
 

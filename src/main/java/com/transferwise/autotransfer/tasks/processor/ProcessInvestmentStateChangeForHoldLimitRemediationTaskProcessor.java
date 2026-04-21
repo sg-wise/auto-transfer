@@ -97,6 +97,13 @@ public class ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor im
         if (!Country.SG.countryISO3code().equalsIgnoreCase(profile.getAddress().getCountryIso3Code())) {
             return false;
         }
+        var balance = balanceClient.getBalance(command.profileId(), command.balanceId())
+            .orElseThrow(() -> new IllegalArgumentException("balance not found: " + command.balanceId()));
+        if (BalanceTypeValue.SAVINGS.name().equals(balance.getType())) {
+            log.info("[ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor] Ignoring investment state change for JAR balance for profile {} and balance {} as whole balance needs to be invested",
+                command.profileId(), command.balanceId());
+            return false;
+        }
         boolean isProfileWithExcessMoney = getExcessMoney.exists(command.profileId());
         if (isProfileWithExcessMoney) {
             log.info("[ProcessInvestmentStateChangeForHoldLimitRemediationTaskProcessor] Profile {} has excess money", command.profileId());

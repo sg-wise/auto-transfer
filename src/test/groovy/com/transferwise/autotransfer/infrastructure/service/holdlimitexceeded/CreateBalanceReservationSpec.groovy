@@ -40,6 +40,7 @@ class CreateBalanceReservationSpec extends Specification {
                 assert command.allowedBalanceIds.size() == 1
                 assert command.allowedBalanceIds[0] == depositEventBalanceId
                 assert command.allowedSources.size() == 0
+                assert command.skipLimitCheck
 
                 return BalanceBackofficeTestFactory.aReservationResponse(amount, currency, reservationTransactionId)
             }

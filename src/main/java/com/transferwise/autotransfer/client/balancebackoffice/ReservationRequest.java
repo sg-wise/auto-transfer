@@ -10,6 +10,6 @@ import lombok.Builder;
 public record ReservationRequest(MoneyValue amount, SiteCurrency currency, boolean overdraftAllowed, boolean useSavingsAllowed,
                                  boolean ignoreConversionFee, @NotNull String reason, @NotNull String ticketUrl, List<SiteCurrency> allowedSources,
                                  List<SiteCurrency> disallowedSources, List<Long> allowedBalanceIds, Long groupId, String productName,
-                                 String productReferenceId) {
+                                 String productReferenceId, boolean skipLimitCheck) {
 
 }
