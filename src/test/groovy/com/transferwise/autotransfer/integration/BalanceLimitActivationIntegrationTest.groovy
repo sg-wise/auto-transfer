@@ -92,7 +92,6 @@ class BalanceLimitActivationIntegrationTest extends BaseIntegrationSpec {
             doReturn(newProfile).when(profileClient).getProfileById(eq(profileId))
             doReturn(Optional.of(accountResponse)).when(balanceClient).getActiveAccount(eq(profileId))
             doReturn(hasExcessMoney).when(getExcessMoney).exists(eq(profileId))
-            doReturn(true).when(features).assignForProfile("profile_updated_event_reactivation_check", profileId)
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.PROFILE_UPDATED, profileUpdatedEvent.newProfile.id, profileUpdatedEvent)
         and:
@@ -124,7 +123,6 @@ class BalanceLimitActivationIntegrationTest extends BaseIntegrationSpec {
             doReturn(newProfile).when(profileClient).getProfileById(eq(profileId))
             doReturn(Optional.of(accountResponse)).when(balanceClient).getActiveAccount(eq(profileId))
             doReturn(hasExcessMoney).when(getExcessMoney).exists(eq(profileId))
-            doReturn(true).when(features).assignForProfile("profile_updated_event_reactivation_check", profileId)
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.PROFILE_UPDATED, profileUpdatedEvent.newProfile.id, profileUpdatedEvent)
         and:
