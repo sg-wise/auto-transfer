@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.infrastructure.pipeline;
 
-import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
 import com.transferwise.autotransfer.config.DeactivationConfig;
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
@@ -28,14 +27,12 @@ import org.springframework.stereotype.Component;
 public class ExcessMoneyTransferFailedPipeline {
 
     private static final Long MAX_EMAIL_TRIES = 1L;
-    private static final String EXCESS_TRANSFER_FAILED_DEACTIVATION = "excess_transfer_failed_deactivation";
     private static final List<Country> COUNTRIES_TO_DEACTIVATE_ON_EXCESS_TRANSFER_FAILED = List.of(Country.SG, Country.MY);
     private final ExcessMoneyTransferService excessMoneyTransferService;
     private final NotificationHandlerService notificationHandlerService;
     private final INotificationServiceClient notificationClient;
     private final NotificationService notificationService;
     private final BalanceLimitService balanceLimitService;
-    private final Features features;
 
     public void process(Long excessMoneyProfileId, SiteCurrency depositCurrency, Long processingTriesCount) {
         Optional<ExcessMoneyTransfer> maybeExcessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(excessMoneyProfileId, depositCurrency);
@@ -60,32 +57,24 @@ public class ExcessMoneyTransferFailedPipeline {
 
     private void notifyCustomerToWithdrawFunds(ExcessMoney excessMoney, Long profileId) {
         CreateMessageCommand command = notificationHandlerService.buildNotificationCommandForHoldLimitBreached(excessMoney, true);
-        boolean featureEnabled = features.isEnabledForProfile(EXCESS_TRANSFER_FAILED_DEACTIVATION, profileId);
-        log.info("[ExcessMoneyTransferFailedPipeline] Sending hold limit breach notification {} to {} profileCountry: {} featureEnabled: {}",
-            command.getNotificationId(), profileId, excessMoney.getTriggeredRule().getProfileCountry(), featureEnabled);
-        if (featureEnabled) {
-            notificationClient.sendNotification(command);
-        }
+        log.info("[ExcessMoneyTransferFailedPipeline] Sending hold limit breach notification {} to {} profileCountry: {}",
+            command.getNotificationId(), profileId, excessMoney.getTriggeredRule().getProfileCountry());
+        notificationClient.sendNotification(command);
     }
 
     private void deactivateCustomer(ExcessMoney excessMoney, Long profileId) {
         boolean deactivationSucceeded = true;
         Profile profile = excessMoney.getProfile();
-        boolean featureEnabled = features.isEnabledForProfile(EXCESS_TRANSFER_FAILED_DEACTIVATION, profileId);
         try {
-            if (featureEnabled) {
-                balanceLimitService.performDeactivationIfEligible(excessMoney, true);
-            }
+            balanceLimitService.performDeactivationIfEligible(excessMoney, true);
         } catch (DeactivationFailedException deactivationFailedException) {
             log.error("[ExcessMoneyTransferFailedPipeline] Deactivation for {} failed due to {}", profileId, deactivationFailedException.getMessage());
             deactivationSucceeded = false;
         }
 
-        log.info("[ExcessMoneyTransferFailedPipeline] Deactivation of profile {} profileCountry: {} success:{} featureEnabled: {}",
-            profileId, excessMoney.getTriggeredRule().getProfileCountry(), deactivationSucceeded, featureEnabled);
-        if (featureEnabled) {
-            sendSlackNotificationOnTransferFailedDeactivation(profile.getUserId(), profile.getId(), excessMoney.getTriggeredRule().getProfileCountry(), deactivationSucceeded);
-        }
+        log.info("[ExcessMoneyTransferFailedPipeline] Deactivation of profile {} profileCountry: {} success:{}",
+            profileId, excessMoney.getTriggeredRule().getProfileCountry(), deactivationSucceeded);
+        sendSlackNotificationOnTransferFailedDeactivation(profile.getUserId(), profile.getId(), excessMoney.getTriggeredRule().getProfileCountry(), deactivationSucceeded);
     }
 
     private void sendSlackNotificationOnTransferFailedDeactivation(Long userId, Long profileId, Country country, boolean deactivationSuccess) {

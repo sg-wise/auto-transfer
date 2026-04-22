@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
-import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService
@@ -27,8 +26,7 @@ class ExcessMoneyTransferFailedPipelineTest extends Specification {
             new NotificationHandlerService(),
             Mock(INotificationServiceClient),
             Mock(NotificationService),
-            Mock(BalanceLimitService),
-            Mock(Features)
+            Mock(BalanceLimitService)
         )
     }
 
@@ -64,7 +62,6 @@ class ExcessMoneyTransferFailedPipelineTest extends Specification {
                 processingTriesCount)
         then:
             1 * excessMoneyTransferFailedPipeline.excessMoneyTransferService.getExcessMoneyTransfer(event.getExcessMoneyProfileId(), event.getEventTriggerCurrency()) >> Optional.of(excessMoneyTransfer)
-            0 * excessMoneyTransferFailedPipeline.features.isEnabledForProfile(ExcessMoneyTransferFailedPipeline.EXCESS_TRANSFER_FAILED_DEACTIVATION, event.getExcessMoneyProfileId())
             0 * excessMoneyTransferFailedPipeline.notificationClient.sendNotification(_)
             0 * excessMoneyTransferFailedPipeline.balanceLimitService.performDeactivationIfEligible(_, _)
     }
@@ -87,19 +84,16 @@ class ExcessMoneyTransferFailedPipelineTest extends Specification {
                 processingTriesCount)
         then:
             1 * excessMoneyTransferFailedPipeline.excessMoneyTransferService.getExcessMoneyTransfer(event.getExcessMoneyProfileId(), event.getEventTriggerCurrency()) >> Optional.of(excessMoneyTransfer)
-            1 * excessMoneyTransferFailedPipeline.features.isEnabledForProfile(ExcessMoneyTransferFailedPipeline.EXCESS_TRANSFER_FAILED_DEACTIVATION, event.getExcessMoneyProfileId()) >> featureEnabled
-            notificationSent * excessMoneyTransferFailedPipeline.notificationClient.sendNotification({
+            1 * excessMoneyTransferFailedPipeline.notificationClient.sendNotification({
                 it.notificationId == notificationId
                 it.profileId == event.getExcessMoneyProfileId()
             })
             0 * excessMoneyTransferFailedPipeline.balanceLimitService.performDeactivationIfEligible(_, _)
             thrown(ExcessMoneyTransferFailedException)
         where:
-            limitCurrency    | featureEnabled | notificationId                           || notificationSent
-            SiteCurrency.SGD | true           | "sg-hold-excess-money-restriction-alert" || 1
-            SiteCurrency.SGD | false          | "sg-hold-excess-money-restriction-alert" || 0
-            SiteCurrency.MYR | true           | "balance-limit-exceed-reminder"          || 1
-            SiteCurrency.MYR | false          | "balance-limit-exceed-reminder"          || 0
+            limitCurrency    | notificationId
+            SiteCurrency.SGD | "sg-hold-excess-money-restriction-alert"
+            SiteCurrency.MYR | "balance-limit-exceed-reminder"
     }
 
     def "excessMoneyTransferFailedPipeline deactivates customers on 2nd process"() {
@@ -120,14 +114,9 @@ class ExcessMoneyTransferFailedPipelineTest extends Specification {
                 processingTriesCount)
         then:
             1 * excessMoneyTransferFailedPipeline.excessMoneyTransferService.getExcessMoneyTransfer(event.getExcessMoneyProfileId(), event.getEventTriggerCurrency()) >> Optional.of(excessMoneyTransfer)
-            1 * excessMoneyTransferFailedPipeline.features.isEnabledForProfile(ExcessMoneyTransferFailedPipeline.EXCESS_TRANSFER_FAILED_DEACTIVATION, event.getExcessMoneyProfileId()) >> featureEnabled
             0 * excessMoneyTransferFailedPipeline.notificationClient.sendNotification(_)
-            balanceDeactivated * excessMoneyTransferFailedPipeline.balanceLimitService.performDeactivationIfEligible(excessMoneyTransfer.excessMoney, true)
+            1 * excessMoneyTransferFailedPipeline.balanceLimitService.performDeactivationIfEligible(excessMoneyTransfer.excessMoney, true)
         where:
-            limitCurrency    | featureEnabled || balanceDeactivated
-            SiteCurrency.SGD | true           || 1
-            SiteCurrency.SGD | false          || 0
-            SiteCurrency.MYR | true           || 1
-            SiteCurrency.MYR | false          || 0
+            limitCurrency << [SiteCurrency.SGD, SiteCurrency.MYR]
     }
 }
