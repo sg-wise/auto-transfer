@@ -34,6 +34,7 @@ import com.transferwise.tasks.handler.ExponentialTaskRetryPolicy;
 import com.transferwise.tasks.handler.interfaces.ITaskHandler;
 import com.transferwise.tasks.handler.interfaces.ITaskRetryPolicy;
 import com.transferwise.transfer.api.entity.TransferAttributeDto;
+import com.transferwise.transfer.api.entity.TransferDto;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.event.v2.DepositEvent;
@@ -48,6 +49,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 
 import static com.transferwise.autotransfer.tasks.TaskType.REPLAY_AUTO_TRANSFER_CREATED_EVENT;
@@ -64,6 +66,10 @@ public class DepositEventHandlingConfiguration {
     private static final TransferAttributeDto INITIATION_FLOW_BALANCE_INCOMING_DEPOSIT = TransferAttributeDto.builder()
         .type(TransferAttributeType.INITIATION_FLOW.name())
         .value(TransferAttributeValue.BALANCE_INCOMING_DEPOSIT.name())
+        .build();
+    private static final TransferAttributeDto INITIATION_FLOW_EXTERNAL_API = TransferAttributeDto.builder()
+        .type(TransferAttributeType.INITIATION_FLOW.name())
+        .value(TransferAttributeValue.EXTERNAL_API.name())
         .build();
 
     private final TaskConfigurationHelper taskConfigurationHelper;
@@ -239,19 +245,10 @@ public class DepositEventHandlingConfiguration {
             return false;
         }
 
-        if (!isProfileEligibleForThbAutoConversion(depositEvent.getProfileId())) {
-            return false;
-        }
-
-        if (!isBalanceIncomingDeposit(depositEvent)) {
-            log.info("Deposit event for profileId: {} is not a BALANCE_INCOMING_DEPOSIT, skipping THB auto-conversion", depositEvent.getProfileId());
-            return false;
-        }
-
-        return true;
+        return isProfileEligibleForThbAutoConversion(depositEvent, profileId);
     }
 
-    private boolean isProfileEligibleForThbAutoConversion(Long profileId) {
+    private boolean isProfileEligibleForThbAutoConversion(DepositEvent depositEvent, Long profileId) {
         Profile profile = cachedProfileClient.getProfileById(profileId);
 
         //TODO: remove this check after customer migrations to TH license https://transferwise.atlassian.net/browse/APEX-1743
@@ -263,19 +260,27 @@ public class DepositEventHandlingConfiguration {
         String profileCountry = profile.getAddress().getCountryIso3Code();
         ProfileType profileType = profile.getType();
 
-        return Country.TH.countryISO3code().equalsIgnoreCase(profileCountry) && ProfileType.PERSONAL.equals(profileType);
-    }
+        boolean isProfileAddressInTh = Country.TH.countryISO3code().equalsIgnoreCase(profileCountry);
+        boolean isPersonalProfile = ProfileType.PERSONAL.equals(profileType);
 
-    private boolean isBalanceIncomingDeposit(DepositEvent depositEvent) {
-        try {
-            return getTransferIdFromDepositEvent(depositEvent)
-                .flatMap(transferClient::findById)
-                .map(transfer -> BorderlessDepositUtil.transferContainsAttribute(transfer, INITIATION_FLOW_BALANCE_INCOMING_DEPOSIT))
-                .orElse(false);
-        } catch (Exception e) {
-            log.error("Failed to check if deposit event is BALANCE_INCOMING_DEPOSIT for profileId={}, stepId={}", depositEvent.getProfileId(), depositEvent.getStepId(), e);
+        if (!isProfileAddressInTh || !isPersonalProfile) {
             return false;
         }
+
+        Optional<TransferDto> maybeTransferDto = getTransferIdFromDepositEvent(depositEvent)
+            .flatMap(transferClient::findById);
+
+        if (maybeTransferDto.isEmpty()) {
+            log.warn("Could not find corresponding transfer for Deposit event for TH profile with profileId: {}, skipping THB auto-conversion", depositEvent.getProfileId());
+            return false;
+        }
+
+        TransferDto transferDto = maybeTransferDto.get();
+
+        boolean isWiseToWiseTransfer = BorderlessDepositUtil.transferContainsAttribute(transferDto, INITIATION_FLOW_EXTERNAL_API) && !transferDto.getProfileId().equals(depositEvent.getProfileId());
+        boolean isBalanceIncomingDeposit = BorderlessDepositUtil.transferContainsAttribute(transferDto, INITIATION_FLOW_BALANCE_INCOMING_DEPOSIT);
+
+        return isWiseToWiseTransfer || isBalanceIncomingDeposit;
     }
 
     private boolean isReceiveOnlyProfile(Long profileId) {
@@ -415,12 +420,18 @@ public class DepositEventHandlingConfiguration {
             ? balanceLedgerEntryValue
             : null;
 
+        Long balanceId = target != null ? target.getBalanceId() : null;
+        if (balanceId == null) {
+            log.warn("Balance ID is null for deposit event for profileId: {}, stepId: {}", event.getProfileId(), event.getStepId());
+        }
+
         return new ThbAutoConversionCommand(
             event.getProfileId(),
             profile.getUserId(),
-            target != null ? target.getBalanceId() : null,
+            balanceId,
             event.getTarget().getAmount().getValue(),
-            event.getTarget().getAmount().getCurrency()
+            event.getTarget().getAmount().getCurrency(),
+            event.getChannel().getReferenceId()
         );
     }
 

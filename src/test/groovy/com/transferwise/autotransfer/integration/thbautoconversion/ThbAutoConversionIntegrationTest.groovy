@@ -69,6 +69,110 @@ class ThbAutoConversionIntegrationTest extends BaseIntegrationSpec {
             command.currency() == depositCurrency
     }
 
+    def "THB auto-conversion task is queued when Thai profile receives a Wise-to-Wise transfer (EXTERNAL_API from different profile)"() {
+        given: "THB auto-conversion feature is enabled"
+            def depositEvent = EventFactory.aDepositEvent()
+            def profileId = depositEvent.profileId
+            doReturn(true).when(features).isEnabledForProfile(eq("TH_MCA_ENABLED"), eq(profileId))
+
+        and: "a deposit event for a Thai personal profile created after MCA registration closure date (2026-01-21)"
+            def sourceBalanceId = depositEvent.target.balanceId
+            def depositAmount = depositEvent.target.amount.value
+            def depositCurrency = depositEvent.target.amount.currency
+
+            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId)
+                .withCountryIso3Code("THA")
+                .withCreatedAt(LocalDateTime.of(2026, 2, 1, 10, 0))
+                .build()
+            def userId = profile.userId
+
+        and: "profile client returns the Thai profile"
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+
+        and: "transfer has EXTERNAL_API attribute and is from a different profile (Wise-to-Wise)"
+            def senderProfileId = profileId + 1000
+            def transferAttributes = [
+                TransferAttributeDto.builder()
+                    .type(TransferAttributeType.INITIATION_FLOW.name())
+                    .value(TransferAttributeValue.EXTERNAL_API.name())
+                    .build()
+            ]
+            doReturn(Optional.of(TestFixtures.aTransferDto(12345L, RequestStateName.TRANSFERRED, transferAttributes, senderProfileId))).when(transferClient).findById(any())
+
+        when: "deposit event is sent"
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
+
+        then: "THB_AUTO_CONVERSION task is enqueued"
+            def tasks = testTaskHelper.waitForTaskToBeEnqueued(TaskType.THB_AUTO_CONVERSION.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
+            tasks
+            def command = jsonConverter.toObject(tasks[0].getData(), ThbAutoConversionCommand.class)
+            command.profileId() == profileId
+            command.userId() == userId
+            command.sourceBalanceId() == sourceBalanceId
+            command.amount() == depositAmount
+            command.currency() == depositCurrency
+    }
+
+    def "THB auto-conversion task is NOT queued when transfer is a self top-up (EXTERNAL_API from same profile)"() {
+        given: "THB auto-conversion feature is enabled"
+            def depositEvent = EventFactory.aDepositEvent()
+            def profileId = depositEvent.profileId
+            doReturn(true).when(features).isEnabledForProfile(eq("TH_MCA_ENABLED"), eq(profileId))
+
+        and: "a deposit event for a Thai personal profile created after MCA registration closure date (2026-01-21)"
+            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId)
+                .withCountryIso3Code("THA")
+                .withCreatedAt(LocalDateTime.of(2026, 2, 1, 10, 0))
+                .build()
+
+        and: "profile client returns the Thai profile"
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+
+        and: "transfer has EXTERNAL_API attribute and is from the same profile (self top-up)"
+            def transferAttributes = [
+                TransferAttributeDto.builder()
+                    .type(TransferAttributeType.INITIATION_FLOW.name())
+                    .value(TransferAttributeValue.EXTERNAL_API.name())
+                    .build()
+            ]
+            doReturn(Optional.of(TestFixtures.aTransferDto(12345L, RequestStateName.TRANSFERRED, transferAttributes, profileId))).when(transferClient).findById(any())
+
+        when: "deposit event is sent"
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
+            Thread.sleep(1000)
+
+        then: "THB_AUTO_CONVERSION task is NOT enqueued"
+            def tasks = testTaskHelper.getTasks(TaskType.THB_AUTO_CONVERSION.name(), WkpTwTaskParams.WKP_SUB_TYPE)
+            tasks.isEmpty()
+    }
+
+    def "THB auto-conversion task is NOT queued when transfer cannot be found"() {
+        given: "THB auto-conversion feature is enabled"
+            def depositEvent = EventFactory.aDepositEvent()
+            def profileId = depositEvent.profileId
+            doReturn(true).when(features).isEnabledForProfile(eq("TH_MCA_ENABLED"), eq(profileId))
+
+        and: "a deposit event for a Thai personal profile created after MCA registration closure date (2026-01-21)"
+            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId)
+                .withCountryIso3Code("THA")
+                .withCreatedAt(LocalDateTime.of(2026, 2, 1, 10, 0))
+                .build()
+
+        and: "profile client returns the Thai profile"
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+
+        and: "transfer cannot be found"
+            doReturn(Optional.empty()).when(transferClient).findById(any())
+
+        when: "deposit event is sent"
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
+            Thread.sleep(1000)
+
+        then: "THB_AUTO_CONVERSION task is NOT enqueued"
+            def tasks = testTaskHelper.getTasks(TaskType.THB_AUTO_CONVERSION.name(), WkpTwTaskParams.WKP_SUB_TYPE)
+            tasks.isEmpty()
+    }
+
     def "THB auto-conversion task is NOT queued when feature flag is disabled"() {
         given: "THB auto-conversion feature is disabled"
             def depositEvent = EventFactory.aDepositEvent()

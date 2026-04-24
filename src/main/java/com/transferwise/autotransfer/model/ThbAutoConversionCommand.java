@@ -10,6 +10,7 @@ public record ThbAutoConversionCommand(
     @NotNull Long userId,
     @NotNull Long sourceBalanceId,
     @NotNull BigDecimal amount,
-    @NotNull SiteCurrency currency
+    @NotNull SiteCurrency currency,
+    @NotNull String transferId
 ) {
 }

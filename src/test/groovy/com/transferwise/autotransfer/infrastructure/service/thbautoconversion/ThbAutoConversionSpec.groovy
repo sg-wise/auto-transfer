@@ -29,7 +29,8 @@ class ThbAutoConversionSpec extends Specification {
             def quoteId = "54321"
             def conversionId = 11111L
 
-            def command = new ThbAutoConversionCommand(profileId, userId, sourceBalanceId, amount, currency)
+            def transferId = "12345"
+            def command = new ThbAutoConversionCommand(profileId, userId, sourceBalanceId, amount, currency, transferId)
 
             def quoteResponse = Mock(QuoteClient.QuoteResponse) {
                 getId() >> quoteId
@@ -45,14 +46,16 @@ class ThbAutoConversionSpec extends Specification {
                 QuoteClient.QuoteType.SPOT, _ as QuoteClient.ConfigurationOverrides) >> quoteResponse
             1 * balanceClient.moneyMovementForProfile(profileId, idempotencyUUID, { MovementCommand cmd ->
                 cmd.quoteId == quoteId &&
-                cmd.sourceBalanceId == sourceBalanceId
+                cmd.sourceBalanceId == sourceBalanceId &&
+                cmd.channelName == "TRANSFER" &&
+                cmd.channelReferenceId == transferId
             }) >> conversionResponse
     }
 
     def "execute throws exception when quote creation fails"() {
         given:
             def profileId = 123L
-            def command = new ThbAutoConversionCommand(profileId, 456L, 789L, BigDecimal.TEN, SiteCurrency.USD)
+            def command = new ThbAutoConversionCommand(profileId, 456L, 789L, BigDecimal.TEN, SiteCurrency.USD, "12345")
         when:
             thbAutoConversion.execute(command, UUID.randomUUID())
         then:
@@ -63,7 +66,7 @@ class ThbAutoConversionSpec extends Specification {
     def "execute throws exception when money movement fails"() {
         given:
             def profileId = 123L
-            def command = new ThbAutoConversionCommand(profileId, 456L, 789L, BigDecimal.TEN, SiteCurrency.USD)
+            def command = new ThbAutoConversionCommand(profileId, 456L, 789L, BigDecimal.TEN, SiteCurrency.USD, "12345")
 
             def quoteResponse = Mock(QuoteClient.QuoteResponse) {
                 getId() >> "54321"

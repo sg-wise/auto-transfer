@@ -27,7 +27,8 @@ class ThbAutoConversionTaskProcessorSpec extends Specification {
             def amount = BigDecimal.TEN
             def currency = SiteCurrency.USD
             def taskId = UUID.randomUUID()
-            def command = new ThbAutoConversionCommand(profileId, userId, sourceBalanceId, amount, currency)
+            def transferId = "12345"
+            def command = new ThbAutoConversionCommand(profileId, userId, sourceBalanceId, amount, currency, transferId)
             def task = Mock(Task) {
                 getData() >> jsonConverter.fromObject(command)
                 getId() >> taskId
@@ -47,7 +48,7 @@ class ThbAutoConversionTaskProcessorSpec extends Specification {
 
     def "process returns COMMIT_AND_RETRY when exception occurs"() {
         given:
-            def command = new ThbAutoConversionCommand(123L, 456L, 789L, BigDecimal.TEN, SiteCurrency.USD)
+            def command = new ThbAutoConversionCommand(123L, 456L, 789L, BigDecimal.TEN, SiteCurrency.USD, "12345")
             def task = Mock(Task) {
                 getData() >> jsonConverter.fromObject(command)
                 getId() >> UUID.randomUUID()

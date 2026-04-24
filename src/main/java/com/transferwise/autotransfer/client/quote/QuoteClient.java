@@ -91,10 +91,14 @@ public interface QuoteClient {
 		private BigDecimal sourceAmount;
 		private QuoteType type;
 		private boolean amountLimits;
-		private static final String payInMethod = CONVERSION_PAYMENT_METHOD;
-		private static final String payOut = CONVERSION_PAYMENT_METHOD;
-		private static final String preferredPayIn = CONVERSION_PAYMENT_METHOD;
-		private static final boolean guaranteedTargetAmount = false;
+        @Builder.Default
+        private String payInMethod = CONVERSION_PAYMENT_METHOD;
+        @Builder.Default
+        private String payOut = CONVERSION_PAYMENT_METHOD;
+        @Builder.Default
+        private String preferredPayIn = CONVERSION_PAYMENT_METHOD;
+        @Builder.Default
+        private boolean guaranteedTargetAmount = false;
 	}
 
 	@Data

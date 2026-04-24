@@ -26,8 +26,9 @@ class ThbAutoConversionTaskProcessorTest extends Specification {
             def sourceBalanceId = 300L
             def amount = new BigDecimal("500.00")
             def currency = SiteCurrency.GBP
+            def transferId = "12345"
             def taskId = UUID.randomUUID()
-            def command = new ThbAutoConversionCommand(profileId, userId, sourceBalanceId, amount, currency)
+            def command = new ThbAutoConversionCommand(profileId, userId, sourceBalanceId, amount, currency, transferId)
             def task = Mock(Task) {
                 getData() >> jsonConverter.fromObject(command)
                 getId() >> taskId
@@ -40,14 +41,15 @@ class ThbAutoConversionTaskProcessorTest extends Specification {
                 cmd.userId() == userId &&
                 cmd.sourceBalanceId() == sourceBalanceId &&
                 cmd.amount() == amount &&
-                cmd.currency() == currency
+                cmd.currency() == currency &&
+                cmd.transferId() == transferId
             }, taskId)
             result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.DONE
     }
 
     def "process returns COMMIT_AND_RETRY when ThbAutoConversion throws RuntimeException"() {
         given:
-            def command = new ThbAutoConversionCommand(101L, 201L, 301L, BigDecimal.TEN, SiteCurrency.USD)
+            def command = new ThbAutoConversionCommand(101L, 201L, 301L, BigDecimal.TEN, SiteCurrency.USD, "12345")
             def task = Mock(Task) {
                 getData() >> jsonConverter.fromObject(command)
                 getId() >> UUID.randomUUID()
@@ -61,7 +63,7 @@ class ThbAutoConversionTaskProcessorTest extends Specification {
 
     def "process returns COMMIT_AND_RETRY when ThbAutoConversion throws IllegalStateException"() {
         given:
-            def command = new ThbAutoConversionCommand(102L, 202L, 302L, BigDecimal.TEN, SiteCurrency.GBP)
+            def command = new ThbAutoConversionCommand(102L, 202L, 302L, BigDecimal.TEN, SiteCurrency.GBP, "12345")
             def task = Mock(Task) {
                 getData() >> jsonConverter.fromObject(command)
                 getId() >> UUID.randomUUID()
@@ -76,7 +78,7 @@ class ThbAutoConversionTaskProcessorTest extends Specification {
     def "process passes task id as idempotency UUID, not a new random UUID"() {
         given:
             def taskId = UUID.randomUUID()
-            def command = new ThbAutoConversionCommand(103L, 203L, 303L, BigDecimal.ONE, SiteCurrency.EUR)
+            def command = new ThbAutoConversionCommand(103L, 203L, 303L, BigDecimal.ONE, SiteCurrency.EUR, "12345")
             def task = Mock(Task) {
                 getData() >> jsonConverter.fromObject(command)
                 getId() >> taskId

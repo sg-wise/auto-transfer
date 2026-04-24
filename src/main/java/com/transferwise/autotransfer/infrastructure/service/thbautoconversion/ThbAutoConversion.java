@@ -1,24 +1,15 @@
 package com.transferwise.autotransfer.infrastructure.service.thbautoconversion;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.balance.BalanceClientException;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.model.ThbAutoConversionCommand;
-import com.transferwise.balance.presentation.api.models.Balance;
-import com.transferwise.balance.presentation.api.models.CreateBalancesRequest;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.wise.balance.interfaces.command.MovementCommand;
-import com.wise.balance.interfaces.query.BalancesQuery;
-import com.wise.balance.interfaces.response.AccountResponse;
-import com.wise.balance.interfaces.vo.BalanceTypeValue;
-import com.wise.balance.interfaces.vo.v4.BalanceValue;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Component
@@ -27,6 +18,7 @@ import java.util.UUID;
 public class ThbAutoConversion {
 
     private static final String LOG_PREFIX = "[ThbAutoConversion]";
+    private static final String MOVEMENT_CHANNEL_NAME = "TRANSFER";
 
     @Qualifier("cached")
     private final BalanceClient balanceClient;
@@ -55,6 +47,8 @@ public class ThbAutoConversion {
             .quoteId(quote.getId())
             .sourceBalanceId(command.sourceBalanceId())
             .build();
+        movementCommand.setChannelName(MOVEMENT_CHANNEL_NAME);
+        movementCommand.setChannelReferenceId(command.transferId());
 
         try {
             var result = balanceClient.moneyMovementForProfile(profileId, idempotencyUUID, movementCommand);
