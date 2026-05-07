@@ -1,4 +1,4 @@
-* @transferwise/apac-india
+* @transferwise/apac-india @transferwise/apac-risk-control
 
 src/**/com/transferwise/autotransfer/config/                                                                    @transferwise/apac-india @transferwise/apac-risk-control
 src/**/com/transferwise/autotransfer/config/notification/**/                                                    @transferwise/apac-risk-control
