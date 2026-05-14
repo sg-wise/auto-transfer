@@ -412,26 +412,24 @@ class GetExcessMoneyTest extends Specification {
             result.get().excessAmount.value == BigDecimal.valueOf(1336.5) // Approximate calculation
     }
 
-    def "willAmountBreachLimit excludes new amounts in currencies with existing NOT_INVESTED balances"() {
+    def "willAmountBreachLimit excludes new amounts when currency has STANDARD+INVESTED balance"() {
         given:
             def profileId = 10L
             def profile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.SG])
 
-            // Profile has NOT_INVESTED balances in EUR and USD
+            // Profile has STANDARD+INVESTED balance in EUR, plus STANDARD+NOT_INVESTED cash balance near limit
             def existingBalances = [
-                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(5000), SiteCurrency.EUR, true, true, false), // 15000 SGD, NOT_INVESTED
-                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(2000), SiteCurrency.USD, true, true, false)  // 4000 SGD, NOT_INVESTED
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(5000), SiteCurrency.EUR, BalanceTypeValue.STANDARD, true, true, true), // 15000 SGD, INVESTED
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(19500), SiteCurrency.SGD, BalanceTypeValue.STANDARD, true, true, false)  // 19500 SGD, NOT_INVESTED (cash balance)
             ]
 
-            // New amounts: EUR (existing currency), SGD (new currency)
+            // Large new amount in EUR should be excluded because EUR has STANDARD+INVESTED balance
             def newAmounts = [
-                new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR), // Should be excluded (already has NOT_INVESTED balance)
-                new MoneyValue(BigDecimal.valueOf(2000), SiteCurrency.SGD)  // Should be included (no existing NOT_INVESTED balance)
+                new MoneyValue(BigDecimal.valueOf(10000), SiteCurrency.EUR) // Would be 30000 SGD if counted, but excluded
             ]
 
             balanceClient.getProfileBalances(profileId, _ as BalancesQuery) >> existingBalances
             rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(3)
-            rateClient.getRate(SiteCurrency.USD, SiteCurrency.SGD) >> new SimpleRateImpl(2)
             rateClient.getRate(SiteCurrency.SGD, SiteCurrency.SGD) >> new SimpleRateImpl(1)
 
         when:
@@ -440,61 +438,62 @@ class GetExcessMoneyTest extends Specification {
         then:
             1 * profileClient.getProfileById(profileId) >> profile
             1 * getExcessMoneyRefundRule.getApplicableRule(_) >> Optional.of(ExcessMoneyMockRules.getDefaultTestRuleForSingapore(singaporeLimitProvider))
-
+            featureServiceClient.assignForProfile(SingaporeLimitProvider.WP_SHARED_HOLD_LIMIT_ENABLED, profileId) >> true
         and:
-            // Total: 15000 (EUR existing) + 4000 (USD existing) + 2000 (SGD new) = 21000 SGD
-            // EUR new amount (1000 EUR = 3000 SGD) should NOT be counted because EUR already has NOT_INVESTED balance
-            // This exceeds 20k limit, so should breach
+            // Cash balance: 19500 SGD
+            // New amounts checked: 0 (EUR excluded because currency has STANDARD+INVESTED balance)
+            // Total: 19500 + 0 = 19500 SGD < 20000 limit, so should NOT breach
+            !result
+    }
+
+    def "willAmountBreachLimit includes new amounts when currency has SAVINGS+INVESTED balance (not STANDARD)"() {
+        given:
+            def profileId = 10L
+            def profile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.SG])
+
+            // Profile has SAVINGS+INVESTED balance in EUR (not STANDARD, so won't cause exclusion)
+            def existingBalances = [
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(5000), SiteCurrency.EUR, BalanceTypeValue.SAVINGS, true, true, true), // 15000 SGD, SAVINGS+INVESTED
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(19500), SiteCurrency.SGD, BalanceTypeValue.STANDARD, true, true, false)  // 19500 SGD, STANDARD+NOT_INVESTED (cash)
+            ]
+
+            // New amount in EUR should be included because only STANDARD+INVESTED causes exclusion
+            def newAmounts = [
+                new MoneyValue(BigDecimal.valueOf(1000), SiteCurrency.EUR) // 3000 SGD, should be included
+            ]
+
+            balanceClient.getProfileBalances(profileId, _ as BalancesQuery) >> existingBalances
+            rateClient.getRate(SiteCurrency.EUR, SiteCurrency.SGD) >> new SimpleRateImpl(3)
+            rateClient.getRate(SiteCurrency.SGD, SiteCurrency.SGD) >> new SimpleRateImpl(1)
+
+        when:
+            def result = getExcessMoney.willAmountBreachLimit(profileId, newAmounts)
+
+        then:
+            1 * profileClient.getProfileById(profileId) >> profile
+            1 * getExcessMoneyRefundRule.getApplicableRule(_) >> Optional.of(ExcessMoneyMockRules.getDefaultTestRuleForSingapore(singaporeLimitProvider))
+            featureServiceClient.assignForProfile(SingaporeLimitProvider.WP_SHARED_HOLD_LIMIT_ENABLED, profileId) >> true
+        and:
+            // Cash balance: 19500 SGD
+            // New amounts checked: 1000 EUR = 3000 SGD (included because SAVINGS+INVESTED doesn't cause exclusion)
+            // Total: 19500 + 3000 = 22500 SGD > 20000 limit, so should breach
             result
     }
 
-    def "willAmountBreachLimit includes all new amounts when no NOT_INVESTED balances exist"() {
+    def "willAmountBreachLimit includes new amounts when currency has no INVESTED balance"() {
         given:
             def profileId = 10L
             def profile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.SG])
 
-            // Profile has only INVESTED balances (or no balances in these currencies)
+            // Profile has STANDARD+NOT_INVESTED balance in EUR (no invested balance)
             def existingBalances = [
-                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000), SiteCurrency.SGD, true, true, true), // INVESTED
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(500), SiteCurrency.EUR, BalanceTypeValue.STANDARD, true, true, false), // 1500 SGD, NOT_INVESTED
+                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(17000), SiteCurrency.SGD, BalanceTypeValue.STANDARD, true, true, false)  // 17000 SGD, NOT_INVESTED (cash)
             ]
 
-            // New amounts in currencies without NOT_INVESTED balances
+            // New amount in EUR should be included because EUR has no INVESTED balance
             def newAmounts = [
-                new MoneyValue(BigDecimal.valueOf(5000), SiteCurrency.USD), // Should be included
-                new MoneyValue(BigDecimal.valueOf(25000), SiteCurrency.SGD)  // Should not be included
-            ]
-
-            balanceClient.getProfileBalances(profileId, _ as BalancesQuery) >> existingBalances
-            rateClient.getRate(SiteCurrency.USD, SiteCurrency.SGD) >> new SimpleRateImpl(2)
-            rateClient.getRate(SiteCurrency.SGD, SiteCurrency.SGD) >> new SimpleRateImpl(1)
-            profileClient.getDuplicatesForProfile(profileId) >> []
-
-        when:
-            def result = getExcessMoney.willAmountBreachLimit(profileId, newAmounts)
-
-        then:
-            1 * profileClient.getProfileById(profileId) >> profile
-            1 * getExcessMoneyRefundRule.getApplicableRule(_) >> Optional.of(ExcessMoneyMockRules.getDefaultTestRuleForSingapore(singaporeLimitProvider))
-
-        and:
-            // Total: 0 (no NOT_INVESTED existing) + 10000 (USD new) + 25000 (SGD invested) = 10000 SGD
-            // Both new amounts should be counted because there are no NOT_INVESTED balances in USD or SGD
-            // This does not exceed 20k limit
-            !result
-    }
-
-    def "willAmountBreachLimit returns false when new amounts would not breach limit"() {
-        given:
-            def profileId = 10L
-            def profile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.SG])
-
-            def existingBalances = [
-                BalanceHelper.makeBalanceValue(BigDecimal.valueOf(1000), SiteCurrency.EUR, true, true, false), // 3000 SGD, NOT_INVESTED
-            ]
-
-            // Small new amounts that won't breach the limit
-            def newAmounts = [
-                new MoneyValue(BigDecimal.valueOf(5000), SiteCurrency.SGD) // 5000 SGD
+                new MoneyValue(BigDecimal.valueOf(600), SiteCurrency.EUR) // 1800 SGD
             ]
 
             balanceClient.getProfileBalances(profileId, _ as BalancesQuery) >> existingBalances
@@ -508,10 +507,11 @@ class GetExcessMoneyTest extends Specification {
         then:
             1 * profileClient.getProfileById(profileId) >> profile
             1 * getExcessMoneyRefundRule.getApplicableRule(_) >> Optional.of(ExcessMoneyMockRules.getDefaultTestRuleForSingapore(singaporeLimitProvider))
-
+            featureServiceClient.assignForProfile(SingaporeLimitProvider.WP_SHARED_HOLD_LIMIT_ENABLED, profileId) >> true
         and:
-            // Total: 3000 (EUR existing) + 5000 (SGD new) = 8000 SGD
-            // This does not exceed 20k limit
-            !result
+            // Cash balance: 1500 + 17000 = 18500 SGD (below limit)
+            // New amounts checked: 600 EUR = 1800 SGD (included because EUR has no INVESTED balance)
+            // Total: 18500 + 1800 = 20300 SGD > 20000 limit, so should breach
+            result
     }
 }

@@ -8,6 +8,7 @@ import com.transferwise.autotransfer.infrastructure.service.common.RateService;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
+import com.wise.balance.interfaces.vo.BalanceTypeValue;
 import com.wise.balance.interfaces.vo.InvestmentStateValue;
 import com.wise.balance.interfaces.vo.MoneyValue;
 import com.wise.balance.interfaces.vo.v4.BalanceValue;
@@ -78,7 +79,11 @@ public class GetExcessMoney {
 
     private boolean isAmountBreachingLimit(ExcessMoneyRefundRule config, Profile profile, List<MoneyValue> newAmounts) {
         var balances = balanceService.getAllBalances(profile.getId());
+
+        // Exclude currencies with STANDARD+INVESTED balances from excess money checks
+        // Only STANDARD balance type matters - SAVINGS investments should not bypass limit checks
         var investedBalanceCurrencies = balances.stream()
+            .filter(balance -> BalanceTypeValue.STANDARD.name().equals(balance.getType()))
             .filter(balance -> !InvestmentStateValue.NOT_INVESTED.name().equals(balance.getInvestmentState()))
             .map(BalanceValue::getCurrency)
             .toList();
