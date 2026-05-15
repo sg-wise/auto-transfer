@@ -60,6 +60,8 @@ public class HoldLimitBreach {
 
     private BreachClosingReason closingReason;
 
+    private ControlName controlName;
+
     @CreatedDate
     private Instant createdAt;
 
