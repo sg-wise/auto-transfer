@@ -33,7 +33,7 @@ public class DepositIssueEventHandlingConfiguration {
     );
 
     private static final Set<SenderIdentificationMethod> SUPPORTED_IDENTIFICATION_METHODS = Set.of(
-        VIRTUAL_ESCROW_ACCOUNT, PREF, BREF, APPROVED_SENDER_ACCOUNT, TAX_ID, DREF
+        VIRTUAL_ESCROW_ACCOUNT, PREF, BREF, APPROVED_SENDER_ACCOUNT, TAX_ID, DREF, LINKED_SENDER_ACCOUNT
     );
 
     @Bean
