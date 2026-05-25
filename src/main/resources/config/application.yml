@@ -141,7 +141,6 @@ transferwise.payout-coordinator.baseUri: http://payout-coordinator.envoy.tw.ee:1
 japan-verification-service.url: http://japan-verification-service.envoy.tw.ee:10101
 transferwise.deposit-account.baseUri: http://deposit-account.envoy.tw.ee:10101
 transferwise.deactivation.baseUri: http://kyc-postprocessor.envoy.tw.ee:10101
-delivery-estimator.url: http://delivery-estimator.envoy.tw.ee:10101
 
 
 bank-statement-service:
