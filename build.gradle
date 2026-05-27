@@ -381,11 +381,6 @@ allprojects {
 
     configurations {
         all {
-            resolutionStrategy.eachDependency { DependencyResolveDetails details ->
-                if (details.requested.group == 'com.transferwise' && details.requested.name == 'delivery-estimator-client') {
-                    details.useVersion '10.0.0'
-                }
-            }
             exclude module: 'springfox-swagger-ui'
             exclude group: 'com.vaadin.external.google', module: 'android-json'
             exclude module: "slf4j-log4j12"
