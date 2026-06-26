@@ -12,6 +12,8 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+// This file should no longer be independently modified as it will be deprecated after migration to CLS.
+// Until then, make sure to make changes in same name file in holdlimit package as well
 @Service
 @AllArgsConstructor
 @Slf4j

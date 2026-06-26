@@ -30,20 +30,6 @@ public class DeactivationController {
     @Autowired
     private MCADeactivationLogService mcaDeactivationLogService;
 
-    // DO NOT use this except for rollback of failed hold limit remediation where we want to deactivate the MCA again
-    // which was activated as part of hold limit remediation.
-    @PostMapping(path = "/{profileId}/mca/deactivate", consumes = "application/json")
-    @SecurityPolicy(SouthEastAsiaDevPolicy.class)
-    public ResponseEntity<String> deactivate(@PathVariable("profileId") Long profileId) {
-        try {
-            balanceLimitService.performDeactivationWithoutNotification(profileId);
-            return new ResponseEntity<>(HttpStatus.OK);
-        } catch (Exception e) {
-            log.error("Deactivation of MCA failed for {}.", profileId, e);
-            return new ResponseEntity<>(e.getMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
-        }
-    }
-
     @PostMapping(path = "/{profileId}/mca/activate", consumes = "application/json")
     @SecurityPolicy(SouthEastAsiaDevPolicy.class)
     public ResponseEntity<String> activate(@PathVariable("profileId") Long profileId) {

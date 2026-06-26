@@ -87,10 +87,14 @@ public class BalanceLimitService {
         }
     }
 
-    // DO NOT use this normally, only for rollback of failed hold limit remediation
-    public void performDeactivationWithoutNotification(Long profileId) {
+    /**
+     * MCA deactivation is called through internal endpoint exposed to cumulative limit service based on breach assessment
+     *
+     * @param profileId profileId of the profile we want to deactivate
+     */
+    public void performDeactivation(Long profileId) {
         try {
-            log.info("[BalanceLimitService] Deactivating MCA without notification for {}", profileId);
+            log.info("[BalanceLimitService] Deactivating MCA for {}", profileId);
             mcaDeactivationService.deactivate(profileId);
             mcaDeactivationLogService.log(profileId, DEACTIVATE);
 

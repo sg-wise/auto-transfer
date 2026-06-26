@@ -13,6 +13,7 @@ public class Services {
     public static final String API_PARTNER_ORCHESTRATOR = "api-partner-orchestrator";
     public static final String PUBLIC_TRANSFER = "public-transfer";
     public static final String APAC_PARTNERS = "apac-partners";
+    public static final String CUMULATIVE_LIMIT_SERVICE = "cumulative-limit-service";
 
     // for use in tests only
     public static final String FORBIDDEN_SERVICE = "forbidden-service";

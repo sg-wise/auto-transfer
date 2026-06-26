@@ -30,6 +30,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
+// This file should no longer be independently modified as it will be deprecated after migration to CLS.
+// Until then, make sure to make changes in same name file in holdlimit package as well
 @Component
 @AllArgsConstructor
 @Slf4j
