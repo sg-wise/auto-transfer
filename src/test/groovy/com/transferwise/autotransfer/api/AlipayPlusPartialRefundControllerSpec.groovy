@@ -30,7 +30,7 @@ class AlipayPlusPartialRefundControllerSpec extends BaseControllerSpec {
         expect:
             webTestClient.post()
                 .uri("/v1/alipay-plus/partial-refund")
-                .bodyValue([
+                .body([
                     profileId: profileId,
                     refundAmount: 100.00,
                     refundCurrency: "USD",
@@ -48,7 +48,7 @@ class AlipayPlusPartialRefundControllerSpec extends BaseControllerSpec {
         expect:
             webTestClient.post()
                 .uri("/v1/alipay-plus/partial-refund")
-                .bodyValue([
+                .body([
                     profileId: 1L,
                     refundAmount: 100.00,
                     refundCurrency: "USD",
@@ -64,7 +64,7 @@ class AlipayPlusPartialRefundControllerSpec extends BaseControllerSpec {
         expect:
             webTestClient.post()
                 .uri("/v1/alipay-plus/partial-refund")
-                .bodyValue([
+                .body([
                     profileId: 1L,
                     refundAmount: 100.00,
                     refundCurrency: "USD",

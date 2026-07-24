@@ -189,7 +189,7 @@ class ExcessMoneyCheckPipelineIntegrationTest extends BaseIntegrationSpec {
             def excessMoneyCheckCommand = jsonConverter.toObject(excessMoneyCheckPipelineTask[0].getData(), ExcessMoneyCheckCommand.class)
             excessMoneyCheckCommand.profileId() == profileId
             excessMoneyCheckCommand.excessMoneyCheckCurrency() == SiteCurrency.SGD
-            excessMoneyCheckCommand.excessMoneyCheckTime() == investedBalanceInvestmentStateChangeEvent.getChangedAt().truncatedTo(ChronoUnit.MILLIS)
+            excessMoneyCheckCommand.excessMoneyCheckTime() == investedBalanceInvestmentStateChangeEvent.getChangedAt()
     }
 
     def "Verify full pipeline for investedBalanceInvestmentStateChange is not started for INVESTED state"() {

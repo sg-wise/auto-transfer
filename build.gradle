@@ -129,11 +129,34 @@ dependencies {
     testCompileOnly lombok
     testAnnotationProcessor lombok
 
+    // SB4: Flyway autoconfigure extracted into its own module
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+
+    // Jackson 2/3 grace period startup validation
+    implementation 'com.wise.common:wise-spring-boot-base-starter'
+
+    // Test: replaces @AutoConfigureObservability (split into two)
+    testImplementation 'org.springframework.boot:spring-boot-micrometer-metrics-test'
+    testImplementation 'org.springframework.boot:spring-boot-micrometer-tracing-test'
+
+    // Test: RestTestClient replaces WebTestClient; TestRestTemplate moved here
+    testImplementation 'org.springframework.boot:spring-boot-resttestclient'
+
+    // Test: TestRestTemplate requires restclient
+    testImplementation 'org.springframework.boot:spring-boot-restclient'
+
+    // Test: AutoConfigureMockMvc moved to this module
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+
+    //Test: WebTestClient for reactive testing
+    testImplementation 'org.springframework.boot:spring-boot-webtestclient'
+
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
-    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
-    implementation 'org.springframework.retry:spring-retry'
+    implementation 'org.springframework:spring-aspects'
+    implementation 'org.springframework.retry:spring-retry:2.0.13'
     implementation 'org.springframework.kafka:spring-kafka'
 
     // Security
@@ -155,6 +178,9 @@ dependencies {
     implementation "com.transferwise.common:tw-reliable-jdbc-core"
     runtimeOnly "com.transferwise.common:tw-reliable-jdbc-starter"
     implementation 'org.springframework.data:spring-data-jdbc'
+
+    // SB4: Spring Data JDBC autoconfiguration
+    implementation 'org.springframework.boot:spring-boot-data-jdbc'
 
     implementation "com.zaxxer:HikariCP"
     implementation "org.flywaydb:flyway-core"

@@ -37,8 +37,8 @@ public class HongKongReceiveOnlyProfileHandler implements ReceiveOnlyProfileHand
 
     // Ensures that the customer will always receive at least this much after fees. Otherwise, reject the payment.
     private static final BigDecimal MIN_RECEIVED_AMOUNT_HKD = BigDecimal.ONE;
-    private static final BorderlessDepositUtil.AmountLimit AMOUNT_ALLOWED = new BorderlessDepositUtil.AmountLimit(0, Double.POSITIVE_INFINITY);
-    private static final BorderlessDepositUtil.AmountLimit AMOUNT_NOT_ALLOWED = new BorderlessDepositUtil.AmountLimit(0, 0);
+    static final BorderlessDepositUtil.AmountLimit AMOUNT_ALLOWED = new BorderlessDepositUtil.AmountLimit(0, Double.POSITIVE_INFINITY);
+    static final BorderlessDepositUtil.AmountLimit AMOUNT_NOT_ALLOWED = new BorderlessDepositUtil.AmountLimit(0, 0);
     private static final String BALANCE_PAY_IN_OPTION = "BALANCE";
 
     private final ReceiveOnlyAccountService receiveOnlyAccountService;

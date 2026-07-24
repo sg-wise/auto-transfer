@@ -49,7 +49,7 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
             when(profileClient.getProfileById(PROFILE_ID)).thenReturn(ProfileFactory.aProfileWithProperties(profileId: PROFILE_ID, country: Country.MY))
         expect:
             webTestClient.post()
-                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/start").bodyValue(command)
+                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/start").body(command)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
@@ -63,7 +63,7 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
             doReturn(TestFixtures.aExcessMoneyRefundAccount(PROFILE_ID)).when(asiaGatewayClient).getExcessMoneyAccount(PROFILE_ID)
         expect:
             webTestClient.post()
-                .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/complete").bodyValue(completeHoldLimitRemediationDto)
+                .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/complete").body(completeHoldLimitRemediationDto)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
@@ -132,7 +132,7 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
         expect:
             webTestClient.post()
                 .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/manual/complete")
-                .bodyValue(command)
+                .body(command)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
@@ -147,7 +147,7 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
         expect:
             webTestClient.post()
                 .uri("/v1/profiles/${PROFILE_ID}/hold-limit-remediation/manual/complete")
-                .bodyValue(command)
+                .body(command)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTH_ASIA_DEV))
                 .exchange()
                 .expectStatus().isForbidden()
@@ -163,7 +163,7 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
             doNothing().when(notificationServiceClient).sendNotification(any())
         expect:
             webTestClient.post()
-                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/invalid-external-account/delete").bodyValue(command)
+                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/invalid-external-account/delete").body(command)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
@@ -177,7 +177,7 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
             when(asiaGatewayClient.getExcessMoneyAccount(eq(PROFILE_ID))).thenReturn(null)
         expect:
             webTestClient.post()
-                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/invalid-external-account/delete").bodyValue(command)
+                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/invalid-external-account/delete").body(command)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isNotFound()

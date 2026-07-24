@@ -4,7 +4,9 @@ import com.wise.common.security.testutils.BackofficeAuthMocking
 import com.wise.common.security.testutils.PublicApiAuthMocking
 import com.wise.common.security.testutils.SpiffeAuthMocking
 import org.junit.jupiter.api.TestInstance
-import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics
+import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient
 import org.springframework.boot.test.context.SpringBootContextLoader
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
@@ -26,6 +28,8 @@ import java.lang.annotation.*
     ],
     initializers = WiremockPortInitializer.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-@AutoConfigureObservability
+@AutoConfigureMetrics
+@AutoConfigureTracing
+@AutoConfigureRestTestClient
 @interface IntegrationTest {
 }

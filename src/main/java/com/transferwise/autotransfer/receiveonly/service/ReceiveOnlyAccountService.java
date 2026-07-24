@@ -124,8 +124,12 @@ public class ReceiveOnlyAccountService {
 
         try {
             return profileReceiveOnlyAccountRepository.save(profileReceiveOnlyAccount);
-        } catch (DbActionExecutionException ex) {
-            if (!(ex.getCause() instanceof DuplicateKeyException)) {
+        } catch (DuplicateKeyException | DbActionExecutionException ex) {
+            // Spring Boot 4: DuplicateKeyException thrown directly (DbActionExecutionException removed in spring-data-relational#1956)
+            // Spring Boot 3: DuplicateKeyException wrapped in DbActionExecutionException
+            boolean isDuplicateKey = ex instanceof DuplicateKeyException || ex.getCause() instanceof DuplicateKeyException;
+
+            if (!isDuplicateKey) {
                 throw ex;
             }
 

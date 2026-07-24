@@ -18,6 +18,21 @@ management:
 spring:
   application:
     name: auto-transfer
+  http:
+    converters:
+      preferred-json-mapper: jackson2   # Keep Jackson 2 for HTTP: DTOs use com.fasterxml.jackson annotations
+  jackson:
+    # Jackson 3 JsonMapper configuration for WKP Kafka deserialization.
+    # External DTOs use Lombok @Value without Jackson annotations. These properties
+    # configure the Spring-managed JsonMapper that WKP's DefaultMessageDeserializer uses.
+    constructor-detector: use-properties-based
+    mapper:
+      detect-parameter-names: true
+      accept-case-insensitive-enums: true
+    deserialization:
+      fail-on-unknown-properties: false
+    visibility:
+      creator: non-private
   jpa:
     open-in-view: false
   kafka:
@@ -178,6 +193,11 @@ switch-off:
 #    slack-channel: "switch-off-notifications"
 
 wise:
+  spring:
+    boot:
+      base:
+        jackson2:
+          enabled: true   # Grace period: downstream client libraries still register Jackson 2 beans (SB4.0)
   security:
     loggingMode: all_requests_with_details
     backoffice:

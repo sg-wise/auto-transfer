@@ -19,7 +19,7 @@ class DebugControllerIntSpec extends BaseControllerSpec {
         testTasksService.interceptNewTasks { it -> it.getType() == TaskType.RECEIVE_ONLY_DEPOSIT.name() }
         expect:
         webTestClient.post()
-                .uri("/v1/debug/auto-transfer-receive-only-deposit-event").bodyValue(depositEvent)
+                .uri("/v1/debug/auto-transfer-receive-only-deposit-event").body(depositEvent)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTH_ASIA_DEV))
                 .exchange()
                 .expectStatus().isOk()
@@ -32,7 +32,7 @@ class DebugControllerIntSpec extends BaseControllerSpec {
         testTasksService.interceptNewTasks { it -> it.getType() == TaskType.RECEIVE_ONLY_DEPOSIT.name() }
         expect:
         webTestClient.post()
-                .uri("/v1/debug/auto-transfer-receive-only-deposit-event").bodyValue(depositEvent)
+                .uri("/v1/debug/auto-transfer-receive-only-deposit-event").body(depositEvent)
                 .headers(getBackofficeHeaders(Roles.ROLE_TEAM_EAST_ASIA))
                 .exchange()
                 .expectStatus().isForbidden()

@@ -37,8 +37,8 @@ public class IndonesiaReceiveOnlyProfileHandler implements ReceiveOnlyProfileHan
 
     private static final BigDecimal MIN_RECEIVED_AMOUNT_IDR = new BigDecimal("10000");
     private static final BigDecimal MAX_RECEIVED_AMOUNT_IDR = new BigDecimal("10000000000");
-    private static final BorderlessDepositUtil.AmountLimit AMOUNT_ALLOWED = new BorderlessDepositUtil.AmountLimit(0, Double.POSITIVE_INFINITY);
-    private static final BorderlessDepositUtil.AmountLimit AMOUNT_NOT_ALLOWED = new BorderlessDepositUtil.AmountLimit(0, 0);
+    static final BorderlessDepositUtil.AmountLimit AMOUNT_ALLOWED = new BorderlessDepositUtil.AmountLimit(0, Double.POSITIVE_INFINITY);
+    static final BorderlessDepositUtil.AmountLimit AMOUNT_NOT_ALLOWED = new BorderlessDepositUtil.AmountLimit(0, 0);
     private static final String BALANCE_PAY_IN_OPTION = "BALANCE";
 
     private final ReceiveOnlyAccountService receiveOnlyAccountService;

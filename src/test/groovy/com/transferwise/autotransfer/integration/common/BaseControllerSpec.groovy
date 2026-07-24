@@ -6,7 +6,7 @@ import com.wise.common.security.testutils.SpiffeAuthMocking
 import com.wise.common.security.testutils.TestPublicAuthToken
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpHeaders
-import org.springframework.test.web.reactive.server.WebTestClient
+import org.springframework.test.web.servlet.client.RestTestClient
 
 import java.util.function.Consumer
 
@@ -22,7 +22,7 @@ class BaseControllerSpec extends BaseIntegrationSpec {
     PublicApiAuthMocking publicApiAuthMocking
 
     @Autowired
-    WebTestClient webTestClient
+    RestTestClient webTestClient
 
     protected Consumer<HttpHeaders> getBackofficeHeaders(String permission) {
         backofficeAuthMocking.headersFor(token -> {

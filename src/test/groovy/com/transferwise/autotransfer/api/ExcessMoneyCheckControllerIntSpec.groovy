@@ -31,7 +31,7 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
             doReturn(TestFixtures.aPersonalProfile()).when(profileClient).getProfileById(eq(excessMoneyCheckCommand.profileId()))
         expect:
             webTestClient.post()
-                .uri("/excess-money/manual/check/excessmoney").bodyValue(excessMoneyCheckCommand)
+                .uri("/excess-money/manual/check/excessmoney").body(excessMoneyCheckCommand)
                 .headers(getBackofficeHeaders(Roles.ROLE_TRANSFER_EXCESS_MONEY_VIEW))
                 .exchange()
                 .expectStatus().isOk()
@@ -42,7 +42,7 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
     def "excess money transfer endpoint schedules transfer task for actors with correct roles"() {
         expect:
             webTestClient.post()
-                .uri("/excess-money/transfer").bodyValue(new ExcessMoneyAccountModel(
+                .uri("/excess-money/transfer").body(new ExcessMoneyAccountModel(
                 userProfileId: 200L,
                 recipientId: 22L))
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
@@ -54,7 +54,7 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
     def "excess money transfer endpoint schedules transfer task for incoming request from authorised service"() {
         expect:
             webTestClient.post()
-                .uri("/excess-money/transfer").bodyValue(new ExcessMoneyAccountModel(
+                .uri("/excess-money/transfer").body(new ExcessMoneyAccountModel(
                 userProfileId: 200L,
                 recipientId: 22L))
                 .headers(spiffeAuthMocking.headersFor(Services.ASIA_GATEWAY).rest())
@@ -66,7 +66,7 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
     def "excess money transfer endpoint does not schedule transfer task for incoming request from un-authorised service"() {
         expect:
             webTestClient.post()
-                .uri("/excess-money/transfer").bodyValue(new ExcessMoneyAccountModel(
+                .uri("/excess-money/transfer").body(new ExcessMoneyAccountModel(
                 userProfileId: 200L,
                 recipientId: 22L))
                 .headers(spiffeAuthMocking.headersFor(Services.SELF_SERVICE).rest())

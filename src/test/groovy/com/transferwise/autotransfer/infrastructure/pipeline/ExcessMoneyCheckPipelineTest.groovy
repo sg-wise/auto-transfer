@@ -11,7 +11,7 @@ import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.utils.SimpleRateImpl
-import com.transferwise.autotransfer.utils.TestObjectMapper
+import com.transferwise.autotransfer.utils.TestJsonMapper
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.japan.balances.interfaces.BalanceLimitExcess
@@ -48,7 +48,7 @@ class ExcessMoneyCheckPipelineTest extends Specification {
         excessMoneyCheckPipeline.features = Mock(Features)
         excessMoneyCheckPipeline.rateClient = Mock(SimpleRateClient)
         excessMoneyCheckPipeline.japanVerificationClient = Mock(JapanVerificationServiceClientV2)
-        excessMoneyCheckPipeline.taskDataSerializer = new TaskDataSerializer(objectMapper: TestObjectMapper.instance)
+        excessMoneyCheckPipeline.taskDataSerializer = new TaskDataSerializer(objectMapper: TestJsonMapper.instance)
         excessMoneyCheckPipeline.japanVerificationClient.getActiveBalanceLimitExcessForProfile(_) >> Mono.empty()
     }
 

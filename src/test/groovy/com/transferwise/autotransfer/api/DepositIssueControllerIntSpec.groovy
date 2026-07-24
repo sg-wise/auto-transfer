@@ -47,7 +47,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
             doNothing().when(depositIssueTransferPipeline).process(any(), anyLong(), eq(depositActor))
         expect:
             webTestClient.post()
-                .uri("/deposit-issues/").bodyValue(depositIssueEventParams)
+                .uri("/deposit-issues/").body(depositIssueEventParams)
                 .headers(getBackofficeHeaders(Roles.ROLE_TRANSFER_DEPOSIT_ISSUE_EDIT))
                 .exchange()
                 .expectStatus().isOk()
@@ -60,7 +60,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
             doNothing().when(depositIssueTransferPipeline).process(any(), anyLong(), any())
         expect:
             webTestClient.post()
-                .uri("/deposit-issues/").bodyValue(depositIssueEventParams)
+                .uri("/deposit-issues/").body(depositIssueEventParams)
                 .headers(spiffeAuthMocking.headersFor(Services.SELF_SERVICE).rest())
                 .exchange()
                 .expectStatus().isOk()
@@ -76,7 +76,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
             doReturn(problematicTags).when(ninjasClient).getUserTags(profile.getUserId())
         expect:
             webTestClient.post()
-                .uri("/deposit-issues/").bodyValue(depositIssueEventParams)
+                .uri("/deposit-issues/").body(depositIssueEventParams)
                 .headers(getBackofficeHeaders(Roles.ROLE_TRANSFER_DEPOSIT_ISSUE_EDIT))
                 .exchange()
                 .expectStatus().isBadRequest()
@@ -108,7 +108,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
             doReturn(publicTransferDto).when(publicTransferClient).createTransfer(any(), any())
         expect:
             webTestClient.post()
-                .uri("/deposit-issues/").bodyValue(depositIssueEventParams)
+                .uri("/deposit-issues/").body(depositIssueEventParams)
                 .headers(getBackofficeHeaders(Roles.ROLE_TRANSFER_DEPOSIT_ISSUE_EDIT))
                 .exchange()
                 .expectStatus().isOk()
@@ -119,7 +119,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
     def "submitDepositIssue endpoint does not process issue for user with incorrect role"() {
         expect:
             webTestClient.post()
-                .uri("/deposit-issues/").bodyValue(depositIssueEventParams)
+                .uri("/deposit-issues/").body(depositIssueEventParams)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTH_ASIA_DEV))
                 .exchange()
                 .expectStatus().isForbidden()
@@ -132,7 +132,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
 
         expect:
             webTestClient.post()
-                .uri("/deposit-issues/").bodyValue(depositIssueEventParams)
+                .uri("/deposit-issues/").body(depositIssueEventParams)
                 .headers(getBackofficeHeaders(Roles.ROLE_TRANSFER_DEPOSIT_ISSUE_EDIT))
                 .exchange()
                 .expectStatus().isBadRequest()
@@ -144,7 +144,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
             doNothing().when(depositIssueTransferPipeline).eligibleBalanceRecipientForAutoTransfer(any())
         expect:
             webTestClient.post()
-                    .uri("/deposit-issues/eligible").bodyValue(depositIssueEventParams)
+                    .uri("/deposit-issues/eligible").body(depositIssueEventParams)
                     .headers(spiffeAuthMocking.headersFor(Services.SELF_SERVICE).rest())
                     .exchange()
                     .expectStatus().isOk()
@@ -157,7 +157,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
 
         expect:
             webTestClient.post()
-                    .uri("/deposit-issues/eligible").bodyValue(depositIssueEventParams)
+                    .uri("/deposit-issues/eligible").body(depositIssueEventParams)
                     .headers(spiffeAuthMocking.headersFor(Services.LINKING).rest())
                     .exchange()
                     .expectStatus().isBadRequest()
@@ -178,7 +178,7 @@ class DepositIssueControllerIntSpec extends BaseControllerSpec {
             }
         expect:
             webTestClient.post()
-                    .uri("/deposit-issues/eligible").bodyValue(depositIssueEvent)
+                    .uri("/deposit-issues/eligible").body(depositIssueEvent)
                     .headers(auth)
                     .exchange()
                     .expectStatus()

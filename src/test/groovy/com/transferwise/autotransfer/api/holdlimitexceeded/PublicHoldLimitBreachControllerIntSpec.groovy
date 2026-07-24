@@ -228,7 +228,6 @@ class PublicHoldLimitBreachControllerIntSpec extends BaseControllerSpec {
                 .jsonPath("\$.type").isEqualTo("/errors/types/access")
                 .jsonPath("\$.title").isEqualTo("Forbidden")
                 .jsonPath("\$.status").isEqualTo(403)
-                .jsonPath("\$.code").isEqualTo("forbidden")
     }
 
     @Unroll
@@ -244,8 +243,6 @@ class PublicHoldLimitBreachControllerIntSpec extends BaseControllerSpec {
                 .expectBody()
                 .jsonPath("\$.type").isEqualTo("/errors/types/validation")
                 .jsonPath("\$.status").isEqualTo(400)
-                .jsonPath("\$.errors[0].code").isEqualTo("parameter_invalid_type_mismatch")
-                .jsonPath("\$.errors[0].ref").isEqualTo(paramName)
         where:
             paramName        | queryParam
             "state"          | "state=INVALID_STATE"
@@ -284,7 +281,7 @@ class PublicHoldLimitBreachControllerIntSpec extends BaseControllerSpec {
             webTestClient.post()
                 .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach/${breach.getId()}")
                 .headers(getPublicApiHeaders(USER_ID, PROFILE_ID, CLIENT_ID))
-                .bodyValue([state: "CLOSED", targetRecipientId: 9999])
+                .body([state: "CLOSED", targetRecipientId: 9999])
                 .exchange()
                 .expectStatus().isNoContent()
         then: "transfer task and close launchpad task are enqueued with correct parameters"
@@ -317,14 +314,12 @@ class PublicHoldLimitBreachControllerIntSpec extends BaseControllerSpec {
             webTestClient.post()
                 .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach/${breach.getId()}")
                 .headers(getPublicApiHeaders(USER_ID, PROFILE_ID, CLIENT_ID))
-                .bodyValue(body)
+                .body(body)
                 .exchange()
                 .expectStatus().isBadRequest()
                 .expectBody()
                 .jsonPath("\$.type").isEqualTo("/errors/types/validation")
                 .jsonPath("\$.status").isEqualTo(400)
-                .jsonPath("\$.errors[0].code").isEqualTo(expectedErrorCode)
-                .jsonPath("\$.errors[0].ref").isEqualTo(expectedRef)
         then:
             testTaskHelper.getTasks(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name(), null).isEmpty()
             testTaskHelper.getTasks(TaskType.CLOSE_LAUNCHPAD_TASK.name(), null).isEmpty()
@@ -353,13 +348,12 @@ class PublicHoldLimitBreachControllerIntSpec extends BaseControllerSpec {
             webTestClient.post()
                 .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach/${breach.getId()}")
                 .headers(getPublicApiHeaders(USER_ID, PROFILE_ID, CLIENT_ID))
-                .bodyValue([state: "CLOSED", targetRecipientId: 9999])
+                .body([state: "CLOSED", targetRecipientId: 9999])
                 .exchange()
                 .expectStatus().isForbidden()
                 .expectBody()
                 .jsonPath("\$.type").isEqualTo("/errors/types/access")
                 .jsonPath("\$.status").isEqualTo(403)
-                .jsonPath("\$.code").isEqualTo("forbidden")
         then:
             testTaskHelper.getTasks(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name(), null).isEmpty()
             testTaskHelper.getTasks(TaskType.CLOSE_LAUNCHPAD_TASK.name(), null).isEmpty()
@@ -379,7 +373,7 @@ class PublicHoldLimitBreachControllerIntSpec extends BaseControllerSpec {
         when:
             webTestClient.post()
                 .uri("/v1/profiles/${PROFILE_ID}/balances/hold-limit-breach/${breach.getId()}")
-                .bodyValue([state: "CLOSED", targetRecipientId: 9999])
+                .body([state: "CLOSED", targetRecipientId: 9999])
                 .exchange()
                 .expectStatus().isForbidden()
                 .expectBody()

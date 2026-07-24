@@ -44,7 +44,7 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
                 .uri("/v1/hold-limit/profiles/${PROFILE_ID}/balance-reservations")
                 .contentType(MediaType.APPLICATION_JSON)
                 .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
-                .bodyValue([
+                .body([
                     balanceId               : 111L,
                     groupId                 : 222L,
                     reservationCurrency     : SiteCurrency.SGD.name(),
@@ -63,7 +63,7 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
                 .uri("/v1/hold-limit/profiles/${PROFILE_ID}/balance-reservations")
                 .contentType(MediaType.APPLICATION_JSON)
                 .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
-                .bodyValue(requestBody)
+                .body(requestBody)
                 .exchange()
                 .expectStatus().isBadRequest()
 
@@ -90,7 +90,7 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
                 .uri("/v1/hold-limit/profiles/${PROFILE_ID}/transfers/from-balance-reservation")
                 .contentType(MediaType.APPLICATION_JSON)
                 .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
-                .bodyValue([
+                .body([
                     recipientId         : 456L,
                     balanceReservationId: 789L,
                     runAfterTime        : RUN_AFTER_TIME,
@@ -117,7 +117,7 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
                 .uri("/v1/hold-limit/profiles/${PROFILE_ID}/auto-conversions")
                 .contentType(MediaType.APPLICATION_JSON)
                 .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
-                .bodyValue([
+                .body([
                     userId         : 321L,
                     sourceBalanceId: 654L,
                     sourceAmount   : 10.5,
@@ -151,7 +151,7 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
                 .uri("/v1/hold-limit/profiles/${PROFILE_ID}/auto-conversions")
                 .contentType(MediaType.APPLICATION_JSON)
                 .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
-                .bodyValue([
+                .body([
                     userId         : 321L,
                     sourceBalanceId: 654L,
                     sourceAmount   : 10.5,
@@ -186,7 +186,7 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
                 .uri("/v1/hold-limit/profiles/${PROFILE_ID}/refunds")
                 .contentType(MediaType.APPLICATION_JSON)
                 .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
-                .bodyValue([
+                .body([
                     transferIdToRefund : 987L,
                     balanceReservationId: 654L,
                     runAfterTime        : RUN_AFTER_TIME,
@@ -223,7 +223,7 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
                 .uri("/v1/hold-limit/profiles/${PROFILE_ID}/refunds")
                 .contentType(MediaType.APPLICATION_JSON)
                 .headers(spiffeAuthMocking.headersFor(Services.FORBIDDEN_SERVICE).rest())
-                .bodyValue([
+                .body([
                     transferIdToRefund : 987L,
                     balanceReservationId: 654L,
                     runAfterTime        : RUN_AFTER_TIME,
@@ -239,7 +239,7 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
                 .uri("/v1/hold-limit/profiles/${PROFILE_ID}/refunds")
                 .contentType(MediaType.APPLICATION_JSON)
                 .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
-                .bodyValue([
+                .body([
                     transferIdToRefund : 987L,
                     balanceReservationId: 654L,
                     runAfterTime        : RUN_AFTER_TIME,

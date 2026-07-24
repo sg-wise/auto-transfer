@@ -16,6 +16,7 @@ import com.transferwise.profile.interfaces.Profile
 import org.apache.commons.lang.math.RandomUtils
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.test.json.JsonCompareMode
 
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.Mockito.doReturn
@@ -39,7 +40,7 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
         expect:
             webTestClient.post()
                 .uri("/v1/receive-only/${profileId}/account")
-                .contentType(MediaType.APPLICATION_JSON).bodyValue(request)
+                .contentType(MediaType.APPLICATION_JSON).body(request)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isCreated()
@@ -66,10 +67,10 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
         expect:
             webTestClient.post()
                 .uri("/v1/receive-only/${profileId}/account")
-                .contentType(MediaType.APPLICATION_JSON).bodyValue(request)
+                .contentType(MediaType.APPLICATION_JSON).body(request)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
-                .expectStatus().isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY)
+                .expectStatus().isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
                 .expectBody()
                 .jsonPath('$.error').exists()
                 .jsonPath('$.error.fieldValidationErrors[0].path').isEqualTo('some-path')
@@ -90,7 +91,7 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
         expect:
             webTestClient.post()
                 .uri("/v1/receive-only/${profileId}/account")
-                .contentType(MediaType.APPLICATION_JSON).bodyValue(request)
+                .contentType(MediaType.APPLICATION_JSON).body(request)
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus()
@@ -155,7 +156,7 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
                     "ccy":"HKD",
                     "profileId":1,
                     "recipientId":2,
-                    "active":false}""", false)
+                    "active":false}""", JsonCompareMode.LENIENT)
     }
 
     def "Receive only account cannot be found for profile"() {
@@ -199,7 +200,7 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
                     "ccy":"HKD",
                     "profileId":1,
                     "recipientId":2,
-                    "active":true}""", false)
+                    "active":true}""", JsonCompareMode.LENIENT)
     }
 
     def "It cannot get receive Only active account for profile"() {

@@ -6,7 +6,7 @@ import com.transferwise.autotransfer.infrastructure.service.excessmoney.ExcessMo
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.tasks.TaskType
-import com.transferwise.autotransfer.utils.TestObjectMapper
+import com.transferwise.autotransfer.utils.TestJsonMapper
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.tasks.ITasksService
 import com.transferwise.tasks.TaskDataSerializer
@@ -24,7 +24,7 @@ class ExcessMoneyTransferCheckPipelineTest extends Specification {
         excessMoneyTransferCheckPipeline = new ExcessMoneyTransferCheckPipeline(
                 Mock(ExcessMoneyTransferService),
                 Mock(ITasksService),
-                new TaskDataSerializer(objectMapper: TestObjectMapper.instance)
+                new TaskDataSerializer(objectMapper: TestJsonMapper.instance)
         )
     }
 

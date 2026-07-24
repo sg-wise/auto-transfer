@@ -2,52 +2,62 @@ package com.transferwise.autotransfer.integration
 
 import com.transferwise.autotransfer.integration.common.IntegrationTest
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.web.client.TestRestTemplate
+import org.springframework.test.web.servlet.client.RestTestClient
 import spock.lang.Specification
 
 @IntegrationTest
 class HealthEndpointsIntSpec extends Specification {
 
     @Autowired
-    private TestRestTemplate testRestTemplate
+    private RestTestClient webTestClient
 
     def "is it healthy? (Empty base path redirected correctly)"() {
-        given:
-            def result = testRestTemplate.getForEntity("/health", String.class)
         expect:
-            result.statusCodeValue == 200
-            result.body.contains("\"status\":\"UP\"")
+            webTestClient.get()
+                .uri("/health")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .value { body -> assert body.contains("\"status\":\"UP\"") }
     }
 
     def "is it healthy?"() {
-        given:
-            def result = testRestTemplate.getForEntity("/actuator/health", String.class)
         expect:
-            result.statusCodeValue == 200
-            result.body.contains("\"status\":\"UP\"")
+            webTestClient.get()
+                .uri("/actuator/health")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .value { body -> assert body.contains("\"status\":\"UP\"") }
     }
 
     def "is it alive? (Empty base path redirected correctly)"() {
-        given:
-            def result = testRestTemplate.getForEntity("/liveness", String.class)
         expect:
-            result.statusCodeValue == 200
-            result.body == "true"
+            webTestClient.get()
+                .uri("/liveness")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .value { body -> assert body == "true" }
     }
 
     def "is it alive?"() {
-        given:
-            def result = testRestTemplate.getForEntity("/actuator/liveness", String.class)
         expect:
-            result.statusCodeValue == 200
-            result.body == "true"
+            webTestClient.get()
+                .uri("/actuator/liveness")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .value { body -> assert body == "true" }
     }
 
     def "should expose metrics on the prometheus endpoint"() {
-        given:
-            def result = testRestTemplate.getForEntity("/actuator/prometheus", String.class)
         expect:
-            result.statusCodeValue == 200
-            result.body.contains("jvm_buffer_memory_used_bytes")
+            webTestClient.get()
+                .uri("/actuator/prometheus")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .value { body -> assert body.contains("jvm_buffer_memory_used_bytes") }
     }
 }

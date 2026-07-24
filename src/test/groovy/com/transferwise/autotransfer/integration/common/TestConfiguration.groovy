@@ -4,6 +4,7 @@ import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.common.ConsoleNotifier
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration
 import com.github.tomakehurst.wiremock.extension.responsetemplating.ResponseTemplateTransformer
+import com.github.tomakehurst.wiremock.extension.responsetemplating.TemplateEngine
 import com.transferwise.apiauthorization.spring.test.authorization.TestAuthorizationService
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient
 import com.transferwise.autotransfer.client.approvedsender.ApprovedSenderClient
@@ -95,7 +96,7 @@ class TestConfiguration {
     WireMockServer wireMockServer(@Value('${wiremock.server.port}') int wireMockPort) {
         WireMockConfiguration config = WireMockConfiguration.wireMockConfig()
             .notifier(new ConsoleNotifier(true))
-            .extensions(new ResponseTemplateTransformer(true))
+            .extensions(new ResponseTemplateTransformer(TemplateEngine.defaultTemplateEngine(), true, null, null))
             .port(wireMockPort)
 
         WireMockServer wireMockServer = new WireMockServer(config)

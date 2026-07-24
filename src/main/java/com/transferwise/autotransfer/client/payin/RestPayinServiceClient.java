@@ -48,7 +48,7 @@ public class RestPayinServiceClient implements PayinServiceClient {
                 .bodyValue(req)
                 .accept(MediaType.APPLICATION_JSON)
                 .retrieve()
-                .onStatus(HttpStatus.UNPROCESSABLE_ENTITY::equals,
+                .onStatus(HttpStatus.UNPROCESSABLE_CONTENT::equals,
                     clientResponse -> clientResponse.bodyToMono(PaymentAttemptResponse.class)
                         .map(t -> new PayinClientException(Optional.ofNullable(t.getStatus()).map(Enum::name)
                             .orElse(null), t.getErrorCode())))

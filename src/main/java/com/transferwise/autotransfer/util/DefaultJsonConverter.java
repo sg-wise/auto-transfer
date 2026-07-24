@@ -4,7 +4,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.transferwise.common.baseutils.ExceptionUtils;
 import com.transferwise.common.baseutils.jackson.JavaTimeModuleFactory;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
@@ -26,8 +25,8 @@ public class DefaultJsonConverter implements JsonConverter {
 
     public DefaultJsonConverter() {
         objectMapper = new ObjectMapper();
+        objectMapper.findAndRegisterModules(); // Auto-discover Jdk8Module, ParameterNamesModule, etc.
         objectMapper.registerModule(JavaTimeModuleFactory.consistentMillisecondsTimeModule());
-        objectMapper.registerModule(new Jdk8Module());
         objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
         objectMapper.configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
     }

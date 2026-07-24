@@ -12,7 +12,7 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.tasks.PipelineTaskScheduledRetryException
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.utils.SimpleRateImpl
-import com.transferwise.autotransfer.utils.TestObjectMapper
+import com.transferwise.autotransfer.utils.TestJsonMapper
 import com.transferwise.common.baseutils.clock.ClockHolder
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.japan.balances.interfaces.BalanceLimitExcess
@@ -46,7 +46,7 @@ class RecurringExcessMoneyCheckPipelineTest extends Specification {
         pipeline.rateClient = Mock(SimpleRateClient)
         pipeline.japanVerificationClient = Mock(JapanVerificationServiceClientV2)
         pipeline.balanceLimitService = Mock(BalanceLimitService)
-        pipeline.taskDataSerializer = new TaskDataSerializer(objectMapper: TestObjectMapper.instance)
+        pipeline.taskDataSerializer = new TaskDataSerializer(objectMapper: TestJsonMapper.instance)
     }
 
     def cleanup() {
