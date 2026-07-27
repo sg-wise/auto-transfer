@@ -3,10 +3,6 @@ server:
   forward-headers-strategy: none
 
 management:
-  metrics:
-    export:
-      prometheus:
-        enabled: true
   endpoints:
     web:
       exposure:
@@ -14,6 +10,10 @@ management:
           - health
           - liveness
           - prometheus
+  prometheus:
+    metrics:
+      export:
+        enabled: true
 
 spring:
   application:
