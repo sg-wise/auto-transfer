@@ -15,6 +15,16 @@ management:
       export:
         enabled: true
 
+logging:
+  level:
+    # kafka-clients 4.x (SB4 migration) promotes this benign rebalance race-condition path from silent to WARN.
+    # It fires when a fetch response arrives for a partition that was just revoked during a routine rebalance
+    # (e.g. canary deploy) — normal behaviour, not a consumer failure. Set to ERROR so the WARN is not counted
+    # by Micrometer's logback_events_total{level=warn} (the warn-logback-events canary metric). A logback
+    # turboFilter/DENY cannot do this reliably because Micrometer's MetricsTurboFilter counts the event before
+    # the DENY is evaluated. Revisit when kafka-clients >= 4.4.0 (KAFKA-20449).
+    org.apache.kafka.clients.consumer.internals.OffsetFetcherUtils: ERROR
+
 spring:
   application:
     name: auto-transfer
