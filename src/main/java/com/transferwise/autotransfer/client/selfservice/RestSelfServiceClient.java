@@ -25,7 +25,7 @@ public class RestSelfServiceClient implements SelfServiceClient {
     serviceCallManager.createServiceCall()
         .timeout(TIMEOUT)
         .endpointName("SelfServiceClient.openSelfServiceCase")
-        .perTryTimeout(PER_TRY_TIMEOUT)
+        .asIdempotent(false)
         .toContext()
         .execute(
             () -> webClient.put().uri(CASE_ENDPOINT, transferId, selfServiceType.name())

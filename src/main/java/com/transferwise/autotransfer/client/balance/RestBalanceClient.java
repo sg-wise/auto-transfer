@@ -176,7 +176,6 @@ public class RestBalanceClient implements BalanceClient {
         return serviceCallManager.createServiceCall()
             .timeout(TIMEOUT)
             .endpointName("createWithdrawal")
-            .perTryTimeout(PER_TRY_TIMEOUT)
             .asIdempotent(false)
             .toContext()
             .execute(

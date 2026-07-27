@@ -40,7 +40,6 @@ public class RestPayinServiceClient implements PayinServiceClient {
     return serviceCallManager.createServiceCall()
         .timeout(TIMEOUT)
         .endpointName("PayinService.makePayment")
-        .perTryTimeout(PER_TRY_TIMEOUT)
         .asIdempotent(false)
         .toContext()
         .execute(

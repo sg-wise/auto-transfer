@@ -79,7 +79,6 @@ public class RestPublicPublicTransferClient implements PublicTransferClient {
         return serviceCallManager.createServiceCall()
             .timeout(TIMEOUT)
             .endpointName("PublicTransferClient.createTransfer")
-            .perTryTimeout(PER_TRY_TIMEOUT)
             .asIdempotent(false)
             .toContext()
             .execute(
@@ -113,7 +112,6 @@ public class RestPublicPublicTransferClient implements PublicTransferClient {
         return serviceCallManager.createServiceCall()
             .timeout(TIMEOUT)
             .endpointName("PublicTransferClient.createTransferAttribute")
-            .perTryTimeout(PER_TRY_TIMEOUT)
             .asIdempotent(false)
             .toContext()
             .execute(

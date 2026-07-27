@@ -42,7 +42,6 @@ public class RestTransferClient implements TransferClient {
 		return serviceCallManager.createServiceCall()
 				.timeout(TIMEOUT)
 				.endpointName("TransferClient.cancelTransfer")
-				.perTryTimeout(PER_TRY_TIMEOUT)
 				.asIdempotent(false)
 				.toContext()
 				.execute(

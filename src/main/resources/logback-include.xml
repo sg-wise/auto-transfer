@@ -1,4 +1,8 @@
 <included>
+    <!-- Suppress "Not updating high watermark" warnings during Kafka consumer rebalances (e.g. canary deployments).
+         Workaround until upstream fix: https://issues.apache.org/jira/browse/KAFKA-20449 -->
+    <turboFilter class="com.transferwise.autotransfer.config.logging.SuppressKafkaHighWatermarkWarningFilter" />
+
     <!-- PLACEHOLDER -->
     <!--
     <logger name="org.apache.kafka.clients.consumer.ConsumerConfig" level="INFO"/>

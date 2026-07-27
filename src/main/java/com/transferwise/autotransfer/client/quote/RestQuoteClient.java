@@ -61,7 +61,6 @@ class RestQuoteClient implements QuoteClient {
     return serviceCallManager.createServiceCall()
         .timeout(TIMEOUT)
         .endpointName("QuoteClient.newQuote")
-        .perTryTimeout(PER_TRY_TIMEOUT)
         .asIdempotent(false)
         .toContext()
         .execute(
@@ -96,7 +95,6 @@ class RestQuoteClient implements QuoteClient {
     return serviceCallManager.createServiceCall()
         .timeout(TIMEOUT)
         .endpointName("QuoteClient.newQuote")
-        .perTryTimeout(PER_TRY_TIMEOUT)
         .asIdempotent(false)
         .toContext()
         .execute(
