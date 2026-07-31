@@ -124,7 +124,7 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
                 .expectStatus().isNoContent()
     }
 
-    def "excess money money-held endpoint returns limit correctly"() {
+    def "excess money money-held endpoint returns limit correctly for #service"() {
         def profileId = 200L
         Profile profile = PersonalProfileTestBuilder
             .aPersonalProfile(profileId)
@@ -136,11 +136,22 @@ class ExcessMoneyCheckControllerIntSpec extends BaseControllerSpec {
         expect:
             webTestClient.get()
                 .uri("/excess-money/profiles/200/money-held?includeMoneyHeldInCash=false")
-                .headers(spiffeAuthMocking.headersFor(Services.NOTIFICATION_SERVICE).rest())
+                .headers(spiffeAuthMocking.headersFor(service).rest())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
                 .json("{\"moneyHeldInCash\":null,\"limitAmount\":{\"value\":20000,\"currency\":\"SGD\"}}")
+        where:
+            service << [Services.NOTIFICATION_SERVICE, Services.CRITICAL_COMMS, Services.ASIA_GATEWAY, Services.MM_RULE_EXECUTOR]
+    }
+
+    def "excess money money-held endpoint rejects incoming request from un-authorised service"() {
+        expect:
+            webTestClient.get()
+                .uri("/excess-money/profiles/200/money-held?includeMoneyHeldInCash=false")
+                .headers(spiffeAuthMocking.headersFor(Services.FORBIDDEN_SERVICE).rest())
+                .exchange()
+                .expectStatus().isForbidden()
     }
 
     def "excess money money-held endpoint returns no content when no limit is applicable"() {

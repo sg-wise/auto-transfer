@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.config.security.policy.backoffice.SouthEast
 import com.transferwise.autotransfer.config.security.policy.backoffice.TransferExcessMoneyViewPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.ApiPartnerOrchestratorPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayPolicy;
+import com.transferwise.autotransfer.config.security.policy.service.CriticalCommsPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.MmRuleExecutorPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.NotificationServicePolicy;
 import com.transferwise.autotransfer.config.security.policy.service.PublicTransferPolicy;
@@ -86,6 +87,7 @@ public class ExcessMoneyCheckController {
     @SecurityPolicy(anyOf = {
         @AllOf(AsiaGatewayPolicy.class),
         @AllOf(NotificationServicePolicy.class),
+        @AllOf(CriticalCommsPolicy.class),
         @AllOf(MmRuleExecutorPolicy.class)
     })
     @GetMapping(path = "/profiles/{profileId}/money-held")
