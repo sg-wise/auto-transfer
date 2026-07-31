@@ -113,6 +113,49 @@ class ThbAutoConversionIntegrationTest extends BaseIntegrationSpec {
             command.currency() == depositCurrency
     }
 
+    def "THB auto-conversion task is queued when Thai profile receives a deposit with WISE_ACCOUNT_CHECKOUT attribute (bill split)"() {
+        given: "THB auto-conversion feature is enabled"
+            def depositEvent = EventFactory.aDepositEvent()
+            def profileId = depositEvent.profileId
+            doReturn(true).when(features).isEnabledForProfile(eq("TH_MCA_ENABLED"), eq(profileId))
+
+        and: "a deposit event for a Thai personal profile created after MCA registration closure date (2026-01-21)"
+            def sourceBalanceId = depositEvent.target.balanceId
+            def depositAmount = depositEvent.target.amount.value
+            def depositCurrency = depositEvent.target.amount.currency
+
+            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId)
+                .withCountryIso3Code("THA")
+                .withCreatedAt(LocalDateTime.of(2026, 2, 1, 10, 0))
+                .build()
+            def userId = profile.userId
+
+        and: "profile client returns the Thai profile"
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+
+        and: "transfer has WISE_ACCOUNT_CHECKOUT attribute (bill split)"
+            def transferAttributes = [
+                TransferAttributeDto.builder()
+                    .type(TransferAttributeType.INITIATION_FLOW.name())
+                    .value(TransferAttributeValue.WISE_ACCOUNT_CHECKOUT.name())
+                    .build()
+            ]
+            doReturn(Optional.of(TestFixtures.aTransferDto(12345L, RequestStateName.TRANSFERRED, transferAttributes))).when(transferClient).findById(any())
+
+        when: "deposit event is sent"
+            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
+
+        then: "THB_AUTO_CONVERSION task is enqueued"
+            def tasks = testTaskHelper.waitForTaskToBeEnqueued(TaskType.THB_AUTO_CONVERSION.name(), WkpTwTaskParams.WKP_SUB_TYPE, 10)
+            tasks
+            def command = jsonConverter.toObject(tasks[0].getData(), ThbAutoConversionCommand.class)
+            command.profileId() == profileId
+            command.userId() == userId
+            command.sourceBalanceId() == sourceBalanceId
+            command.amount() == depositAmount
+            command.currency() == depositCurrency
+    }
+
     def "THB auto-conversion task is NOT queued when transfer is a self top-up (EXTERNAL_API from same profile)"() {
         given: "THB auto-conversion feature is enabled"
             def depositEvent = EventFactory.aDepositEvent()

@@ -72,6 +72,11 @@ public class DepositEventHandlingConfiguration {
         .value(TransferAttributeValue.EXTERNAL_API.name())
         .build();
 
+    private static final TransferAttributeDto INITIATION_FLOW_WISE_ACCOUNT_CHECKOUT = TransferAttributeDto.builder()
+        .type(TransferAttributeType.INITIATION_FLOW.name())
+        .value(TransferAttributeValue.WISE_ACCOUNT_CHECKOUT.name())
+        .build();
+
     private final TaskConfigurationHelper taskConfigurationHelper;
     private final HoldLimitExcessMoneyEligibilityService holdLimitExcessMoneyEligibilityService;
     private final NearHoldLimit nearHoldLimit;
@@ -279,8 +284,10 @@ public class DepositEventHandlingConfiguration {
 
         boolean isWiseToWiseTransfer = BorderlessDepositUtil.transferContainsAttribute(transferDto, INITIATION_FLOW_EXTERNAL_API) && !transferDto.getProfileId().equals(depositEvent.getProfileId());
         boolean isBalanceIncomingDeposit = BorderlessDepositUtil.transferContainsAttribute(transferDto, INITIATION_FLOW_BALANCE_INCOMING_DEPOSIT);
+        // bill split
+        boolean isWiseAccountCheckout = BorderlessDepositUtil.transferContainsAttribute(transferDto, INITIATION_FLOW_WISE_ACCOUNT_CHECKOUT);
 
-        return isWiseToWiseTransfer || isBalanceIncomingDeposit;
+        return isWiseToWiseTransfer || isBalanceIncomingDeposit || isWiseAccountCheckout;
     }
 
     private boolean isReceiveOnlyProfile(Long profileId) {
