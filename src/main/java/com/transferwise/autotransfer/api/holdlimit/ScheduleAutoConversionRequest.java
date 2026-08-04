@@ -14,7 +14,7 @@ public record ScheduleAutoConversionRequest(
     @NotNull SiteCurrency sourceCurrency,
     @NotNull SiteCurrency targetCurrency,
     String transferId,
-    @NotNull Instant runAfterTime,
+    Instant runAfterTime,
     @NotNull UUID idempotencyId
 ) {
 }

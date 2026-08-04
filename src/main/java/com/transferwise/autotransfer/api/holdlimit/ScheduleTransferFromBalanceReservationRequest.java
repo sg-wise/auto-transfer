@@ -7,7 +7,7 @@ import java.util.UUID;
 public record ScheduleTransferFromBalanceReservationRequest(
     @NotNull Long recipientId,
     @NotNull Long balanceReservationId,
-    @NotNull Instant runAfterTime,
+    Instant runAfterTime,
     @NotNull UUID idempotencyId
 ) {
 }

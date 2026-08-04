@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 
 public record CreateBalanceReservationRequest(
     @NotNull Long balanceId,
-    @NotNull Long groupId,
+    Long groupId,
     @NotNull SiteCurrency reservationCurrency,
     @NotNull @DecimalMin(value = "0.0", inclusive = false) BigDecimal reservationAmount,
     @NotBlank String reservationIdempotencyId

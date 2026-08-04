@@ -7,7 +7,7 @@ import java.util.UUID;
 public record ScheduleRefundRequest(
     @NotNull Long transferIdToRefund,
     @NotNull Long balanceReservationId,
-    @NotNull Instant runAfterTime,
+    Instant runAfterTime,
     @NotNull UUID idempotencyId
 ) {
 }

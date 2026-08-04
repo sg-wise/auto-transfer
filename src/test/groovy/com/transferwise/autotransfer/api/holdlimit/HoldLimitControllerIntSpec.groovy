@@ -74,12 +74,6 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
                     reservationCurrency     : SiteCurrency.SGD.name(),
                     reservationAmount       : 100,
                     reservationIdempotencyId: "reservation-1"
-                ],
-                [
-                    balanceId               : 111L,
-                    reservationCurrency     : SiteCurrency.SGD.name(),
-                    reservationAmount       : 100,
-                    reservationIdempotencyId: "reservation-1"
                 ]
             ]
     }
