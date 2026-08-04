@@ -960,6 +960,20 @@ class DepositIssueTransferPipelineTest extends Specification {
             0 * approvedSenderClient.saveApprovedSender(_, _, _)
     }
 
+    def "d ref top up creates a balance topup for IDR despite being in CURRENCIES_WITH_FORCED_REFUND"() {
+        given:
+            DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.D_REF_TOP_UP, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
+            depositIssueFoundEvent.currency = IDR
+            def idrAccount = new AccountResponse([id: 112233L, profileId: TEST_PROFILE_ID, active: true, eligible: true, recipientId: TEST_RECIPIENT_ID, balances: [AccountFactory.aBalanceWithBankDetailsValue(IDR)]])
+            balanceClient.getActiveAccount(_ as Long) >> Optional.of(idrAccount)
+            depositAccountClient.hasActiveBalanceDetails(_ as Long, _ as SiteCurrency) >> true
+            bssClient.getReference(_ as Long) >> Optional.of("HELLOWORLD")
+        when:
+            depositIssueTransferPipeline.process(DepositIssueParams.from(depositIssueFoundEvent), 0L, TEST_BACKOFFICE_ACTOR)
+        then:
+            1 * asyncLinkingClient.publishCreateLinksCommand(TEST_TRANSFER_ID_11, depositIssueFoundEvent.bankTransactionId, 'IDR', depositIssueFoundEvent.amount, "D Ref topup", TEST_BACKOFFICE_ACTOR, true)
+    }
+
     def "balance fallback does not create a balance topup when balance details not found"() {
         given:
             DepositIssueFoundEvent depositIssueFoundEvent = EventFactory.DepositIssueFoundEventBuilder.aDepositIssueFoundEvent(DepositIssueType.BALANCE_FALLBACK, SenderIdentificationMethod.VIRTUAL_ESCROW_ACCOUNT).build()
@@ -1180,7 +1194,7 @@ class DepositIssueTransferPipelineTest extends Specification {
                 null
             ))
             def e = thrown(BalanceTopupNotPossibleException)
-            e.message == "User #1is not active"
+            e.message == "User #1 is not active"
     }
 
     def "should throw error when global switch off is turned on"() {

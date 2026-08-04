@@ -352,7 +352,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
 
     private Optional<Long> createDRefTopUpTransferAndLink(DepositIssueParams params, Profile profile, SiteCurrency currency, BigDecimal amount, UUID eventId, Actor actor) {
         try {
-            long balanceRecipientId = eligibleBalanceRecipientForAutoTransfer(params, profile, currency, amount.doubleValue());
+            long balanceRecipientId = eligibleBalanceRecipientForAutoTransfer(params, profile, currency, amount.doubleValue(), true);
             return performDRefTopUp(profile, params, currency, amount, balanceRecipientId, eventId, actor);
 
         } catch (BalanceTopupNotPossibleException e) {
@@ -474,17 +474,21 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
     }
 
     private long eligibleBalanceRecipientForAutoTransfer(DepositIssueParams params, Profile profile, SiteCurrency currency, Double amount) throws BalanceTopupNotPossibleException {
+        return eligibleBalanceRecipientForAutoTransfer(params, profile, currency, amount, false);
+    }
 
+    private long eligibleBalanceRecipientForAutoTransfer(DepositIssueParams params, Profile profile, SiteCurrency currency, Double amount, boolean isDRef) throws BalanceTopupNotPossibleException {
         if (!params.getLinkAsLossRefund() && isUserDeactivated(Objects.requireNonNull(deactivationClient.getUserStateV2(profile.getUserId()).block()))) {
             metricsTemplate.registerDepositIssueCounter(USER_NOT_ACTIVE);
-            throw new BalanceTopupNotPossibleException("User #" + profile.getUserId() + "is not active");
+            throw new BalanceTopupNotPossibleException("User #" + profile.getUserId() + " is not active");
         }
 
         if (!capabilityClient.isCapabilityPermittedDepositToBalance(profile)) {
             throw new BalanceTopupNotPossibleException("Deposit to balance capability is disabled for user #" + profile.getUserId() + " and profile #" + profile.getId());
         }
 
-        if (!isCurrencyAndAmountTopUpWithinLimits(profile, currency, amount)) {
+        boolean withinLimits = isCurrencyAndAmountTopUpWithinLimits(profile, currency, amount, isDRef);
+        if (!withinLimits) {
             throw new BalanceTopupNotPossibleException("currency and amount not eligible for top up");
         }
 
@@ -507,7 +511,7 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
         }
     }
 
-    private boolean isCurrencyAndAmountTopUpWithinLimits(Profile profile, SiteCurrency currency, Double amount) {
+    private boolean isCurrencyAndAmountTopUpWithinLimits(Profile profile, SiteCurrency currency, Double amount, boolean isDRef) {
         if (isResidentInCountryAndWithoutExcessAccount(profile, Country.SG)) {
             log.info("[DEPO NO ORDER] Forced {} refund for Singaporean customer profile {}, as it exceeded regulatory limit defined in SingaporeLimitProvider",
                 currency, profile.getId());
@@ -526,11 +530,8 @@ public class DepositIssueTransferPipeline implements AutoTransferPipeline<Deposi
             return false;
         }
 
-        if (CURRENCIES_WITH_FORCED_REFUND.contains(currency)) {
-            return false;
-        }
-
-        return true;
+        // DREF is an explicit sender opt-in (CRC-verified profile ID in remark) — forced-refund does not apply.
+        return !CURRENCIES_WITH_FORCED_REFUND.contains(currency) || isDRef;
     }
 
     private PublicTransferDto createTransferWithQuote(Profile profile, SiteCurrency currency, BigDecimal amount, Long recipientId, UUID eventId, Long bankAccountId, boolean linkAsLossRefund) throws BalanceTopupNotPossibleException {
