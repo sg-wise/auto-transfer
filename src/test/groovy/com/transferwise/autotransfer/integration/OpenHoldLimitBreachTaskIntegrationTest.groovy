@@ -32,7 +32,7 @@ class OpenHoldLimitBreachTaskIntegrationTest extends BaseIntegrationSpec {
         when:
             testTaskHelper.submitTask(TaskType.OPEN_LAUNCHPAD_TASK.name(),
                 null,
-                new OpenHoldLimitBreachTaskCommand(profileId, reservationId, new Money(currency, amount), null, limitAmount, excessAmount))
+                new OpenHoldLimitBreachTaskCommand(profileId, reservationId, new Money(currency, amount), null, limitAmount, excessAmount, null))
         then:
             testTaskHelper.waitForTaskToFinish(TaskType.OPEN_LAUNCHPAD_TASK.name(), null)
         and:
@@ -62,7 +62,7 @@ class OpenHoldLimitBreachTaskIntegrationTest extends BaseIntegrationSpec {
         when:
             testTaskHelper.submitTask(TaskType.OPEN_LAUNCHPAD_TASK.name(),
                 null,
-                new OpenHoldLimitBreachTaskCommand(profileId, reservationId, new Money(currency, amount), null, limitAmount, excessAmount))
+                new OpenHoldLimitBreachTaskCommand(profileId, reservationId, new Money(currency, amount), null, limitAmount, excessAmount, null))
         then:
             testTaskHelper.waitForTaskToFinish(TaskType.OPEN_LAUNCHPAD_TASK.name(), null)
         and:
@@ -90,7 +90,7 @@ class OpenHoldLimitBreachTaskIntegrationTest extends BaseIntegrationSpec {
         when:
             testTaskHelper.submitTask(TaskType.OPEN_LAUNCHPAD_TASK.name(),
                 null,
-                new OpenHoldLimitBreachTaskCommand(profileId, reservationId, new Money(currency, amount), null, null, null))
+                new OpenHoldLimitBreachTaskCommand(profileId, reservationId, new Money(currency, amount), null, null, null, null))
         then:
             testTaskHelper.waitForTaskToFinish(TaskType.OPEN_LAUNCHPAD_TASK.name(), null)
         and:

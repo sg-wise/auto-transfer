@@ -33,7 +33,8 @@ public class OpenHoldLimitBreachTaskTaskProcessor implements ISyncTaskProcessor 
                 command.launchpadTaskAmount(),
                 command.transferId(),
                 command.limitAmount(),
-                command.excessAmount()
+                command.excessAmount(),
+                command.creatorClientId()
             );
             return new ISyncTaskProcessor.ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
         } catch (Exception ex) {

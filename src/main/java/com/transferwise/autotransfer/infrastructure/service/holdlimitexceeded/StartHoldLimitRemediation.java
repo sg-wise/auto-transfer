@@ -152,10 +152,11 @@ public class StartHoldLimitRemediation {
         Long transferId = command.transferId();
         Money transferAmount = new Money(command.launchpadTaskAmountCurrency(), command.launchpadTaskAmountValue());
         MoneyValue limitAmount = new MoneyValue(excessMoney.getTriggeredRule().getLimitAmount(excessMoney.getProfile()), excessMoney.getTriggeredRule().getLimitCurrency());
+        String profileCreatorClientId = excessMoney.getProfile().getCreatorClientId();
 
         ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock());
         OpenHoldLimitBreachTaskCommand data = new OpenHoldLimitBreachTaskCommand(profileId, balanceReservationId, transferAmount, transferId,
-            limitAmount, excessMoney.getExcessAmount());
+            limitAmount, excessMoney.getExcessAmount(), profileCreatorClientId);
 
         UUID taskId = UUID.nameUUIDFromBytes(("start-hold-limit-remediation-" + "open-launchpad-task-" + profileId + "-" + balanceReservationId).getBytes());
         log.info("[StartHoldLimitRemediation] Scheduling OPEN_LAUNCHPAD_TASK task {} for profile {}", taskId, profileId);

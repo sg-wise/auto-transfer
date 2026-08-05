@@ -186,6 +186,7 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
     def "closeHoldLimitBreach endpoint returns 200"() {
         given:
             def holdLimitBreach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(PROFILE_ID).balanceReservationId(99L).build())
+            doReturn(ProfileFactory.aProfileWithProperties(id: PROFILE_ID)).when(profileClient).getProfileById(PROFILE_ID)
         expect:
             webTestClient.post()
                 .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/launchpadTask/${holdLimitBreach.getId()}/close")

@@ -16,6 +16,7 @@ import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLim
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason;
 import com.transferwise.autotransfer.service.messaging.IKafkaHelper;
 import com.transferwise.autotransfer.tasks.KafkaTopics;
+import com.transferwise.autotransfer.util.ExcessMoneyUtil;
 import com.transferwise.autotransfer.util.Feature;
 import com.transferwise.common.domain.Country;
 import com.transferwise.profile.interfaces.Profile;
@@ -54,12 +55,12 @@ public class HoldLimitBreachService {
     }
 
     public void openHoldLimitBreach(Long profileId, Long balanceReservationId, Money holdLimitBreachAmount, Long transferId,
-                                    MoneyValue limitAmount, MoneyValue excessAmount) {
+                                    MoneyValue limitAmount, MoneyValue excessAmount, String creatorClientId) {
         boolean isWPHoldLimitRemediationEnabled = isWPHoldLimitRemediationEnabled(profileId);
         HoldLimitBreach holdLimitBreachTask = getHoldLimitBreachEntry(profileId, balanceReservationId, holdLimitBreachAmount);
         log.info("[openHoldLimitBreachTask] holdLimitBreachTask opened: {} for profile {}", holdLimitBreachTask.getId(), profileId);
-        if (isWPHoldLimitRemediationEnabled) {
-            sendHoldLimitBreachUpdateEvent(holdLimitBreachTask);
+        if (isWPHoldLimitRemediationEnabled && ExcessMoneyUtil.isPartner(creatorClientId)) {
+            sendHoldLimitBreachUpdateEvent(holdLimitBreachTask, creatorClientId);
         } else {
             Profile profile = profileService.getProfileById(profileId);
             taskServiceClient.saveTask(getNewTaskCommand(holdLimitBreachTask.getId(), holdLimitBreachTask.getCreatedAt(), profileId, holdLimitBreachAmount, transferId));
@@ -91,10 +92,13 @@ public class HoldLimitBreachService {
     public void closeHoldLimitBreachTask(Long holdLimitBreachTaskId, HoldLimitBreachClosingReason closingReason) {
         HoldLimitBreach holdLimitBreachTask = holdLimitBreachRecordService.markHoldLimitBreachAsClosed(holdLimitBreachTaskId, closingReason);
         log.info("[closeHoldLimitBreachTask] holdLimitBreachTask closed: {} for profile {}", holdLimitBreachTaskId, holdLimitBreachTask.getProfileId());
-        if (isWPHoldLimitRemediationEnabled(holdLimitBreachTask.getProfileId())) {
-            sendHoldLimitBreachUpdateEvent(holdLimitBreachTask);
+        Long profileId = holdLimitBreachTask.getProfileId();
+        Profile profile = profileService.getProfileById(profileId);
+        String creatorClientId = profile.getCreatorClientId();
+        if (isWPHoldLimitRemediationEnabled(profileId) && ExcessMoneyUtil.isPartner(creatorClientId)) {
+            sendHoldLimitBreachUpdateEvent(holdLimitBreachTask, creatorClientId);
         } else {
-            taskServiceClient.saveTask(getCompleteTaskCommand(holdLimitBreachTaskId, holdLimitBreachTask.getCreatedAt(), holdLimitBreachTask.getClosedAt(), holdLimitBreachTask.getProfileId()));
+            taskServiceClient.saveTask(getCompleteTaskCommand(holdLimitBreachTaskId, holdLimitBreachTask.getCreatedAt(), holdLimitBreachTask.getClosedAt(), profileId));
         }
     }
 
@@ -150,7 +154,7 @@ public class HoldLimitBreachService {
         return isEnabled;
     }
 
-    private void sendHoldLimitBreachUpdateEvent(HoldLimitBreach holdLimitBreach) {
+    private void sendHoldLimitBreachUpdateEvent(HoldLimitBreach holdLimitBreach, String creatorClientId) {
         PublicHoldLimitBreach publicHoldLimitBreach = publicHoldLimitBreachTransformer.toPresentation(new HoldLimitBreachTransformCommand(holdLimitBreach));
         HoldLimitBreachUpdateEvent event = HoldLimitBreachUpdateEvent.builder()
             .id(publicHoldLimitBreach.id())
@@ -162,7 +166,7 @@ public class HoldLimitBreachService {
             .closingReason(publicHoldLimitBreach.closingReason())
             .state(publicHoldLimitBreach.state())
             .build();
-        log.info("[HoldLimitBreachService] Sending HoldLimitBreachUpdate event for holdLimitBreachId {} for profile {}", holdLimitBreach.getId(), holdLimitBreach.getProfileId());
+        log.info("[HoldLimitBreachService] Sending HoldLimitBreachUpdate event for holdLimitBreachId {} for profile {} and clientId {}", holdLimitBreach.getId(), holdLimitBreach.getProfileId(), creatorClientId);
         kafkaHelper.sendTransactionalJsonMessage(KafkaTopics.AUTO_TRANSFER_OUT_HOLD_LIMIT_BREACH_UPDATE, event, holdLimitBreach.getProfileId().toString());
     }
 

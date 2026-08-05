@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.integration.holdlimitexceeded
 
 import com.transferwise.autotransfer.factory.EventFactory
+import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.model.holdlimitexceeded.CloseHoldLimitBreachTaskCommand
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach
@@ -30,6 +31,7 @@ class CloseHoldLimitBreachIntegrationTest extends BaseIntegrationSpec {
         and:
             holdLimitBreach.getClosedAt() == null
         and:
+            doReturn(ProfileFactory.aProfileWithProperties(id: profileId)).when(profileClient).getProfileById(profileId)
             doNothing().when(taskServiceClient).saveTask(any())
         when:
             testTaskHelper.submitTask(TaskType.CLOSE_LAUNCHPAD_TASK.name(),
@@ -49,6 +51,7 @@ class CloseHoldLimitBreachIntegrationTest extends BaseIntegrationSpec {
             reservationReleaseEvent.setProfileId(profileId)
             HoldLimitBreach holdLimitBreach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(reservationReleaseEvent.getTransactionId()).build())
         and:
+            doReturn(ProfileFactory.aProfileWithProperties(id: profileId)).when(profileClient).getProfileById(profileId)
             doNothing().when(taskServiceClient).saveTask(any())
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_RESERVATION_RELEASE_EVENT_TOPIC, reservationReleaseEvent.stepId, reservationReleaseEvent)
