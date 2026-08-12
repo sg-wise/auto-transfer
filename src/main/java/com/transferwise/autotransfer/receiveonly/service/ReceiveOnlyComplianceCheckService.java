@@ -50,7 +50,7 @@ public class ReceiveOnlyComplianceCheckService {
         + "has non-zero balances, trigger=%s cc: %s to check if it's due to blacklisted recipient or unsupported recipient IFSC or microdeposit";
     private static final String SLACK_MESSAGE_AMOUNT_LIMIT = "Receive only profile with profileId=<https://ninjas.transferwise.com/verify/profileVerify/%d|%d> "
         + "has an incoming deposit greater or smaller than the allowed limits. Proceeding to refund to sender";
-    private static final String SLACK_GROUP_APEX_OPS_ONCALL = "<!subteam^S086HF6BQH3>";
+    private static final String SLACK_GROUP_INR_PAYOPS_ONCALL = "<!subteam^S0BMNNNMU0L>";
 
     private static final Map<SiteCurrency, BigDecimal> MICRODEPOSIT_THRESHOLD = Map.of(
         SiteCurrency.AUD, new BigDecimal(1),
@@ -167,7 +167,7 @@ public class ReceiveOnlyComplianceCheckService {
     }
 
     private void sendNonEmptyBalancesAlert(Long profileId, String trigger) {
-        var message = String.format(SLACK_MESSAGE, profileId, profileId, trigger, SLACK_GROUP_APEX_OPS_ONCALL);
+        var message = String.format(SLACK_MESSAGE, profileId, profileId, trigger, SLACK_GROUP_INR_PAYOPS_ONCALL);
         notificationService.notify(Notification.builder()
             .username("Compliance Check")
             .channel("#receive-only-monitoring")
