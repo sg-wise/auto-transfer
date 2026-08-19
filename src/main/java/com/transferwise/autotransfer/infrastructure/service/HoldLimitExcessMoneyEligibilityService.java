@@ -32,7 +32,8 @@ public class HoldLimitExcessMoneyEligibilityService {
         Optional<ExcessMoney> excessMoney = getExcessMoney.execute(profileId, depositCurrency);
         return excessMoney.isPresent()
             && (excessMoney.get().getTriggeredRule().getLimitCurrency() == SiteCurrency.MYR
-                || isSgHoldLimitRemediationEnabled(excessMoney.get().getProfile(), excessMoney.get().getTriggeredRule().getLimitCurrency()));
+                || isSgHoldLimitRemediationEnabled(excessMoney.get().getProfile(), excessMoney.get().getTriggeredRule().getLimitCurrency()))
+            && excessMoney.get().exceedsRemediationThreshold();
     }
 
     private boolean isSgHoldLimitRemediationEnabled(Profile profile, SiteCurrency limitCurrency) {

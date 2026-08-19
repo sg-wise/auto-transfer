@@ -71,6 +71,11 @@ public class StartHoldLimitRemediation {
             return;
         }
 
+        if (!excessMoney.get().exceedsRemediationThreshold()) {
+            log.info("Profile {} has excess money but does not exceed remediation trigger threshold. Skip remediation", command.profileId());
+            return;
+        }
+
         // activate MCA if deactivated for balance reservation to work
         activateMcaIfDeactivated(command.profileId());
 

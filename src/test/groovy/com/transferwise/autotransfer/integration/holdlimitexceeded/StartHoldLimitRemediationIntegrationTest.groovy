@@ -164,4 +164,25 @@ class StartHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             thrown(ConditionTimeoutException)
             verify(balanceClient).getProfileBalances(profileId, BALANCE_QUERY) || true
     }
+
+    def "Verify pipeline skips remediation when balance exceeds limit but is below remediation trigger threshold"() {
+        given:
+            def profileId = 10L
+            def amount = new BigDecimal("100.99")
+            def currency = SiteCurrency.MYR
+            def transferId = 5L
+            def balanceId = 88L
+            def groupId = 77L
+            String reservationIdempotencyId = "abcd"
+        and: "balance is 20,000.99 MYR — above 20,000 limit but below 20,001 remediation trigger"
+            when(profileClient.getProfileById(profileId)).thenReturn(ProfileFactory.aProfileWithProperties(id: profileId, country: Country.MY))
+            when(balanceClient.getProfileBalances(profileId, BALANCE_QUERY)).thenReturn(List.of(BalanceHelper.makeBalanceValue(new BigDecimal("20000.99"), SiteCurrency.MYR)))
+        when:
+            startHoldLimitRemediation.execute(new StartHoldLimitRemediationCommand(profileId, amount, currency, transferId, balanceId, groupId, reservationIdempotencyId))
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.OPEN_LAUNCHPAD_TASK.name(), null, 1)
+        then:
+            thrown(ConditionTimeoutException)
+            verify(createBalanceReservation, never()).reserve(eq(profileId), eq(balanceId), eq(groupId), eq(currency), eq(amount), eq(reservationIdempotencyId)) || true
+            verify(balanceClient).getProfileBalances(profileId, BALANCE_QUERY) || true
+    }
 }

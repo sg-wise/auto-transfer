@@ -612,6 +612,7 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
 
     void mockSingaporeLimitProviderResponse() {
         doReturn(BigDecimal.valueOf(20000L)).when(singaporeLimitProvider).getLimitAmount(any(Profile))
+        doReturn(BigDecimal.valueOf(20000L)).when(singaporeLimitProvider).getRemediationTriggerAmount(any(Profile))
         doReturn(BigDecimal.valueOf(20000L)).when(singaporeLimitProvider).getTargetBalanceAmountAfterExcessRefund(any(Profile))
         doReturn(SiteCurrency.SGD).when(singaporeLimitProvider).getLimitCurrency()
     }

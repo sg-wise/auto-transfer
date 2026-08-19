@@ -84,13 +84,32 @@ class HoldLimitExcessMoneyEligibilityServiceSpec extends Specification {
                 0 * features.assignForProfile(_, _)
             }
         where:
-        [description, profileCountry, isExcessMoney, _, expectedHoldLimitRemediationResult, featureEnabled, creatorClientId] << testCaseParams()
+            [description, profileCountry, isExcessMoney, _, expectedHoldLimitRemediationResult, featureEnabled, creatorClientId] << testCaseParams()
+    }
+
+    def "isDepositEligibleForHoldLimitRemediation returns false for Malaysia micro-breach below remediation trigger"() {
+        given:
+            def profile = ProfileFactory.aProfileWithProperties([id: PROFILE_ID, country: Country.MY])
+            // Excess of 100.99 MYR means actual balance = 19,900 + 100.99 = 20,000.99 which is below 20,001 trigger
+            def microBreachExcessMoney = new ExcessMoney(
+                getDefaultTestRuleForMalaysia(),
+                new MoneyValue(new BigDecimal("100.99"), SiteCurrency.MYR),
+                new MoneyValue(new BigDecimal("100.99"), SiteCurrency.MYR),
+                profile)
+        when:
+            def result = service.isDepositEligibleForHoldLimitRemediation(PROFILE_ID, SiteCurrency.MYR)
+        then:
+            result == false
+            1 * getExcessMoney.execute(PROFILE_ID, SiteCurrency.MYR) >> Optional.of(microBreachExcessMoney)
     }
 
     def static excessMoney(SiteCurrency currency, ExcessMoneyRefundRule rule, def profile) {
+        // Excess must be large enough so that actualBalance (excess + targetBalance) exceeds the remediation trigger
+        // For MY: 200 + 19,900 = 20,100 > 20,001. For SG: 200 + 5,000 = 5,200 > 5,000.
+        def excessAmount = BigDecimal.valueOf(200)
         return new ExcessMoney(rule,
-            new MoneyValue(BigDecimal.TEN, currency),
-            new MoneyValue(BigDecimal.TEN, currency),
+            new MoneyValue(excessAmount, currency),
+            new MoneyValue(excessAmount, currency),
             profile)
     }
 }

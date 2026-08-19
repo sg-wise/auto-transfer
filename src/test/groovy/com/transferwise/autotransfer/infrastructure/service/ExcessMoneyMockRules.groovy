@@ -15,6 +15,7 @@ class ExcessMoneyMockRules {
     def static getDefaultTestRuleForSingapore() {
         def singaporeLimitProvider = mock(SingaporeLimitProvider)
         when(singaporeLimitProvider.getLimitAmount(any(Profile))).thenReturn(BigDecimal.valueOf(5000L))
+        when(singaporeLimitProvider.getRemediationTriggerAmount(any(Profile))).thenReturn(BigDecimal.valueOf(5000L))
         when(singaporeLimitProvider.getLimitCurrency()).thenReturn(SiteCurrency.SGD)
         when(singaporeLimitProvider.getTargetBalanceAmountAfterExcessRefund(any(Profile))).thenReturn(BigDecimal.valueOf(5000L))
         return getDefaultTestRuleForSingapore(singaporeLimitProvider)
@@ -27,6 +28,7 @@ class ExcessMoneyMockRules {
     def static getDefaultTestRuleForMalaysia() {
         def malaysiaLimitProvider = mock(MalaysiaLimitProvider)
         when(malaysiaLimitProvider.getLimitAmount(any(Profile))).thenReturn(BigDecimal.valueOf(20_000L))
+        when(malaysiaLimitProvider.getRemediationTriggerAmount(any(Profile))).thenReturn(BigDecimal.valueOf(20_001L))
         when(malaysiaLimitProvider.getTargetBalanceAmountAfterExcessRefund(any(Profile))).thenReturn(BigDecimal.valueOf(19_900L))
         when(malaysiaLimitProvider.getLimitCurrency()).thenReturn(SiteCurrency.MYR)
         BalancesExcessMoneyConfiguration.getMalaysiaExcessMoneyRefundRule(malaysiaLimitProvider)

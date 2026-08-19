@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 public class MalaysiaLimitProvider implements LimitProvider {
 
     private static final BigDecimal CURRENT_MALAYSIA_HOLD_LIMIT_AMOUNT = BigDecimal.valueOf(20_000);
+    private static final BigDecimal REMEDIATION_TRIGGER_AMOUNT = BigDecimal.valueOf(20_001);
     private static final BigDecimal LOWERED_MALAYSIA_HOLD_LIMIT_AMOUNT = BigDecimal.valueOf(100);
     private static final SiteCurrency CURRENT_MALAYSIA_HOLD_LIMIT_CURRENCY = SiteCurrency.MYR;
     private static final BigDecimal TARGET_BALANCE_AFTER_EXCESS_REFUND = BigDecimal.valueOf(19_900);
@@ -32,6 +33,12 @@ public class MalaysiaLimitProvider implements LimitProvider {
     public BigDecimal getLimitAmount(Profile profile) {
         boolean doesProfileHaveLoweredLimit = features.isEnabledForProfile(LOWERED_MALAYSIA_HOLD_LIMIT_FOR_INTERNAL_TESTING_FEATURE_FLAG, profile.getId());
         return doesProfileHaveLoweredLimit ? LOWERED_MALAYSIA_HOLD_LIMIT_AMOUNT : CURRENT_MALAYSIA_HOLD_LIMIT_AMOUNT;
+    }
+
+    @Override
+    public BigDecimal getRemediationTriggerAmount(Profile profile) {
+        boolean doesProfileHaveLoweredLimit = features.isEnabledForProfile(LOWERED_MALAYSIA_HOLD_LIMIT_FOR_INTERNAL_TESTING_FEATURE_FLAG, profile.getId());
+        return doesProfileHaveLoweredLimit ? LOWERED_MALAYSIA_HOLD_LIMIT_AMOUNT : REMEDIATION_TRIGGER_AMOUNT;
     }
 
     @Override

@@ -42,4 +42,20 @@ class MalaysiaLimitProviderTest extends Specification {
             limitCcy == SiteCurrency.MYR
             targetBalanceAmountAfterExcessRefund == BigDecimal.valueOf(19_900)
     }
+
+    def "getRemediationTriggerAmount returns 20001 when feature flag is not set"() {
+        when:
+            def remediationTrigger = limitProvider.getRemediationTriggerAmount(profile)
+        then:
+            remediationTrigger == BigDecimal.valueOf(20_001)
+    }
+
+    def "getRemediationTriggerAmount returns lowered limit when feature flag is turned on"() {
+        given:
+            doReturn(true).when(features).isEnabledForProfile(MalaysiaLimitProvider.LOWERED_MALAYSIA_HOLD_LIMIT_FOR_INTERNAL_TESTING_FEATURE_FLAG, profile.id)
+        when:
+            def remediationTrigger = limitProvider.getRemediationTriggerAmount(profile)
+        then:
+            remediationTrigger == BigDecimal.valueOf(100)
+    }
 }

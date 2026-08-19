@@ -17,7 +17,7 @@ import com.transferwise.autotransfer.infrastructure.service.common.ProfileServic
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateBalanceReservation
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.StartHoldLimitRemediation
-import com.transferwise.autotransfer.infrastructure.service.limits.DefaultLimitProvider
+import com.transferwise.autotransfer.factory.TestLimitProvider
 import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand
@@ -304,11 +304,37 @@ class StartHoldLimitRemediationTest extends Specification {
             1 * asiaGatewayClient.getExcessMoneyAccount(profileId) >> null
     }
 
+    def "pipeline skips processing when excess money exists but does not exceed remediation trigger threshold"() {
+        given:
+            Long profileId = 1L
+            BigDecimal launchpadTaskAmountValue = BigDecimal.TEN
+            SiteCurrency launchpadTaskAmountCurrency = SiteCurrency.MYR
+            Long transferId = 5L
+            Long balanceId = 88L
+            Long groupId = 77L
+            String reservationIdempotencyId = "abcd"
+            Profile profile = ProfileFactory.aProfileWithProperties(id: profileId, country: Country.MY)
+
+            def microBreachExcessMoney = anExcessMoneyAccountWithRemediationTrigger(
+                new MoneyValue(new BigDecimal("100.99"), SiteCurrency.MYR), profile,
+                BigDecimal.valueOf(20_000), BigDecimal.valueOf(19_900), BigDecimal.valueOf(20_001))
+            def startHoldLimitRemediationCommand = new StartHoldLimitRemediationCommand(profileId, launchpadTaskAmountValue, launchpadTaskAmountCurrency, transferId, balanceId, groupId, reservationIdempotencyId)
+        when:
+            startHoldLimitRemediation.execute(startHoldLimitRemediationCommand)
+        then:
+            1 * getExcessMoney.execute(profileId) >> Optional.of(microBreachExcessMoney)
+            0 * mcaDeactivationLogService.latestLogIsDeactivate(_)
+            0 * createBalanceReservation.reserve(_, _, _, _, _, _)
+            0 * asiaGatewayClient.getExcessMoneyAccount(_)
+            0 * tasksService.addTask(_)
+    }
+
     def anExcessMoneyAccount(MoneyValue excessMoney, Profile profile) {
+        def limitProvider = new TestLimitProvider(new BigDecimal(5000), excessMoney.getCurrency(), new BigDecimal(5000), new BigDecimal(5000))
         def rule = ExcessMoneyRefundRule.builder()
             .profileCountry(Country.findByIso3Code(profile.getAddress().getCountryIso3Code()).orElse(Country.MY))
             .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
-            .limitProvider(new DefaultLimitProvider(new BigDecimal(5000), excessMoney.getCurrency()))
+            .limitProvider(limitProvider)
             .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Singapore")))
             .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
             .build()
@@ -320,4 +346,24 @@ class StartHoldLimitRemediationTest extends Specification {
             profile
         )
     }
+
+    def anExcessMoneyAccountWithRemediationTrigger(MoneyValue excessMoney, Profile profile,
+                                                    BigDecimal limitAmount, BigDecimal targetBalance, BigDecimal remediationTrigger) {
+        def limitProvider = new TestLimitProvider(limitAmount, excessMoney.getCurrency(), targetBalance, remediationTrigger)
+        def rule = ExcessMoneyRefundRule.builder()
+            .profileCountry(Country.findByIso3Code(profile.getAddress().getCountryIso3Code()).orElse(Country.MY))
+            .profileTypes(ImmutableSet.of(ProfileType.PERSONAL))
+            .limitProvider(limitProvider)
+            .refundTime(ExcessMoneyRefundRule.RefundTime.refundAtEodAtTimezone(ZoneId.of("Asia/Kuala_Lumpur")))
+            .mcaRestrictedNotificationTemplate(new SetExternalAccountToRestoreMca())
+            .build()
+
+        new ExcessMoney(
+            rule,
+            excessMoney,
+            excessMoney,
+            profile
+        )
+    }
+
 }

@@ -12,6 +12,10 @@ public interface LimitProvider {
 
     BigDecimal getTargetBalanceAmountAfterExcessRefund(Profile profile);
 
+    default BigDecimal getRemediationTriggerAmount(Profile profile) {
+        return getLimitAmount(profile);
+    }
+
     default boolean shouldAggregateRelatedProfiles(Profile profile) {
         return false;
     }

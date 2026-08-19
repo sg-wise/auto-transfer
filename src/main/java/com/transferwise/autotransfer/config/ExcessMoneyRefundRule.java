@@ -129,6 +129,10 @@ public class ExcessMoneyRefundRule {
         return limitProvider.getLimitAmount(profile);
     }
 
+    public BigDecimal getRemediationTriggerAmount(Profile profile) {
+        return limitProvider.getRemediationTriggerAmount(profile);
+    }
+
     public BigDecimal getTargetBalanceAmountAfterExcessRefund(Profile profile) {
         return limitProvider.getTargetBalanceAmountAfterExcessRefund(profile);
     }
