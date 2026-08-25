@@ -17,6 +17,7 @@ public interface HoldLimitExceededBalanceReservationNotificationTemplate {
         private Long profileId;
         private Long userId;
         private Long launchpadTaskId;
+        private Long transferId;
         private BigDecimal reservationAmount;
         private SiteCurrency reservationCurrency;
         private AmountInformationPayload excessAmount;

@@ -103,6 +103,7 @@ class HoldLimitBreachServiceSpec extends Specification {
                 it.profileId == profileId
                 it.userId == profile.getUserId()
                 it.launchpadTaskId == holdLimitBreachId
+                it.transferId == transferId
                 it.reservationAmount == holdLimitBreachTaskAmount.getAmount()
                 it.reservationCurrency == holdLimitBreachTaskAmount.getCurrency()
                 it.excessAmount.amount == excessAmount.getValue()
@@ -253,6 +254,7 @@ class HoldLimitBreachServiceSpec extends Specification {
                 it.profileId == profileId
                 it.userId == profile.getUserId()
                 it.launchpadTaskId == holdLimitBreachId
+                it.transferId == transferId
                 it.reservationAmount == holdLimitBreachTaskAmount.getAmount()
                 it.reservationCurrency == holdLimitBreachTaskAmount.getCurrency()
                 it.excessAmount == null

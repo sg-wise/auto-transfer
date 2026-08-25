@@ -21,7 +21,12 @@ public class ActionRequiredToReleaseReservation implements HoldLimitExceededBala
     public Notification fillWith(HoldLimitExceededNotificationPayload notificationPayload) {
         NumberFormatter formatter = new NumberFormatter(false);
 
-        URN urn = getUrn(Platform.web(), notificationPayload.getProfileId(), notificationPayload.getLaunchpadTaskId().toString());
+        URN urn = getUrn(
+            Platform.web(),
+            notificationPayload.getProfileId(),
+            notificationPayload.getLaunchpadTaskId().toString(),
+            notificationPayload.getTransferId()
+        );
 
         // Build payload map in a null-tolerant way for backward compatibility with older tasks
         Map<String, Object> payload = new HashMap<>();
@@ -44,11 +49,13 @@ public class ActionRequiredToReleaseReservation implements HoldLimitExceededBala
         return new Notification(notificationPayload.getNotificationId(), payload);
     }
 
-    private URN getUrn(Platform platform, Long profileId, String id) {
-        return DynamicFlowUrnFactory.getForDynamicFlow(platform,
-            UriComponentsBuilder
-                .fromPath(String.format("/v1/profiles/%s/hold-limit-remediation/flow", profileId))
-                .queryParam("launchpadTaskId", id)
-                .build().toUriString());
+    private URN getUrn(Platform platform, Long profileId, String launchpadTaskId, Long transferId) {
+        UriComponentsBuilder uriBuilder = UriComponentsBuilder
+            .fromPath(String.format("/v1/profiles/%s/hold-limit-remediation/flow", profileId))
+            .queryParam("launchpadTaskId", launchpadTaskId);
+        if (transferId != null) {
+            uriBuilder.queryParam("transferId", transferId);
+        }
+        return DynamicFlowUrnFactory.getForDynamicFlow(platform, uriBuilder.build().toUriString());
     }
 }

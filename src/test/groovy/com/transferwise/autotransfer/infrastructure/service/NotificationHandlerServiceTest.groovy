@@ -165,6 +165,7 @@ class NotificationHandlerServiceTest extends Specification {
             def profileId = 10L
             def userId = 11L
             def launchpadTaskId = 11L
+            def transferId = 12L
             def reservationAmount = BigDecimal.TEN
             def reservationCurrency = SiteCurrency.MYR
             def limitAmount = AmountInformationPayload.builder().amount(BigDecimal.valueOf(100)).currency("MYR").build()
@@ -173,6 +174,7 @@ class NotificationHandlerServiceTest extends Specification {
                 .profileId(profileId)
                 .userId(userId)
                 .launchpadTaskId(launchpadTaskId)
+                .transferId(transferId)
                 .reservationAmount(reservationAmount)
                 .reservationCurrency(reservationCurrency)
                 .limitAmount(limitAmount)
@@ -183,7 +185,7 @@ class NotificationHandlerServiceTest extends Specification {
             def command = notificationHandlerService.buildNotificationCommandForBalanceReservation(payload)
         then:
             command.notificationId == "myr-limit-transfer-requires-action"
-            command.payload.action_urn == "https://wise.com/app-link?urn=urn%3Awise%3Adynamic-flow%3F%3Dpath%3D%252Fv1%252Fprofiles%252F10%252Fhold-limit-remediation%252Fflow%253FlaunchpadTaskId%253D11"
+            command.payload.action_urn == "https://wise.com/app-link?urn=urn%3Awise%3Adynamic-flow%3F%3Dpath%3D%252Fv1%252Fprofiles%252F10%252Fhold-limit-remediation%252Fflow%253FlaunchpadTaskId%253D11%2526transferId%253D12"
             command.payload.transfer.target.amount == reservationAmount.toString()
             command.payload.transfer.target.currency == reservationCurrency.toString()
             command.payload.limitAmount == limitAmount
