@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.client.quote;
 
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.*;
 
 import java.math.BigDecimal;
@@ -14,6 +15,7 @@ public interface QuoteClient {
 	QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal sourceAmount, Profile profile);
 	QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal sourceAmount, Profile profile, ConfigurationOverrides quoteConfigurationOverrides);
 	QuoteResponse newQuoteWithRecipient(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal amount, Profile profile, Long recipientId, QuoteType type, ConfigurationOverrides quoteConfigurationOverrides);
+	QuoteResponse newQuoteWithTargetAmount(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal targetAmount, Profile profile, Long recipientId, QuoteType type, ConfigurationOverrides quoteConfigurationOverrides);
 	QuoteResponse newQuoteForConversion(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal sourceAmount, Long profileId, Long userId, QuoteType type, ConfigurationOverrides quoteConfigurationOverrides);
 
 	@Getter
@@ -70,12 +72,14 @@ public interface QuoteClient {
 
 	@Data
 	@Builder
+	@JsonInclude(JsonInclude.Include.NON_NULL)
 	class QuoteRequest {
 		private long user;
 		private long profile;
 		private String sourceCurrency;
 		private String targetCurrency;
 		private BigDecimal sourceAmount;
+		private BigDecimal targetAmount;
 		private long targetAccount;
 		private QuoteType type;
 		private boolean amountLimits;

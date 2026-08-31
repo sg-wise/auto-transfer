@@ -4,6 +4,7 @@ import com.transferwise.balance.presentation.api.models.MultiCurrencyAccount;
 import com.transferwise.balance.presentation.api.models.MultiCurrencyAccountsResponse;
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
 import com.wise.balance.interfaces.command.MovementCommand;
+import com.wise.balance.interfaces.command.OpenBalanceV4Command;
 import com.wise.balance.interfaces.command.UpdateAccountCommand;
 import com.wise.balance.interfaces.query.BalancesQuery;
 import com.wise.balance.interfaces.query.GetAvailableFundsQuery;
@@ -89,6 +90,16 @@ public class CachedRestBalanceClient implements BalanceClient {
     @Override
     public Optional<MultiCurrencyAccountsResponse> getMultiCurrencyAccounts(Long profileId) {
         return balanceClient.getMultiCurrencyAccounts(profileId);
+    }
+
+    @Override
+    public BalanceValue openBalance(Long profileId, OpenBalanceV4Command command, UUID idempotencyId) {
+        return balanceClient.openBalance(profileId, command, idempotencyId);
+    }
+
+    @Override
+    public AccountResponse accountByProfileId(Long profileId) {
+        return balanceClient.accountByProfileId(profileId);
     }
 
 }

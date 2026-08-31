@@ -6,6 +6,7 @@ import com.transferwise.balance.presentation.api.models.MultiCurrencyAccount
 import com.transferwise.balance.presentation.api.models.MultiCurrencyAccountsResponse
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand
 import com.wise.balance.interfaces.command.MovementCommand
+import com.wise.balance.interfaces.command.OpenBalanceV4Command
 import com.wise.balance.interfaces.command.UpdateAccountCommand
 import com.wise.balance.interfaces.query.BalancesQuery
 import com.wise.balance.interfaces.query.GetAvailableFundsQuery
@@ -79,5 +80,15 @@ class FakeBalanceClient implements BalanceClient {
     @Override
     Optional<MultiCurrencyAccountsResponse> getMultiCurrencyAccounts(Long profileId) {
         return Optional.empty()
+    }
+
+    @Override
+    BalanceValue openBalance(Long profileId, OpenBalanceV4Command command, UUID idempotencyId) {
+        return null
+    }
+
+    @Override
+    AccountResponse accountByProfileId(Long profileId) {
+        return null
     }
 }

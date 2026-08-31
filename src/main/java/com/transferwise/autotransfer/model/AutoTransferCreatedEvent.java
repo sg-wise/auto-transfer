@@ -55,6 +55,7 @@ public class AutoTransferCreatedEvent {
 	}
 
 	public enum SourceType {
-		BALANCE_DEPOSIT_EVENT
+		BALANCE_DEPOSIT_EVENT,
+		API_REQUEST
 	}
 }

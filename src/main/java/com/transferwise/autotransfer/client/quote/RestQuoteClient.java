@@ -58,6 +58,34 @@ class RestQuoteClient implements QuoteClient {
     var quoteRequest = requestBuilder.build();
     log.info("QuoteRequest: {}", quoteRequest);
 
+    return executeQuoteRequest(quoteRequest);
+  }
+
+  @Override
+  public QuoteResponse newQuoteWithTargetAmount(SiteCurrency sourceCurrency,
+      SiteCurrency targetCurrency, BigDecimal targetAmount, Profile profile, Long recipientId,
+      QuoteType type, ConfigurationOverrides quoteConfigurationOverrides) {
+
+    var requestBuilder = QuoteRequest.builder()
+        .profile(profile.getId())
+        .user(profile.getUserId())
+        .sourceCurrency(sourceCurrency.getAlpha3Code())
+        .targetCurrency(targetCurrency.getAlpha3Code())
+        .targetAmount(targetAmount)
+        .amountLimits(quoteConfigurationOverrides.isHasAmountLimits());
+    if (recipientId != null) {
+      requestBuilder.targetAccount(recipientId);
+    }
+    if (type != null) {
+      requestBuilder.type(type);
+    }
+    var quoteRequest = requestBuilder.build();
+    log.info("QuoteRequest with targetAmount: {}", quoteRequest);
+
+    return executeQuoteRequest(quoteRequest);
+  }
+
+  private QuoteResponse executeQuoteRequest(QuoteRequest quoteRequest) {
     return serviceCallManager.createServiceCall()
         .timeout(TIMEOUT)
         .endpointName("QuoteClient.newQuote")

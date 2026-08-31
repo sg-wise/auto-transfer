@@ -10,6 +10,11 @@ import org.springframework.context.annotation.Configuration;
 public class TaskConfig {
 
     @Bean
+    ITaskHandler indiaInPersonKycDeferredTopupSetupTaskHandler(IndiaInPersonKycDeferredTopupSetupTaskProcessor processor) {
+        return new IndiaInPersonKycDeferredTopupSetupTaskHandler(processor);
+    }
+
+    @Bean
     ITaskHandler startHoldLimitRemediationTaskHandler(StartHoldLimitRemediationTaskProcessor processor) {
         return new StartHoldLimitRemediationTaskHandler(processor);
     }

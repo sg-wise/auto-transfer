@@ -28,10 +28,12 @@ public class AutoTransfer {
 	private LocalDateTime createdAt;
 
 	public enum FlowType {
-		RECEIVE_ONLY_PAYOUT
+		RECEIVE_ONLY_PAYOUT,
+		INDIA_IN_PERSON_KYC_DEFERRED_TOPUP
 	}
 
 	public enum SourceEventType {
-		BALANCE_DEPOSIT_EVENT
+		BALANCE_DEPOSIT_EVENT,
+		API_REQUEST
 	}
 }
