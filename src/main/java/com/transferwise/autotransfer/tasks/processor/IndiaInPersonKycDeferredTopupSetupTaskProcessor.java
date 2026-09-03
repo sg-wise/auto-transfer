@@ -52,7 +52,7 @@ import java.util.UUID;
  *
  * <h3>Processing steps</h3>
  * <ol>
- *   <li>Check if the {@code india-offline-kyc} feature is assigned to the profile</li>
+ *   <li>Check if the {@code india-offline-kyc} feature is enabled for the user</li>
  *   <li>Check for an existing auto_transfer record (business-level idempotency)</li>
  *   <li>Open a balance in the target currency (idempotent)</li>
  *   <li>Resolve the balance recipient (with retries and fallback)</li>
@@ -122,8 +122,9 @@ public class IndiaInPersonKycDeferredTopupSetupTaskProcessor implements ISyncTas
         var endToEndId = command.getEndToEndId();
 
         // Step 1: Feature check
-        if (!features.isEnabledForProfile(INDIA_OFFLINE_KYC_FEATURE, profileId)) {
-            log.info("india-offline-kyc feature not assigned for profileId={}, skipping", profileId);
+        var profile = profileClient.getProfileById(profileId);
+        if (!features.isEnabledForUser(INDIA_OFFLINE_KYC_FEATURE, profile.getUserId())) {
+            log.info("india-offline-kyc feature not enabled for userId={}, skipping", profile.getUserId());
             return done();
         }
 
@@ -147,7 +148,6 @@ public class IndiaInPersonKycDeferredTopupSetupTaskProcessor implements ISyncTas
         log.info("Recipient resolved: recipientId={} for profileId={}", recipientId, profileId);
 
         // Step 5: Create quote (using target amount — we know the desired amount in target currency)
-        var profile = profileClient.getProfileById(profileId);
         var sourceCurrency = SiteCurrency.findByCode(command.getSourceCurrency());
         var quote = quoteClient.newQuoteWithTargetAmount(
             sourceCurrency,

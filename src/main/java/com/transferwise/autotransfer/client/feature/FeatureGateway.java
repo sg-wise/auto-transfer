@@ -28,6 +28,11 @@ public class FeatureGateway implements Features {
     }
 
     @Override
+    public boolean isEnabledForUser(String featureName, Long userId) {
+        return featureServiceClient.isEnabledForUser(featureName, userId);
+    }
+
+    @Override
     public boolean assignForUser(String featureName, Long userId) {
         return featureServiceClient.assignForUser(featureName, userId).isEnabled();
     }

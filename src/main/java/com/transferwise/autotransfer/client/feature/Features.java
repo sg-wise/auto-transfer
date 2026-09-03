@@ -5,6 +5,8 @@ public interface Features {
 
   boolean isEnabledForProfile(String featureName, Long profileId);
 
+  boolean isEnabledForUser(String featureName, Long userId);
+
   boolean assignForProfile(String featureName, Long profileId);
 
   boolean assignForUser(String featureName, Long userId);

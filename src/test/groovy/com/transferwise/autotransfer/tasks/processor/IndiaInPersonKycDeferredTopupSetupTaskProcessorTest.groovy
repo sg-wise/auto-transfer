@@ -60,10 +60,12 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         given:
             def command = buildCommand()
             def task = buildTask(command)
+            def profile = buildProfile()
         when:
             def result = processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> false
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> false
             0 * autoTransferRepository._
             0 * balanceClient._
             0 * quoteClient._
@@ -76,10 +78,12 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         given:
             def command = buildCommand()
             def task = buildTask(command)
+            def profile = buildProfile()
         when:
             def result = processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, AutoTransfer.FlowType.INDIA_IN_PERSON_KYC_DEFERRED_TOPUP.name()) >> true
             0 * balanceClient._
             0 * quoteClient._
@@ -100,12 +104,12 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         when:
             def result = processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, AutoTransfer.FlowType.INDIA_IN_PERSON_KYC_DEFERRED_TOPUP.name()) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> balance
             0 * balanceClient.getBalance(_, _)
             0 * balanceClient.accountByProfileId(_)
-            1 * profileClient.getProfileById(PROFILE_ID) >> profile
             1 * quoteClient.newQuoteWithTargetAmount(_, _, TARGET_AMOUNT, profile, RECIPIENT_ID, QuoteClient.QuoteType.REGULAR, _) >> quote
             1 * publicTransferClient.createTransfer({ it.recipientId == RECIPIENT_ID && it.quoteUuid == QUOTE_ID && it.userId == USER_ID }, END_TO_END_ID) >> transfer
             1 * autoTransferRepository.save({ AutoTransfer at ->
@@ -138,7 +142,8 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         when:
             def result = processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, _) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> balanceWithoutRecipient
 
@@ -147,7 +152,6 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
             1 * balanceClient.getBalance(PROFILE_ID, BALANCE_ID) >> Optional.of(balanceWithRecipient)
 
             0 * balanceClient.accountByProfileId(_)
-            1 * profileClient.getProfileById(PROFILE_ID) >> profile
             1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, RECIPIENT_ID, _, _) >> quote
             1 * publicTransferClient.createTransfer(_, _) >> transfer
             1 * autoTransferRepository.save(_) >> savedAutoTransfer
@@ -170,7 +174,8 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         when:
             def result = processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, _) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> balanceWithoutRecipient
 
@@ -178,7 +183,6 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
             3 * balanceClient.getBalance(PROFILE_ID, BALANCE_ID) >> Optional.of(balanceWithoutRecipient)
 
             1 * balanceClient.accountByProfileId(PROFILE_ID) >> accountResponse
-            1 * profileClient.getProfileById(PROFILE_ID) >> profile
             1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, RECIPIENT_ID, _, _) >> quote
             1 * publicTransferClient.createTransfer(_, _) >> transfer
             1 * autoTransferRepository.save(_) >> savedAutoTransfer
@@ -191,13 +195,15 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
             def command = buildCommand()
             def task = buildTask(command)
             def balanceWithoutRecipient = buildBalance(null)
+            def profile = buildProfile()
             def accountResponse = Mock(AccountResponse) {
                 getRecipientId() >> null
             }
         when:
             processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, _) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> balanceWithoutRecipient
             3 * balanceClient.getBalance(PROFILE_ID, BALANCE_ID) >> Optional.of(balanceWithoutRecipient)
@@ -218,10 +224,10 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         when:
             processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, _) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> balance
-            1 * profileClient.getProfileById(PROFILE_ID) >> profile
             1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, _, _, _) >> quote
             1 * publicTransferClient.createTransfer(_, END_TO_END_ID) >> { args ->
                 capturedCommand = args[0]
@@ -252,10 +258,10 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         when:
             processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, _) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> balance
-            1 * profileClient.getProfileById(PROFILE_ID) >> profile
             1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, _, _, _) >> quote
             1 * publicTransferClient.createTransfer(_, _) >> transfer
             1 * autoTransferRepository.save(_) >> savedAutoTransfer
@@ -289,13 +295,13 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         when:
             processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, _) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> { args ->
                 capturedOpenBalanceCommand = args[1]
                 return balance
             }
-            1 * profileClient.getProfileById(PROFILE_ID) >> profile
             1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, _, _, _) >> quote
             1 * publicTransferClient.createTransfer(_, _) >> transfer
             1 * autoTransferRepository.save(_) >> savedAutoTransfer
@@ -309,10 +315,12 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         given:
             def command = buildCommand()
             def task = buildTask(command)
+            def profile = buildProfile()
         when:
             processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, _) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> { throw new RuntimeException("Balance service unavailable") }
             0 * quoteClient._
@@ -329,10 +337,10 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         when:
             processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, _) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> balance
-            1 * profileClient.getProfileById(PROFILE_ID) >> profile
             1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, _, _, _) >> { throw new RuntimeException("Quote service unavailable") }
             0 * publicTransferClient._
             0 * autoTransferRepository.save(_)
@@ -350,10 +358,10 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         when:
             processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, _) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> balance
-            1 * profileClient.getProfileById(PROFILE_ID) >> profile
             1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, _, _, _) >> quote
             1 * publicTransferClient.createTransfer(_, _) >> { throw new RuntimeException("Transfer service unavailable") }
             0 * autoTransferRepository.save(_)
@@ -372,10 +380,10 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         when:
             processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, _) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> balance
-            1 * profileClient.getProfileById(PROFILE_ID) >> profile
             1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, _, _, _) >> quote
             1 * publicTransferClient.createTransfer(_, _) >> transfer
             1 * autoTransferRepository.save(_) >> { throw new RuntimeException("DB constraint violation") }
@@ -395,10 +403,10 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         when:
             processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, _) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> balance
-            1 * profileClient.getProfileById(PROFILE_ID) >> profile
             1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, _, _, _) >> quote
             1 * publicTransferClient.createTransfer(_, _) >> transfer
             1 * autoTransferRepository.save(_) >> savedAutoTransfer
@@ -411,10 +419,12 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
             def command = buildCommand()
             def task = buildTask(command)
             def balanceWithoutRecipient = buildBalance(null)
+            def profile = buildProfile()
         when:
             processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, _) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> balanceWithoutRecipient
             3 * balanceClient.getBalance(PROFILE_ID, BALANCE_ID) >> Optional.of(balanceWithoutRecipient)
@@ -435,7 +445,8 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         when:
             def result = processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, _) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> balanceWithoutRecipient
 
@@ -444,7 +455,6 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
             1 * balanceClient.getBalance(PROFILE_ID, BALANCE_ID) >> Optional.of(balanceWithRecipient)
 
             0 * balanceClient.accountByProfileId(_)
-            1 * profileClient.getProfileById(PROFILE_ID) >> profile
             1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, RECIPIENT_ID, _, _) >> quote
             1 * publicTransferClient.createTransfer(_, _) >> transfer
             1 * autoTransferRepository.save(_) >> savedAutoTransfer
@@ -464,10 +474,10 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         when:
             processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, _) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> balance
-            1 * profileClient.getProfileById(PROFILE_ID) >> profile
             1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, _, _, _) >> quote
             1 * publicTransferClient.createTransfer(_, { UUID id -> id == END_TO_END_ID }) >> transfer
             1 * autoTransferRepository.save(_) >> savedAutoTransfer
@@ -486,10 +496,10 @@ class IndiaInPersonKycDeferredTopupSetupTaskProcessorTest extends Specification 
         when:
             processor.process(task)
         then:
-            1 * features.isEnabledForProfile("india-offline-kyc", PROFILE_ID) >> true
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * features.isEnabledForUser("india-offline-kyc", USER_ID) >> true
             1 * autoTransferRepository.existsByProfileIdAndFlowType(PROFILE_ID, _) >> false
             1 * balanceClient.openBalance(PROFILE_ID, _, _) >> balance
-            1 * profileClient.getProfileById(PROFILE_ID) >> profile
             1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, _, _, _) >> quote
             1 * publicTransferClient.createTransfer(_, _) >> transfer
             1 * autoTransferRepository.save(_) >> { args ->
