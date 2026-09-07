@@ -12,6 +12,6 @@ import java.util.Optional;
 public interface AutoTransferRepository extends PagingAndSortingRepository<AutoTransfer, Long>, CrudRepository<AutoTransfer, Long> {
 	Optional<AutoTransfer> findFirstByTransferIdOrderByIdDesc(Long transferId);
 	boolean existsAutoTransfersByProfileId(Long profileId);
-	boolean existsByProfileIdAndFlowType(Long profileId, String flowType);
+	boolean existsByProfileIdAndFlowTypeAndSourceEventId(Long profileId, String flowType, String sourceEventId);
 	Page<AutoTransfer> findByProfileIdAndFlowType(Long profileId, String flowType, Pageable pageable);
 }

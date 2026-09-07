@@ -74,7 +74,9 @@ import java.util.UUID;
  * <h3>Idempotency and retry safety</h3>
  * <ul>
  *   <li>{@code endToEndId} is used as the transfer idempotence ID, preventing duplicate transfers on retry</li>
- *   <li>The partial unique index on {@code (profile_id, flow_type)} prevents duplicate records</li>
+ *   <li>The partial unique index on {@code (profile_id, flow_type, source_event_id)} prevents duplicate records
+ *       for the same setup command while still allowing subsequent deferred top-ups on the same profile
+ *       (e.g. after an in-person KYC rejection triggers a fresh travel-info submission when customer retries)</li>
  *   <li>All external calls (openBalance, createTransfer) are idempotent</li>
  * </ul>
  */
@@ -99,7 +101,9 @@ public class IndiaInPersonKycDeferredTopupSetupTaskProcessor implements ISyncTas
     private final IKafkaHelper kafkaHelper;
     private static final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 
-    /** Visible for testing — allows tests to set delay to 0 to avoid real sleeping. */
+    /**
+     * Visible for testing — allows tests to set delay to 0 to avoid real sleeping.
+     */
     void setRecipientResolveDelayMs(long recipientResolveDelayMs) {
         this.recipientResolveDelayMs = recipientResolveDelayMs;
     }
@@ -129,10 +133,11 @@ public class IndiaInPersonKycDeferredTopupSetupTaskProcessor implements ISyncTas
         }
 
         // Step 2: Duplicate check (business-level idempotency)
-        if (autoTransferRepository.existsByProfileIdAndFlowType(profileId, AutoTransfer.FlowType.INDIA_IN_PERSON_KYC_DEFERRED_TOPUP.name())) {
+        if (autoTransferRepository.existsByProfileIdAndFlowTypeAndSourceEventId(
+            profileId, AutoTransfer.FlowType.INDIA_IN_PERSON_KYC_DEFERRED_TOPUP.name(), endToEndId.toString())) {
             log.info(
-                "auto_transfer record already exists for profileId={}, flowType={}, skipping",
-                profileId, AutoTransfer.FlowType.INDIA_IN_PERSON_KYC_DEFERRED_TOPUP.name()
+                "auto_transfer record already exists for profileId={}, flowType={}, sourceEventId={}, skipping",
+                profileId, AutoTransfer.FlowType.INDIA_IN_PERSON_KYC_DEFERRED_TOPUP.name(), endToEndId
             );
             return done();
         }
