@@ -7,6 +7,7 @@ import com.transferwise.autotransfer.config.security.policy.backoffice.TransferE
 import com.transferwise.autotransfer.config.security.policy.service.ApiPartnerOrchestratorPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.AsiaGatewayPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.CriticalCommsPolicy;
+import com.transferwise.autotransfer.config.security.policy.service.CumulativeLimitServicePolicy;
 import com.transferwise.autotransfer.config.security.policy.service.MmRuleExecutorPolicy;
 import com.transferwise.autotransfer.config.security.policy.service.NotificationServicePolicy;
 import com.transferwise.autotransfer.config.security.policy.service.PublicTransferPolicy;
@@ -86,6 +87,7 @@ public class ExcessMoneyCheckController {
 
     @SecurityPolicy(anyOf = {
         @AllOf(AsiaGatewayPolicy.class),
+        @AllOf(CumulativeLimitServicePolicy.class),
         @AllOf(NotificationServicePolicy.class),
         @AllOf(CriticalCommsPolicy.class),
         @AllOf(MmRuleExecutorPolicy.class)
