@@ -233,7 +233,7 @@ public class StartHoldLimitRemediation {
             return;
         }
         log.info("[StartHoldLimitRemediation] mcaActivating {}", profileId);
-        mcaDeactivationService.activate(profileId);
+        mcaDeactivationService.activateMcaWithSafeDepositAccountActivation(profileId);
         mcaDeactivationLogService.log(profileId, ACTIVATE);
     }
 

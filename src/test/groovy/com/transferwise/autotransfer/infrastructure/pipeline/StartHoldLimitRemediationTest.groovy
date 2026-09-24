@@ -95,7 +95,7 @@ class StartHoldLimitRemediationTest extends Specification {
             1 * accountDetailsClient.getAccount(externalAccountRecipientId) >> AccountFactory.anAccount(profileId, SiteCurrency.MYR)
             1 * profileService.getProfileById(profileId) >> profile
             1 * mcaDeactivationLogService.latestLogIsDeactivate(profileId) >> true
-            1 * mcaDeactivationService.activate(profileId)
+            1 * mcaDeactivationService.activateMcaWithSafeDepositAccountActivation(profileId)
             1 * mcaDeactivationLogService.log(profileId, MCADeactivationLog.activationStatus.ACTIVATE)
             0 * asiaGatewayClient.deleteExcessMoneyAccount(profileId)
             0 * notificationHandlerService.buildNotificationCommandForDeletingInvalidExternalAccount(_, _, _)
