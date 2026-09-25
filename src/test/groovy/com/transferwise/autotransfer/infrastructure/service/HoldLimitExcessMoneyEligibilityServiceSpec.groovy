@@ -1,11 +1,9 @@
 package com.transferwise.autotransfer.infrastructure.service
 
-import com.transferwise.autotransfer.client.feature.Features
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule
 import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoney
-import com.transferwise.autotransfer.util.Feature
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.vo.MoneyValue
@@ -20,25 +18,21 @@ class HoldLimitExcessMoneyEligibilityServiceSpec extends Specification {
 
     HoldLimitExcessMoneyEligibilityService service
     GetExcessMoney getExcessMoney
-    Features features
 
     def setup() {
         getExcessMoney = Mock(GetExcessMoney)
-        features = Mock(Features)
-
-        service = new HoldLimitExcessMoneyEligibilityService(getExcessMoney, features)
+        service = new HoldLimitExcessMoneyEligibilityService(getExcessMoney)
     }
 
     // Create a set of shared test parameters that can be used by both test methods
     static def testCaseParams() {
         return [
-                // description               | profileCountry | isExcessMoney | eligibleForExcessMoney | eligibleForHoldLimitRemediation | featureEnabled | creatorClientId
-                ["Singapore profile without excess money",                  Country.SG, false, false, false, false, null],
-                ["Malaysia profile without excess money",                   Country.MY, false, false, false, false, null],
-                ["Malaysia profile with excess money",                      Country.MY, true,  false, true,  false, null],
-                ["Singapore profile with excess money but feature disabled", Country.SG, true,  true,  false, false, null],
-                ["Singapore profile with excess money and feature enabled",  Country.SG, true,  false, true,  true,  null],
-                ["Singapore partner profile with excess money and feature enabled", Country.SG, true, true, false, true, "tigerbroker-cards"]
+                // description | profileCountry | isExcessMoney | eligibleForExcessMoney | eligibleForHoldLimitRemediation | creatorClientId
+                ["Singapore profile without excess money", Country.SG, false, false, false, null],
+                ["Malaysia profile without excess money", Country.MY, false, false, false, null],
+                ["Malaysia profile with excess money", Country.MY, true, false, true, null],
+                ["Singapore profile with excess money", Country.SG, true, false, true, null],
+                ["Singapore Tiger Brokers profile with excess money", Country.SG, true, true, false, "tigerbrokers-cards"]
         ]
     }
 
@@ -56,11 +50,8 @@ class HoldLimitExcessMoneyEligibilityServiceSpec extends Specification {
         then:
             eligibleForExcessMoneyCheck == expectedEligibility
             1 * getExcessMoney.execute(PROFILE_ID, depositCurrency) >> excessMoney
-            if (isExcessMoney && profileCountry == Country.SG && creatorClientId == null) {
-                1 * features.assignForProfile(Feature.SG_HOLD_LIMIT_REMEDIATION_FEATURE, PROFILE_ID) >> featureEnabled
-            }
         where:
-            [description, profileCountry, isExcessMoney, expectedEligibility, _, featureEnabled, creatorClientId] << testCaseParams()
+            [description, profileCountry, isExcessMoney, expectedEligibility, _, creatorClientId] << testCaseParams()
 
     }
 
@@ -78,13 +69,8 @@ class HoldLimitExcessMoneyEligibilityServiceSpec extends Specification {
         then:
             holdLimitRemediationResult == expectedHoldLimitRemediationResult
             1 * getExcessMoney.execute(PROFILE_ID, depositCurrency) >> excessMoney
-            if (isExcessMoney && profileCountry == Country.SG && creatorClientId == null) {
-                1 * features.assignForProfile(Feature.SG_HOLD_LIMIT_REMEDIATION_FEATURE, PROFILE_ID) >> featureEnabled
-            } else if (isExcessMoney && profileCountry == Country.MY) {
-                0 * features.assignForProfile(_, _)
-            }
         where:
-            [description, profileCountry, isExcessMoney, _, expectedHoldLimitRemediationResult, featureEnabled, creatorClientId] << testCaseParams()
+            [description, profileCountry, isExcessMoney, _, expectedHoldLimitRemediationResult, creatorClientId] << testCaseParams()
     }
 
     def "isDepositEligibleForHoldLimitRemediation returns false for Malaysia micro-breach below remediation trigger"() {

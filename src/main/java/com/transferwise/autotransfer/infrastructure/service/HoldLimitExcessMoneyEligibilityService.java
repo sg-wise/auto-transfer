@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.infrastructure.service;
 
-import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.util.ExcessMoneyUtil;
@@ -19,7 +18,6 @@ import org.springframework.stereotype.Service;
 public class HoldLimitExcessMoneyEligibilityService {
 
     private final GetExcessMoney getExcessMoney;
-    private final Features features;
 
     public boolean isDepositEligibleForExcessMoneyCheck(Long profileId, SiteCurrency depositCurrency) {
         Optional<ExcessMoney> excessMoney = getExcessMoney.execute(profileId, depositCurrency);
@@ -40,6 +38,6 @@ public class HoldLimitExcessMoneyEligibilityService {
         if (SiteCurrency.SGD != limitCurrency) {
             return false;
         }
-        return ExcessMoneyUtil.isProfileEnabledForSgHoldLimitRemediation(profile, features);
+        return ExcessMoneyUtil.isProfileEnabledForSgHoldLimitRemediation(profile);
     }
 }

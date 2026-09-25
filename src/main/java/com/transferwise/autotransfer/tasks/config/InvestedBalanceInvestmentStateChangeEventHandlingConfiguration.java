@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.tasks.config;
 
-import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.model.BalanceLimitActivationCommand;
 import com.transferwise.autotransfer.model.ExcessMoneyCheckCommand;
@@ -38,7 +37,6 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
     @Qualifier("cached")
     private final ProfileClient profileClient;
     private final TaskConfigurationHelper taskConfigurationHelper;
-    private final Features features;
 
     @Bean
     public MessageBucket<String, byte[]> investmentStateChangeEventWkpTask(WkpDsl wkpDsl) {
@@ -58,7 +56,7 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
         log.info("[InvestedBalanceInvestmentStateChangeEventHandlingConfiguration] profileCountrySupportsAssets {} for profile {} with newState {}",
             profileCountrySupportsAssets, event.getProfileId(), event.getNewState());
         if (Country.SG.countryISO3code().equalsIgnoreCase(profile.getAddress().getCountryIso3Code())
-            && ExcessMoneyUtil.isProfileEnabledForSgHoldLimitRemediation(profile, features)) {
+            && ExcessMoneyUtil.isProfileEnabledForSgHoldLimitRemediation(profile)) {
             return false;
         }
         return profileCountrySupportsAssets
@@ -128,7 +126,7 @@ public class InvestedBalanceInvestmentStateChangeEventHandlingConfiguration {
             return false;
         }
         if (Country.SG.countryISO3code().equalsIgnoreCase(profile.getAddress().getCountryIso3Code()) &&
-            !ExcessMoneyUtil.isProfileEnabledForSgHoldLimitRemediation(profile, features)) {
+            !ExcessMoneyUtil.isProfileEnabledForSgHoldLimitRemediation(profile)) {
             return false;
         }
         return event.getNewState().equals(NOT_INVESTED) || (event.getNewState().equals(INVESTED));

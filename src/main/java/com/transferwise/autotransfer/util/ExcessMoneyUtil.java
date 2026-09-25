@@ -1,6 +1,5 @@
 package com.transferwise.autotransfer.util;
 
-import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.config.ExcessMoneyRefundRule;
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.common.baseutils.clock.ClockHolder;
@@ -40,9 +39,8 @@ public class ExcessMoneyUtil {
             .withNano(0);
     }
 
-    public boolean isProfileEnabledForSgHoldLimitRemediation(Profile profile, Features features) {
-        return !TIGER_BROKERS_CLIENT_ID.equals(profile.getCreatorClientId())
-            && features.assignForProfile(Feature.SG_HOLD_LIMIT_REMEDIATION_FEATURE, profile.getId());
+    public boolean isProfileEnabledForSgHoldLimitRemediation(Profile profile) {
+        return !TIGER_BROKERS_CLIENT_ID.equals(profile.getCreatorClientId());
     }
 
     public String getRemediationTaskType(Profile profile) {

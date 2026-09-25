@@ -80,7 +80,7 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             startHoldLimitRemediationCommand.reservationIdempotencyId() == "deposit-event-" + depositEvent.getTransactionId()
     }
 
-    def "Verify StartHoldLimitRemediationDelayedTask queued for Singapore profile with feature enabled"() {
+    def "Verify StartHoldLimitRemediationDelayedTask queued for Singapore profile"() {
         given:
             def profileId = 126L
             def depositEvent = EventFactory.aDepositEvent()
@@ -93,8 +93,6 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             ClockHolder.setClock(Clock.fixed(currentDateTime.toInstant(), zoneId))
         and: "profile is Singaporean"
             doReturn(profile).when(profileClient).getProfileById(profileId)
-        and: "feature flag is enabled"
-            doReturn(true).when(features).assignForProfile(eq("sg-hold-limit-remediation"), eq(profileId))
         and: "total balance is over the SGD limit"
             doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000L), SiteCurrency.SGD))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "convert to SGD"
@@ -122,18 +120,16 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             startHoldLimitRemediationCommand.reservationIdempotencyId() == UUID.nameUUIDFromBytes(("sg-remediation-" + profileId + "-" + "09-03-2025").getBytes(StandardCharsets.UTF_8)).toString()
     }
 
-    def "Verify ExcessMoneyCheck task queued for Singapore profile with feature disabled"() {
+    def "Verify ExcessMoneyCheck task queued for Singapore Tiger Brokers profile"() {
         given:
             def profileId = 127L
             def depositEvent = EventFactory.aDepositEvent()
             depositEvent.setProfileId(profileId)
             depositEvent.getTarget().getAmount().setCurrency(SiteCurrency.SGD)
-            def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: Country.SG)
+            def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: Country.SG, creatorClientId: "tigerbrokers-cards")
             mockSingaporeLimitProviderResponse()
         and: "profile is Singaporean"
             doReturn(profile).when(profileClient).getProfileById(profileId)
-        and: "feature flag is disabled"
-            doReturn(false).when(features).assignForProfile(eq("sg-hold-limit-remediation"), eq(profileId))
         and: "total balance is over the SGD limit"
             doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000L), SiteCurrency.SGD))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "convert to SGD"
@@ -156,7 +152,7 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             def profileId = 125L
             def depositEvent = EventFactory.aDepositEvent()
             depositEvent.setProfileId(profileId)
-            def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: addressCountry)
+            def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: addressCountry, creatorClientId: creatorClientId)
         and:
             doReturn(profile).when(profileClient).getProfileById(profileId)
         and:
@@ -179,10 +175,10 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
         then: "startHoldLimitRemediationTask is not scheduled"
             thrown(ConditionTimeoutException) // Waiting for the start_hold_limit_remediation task to be scheduled
         where:
-            description                     | addressCountry | balanceAmount || shouldExcessMoneyTask
-            "profile country has no limits" | Country.IN     | 25000L        || false
-            "balance is below the limit"    | Country.MY     | 19000L        || false
-            "profile country is not MY"     | Country.SG     | 25000L        || true
+            description                     | addressCountry | balanceAmount | creatorClientId     || shouldExcessMoneyTask
+            "profile country has no limits" | Country.IN     | 25000L        | null                || false
+            "balance is below the limit"    | Country.MY     | 19000L        | null                || false
+            "Singapore Tiger Brokers profile" | Country.SG   | 25000L        | "tigerbrokers-cards" || true
     }
 
     def "Verify StartHoldLimitRemediationTask queued for a qualifying Profile Updated Event for Malaysia profile"() {
@@ -220,7 +216,7 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             startHoldLimitRemediationCommand.reservationIdempotencyId() == "profile-update-event-" + profileId + profileUpdatedEvent.getNewProfile().getUpdatedAt()
     }
 
-    def "Verify StartHoldLimitRemediationTask queued for Singapore profile updated event with feature enabled"() {
+    def "Verify StartHoldLimitRemediationTask queued for Singapore profile updated event"() {
         given:
             def profileId = 128L
             def profileUpdatedEvent = EventFactory.aProfileUpdatedEvent()
@@ -232,8 +228,6 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             mockSingaporeLimitProviderResponse()
         and: "profile is Singaporean"
             doReturn(newProfile).when(profileClient).getProfileById(profileId)
-        and: "feature flag is enabled"
-            doReturn(true).when(features).assignForProfile(eq("sg-hold-limit-remediation"), eq(profileId))
         and: "total balance is over the SGD limit"
             doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000L), SiteCurrency.SGD))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "convert to SGD"
@@ -258,19 +252,17 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             startHoldLimitRemediationCommand.depositEventGroupId() == null
     }
 
-    def "Verify ExcessMoneyCheck task queued for Singapore profile updated event with feature disabled"() {
+    def "Verify ExcessMoneyCheck task queued for Singapore Tiger Brokers profile updated event"() {
         given:
             def profileId = 129L
             def profileUpdatedEvent = EventFactory.aProfileUpdatedEvent()
             def oldProfile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.IN, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
-            def newProfile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.SG, createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
+            def newProfile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.SG, creatorClientId: "tigerbrokers-cards", createdAt: LocalDateTime.now(), updatedAt: LocalDateTime.now()])
             profileUpdatedEvent.setOldProfile(oldProfile)
             profileUpdatedEvent.setNewProfile(newProfile)
             profileUpdatedEvent.setUpdatedPropertyNames(List.of("address.country"))
         and: "profile is Singaporean"
             doReturn(newProfile).when(profileClient).getProfileById(profileId)
-        and: "feature flag is disabled"
-            doReturn(false).when(features).assignForProfile(eq("sg-hold-limit-remediation"), eq(profileId))
         and: "total balance is over the SGD limit"
             doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000L), SiteCurrency.SGD))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and: "convert to SGD"
@@ -434,9 +426,8 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(111L).build())
         and: "profile is Singaporean"
             doReturn(profile).when(profileClient).getProfileById(profileId)
-        and: "feature flag is enabled"
+        and: "investment state change feature flag is enabled"
             doReturn(true).when(features).assignForProfile(eq("investment_state_change_event_hold_remediation_check"), eq(profileId))
-            doReturn(true).when(features).assignForProfile(eq("sg-hold-limit-remediation"), eq(profileId))
         and: "profile does not have excess money (invested the excess)"
             doReturn(false).when(getExcessMoney).exists(profileId)
         and: "balance exists for the profile"
@@ -463,9 +454,8 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(111L).build())
         and: "profile is Singaporean"
             doReturn(profile).when(profileClient).getProfileById(profileId)
-        and: "feature flag is enabled"
+        and: "investment state change feature flag is enabled"
             doReturn(true).when(features).assignForProfile(eq("investment_state_change_event_hold_remediation_check"), eq(profileId))
-            doReturn(true).when(features).assignForProfile(eq("sg-hold-limit-remediation"), eq(profileId))
         and: "profile does not have excess money"
             doReturn(false).when(getExcessMoney).exists(profileId)
         and: "balance is SAVINGS type (JAR)"
@@ -482,7 +472,7 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             thrown(ConditionTimeoutException)
     }
 
-    def "Verify StartHoldLimitRemediationTask queued for Singapore profile with NOT_INVESTED state and feature enabled"() {
+    def "Verify StartHoldLimitRemediationTask queued for Singapore profile with NOT_INVESTED state"() {
         given:
             def profileId = 131L
             def balanceId = 999L
@@ -494,9 +484,8 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             mockSingaporeLimitProviderResponse()
         and: "profile is Singaporean"
             doReturn(profile).when(profileClient).getProfileById(profileId)
-        and: "feature flag is enabled"
+        and: "investment state change feature flag is enabled"
             doReturn(true).when(features).assignForProfile(eq("investment_state_change_event_hold_remediation_check"), eq(profileId))
-            doReturn(true).when(features).assignForProfile(eq("sg-hold-limit-remediation"), eq(profileId))
         and: "balance exists for the profile"
             doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000L), SiteCurrency.SGD, balanceId))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         when:
@@ -523,7 +512,7 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             investmentStateChangeEvent.setProfileId(profileId)
             investmentStateChangeEvent.setBalanceId(balanceId)
             investmentStateChangeEvent.setNewState(newState)
-            def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: profileCountry)
+            def profile = ProfileFactory.aProfileWithProperties(id: profileId, country: profileCountry, creatorClientId: creatorClientId)
         and:
             doReturn(profile).when(profileClient).getProfileById(profileId)
         and:
@@ -538,7 +527,6 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
             doReturn(List.of(BalanceHelper.makeBalanceValue(BigDecimal.valueOf(25000L), SiteCurrency.MYR, balanceId))).when(balanceClient).getProfileBalances(eq(profileId), eq(BALANCE_QUERY))
         and:
             doReturn(featureEnabled).when(features).assignForProfile(eq("investment_state_change_event_hold_remediation_check"), eq(profileId))
-            doReturn(sgFeatureEnabled).when(features).assignForProfile(eq("sg-hold-limit-remediation"), eq(profileId))
         when:
             wkpTestService.sendJsonMessage(KafkaTopics.INVESTMENT_STATE_CHANGE, investmentStateChangeEvent.profileId, investmentStateChangeEvent)
         and:
@@ -546,11 +534,11 @@ class StartHoldLimitRemediationTaskIntegrationTest extends BaseIntegrationSpec {
         then: "startHoldLimitRemediationTask is not scheduled"
             thrown(ConditionTimeoutException)
         where:
-            description                              | newState       | profileCountry | hasExcessMoney | featureEnabled | sgFeatureEnabled
-            "state is INVESTED for MY profile"      | "INVESTED"     | Country.MY     | true           | true           | false
-            "SG profile without SG feature enabled"  | "NOT_INVESTED" | Country.SG     | true           | true           | false
-            "no excess money"                        | "NOT_INVESTED" | Country.MY     | false          | true           | false
-            "feature flag is disabled"               | "NOT_INVESTED" | Country.MY     | true           | false          | false
+            description                         | newState       | profileCountry | hasExcessMoney | featureEnabled | creatorClientId
+            "state is INVESTED for MY profile" | "INVESTED"     | Country.MY     | true           | true           | null
+            "Singapore Tiger Brokers profile"  | "NOT_INVESTED" | Country.SG     | true           | true           | "tigerbrokers-cards"
+            "no excess money"                   | "NOT_INVESTED" | Country.MY     | false          | true           | null
+            "feature flag is disabled"          | "NOT_INVESTED" | Country.MY     | true           | false          | null
     }
 
     def "Verify StartHoldLimitRemediationTask queued for a qualifying Movement Event with excess money"() {

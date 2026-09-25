@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.infrastructure.service.BalanceLimitService;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.infrastructure.service.grouplimit.GetGroupLimit;
@@ -53,7 +52,6 @@ public class ProfileUpdatedEventHandlingConfiguration {
     private final GetExcessMoney getExcessMoney;
     private final HoldLimitBreachRecordService holdLimitBreachRecordService;
     private final GetGroupLimit getGroupLimit;
-    private final Features features;
 
     private static final String ADDRESS_COUNTRY_PROPERTY_NAME = "address.country";
     private static final List<Country> HOLD_LIMIT_INTERESTED_ADDRESS_COUNTRY_LIST = List.of(Country.MY, Country.SG);
@@ -197,7 +195,7 @@ public class ProfileUpdatedEventHandlingConfiguration {
                 return false;
             }
             if (Country.SG == newAddressCountry.get()) {
-                return ExcessMoneyUtil.isProfileEnabledForSgHoldLimitRemediation(event.getNewProfile(), features);
+                return ExcessMoneyUtil.isProfileEnabledForSgHoldLimitRemediation(event.getNewProfile());
             }
             return true;
         }
@@ -221,7 +219,7 @@ public class ProfileUpdatedEventHandlingConfiguration {
             return false;
         }
         if (Country.SG == newAddressCountry.get()) {
-            return !ExcessMoneyUtil.isProfileEnabledForSgHoldLimitRemediation(event.getNewProfile(), features);
+            return !ExcessMoneyUtil.isProfileEnabledForSgHoldLimitRemediation(event.getNewProfile());
         }
         return Country.JP.equals(newAddressCountry.get());
     }
