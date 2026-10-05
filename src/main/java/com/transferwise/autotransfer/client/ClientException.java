@@ -41,4 +41,13 @@ public class ClientException extends RuntimeException {
 
         return ex.getStatusCode().is5xxServerError() || ex.getStatusCode().isSameCodeAs(HttpStatus.TOO_MANY_REQUESTS);
     }
+
+    /**
+     * Whether the client refused the request with a 4xx other than 429, so a retry gets the same answer.
+     */
+    public final boolean isRejected() {
+        return originatorException instanceof WebClientResponseException ex
+            && ex.getStatusCode().is4xxClientError()
+            && !isTransient();
+    }
 }

@@ -12,18 +12,8 @@ import java.util.Optional;
 
 public interface NinjasClient {
 	List<TagDto> getUserTags(long userId);
-	Optional<String> getSenderName(Long transferId);
     Optional<AddTransferTagResponse> addTransferTag(Long transferId, String tag);
 	Optional<AddBankTransactionTagResponse> addBankTransactionTag(Long bankTransactionId, String tag);
-
-	@Data
-	@Builder
-	@NoArgsConstructor
-	@AllArgsConstructor
-	@JsonIgnoreProperties(ignoreUnknown = true)
-	class SenderNameResponse {
-		String senderName;
-	}
 
     @Data
     @Builder

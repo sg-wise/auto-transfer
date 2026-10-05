@@ -8,4 +8,9 @@ import java.util.Optional;
 public interface PayinServiceClient {
 	Optional<PaymentAttemptResponse> makePayment(Long transfer);
     Void processReservedBalancePayin(Long profileId, ReservedBalancePayinRequest request);
+
+    /**
+     * Returns the first sender name recorded on the transfer's completed payins.
+     */
+    Optional<String> getSenderName(Long transferId);
 }

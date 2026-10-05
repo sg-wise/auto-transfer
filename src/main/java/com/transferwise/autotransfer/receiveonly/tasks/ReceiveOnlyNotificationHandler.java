@@ -1,8 +1,9 @@
 package com.transferwise.autotransfer.receiveonly.tasks;
 
 import com.transferwise.account.interfaces.v2.Account;
-import com.transferwise.autotransfer.client.ninjas.NinjasClient;
+import com.transferwise.autotransfer.client.ClientException;
 import com.transferwise.autotransfer.client.notification.INotificationServiceClient;
+import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.model.notification.AmountInformationPayload;
@@ -49,7 +50,7 @@ public class ReceiveOnlyNotificationHandler {
 	private static final String BORDERLESS_DEPOSIT_NOTIFICATION_ID = "borderless-money-received-inr";
     private static final String INVALID_AMOUNT_CANCELLATION_NOTIFICATION_ID = "transfer-invalid-inr-cancelled";
 	private final INotificationServiceClient kafkaNotificationClient;
-	private final NinjasClient ninjasClient;
+	private final PayinServiceClient payinServiceClient;
     @Qualifier("cached")
     private final ProfileClient profileClient;
 	private final TransferClient transferClient;
@@ -168,7 +169,7 @@ public class ReceiveOnlyNotificationHandler {
             return Optional.empty();
         }
         if (isBankDepositTransfer(depositTransfer)) {
-            var senderName = ninjasClient.getSenderName(transferId.get());
+            var senderName = lookUpSenderName(transferId.get(), depositTransfer.getId());
             if (senderName.isEmpty()) {
                 log.warn("Sender name is empty for deposit transfer id = {}", depositTransfer.getId());
             }
@@ -177,6 +178,24 @@ public class ReceiveOnlyNotificationHandler {
         var sender = profileClient.getProfileById(depositTransfer.getProfileId());
         return getSenderNameFromProfile(sender);
 	}
+
+    /**
+     * A failed lookup reads as no sender name, so it cannot drop the notification or fail the refund that sends it.
+     * A rejection, such as a 403 once payin-service stops granting auto-transfer access, repeats on every deposit,
+     * so it is logged as an error to be noticed.
+     */
+    private Optional<String> lookUpSenderName(long transferId, Long depositTransferId) {
+        try {
+            return payinServiceClient.getSenderName(transferId);
+        } catch (RuntimeException e) {
+            if (e instanceof ClientException clientException && clientException.isRejected()) {
+                log.error("payin-service rejected the sender name lookup for deposit transfer id = {}", depositTransferId, e);
+            } else {
+                log.warn("Failed to get sender name for deposit transfer id = {}", depositTransferId, e);
+            }
+            return Optional.empty();
+        }
+    }
 
 	private Optional<TransferDto> getTransferFromDepositEvent(DepositEvent depositEvent) {
 		var transferId = ReceiveOnlyUtil.getTransferIdFromDepositEvent(depositEvent);

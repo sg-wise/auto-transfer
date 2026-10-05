@@ -31,6 +31,7 @@ wise:
 transferwise.account-details.baseUri: "http://localhost:${wiremock.server.port}/account-details"
 transferwise.asia-gateway.baseUri: "http://localhost:${wiremock.server.port}/asia-gateway"
 transferwise.payin.baseUri: "http://localhost:${wiremock.server.port}/payin-service"
+transferwise.payin-service-client.base-url: "http://localhost:${wiremock.server.port}/payin-service"
 transferwise.ninja.baseUri: "http://localhost:${wiremock.server.port}/ninjas"
 transferwise.quote.baseUri: "http://localhost:${wiremock.server.port}/quote-service"
 transferwise.profile.baseUri: "http://localhost:${wiremock.server.port}/profile-service"

@@ -1,20 +1,34 @@
 package com.transferwise.autotransfer.client.payin;
 
 import com.transferwise.common.servicecomms.ServiceCallManager;
+import com.transferwise.payin.client.PaymentDetailsQueryParams;
+import com.transferwise.payin.interfaces.api.payment.PaymentState;
+import com.transferwise.payin.interfaces.api.payment.TwEntityType;
+import com.transferwise.payin.interfaces.api.payment.dto.PaymentDto;
+import com.transferwise.payin.interfaces.api.payment.dto.SenderDto;
 import com.transferwise.payin.interfaces.attempt.AttemptType;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptRequest;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
 import com.transferwise.payin.interfaces.balance.ReservedBalancePayinRequest;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 @Slf4j
 @Component
@@ -22,6 +36,14 @@ import org.springframework.web.reactive.function.client.WebClient;
 public class RestPayinServiceClient implements PayinServiceClient {
 
   private static final String MAKE_PAYMENT_ATTEMPT_URL = "/v1/transfers/{transferId}/attempts";
+  /**
+   * The payment states payin-service counts as completed ({@code PartnerPaymentState.COMPLETED_STATES}), which V3
+   * cannot filter by itself.
+   */
+  private static final Set<String> COMPLETED_PAYMENT_STATES = Stream.of(PaymentState.AUTHORISED, PaymentState.CAPTURED,
+          PaymentState.CHARGED_BACK, PaymentState.CHARGEBACK_REVERSED)
+      .map(Enum::name)
+      .collect(Collectors.toUnmodifiableSet());
   private static final Duration TIMEOUT = Duration.ofSeconds(6);
   private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
 
@@ -60,5 +82,36 @@ public class RestPayinServiceClient implements PayinServiceClient {
     @Retryable(value = {Exception.class})
     public Void processReservedBalancePayin(Long profileId, ReservedBalancePayinRequest request) {
         return payinServiceClient.processReservedBalancePayin(profileId, request).block();
+    }
+
+    /**
+     * Takes the newest completed payment first, which is the order payin-service's V2 transfer payments endpoint
+     * returned them in. An error response is unwrapped from the payin client library's own exception, so the
+     * {@link PayinClientException} thrown carries the {@link WebClientResponseException} that
+     * {@link PayinClientException#isRejected()} needs to tell a rejection from an outage.
+     */
+    @Override
+    public Optional<String> getSenderName(Long transferId) {
+        List<PaymentDto> payments;
+        try {
+            payments = payinServiceClient.getPaymentsByTwEntity(TwEntityType.TRANSFER, String.valueOf(transferId),
+                    PaymentDetailsQueryParams.fromIncludeSenderDetails(true))
+                .blockOptional()
+                .orElse(List.of());
+        } catch (com.transferwise.payin.client.PayinClientException e) {
+            throw new PayinClientException(
+                e.getCause() instanceof WebClientResponseException responseError ? responseError : e);
+        }
+
+        return payments.stream()
+            .filter(payment -> COMPLETED_PAYMENT_STATES.contains(payment.getState()))
+            .sorted(Comparator.comparing(PaymentDto::getTimeCreated, Comparator.nullsLast(Comparator.<Instant>reverseOrder())))
+            .map(PaymentDto::getSenders)
+            .filter(Objects::nonNull)
+            .flatMap(List::stream)
+            .filter(Objects::nonNull)
+            .map(SenderDto::getSenderName)
+            .filter(StringUtils::isNotEmpty)
+            .findFirst();
     }
 }

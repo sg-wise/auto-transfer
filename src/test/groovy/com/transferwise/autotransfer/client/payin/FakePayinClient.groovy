@@ -20,4 +20,9 @@ class FakePayinClient implements PayinServiceClient {
     Void processReservedBalancePayin(Long profileId, ReservedBalancePayinRequest request) {
         return null
     }
+
+    @Override
+    Optional<String> getSenderName(Long transferId) {
+        return Optional.empty()
+    }
 }

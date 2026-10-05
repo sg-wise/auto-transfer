@@ -487,7 +487,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
 
         and: "fetches notification metadata"
-            doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
+            doReturn(Optional.of("Rich guy")).when(payinServiceClient).getSenderName(depositEventTransferId)
             doNothing().when(kafkaNotificationClient).sendNotification(any())
 
         when: "On Deposit event"
@@ -578,7 +578,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
 
         and: "fetches notification metadata"
-            doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
+            doReturn(Optional.of("Rich guy")).when(payinServiceClient).getSenderName(depositEventTransferId)
             doNothing().when(kafkaNotificationClient).sendNotification(any())
 
         and: "populates the transfer purpose successfully"

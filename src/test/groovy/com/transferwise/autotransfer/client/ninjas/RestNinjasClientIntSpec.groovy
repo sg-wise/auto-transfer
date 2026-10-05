@@ -41,18 +41,6 @@ class RestNinjasClientIntSpec extends BaseIntegrationSpec {
             response[0].dateCreated
     }
 
-    def "getSenderName calls correct endpoint and returns correct response"() {
-        given:
-            def transferId = 123L
-            wireMockServer
-                    .stubFor(get(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/transfers/${transferId}/sender-name"))
-                            .willReturn(okForContentType(APPLICATION_JSON_VALUE, '{"senderName": "Rich guy"}')))
-        when:
-            def response = client.getSenderName(transferId)
-        then:
-            response.get() == "Rich guy"
-    }
-
     def "addTransferTag calls correct endpoint and returns correct response"() {
         given:
             def transferId = 123L

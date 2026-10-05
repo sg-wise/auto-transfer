@@ -313,7 +313,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(1L, IndiaReceiveOnlyProfileHandler.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
 
         and: "fetches notification metadata"
-            doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
+            doReturn(Optional.of("Rich guy")).when(payinServiceClient).getSenderName(depositEventTransferId)
             doReturn(profile).when(profileClient).getProfileById(profileId)
             doNothing().when(kafkaNotificationClient).sendNotification(any())
 
@@ -343,11 +343,11 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
         and: "Cancellation notification is sent"
             verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
-                it.payload.senderName == "Rich guy"
-                it.notificationId == "transfer-invalid-inr-cancelled"
-                it.profileId == depositEvent.profileId
-                it.payload.transferId == transfer.id
-                it.payload.amountLimit == amountLimitType
+                it.payload.senderName == "Rich guy" &&
+                it.notificationId == "transfer-invalid-inr-cancelled" &&
+                it.profileId == depositEvent.profileId &&
+                it.payload.transferId == transfer.id &&
+                it.payload.amountLimit == amountLimitType &&
                 it.payload.limitAmount.amount == amountLimit
             }))
 
@@ -396,7 +396,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(Optional.of(NinjasClient.AddTransferTagResponse.builder().success(true).build())).when(ninjasClient).addTransferTag(1L, IndiaReceiveOnlyProfileHandler.RECEIVE_INR_INVALID_DEPOSIT_AMOUNT)
 
         and: "fetches notification metadata"
-            doReturn(Optional.of("Rich guy")).when(ninjasClient).getSenderName(depositEventTransferId)
+            doReturn(Optional.of("Rich guy")).when(payinServiceClient).getSenderName(depositEventTransferId)
             doReturn(profile).when(profileClient).getProfileById(profileId)
             doNothing().when(kafkaNotificationClient).sendNotification(any())
 
@@ -426,11 +426,11 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
         and: "Cancellation notification is sent"
             verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
-                it.payload.senderName == "Rich guy"
-                it.notificationId == "transfer-invalid-inr-cancelled"
-                it.profileId == depositEvent.profileId
-                it.payload.transferId == transfer.id
-                it.payload.amountLimit == amountLimitType
+                it.payload.senderName == "Rich guy" &&
+                it.notificationId == "transfer-invalid-inr-cancelled" &&
+                it.profileId == depositEvent.profileId &&
+                it.payload.transferId == transfer.id &&
+                it.payload.amountLimit == amountLimitType &&
                 it.payload.limitAmount.amount == amountLimit
             }))
 
