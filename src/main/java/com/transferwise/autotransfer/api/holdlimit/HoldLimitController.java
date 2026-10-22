@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.api.holdlimit;
 
+import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeClient;
 import com.transferwise.autotransfer.config.security.policy.service.CumulativeLimitServicePolicy;
 import com.transferwise.autotransfer.holdlimit.CreateBalanceReservation;
 import com.transferwise.autotransfer.holdlimit.DeactivateMca;
@@ -18,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -33,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class HoldLimitController {
 
     private final CreateBalanceReservation createBalanceReservation;
+    private final BalanceBackofficeClient balanceBackofficeClient;
     private final DeactivateMca deactivateMca;
     private final ITasksService tasksService;
     private final ITaskDataSerializer taskDataSerializer;
@@ -52,6 +55,12 @@ public class HoldLimitController {
         );
 
         return ResponseEntity.ok(new BalanceReservationResponse(balanceReservationId));
+    }
+
+    @DeleteMapping(path = "/balance-reservations/{balanceTransactionId}")
+    public ResponseEntity<Void> releaseBalanceReservation(@PathVariable Long profileId, @PathVariable Long balanceTransactionId) {
+        balanceBackofficeClient.releaseReservation(profileId, balanceTransactionId);
+        return ResponseEntity.ok().build();
     }
 
     @PostMapping(path = "/transfers/from-balance-reservation", consumes = "application/json")

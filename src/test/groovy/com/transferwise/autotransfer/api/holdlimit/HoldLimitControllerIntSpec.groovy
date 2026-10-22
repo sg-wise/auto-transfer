@@ -10,6 +10,9 @@ import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.vo.MoneyValue
 import org.springframework.http.MediaType
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import static com.github.tomakehurst.wiremock.client.WireMock.delete
+import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor
 import static com.github.tomakehurst.wiremock.client.WireMock.okForContentType
 import static com.github.tomakehurst.wiremock.client.WireMock.post
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
@@ -27,6 +30,49 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
     private static final UUID CONVERSION_TASK_ID = UUID.fromString("22222222-2222-2222-2222-222222222222")
     private static final UUID CONVERSION_WITH_TRANSFER_TASK_ID = UUID.fromString("33333333-3333-3333-3333-333333333333")
     private static final UUID REFUND_TASK_ID = UUID.fromString("44444444-4444-4444-4444-444444444444")
+
+    def "release balance reservation endpoint releases the specified reservation for cumulative limit service"() {
+        given:
+            def balanceTransactionId = 999L
+            def upstreamPath = WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/profiles/${PROFILE_ID}/reservations/${balanceTransactionId}"
+            wireMockServer.stubFor(delete(urlEqualTo(upstreamPath)).willReturn(aResponse().withStatus(204)))
+
+        when:
+            webTestClient.delete()
+                .uri("/v1/hold-limit/profiles/${PROFILE_ID}/balance-reservations/${balanceTransactionId}")
+                .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody().isEmpty()
+
+        then:
+            wireMockServer.verify(1, deleteRequestedFor(urlEqualTo(upstreamPath)))
+    }
+
+    def "release balance reservation endpoint rejects calls from other services"() {
+        when:
+            webTestClient.delete()
+                .uri("/v1/hold-limit/profiles/${PROFILE_ID}/balance-reservations/999")
+                .headers(spiffeAuthMocking.headersFor(Services.FORBIDDEN_SERVICE).rest())
+                .exchange()
+                .expectStatus().isForbidden()
+
+        then:
+            wireMockServer.verify(0, deleteRequestedFor(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/profiles/${PROFILE_ID}/reservations/999")))
+    }
+
+    def "release balance reservation endpoint does not report success when balance backoffice fails"() {
+        given:
+            wireMockServer.stubFor(delete(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/profiles/${PROFILE_ID}/reservations/999"))
+                .willReturn(aResponse().withStatus(500)))
+
+        expect:
+            webTestClient.delete()
+                .uri("/v1/hold-limit/profiles/${PROFILE_ID}/balance-reservations/999")
+                .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
+                .exchange()
+                .expectStatus().is5xxServerError()
+    }
 
     def "create balance reservation endpoint returns reservation id for cumulative limit service"() {
         given:
