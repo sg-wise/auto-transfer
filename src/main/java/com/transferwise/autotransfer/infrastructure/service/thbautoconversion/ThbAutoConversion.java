@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 @Component
@@ -25,7 +26,7 @@ public class ThbAutoConversion {
 
     private final QuoteClient quoteClient;
 
-    public void execute(ThbAutoConversionCommand command, UUID idempotencyUUID) {
+    public ConversionResult execute(ThbAutoConversionCommand command, UUID idempotencyUUID) {
         final Long profileId = command.profileId();
 
         log.info("{} Processing THB auto-conversion for profileId={}, sourceBalanceId={}, amount={} {}",
@@ -54,8 +55,12 @@ public class ThbAutoConversion {
             var result = balanceClient.moneyMovementForProfile(profileId, idempotencyUUID, movementCommand);
             log.info("{} Successfully converted {} {} to THB for profileId={}, quoteId={}, conversionId={}",
                 LOG_PREFIX, command.amount(), command.currency(), profileId, quote.getId(), result.getId());
+            return new ConversionResult(result.getId(), result.getTargetAmount().getValue(), result.getTargetAmount().getCurrency());
         } catch (Exception e) {
             throw new RuntimeException("Failed to execute money movement for profileId=" + profileId + ", quoteId=" + quote.getId(), e);
         }
+    }
+
+    public record ConversionResult(Long conversionId, BigDecimal convertedAmount, SiteCurrency convertedCurrency) {
     }
 }

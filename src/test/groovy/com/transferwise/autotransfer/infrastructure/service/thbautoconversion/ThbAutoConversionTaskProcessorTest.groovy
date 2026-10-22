@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.service.thbautoconversion
 
 import com.transferwise.autotransfer.model.ThbAutoConversionCommand
+import com.transferwise.autotransfer.service.messaging.IKafkaHelper
 import com.transferwise.autotransfer.tasks.processor.ThbAutoConversionTaskProcessor
 import com.transferwise.autotransfer.util.DefaultJsonConverter
 import com.transferwise.common.baseutils.jackson.JsonConverter
@@ -13,10 +14,11 @@ class ThbAutoConversionTaskProcessorTest extends Specification {
 
     private ThbAutoConversionTaskProcessor processor
     private ThbAutoConversion thbAutoConversion = Mock()
+    private IKafkaHelper kafkaHelper = Mock()
     private JsonConverter jsonConverter = DefaultJsonConverter.instance()
 
     def setup() {
-        processor = new ThbAutoConversionTaskProcessor(thbAutoConversion)
+        processor = new ThbAutoConversionTaskProcessor(thbAutoConversion, kafkaHelper)
     }
 
     def "process delegates to ThbAutoConversion with correct command and task id"() {

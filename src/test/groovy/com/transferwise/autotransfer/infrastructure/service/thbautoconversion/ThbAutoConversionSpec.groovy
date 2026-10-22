@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.model.ThbAutoConversionCommand
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.command.MovementCommand
 import com.wise.balance.interfaces.response.ConversionResponse
+import com.wise.balance.interfaces.vo.MoneyValue
 import spock.lang.Specification
 
 class ThbAutoConversionSpec extends Specification {
@@ -28,6 +29,7 @@ class ThbAutoConversionSpec extends Specification {
             def idempotencyUUID = UUID.randomUUID()
             def quoteId = "54321"
             def conversionId = 11111L
+            def convertedThbAmount = new BigDecimal("325.42")
 
             def transferId = "12345"
             def command = new ThbAutoConversionCommand(profileId, userId, sourceBalanceId, amount, currency, transferId)
@@ -38,9 +40,10 @@ class ThbAutoConversionSpec extends Specification {
 
             def conversionResponse = Mock(ConversionResponse) {
                 getId() >> conversionId
+                getTargetAmount() >> new MoneyValue(convertedThbAmount, SiteCurrency.THB)
             }
         when:
-            thbAutoConversion.execute(command, idempotencyUUID)
+            def result = thbAutoConversion.execute(command, idempotencyUUID)
         then:
             1 * quoteClient.newQuoteForConversion(currency, SiteCurrency.THB, amount, profileId, userId,
                 QuoteClient.QuoteType.SPOT, _ as QuoteClient.ConfigurationOverrides) >> quoteResponse
@@ -50,6 +53,9 @@ class ThbAutoConversionSpec extends Specification {
                 cmd.channelName == "TRANSFER" &&
                 cmd.channelReferenceId == transferId
             }) >> conversionResponse
+            result.conversionId() == conversionId
+            result.convertedAmount() == convertedThbAmount
+            result.convertedCurrency() == SiteCurrency.THB
     }
 
     def "execute throws exception when quote creation fails"() {

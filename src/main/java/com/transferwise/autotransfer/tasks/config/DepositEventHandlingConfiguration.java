@@ -438,7 +438,9 @@ public class DepositEventHandlingConfiguration {
             balanceId,
             event.getTarget().getAmount().getValue(),
             event.getTarget().getAmount().getCurrency(),
-            event.getChannel().getReferenceId()
+            event.getChannel().getReferenceId(),
+            event.getStepId(),
+            event.getCreationTime()
         );
     }
 

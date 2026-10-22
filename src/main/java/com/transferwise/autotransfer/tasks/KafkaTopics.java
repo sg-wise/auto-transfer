@@ -16,4 +16,5 @@ public class KafkaTopics {
     public static final String BALANCE_MONEY_MOVED_EVENT_TOPIC = "balance.transactionStep.v2.movement";
     public static final String AUTO_TRANSFER_OUT_HOLD_LIMIT_BREACH_UPDATE = "AutoTransfer.out.HoldLimitBreachUpdate";
     public static final String AUTO_TRANSFER_OUT_HOLD_LIMIT_ACTION_COMPLETED = "AutoTransfer.out.HoldLimitActionCompleted";
+    public static final String AUTO_TRANSFER_OUT_FET_LINKABLE_DEPOSIT_CREATED = "AutoTransfer.out.FetLinkableDepositCreated";
 }
