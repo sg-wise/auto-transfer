@@ -49,6 +49,7 @@ public class HoldLimitController {
             profileId,
             request.balanceId(),
             request.groupId(),
+            request.allowedBalanceIds(),
             request.reservationCurrency(),
             request.reservationAmount(),
             request.reservationIdempotencyId()

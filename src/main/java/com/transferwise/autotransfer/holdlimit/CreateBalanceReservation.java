@@ -24,6 +24,7 @@ public class CreateBalanceReservation {
         Long profileId,
         Long balanceId,
         Long groupId,
+        List<Long> allowedBalanceIds,
         SiteCurrency reservationCurrency,
         BigDecimal reservationAmount,
         String reservationIdempotencyId
@@ -31,6 +32,7 @@ public class CreateBalanceReservation {
         ReservationRequest reservationRequest = buildReservationRequest(
             balanceId,
             groupId,
+            allowedBalanceIds,
             reservationAmount,
             reservationCurrency
         );
@@ -43,9 +45,18 @@ public class CreateBalanceReservation {
     private ReservationRequest buildReservationRequest(
         Long balanceId,
         Long groupId,
+        List<Long> allowedBalanceIds,
         BigDecimal reservationAmount,
         SiteCurrency reservationCurrency
     ) {
+        List<Long> allowedBalanceIdsForReservation;
+        if (allowedBalanceIds != null && !allowedBalanceIds.isEmpty()) {
+            allowedBalanceIdsForReservation = allowedBalanceIds;
+        } else if (balanceId != null) {
+            allowedBalanceIdsForReservation = List.of(balanceId);
+        } else {
+            throw new IllegalArgumentException("at least one of balanceId or allowedBalanceIds should be provided");
+        }
         return ReservationRequest.builder()
             .amount(new MoneyValue(reservationAmount, reservationCurrency))
             .overdraftAllowed(false)
@@ -54,7 +65,7 @@ public class CreateBalanceReservation {
             .ticketUrl(TICKET_URL)
             .allowedSources(List.of())
             .disallowedSources(List.of())
-            .allowedBalanceIds(List.of(balanceId))
+            .allowedBalanceIds(allowedBalanceIdsForReservation)
             .groupId(groupId)
             .productName(null)
             .productReferenceId(null)

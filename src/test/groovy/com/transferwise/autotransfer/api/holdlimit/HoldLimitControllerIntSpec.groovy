@@ -13,8 +13,11 @@ import org.springframework.http.MediaType
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse
 import static com.github.tomakehurst.wiremock.client.WireMock.delete
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath
 import static com.github.tomakehurst.wiremock.client.WireMock.okForContentType
 import static com.github.tomakehurst.wiremock.client.WireMock.post
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.times
@@ -74,7 +77,7 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
                 .expectStatus().is5xxServerError()
     }
 
-    def "create balance reservation endpoint returns reservation id for cumulative limit service"() {
+    def "create balance reservation endpoint returns reservation id for #scenario"() {
         given:
             def reservationId = 999L
             def response = [
@@ -91,16 +94,26 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
                 .contentType(MediaType.APPLICATION_JSON)
                 .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
                 .body([
-                    balanceId               : 111L,
                     groupId                 : 222L,
                     reservationCurrency     : SiteCurrency.SGD.name(),
                     reservationAmount       : 100,
                     reservationIdempotencyId: "reservation-1"
-                ])
+                ] + balanceSource)
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath('$.balanceReservationId').isEqualTo(reservationId.intValue())
+
+        and:
+            wireMockServer.verify(1, postRequestedFor(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/profiles/${PROFILE_ID}/reservations"))
+                .withRequestBody(matchingJsonPath('$.allowedBalanceIds', equalToJson(jsonConverter.fromObject(expectedBalanceIds)))))
+
+        where:
+            scenario                           | balanceSource                                   | expectedBalanceIds
+            "a single balance"                 | [balanceId: 111L]                               | [111L]
+            "a single balance with an empty list" | [balanceId: 111L, allowedBalanceIds: []]      | [111L]
+            "multiple allowed balances"        | [allowedBalanceIds: [333L, 444L]]                | [333L, 444L]
+            "allowed balances taking priority" | [balanceId: 111L, allowedBalanceIds: [333L, 444L]] | [333L, 444L]
     }
 
     def "create balance reservation endpoint rejects missing balance source identifiers"() {
@@ -113,8 +126,26 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
                 .exchange()
                 .expectStatus().isBadRequest()
 
+        and:
+            wireMockServer.verify(0, postRequestedFor(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/profiles/${PROFILE_ID}/reservations")))
+
         where:
             requestBody << [
+                [
+                    allowedBalanceIds       : [],
+                    groupId                 : 222L,
+                    reservationCurrency     : SiteCurrency.SGD.name(),
+                    reservationAmount       : 100,
+                    reservationIdempotencyId: "reservation-1"
+                ],
+                [
+                    balanceId               : null,
+                    allowedBalanceIds       : null,
+                    groupId                 : 222L,
+                    reservationCurrency     : SiteCurrency.SGD.name(),
+                    reservationAmount       : 100,
+                    reservationIdempotencyId: "reservation-1"
+                ],
                 [
                     groupId                 : 222L,
                     reservationCurrency     : SiteCurrency.SGD.name(),

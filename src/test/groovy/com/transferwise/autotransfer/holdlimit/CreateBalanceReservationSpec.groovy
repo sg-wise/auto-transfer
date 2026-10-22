@@ -21,10 +21,9 @@ class CreateBalanceReservationSpec extends Specification {
         createBalanceReservation = new CreateBalanceReservation(balanceBackofficeClient)
     }
 
-    def "reserve creates hold limit reservation request"() {
+    def "reserve creates hold limit reservation request for #scenario"() {
         given:
             def profileId = 100L
-            def balanceId = 1L
             def groupId = 2L
             def amount = BigDecimal.TEN
             def currency = SiteCurrency.MYR
@@ -39,6 +38,7 @@ class CreateBalanceReservationSpec extends Specification {
                 profileId,
                 balanceId,
                 groupId,
+                allowedBalanceIds,
                 currency,
                 amount,
                 reservationIdempotencyId
@@ -50,7 +50,7 @@ class CreateBalanceReservationSpec extends Specification {
                 assert request.reason() == RESERVATION_REASON
                 assert request.ticketUrl() == TICKET_URL
                 assert request.amount() == new MoneyValue(amount, currency)
-                assert request.allowedBalanceIds() == [balanceId]
+                assert request.allowedBalanceIds() == expectedBalanceIds
                 assert request.groupId() == groupId
                 assert request.allowedSources().isEmpty()
                 assert request.disallowedSources().isEmpty()
@@ -58,6 +58,26 @@ class CreateBalanceReservationSpec extends Specification {
                 BalanceBackofficeTestFactory.aReservationResponse(amount, currency, reservationTransactionId)
             }
             result == reservationTransactionId
+
+        where:
+            scenario                           | balanceId | allowedBalanceIds | expectedBalanceIds
+            "a single balance"                 | 1L        | null              | [1L]
+            "a single balance with an empty list" | 1L     | []                | [1L]
+            "multiple allowed balances"        | null      | [3L, 4L]          | [3L, 4L]
+            "allowed balances taking priority" | 1L        | [3L, 4L]          | [3L, 4L]
+    }
+
+    def "reserve rejects missing balance source identifiers without calling balance backoffice"() {
+        when:
+            createBalanceReservation.reserve(100L, null, 2L, allowedBalanceIds, SiteCurrency.MYR, BigDecimal.TEN, "reservation-1")
+
+        then:
+            def exception = thrown(IllegalArgumentException)
+            exception.message == "at least one of balanceId or allowedBalanceIds should be provided"
+            0 * balanceBackofficeClient._
+
+        where:
+            allowedBalanceIds << [null, []]
     }
 
     def "reserve propagates balance backoffice exception"() {
@@ -65,7 +85,7 @@ class CreateBalanceReservationSpec extends Specification {
             def failure = new RuntimeException("backoffice failed")
 
         when:
-            createBalanceReservation.reserve(100L, 1L, 2L, SiteCurrency.MYR, BigDecimal.TEN, "reservation-1")
+            createBalanceReservation.reserve(100L, 1L, 2L, null, SiteCurrency.MYR, BigDecimal.TEN, "reservation-1")
 
         then:
             1 * balanceBackofficeClient.createReservation(_, _, _) >> { throw failure }
