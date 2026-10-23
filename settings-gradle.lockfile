@@ -1,16 +1,17 @@
 # This is a Gradle generated file for dependency locking.
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
+# To regenerate this file, run: ./gradlew dependencies --write-locks
 com.fasterxml.jackson.core:jackson-annotations:2.21=classpath
-com.fasterxml.jackson.core:jackson-core:2.21.5=classpath
-com.fasterxml.jackson.core:jackson-databind:2.21.5=classpath
-com.fasterxml.jackson:jackson-bom:2.21.5=classpath
+com.fasterxml.jackson.core:jackson-core:2.21.8=classpath
+com.fasterxml.jackson.core:jackson-databind:2.21.8=classpath
+com.fasterxml.jackson:jackson-bom:2.21.8=classpath
 com.googlecode.javaewah:JavaEWAH:1.2.3=classpath
 com.vdurmont:semver4j:3.1.0=classpath
 com.wise.common:dependencies-resolution-rules:0.1.0=classpath
-com.wise.spring-boot-service.settings:com.wise.spring-boot-service.settings.gradle.plugin:3.3.0=classpath
-com.wise:dependency-management-gradle-plugin:3.3.0=classpath
-com.wise:spring-boot-service-settings-gradle-plugin:3.3.0=classpath
+com.wise.spring-boot-service.settings:com.wise.spring-boot-service.settings.gradle.plugin:3.6.0=classpath
+com.wise:dependency-management-gradle-plugin:3.6.0=classpath
+com.wise:spring-boot-service-settings-gradle-plugin:3.6.0=classpath
 commons-codec:commons-codec:1.16.0=classpath
 org.eclipse.jgit:org.eclipse.jgit:6.9.0.202403050737-r=classpath
 org.slf4j:slf4j-api:1.7.36=classpath

@@ -124,7 +124,8 @@ public class HoldLimitBreachService {
             TaskStatus.NEW,
             null,
             holdLimitBreachAmount,
-            transferId
+            transferId,
+            null
         );
     }
 
@@ -142,6 +143,7 @@ public class HoldLimitBreachService {
             ),
             TaskStatus.COMPLETED,
             closedAt,
+            null,
             null,
             null
         );

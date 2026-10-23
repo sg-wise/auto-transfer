@@ -29,7 +29,7 @@ jacocoTestReport {
 workflow {
     configService {
         buildAndTestJobConfig {
-            container = "ci-images-release.arti.tw.ee/actions_java21:latest" // Bump java version here and run ./gradlew gGW to update GHA
+            container = "ci-images-release.arti.tw.ee/actions_java21:1.260323.091048-2534384" // Bump java version here and run ./gradlew gGW to update GHA
             containerSize = "large"
         }
         gradlePublishCommand = ""
@@ -402,8 +402,10 @@ bootRun {
 allprojects {
     group = 'com.transferwise'
 
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    java {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
 
     configurations {
         all {
