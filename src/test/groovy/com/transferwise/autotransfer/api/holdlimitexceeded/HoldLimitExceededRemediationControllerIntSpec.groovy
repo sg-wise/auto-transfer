@@ -10,16 +10,20 @@ import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommandDto
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitRemediationMethod
+import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitReservationReleaseCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.InvalidExternalAccountDto
 import com.transferwise.autotransfer.model.holdlimitexceeded.ManualHoldLimitRemediationCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemediationCommand
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason
+import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.autotransfer.util.DefaultJsonConverter
 import com.transferwise.common.baseutils.jackson.JsonConverter
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.vo.MoneyValue
+import org.awaitility.core.ConditionTimeoutException
+import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
 
 import java.time.Instant
@@ -235,5 +239,39 @@ class HoldLimitExceededRemediationControllerIntSpec extends BaseControllerSpec {
                 .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
                 .exchange()
                 .expectStatus().isBadRequest()
+    }
+
+    def "releaseReservationsBelowHoldLimit schedules a BELOW_HOLD_LIMIT release task for the profile"() {
+        given:
+            holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(PROFILE_ID).balanceReservationId(77L).build())
+        when:
+            webTestClient.post()
+                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/release-below-limit")
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
+                .exchange()
+                .expectStatus().isAccepted()
+        then:
+            def tasks = testTaskHelper.waitForTaskToBeEnqueued(TaskType.HOLD_LIMIT_RESERVATION_RELEASE.name(), null, 1)
+            tasks.size() == 1
+            tasks[0].getData() == jsonConverter.fromObjectToBytes(new HoldLimitReservationReleaseCommand(PROFILE_ID, HoldLimitReservationReleaseCommand.ReleaseReason.BELOW_HOLD_LIMIT))
+    }
+
+    def "releaseReservationsBelowHoldLimit returns #expectedStatus and schedules no task when #scenario"() {
+        given:
+            holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(breachProfileId).balanceReservationId(77L).closedAt(closedAt).build())
+        when:
+            webTestClient.post()
+                .uri("v1/profiles/${PROFILE_ID}/hold-limit-remediation/release-below-limit")
+                .headers(getBackofficeHeaders(role))
+                .exchange()
+                .expectStatus().isEqualTo(expectedStatus)
+            testTaskHelper.waitForTaskToBeEnqueued(TaskType.HOLD_LIMIT_RESERVATION_RELEASE.name(), null, 1)
+        then:
+            thrown(ConditionTimeoutException)
+        where:
+            scenario                                | breachProfileId | closedAt      | role                          | expectedStatus
+            "the only breach is closed"             | PROFILE_ID      | Instant.now() | Roles.ROLE_SOUTHEAST_ASIA_DEV | HttpStatus.NOT_FOUND
+            "the open breach is on another profile" | PROFILE_ID + 1  | null          | Roles.ROLE_SOUTHEAST_ASIA_DEV | HttpStatus.NOT_FOUND
+            "the role is not allowed"               | PROFILE_ID      | null          | Roles.ROLE_SOUTH_ASIA_DEV     | HttpStatus.FORBIDDEN
     }
 }

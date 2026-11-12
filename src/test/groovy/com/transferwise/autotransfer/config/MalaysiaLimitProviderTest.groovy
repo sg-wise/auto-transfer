@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.infrastructure.service.limits.MalaysiaLimit
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Profile
 import spock.lang.Specification
+import spock.lang.Unroll
 
 import static org.mockito.Mockito.doReturn
 import static org.mockito.Mockito.mock
@@ -19,43 +20,21 @@ class MalaysiaLimitProviderTest extends Specification {
         limitProvider = new MalaysiaLimitProvider(features)
     }
 
-    def "getLimitAmount returns the current limit when features not set"() {
-        when:
-            def limitAmount = limitProvider.getLimitAmount(profile)
-            def limitCcy = limitProvider.getLimitCurrency()
-            def targetBalanceAmountAfterExcessRefund = limitProvider.getTargetBalanceAmountAfterExcessRefund(profile)
-        then:
-            limitAmount == BigDecimal.valueOf(20_000)
-            limitCcy == SiteCurrency.MYR
-            targetBalanceAmountAfterExcessRefund == BigDecimal.valueOf(19_900)
-    }
-
-    def "getLimitAmount returns the current limit when feature flag is turned on"() {
+    @Unroll
+    def "returns limit #limit, trigger #trigger and target #target when lowered flag is #lowered and 50k flag is #increased"() {
         given:
-            doReturn(true).when(features).isEnabledForProfile(MalaysiaLimitProvider.LOWERED_MALAYSIA_HOLD_LIMIT_FOR_INTERNAL_TESTING_FEATURE_FLAG, profile.id)
-        when:
-            def limitAmount = limitProvider.getLimitAmount(profile)
-            def limitCcy = limitProvider.getLimitCurrency()
-            def targetBalanceAmountAfterExcessRefund = limitProvider.getTargetBalanceAmountAfterExcessRefund(profile)
-        then:
-            limitAmount == BigDecimal.valueOf(100)
-            limitCcy == SiteCurrency.MYR
-            targetBalanceAmountAfterExcessRefund == BigDecimal.valueOf(19_900)
-    }
-
-    def "getRemediationTriggerAmount returns 20001 when feature flag is not set"() {
-        when:
-            def remediationTrigger = limitProvider.getRemediationTriggerAmount(profile)
-        then:
-            remediationTrigger == BigDecimal.valueOf(20_001)
-    }
-
-    def "getRemediationTriggerAmount returns lowered limit when feature flag is turned on"() {
-        given:
-            doReturn(true).when(features).isEnabledForProfile(MalaysiaLimitProvider.LOWERED_MALAYSIA_HOLD_LIMIT_FOR_INTERNAL_TESTING_FEATURE_FLAG, profile.id)
-        when:
-            def remediationTrigger = limitProvider.getRemediationTriggerAmount(profile)
-        then:
-            remediationTrigger == BigDecimal.valueOf(100)
+            doReturn(lowered).when(features).isEnabledForProfile(MalaysiaLimitProvider.LOWERED_MALAYSIA_HOLD_LIMIT_FOR_INTERNAL_TESTING_FEATURE_FLAG, profile.id)
+            doReturn(increased).when(features).assignForProfile(MalaysiaLimitProvider.MALAYSIA_HOLD_LIMIT_50K_FEATURE_FLAG, profile.id)
+        expect:
+            limitProvider.getLimitCurrency() == SiteCurrency.MYR
+            limitProvider.getLimitAmount(profile) == BigDecimal.valueOf(limit)
+            limitProvider.getRemediationTriggerAmount(profile) == BigDecimal.valueOf(trigger)
+            limitProvider.getTargetBalanceAmountAfterExcessRefund(profile) == BigDecimal.valueOf(target)
+        where:
+            lowered | increased || limit  | trigger | target
+            false   | false     || 20_000 | 20_001  | 19_900
+            false   | true      || 50_000 | 50_001  | 49_900
+            true    | false     || 100    | 100     | 19_900
+            true    | true      || 100    | 100     | 49_900
     }
 }

@@ -10,6 +10,10 @@ import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.*;
 import com.transferwise.autotransfer.model.holdlimitexceeded.*;
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach;
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason;
+import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.autotransfer.util.DefaultJsonConverter;
+import com.transferwise.common.baseutils.jackson.JsonConverter;
+import com.transferwise.tasks.ITasksService;
 import com.wise.common.security.annotations.AllOf;
 import com.wise.common.security.annotations.SecurityPolicy;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +23,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping(path = {"/v1/profiles/{profileId}/hold-limit-remediation"})
@@ -45,6 +50,10 @@ public class HoldLimitExceededRemediationController {
     private ManualHoldLimitRemediationComplete manualHoldLimitRemediationComplete;
     @Autowired
     private HoldLimitBreachService holdLimitBreachService;
+    @Autowired
+    private ITasksService tasksService;
+
+    private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 
 
     @SecurityPolicy(anyOf = {
@@ -180,6 +189,23 @@ public class HoldLimitExceededRemediationController {
             log.error("[HoldLimitExceededRemediationController] Error while closing holdLimitBreach task {} for profile: {} ", holdLimitBreachId, profileId, e);
             return ResponseEntity.internalServerError().build();
         }
+    }
+
+    // Releases the reservations of open breaches that now fit under the hold limit, e.g. after the limit goes up.
+    @PostMapping(path = "/release-below-limit")
+    @SecurityPolicy(anyOf = {
+        @AllOf(SouthEastAsiaDevPolicy.class)
+    })
+    public ResponseEntity<String> releaseReservationsBelowHoldLimit(@PathVariable Long profileId) {
+        if (holdLimitBreachRecordService.getAllOpenHoldLimitBreachForProfileId(profileId).isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("No open hold limit breach for profile " + profileId);
+        }
+        log.info("[HoldLimitExceededRemediationController] Scheduling HOLD_LIMIT_RESERVATION_RELEASE task for profile {}", profileId);
+        tasksService.addTask(new ITasksService.AddTaskRequest()
+            .setType(TaskType.HOLD_LIMIT_RESERVATION_RELEASE.name())
+            .setTaskId(UUID.randomUUID())
+            .setData(jsonConverter.fromObjectToBytes(new HoldLimitReservationReleaseCommand(profileId, HoldLimitReservationReleaseCommand.ReleaseReason.BELOW_HOLD_LIMIT))));
+        return ResponseEntity.accepted().build();
     }
 
 }
