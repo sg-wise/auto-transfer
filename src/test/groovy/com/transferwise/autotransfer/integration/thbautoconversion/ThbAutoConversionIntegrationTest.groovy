@@ -16,7 +16,6 @@ import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
 import java.time.LocalDateTime
 
 import static org.mockito.ArgumentMatchers.any
-import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doReturn
 
 class ThbAutoConversionIntegrationTest extends BaseIntegrationSpec {
@@ -27,10 +26,9 @@ class ThbAutoConversionIntegrationTest extends BaseIntegrationSpec {
     }
 
     def "THB auto-conversion task is queued when Thai profile receives a non-THB deposit with BALANCE_INCOMING_DEPOSIT attribute"() {
-        given: "THB auto-conversion feature is enabled"
+        given: "a deposit event"
             def depositEvent = EventFactory.aDepositEvent()
             def profileId = depositEvent.profileId
-            doReturn(true).when(features).isEnabledForProfile(eq("TH_MCA_ENABLED"), eq(profileId))
 
         and: "a deposit event for a Thai personal profile created after MCA registration closure date (2026-01-21)"
             def sourceBalanceId = depositEvent.target.balanceId
@@ -70,10 +68,9 @@ class ThbAutoConversionIntegrationTest extends BaseIntegrationSpec {
     }
 
     def "THB auto-conversion task is queued when Thai profile receives a Wise-to-Wise transfer (EXTERNAL_API from different profile)"() {
-        given: "THB auto-conversion feature is enabled"
+        given: "a deposit event"
             def depositEvent = EventFactory.aDepositEvent()
             def profileId = depositEvent.profileId
-            doReturn(true).when(features).isEnabledForProfile(eq("TH_MCA_ENABLED"), eq(profileId))
 
         and: "a deposit event for a Thai personal profile created after MCA registration closure date (2026-01-21)"
             def sourceBalanceId = depositEvent.target.balanceId
@@ -114,10 +111,9 @@ class ThbAutoConversionIntegrationTest extends BaseIntegrationSpec {
     }
 
     def "THB auto-conversion task is queued when Thai profile receives a deposit with WISE_ACCOUNT_CHECKOUT attribute (bill split)"() {
-        given: "THB auto-conversion feature is enabled"
+        given: "a deposit event"
             def depositEvent = EventFactory.aDepositEvent()
             def profileId = depositEvent.profileId
-            doReturn(true).when(features).isEnabledForProfile(eq("TH_MCA_ENABLED"), eq(profileId))
 
         and: "a deposit event for a Thai personal profile created after MCA registration closure date (2026-01-21)"
             def sourceBalanceId = depositEvent.target.balanceId
@@ -157,10 +153,9 @@ class ThbAutoConversionIntegrationTest extends BaseIntegrationSpec {
     }
 
     def "THB auto-conversion task is NOT queued when transfer is a self top-up (EXTERNAL_API from same profile)"() {
-        given: "THB auto-conversion feature is enabled"
+        given: "a deposit event"
             def depositEvent = EventFactory.aDepositEvent()
             def profileId = depositEvent.profileId
-            doReturn(true).when(features).isEnabledForProfile(eq("TH_MCA_ENABLED"), eq(profileId))
 
         and: "a deposit event for a Thai personal profile created after MCA registration closure date (2026-01-21)"
             def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId)
@@ -190,10 +185,9 @@ class ThbAutoConversionIntegrationTest extends BaseIntegrationSpec {
     }
 
     def "THB auto-conversion task is NOT queued when transfer cannot be found"() {
-        given: "THB auto-conversion feature is enabled"
+        given: "a deposit event"
             def depositEvent = EventFactory.aDepositEvent()
             def profileId = depositEvent.profileId
-            doReturn(true).when(features).isEnabledForProfile(eq("TH_MCA_ENABLED"), eq(profileId))
 
         and: "a deposit event for a Thai personal profile created after MCA registration closure date (2026-01-21)"
             def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId)
@@ -216,36 +210,10 @@ class ThbAutoConversionIntegrationTest extends BaseIntegrationSpec {
             tasks.isEmpty()
     }
 
-    def "THB auto-conversion task is NOT queued when feature flag is disabled"() {
-        given: "THB auto-conversion feature is disabled"
-            def depositEvent = EventFactory.aDepositEvent()
-            def profileId = depositEvent.profileId
-            doReturn(false).when(features).isEnabledForProfile(eq("TH_MCA_ENABLED"), eq(profileId))
-
-        and: "a deposit event for a Thai personal profile"
-
-            def profile = PersonalProfileTestBuilder.aPersonalProfile(profileId)
-                .withCountryIso3Code("THA")
-                .withCreatedAt(LocalDateTime.of(2024, 6, 15, 10, 0))
-                .build()
-
-        and: "profile client returns the Thai profile"
-            doReturn(profile).when(profileClient).getProfileById(profileId)
-
-        when: "deposit event is sent"
-            wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
-            Thread.sleep(1000)
-
-        then: "THB_AUTO_CONVERSION task is NOT enqueued"
-            def tasks = testTaskHelper.getTasks(TaskType.THB_AUTO_CONVERSION.name(), WkpTwTaskParams.WKP_SUB_TYPE)
-            tasks.isEmpty()
-    }
-
     def "THB auto-conversion task is NOT queued when profile was created before MCA registration closure date"() {
-        given: "THB auto-conversion feature is enabled"
+        given: "a deposit event"
             def depositEvent = EventFactory.aDepositEvent()
             def profileId = depositEvent.profileId
-            doReturn(true).when(features).isEnabledForProfile(eq("TH_MCA_ENABLED"), eq(profileId))
 
         and: "a deposit event for a Thai personal profile created BEFORE MCA registration closure date (2026-01-21)"
 

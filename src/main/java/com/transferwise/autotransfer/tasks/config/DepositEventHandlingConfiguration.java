@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.tasks.config;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.config.NearHoldLimit;
@@ -61,7 +60,6 @@ import static com.transferwise.autotransfer.util.BorderlessDepositUtil.getTransf
 public class DepositEventHandlingConfiguration {
 
     private static final String TRANSFER_CHANNEL = "TRANSFER";
-    private static final String TH_MCA_ENABLED = "TH_MCA_ENABLED";
     private static final LocalDate THAILAND_MCA_ONBOARDING_CLOSURE_DATE = LocalDate.of(2026, 1, 21);
     private static final TransferAttributeDto INITIATION_FLOW_BALANCE_INCOMING_DEPOSIT = TransferAttributeDto.builder()
         .type(TransferAttributeType.INITIATION_FLOW.name())
@@ -85,7 +83,6 @@ public class DepositEventHandlingConfiguration {
     private final GetGroupLimit getGroupLimit;
     private final ProfileService profileService;
     private final TransferClient transferClient;
-    private final Features features;
 
     public final ITaskRetryPolicy receiveOnlyDepositProcessingRetryPolicy =
         new ExponentialTaskRetryPolicy().setDelay(Duration.ofSeconds(15))
@@ -240,10 +237,6 @@ public class DepositEventHandlingConfiguration {
 
     private boolean isThbAutoConversionEvent(DepositEvent depositEvent) {
         Long profileId = depositEvent.getProfileId();
-
-        if (!features.isEnabledForProfile(TH_MCA_ENABLED, profileId)) {
-            return false;
-        }
 
         if (SiteCurrency.THB.equals(depositEvent.getTarget().getAmount().getCurrency())) {
             log.info("Deposit event for profileId: {} is THB, skipping THB auto-conversion", depositEvent.getProfileId());
