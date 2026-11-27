@@ -5,6 +5,7 @@ import com.transferwise.account.interfaces.v2.AccountDetailsType
 import com.transferwise.autotransfer.integration.TestFixtures
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.model.CreateReceiveOnlyAccountRequest
+import com.transferwise.autotransfer.persistence.model.ProfileReceiveOnlyAccount
 import com.transferwise.autotransfer.receiveonly.service.PieceOfEvidenceStateChangePublisher
 import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyAccountService
 import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyAccountValidationException
@@ -76,6 +77,37 @@ class IdrReceiveOnlyAccountServiceIntTest extends BaseIntegrationSpec {
                 )
                 return events.any { it.profileId == profileId && it.type == PieceOfEvidenceType.INDONESIA_RECEIVE_BANK_ACCOUNT && it.state == PieceOfEvidenceState.NO_DATA }
             }
+    }
+
+    def "NO_DATA is published only when no active mapping in the same currency is left after deactivation"() {
+        given: "Profile with an active IDR mapping and another active mapping"
+            Long profileId = RandomUtils.nextLong()
+            Long idrRecipientId = RandomUtils.nextLong()
+            profileReceiveOnlyAccountRepository.save(ProfileReceiveOnlyAccount.builder()
+                .profileId(profileId)
+                .recipientId(idrRecipientId)
+                .ccy(SiteCurrency.IDR.name())
+                .active(true)
+                .build())
+            profileReceiveOnlyAccountRepository.save(ProfileReceiveOnlyAccount.builder()
+                .profileId(profileId)
+                .recipientId(RandomUtils.nextLong())
+                .ccy(otherCcy.name())
+                .active(true)
+                .build())
+            when(accountDetailsClient.getAccount(idrRecipientId)).thenReturn(
+                new Account(id: idrRecipientId, type: AccountDetailsType.IndonesianLocal.name(), currency: SiteCurrency.IDR.name()))
+
+        when: "Deactivating the IDR mapping"
+            receiveOnlyAccountService.deactivateReceiveOnlyBankAccountMappingForProfile(profileId, idrRecipientId)
+
+        then:
+            tkmsRegisteredMessagesCollector.getRegisteredMessages(PieceOfEvidenceStateChangePublisher.IN_PIECE_OF_EVIDENCE_STATE_CHANGE_TOPIC).size() == noDataEvents
+
+        where:
+            otherCcy         | noDataEvents
+            SiteCurrency.IDR | 0
+            SiteCurrency.HKD | 1
     }
 
     def "sole trader name mismatch throws validation exception"() {

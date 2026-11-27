@@ -97,6 +97,10 @@ public class ReceiveOnlyAccountService {
         return profileReceiveOnlyAccountRepository.findByProfileIdAndActiveIsTrue(profileId);
     }
 
+    public List<ProfileReceiveOnlyAccount> getAllReceiveOnlyBankAccountMappingsForProfile(Long profileId) {
+        return profileReceiveOnlyAccountRepository.findAllByProfileIdOrderById(profileId);
+    }
+
     public ProfileReceiveOnlyAccount deactivateReceiveOnlyBankAccountMappingForProfile(Long profileId, Long recipientId) {
         var response = profileReceiveOnlyAccountRepository
             .findByProfileIdAndRecipientId(profileId, recipientId)
@@ -106,6 +110,13 @@ public class ReceiveOnlyAccountService {
             }).orElseThrow(() ->
                 new IllegalArgumentException("No receive only account found for profileId: " + profileId + " and recipientId: " + recipientId)
             );
+
+        // Duplicate active mappings can exist, and NO_DATA would wrongly clear the evidence of the one that stays active.
+        // Evidence is per currency, so only a mapping in the same currency keeps it.
+        if (profileReceiveOnlyAccountRepository.existsByProfileIdAndCcyAndActiveIsTrue(profileId, response.getCcy())) {
+            log.info("Not publishing NO_DATA evidence for profileId: {} as it still has an active {} receive only account", profileId, response.getCcy());
+            return response;
+        }
 
         var account = accountDetailsClient.getAccount(response.getRecipientId());
         var handler = getHandler(SiteCurrency.valueOf(response.getCcy()), account.getType());

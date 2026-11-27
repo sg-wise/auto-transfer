@@ -203,6 +203,34 @@ class ProfileReceiveOnlyAccountControllerIntSpec extends BaseControllerSpec {
                     "active":true}""", JsonCompareMode.LENIENT)
     }
 
+    def "It can list all Receive Only Accounts for profile regardless of activeness"() {
+        given:
+            def profileId = 1L
+            [[2L, true], [3L, false], [4L, true]].each { recipientId, active ->
+                profileReceiveOnlyAccountRepository.save(ProfileReceiveOnlyAccount.builder()
+                    .profileId(profileId)
+                    .recipientId(recipientId)
+                    .ccy("IDR")
+                    .active(active)
+                    .build())
+            }
+            profileReceiveOnlyAccountRepository.save(ProfileReceiveOnlyAccount.builder()
+                .profileId(99L)
+                .recipientId(5L)
+                .ccy("IDR")
+                .active(true)
+                .build())
+        expect:
+            webTestClient.get()
+                .uri("/v1/receive-only/${profileId}/accounts").accept(MediaType.APPLICATION_JSON)
+                .headers(getBackofficeHeaders(Roles.ROLE_SOUTHEAST_ASIA_DEV))
+                .exchange()
+                .expectStatus().isOk().expectBody().json("""[
+                    {"recipientId":2,"active":true},
+                    {"recipientId":3,"active":false},
+                    {"recipientId":4,"active":true}]""", JsonCompareMode.LENIENT)
+    }
+
     def "It cannot get receive Only active account for profile"() {
         given:
             def profileId = 1L

@@ -16,6 +16,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping(path = {"/v1/receive-only/{profileId}/"})
 @RequiredArgsConstructor
@@ -88,6 +90,11 @@ public class ProfileReceiveOnlyAccountController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
+    }
+
+    @GetMapping(path = "accounts")
+    public ResponseEntity<List<ProfileReceiveOnlyAccount>> getAllReceiveOnlyAccounts(@PathVariable("profileId") Long profileId) {
+        return ResponseEntity.ok(receiveOnlyAccountService.getAllReceiveOnlyBankAccountMappingsForProfile(profileId));
     }
 
     @PostMapping(path = "{recipientId}/deactivate", consumes = "application/json")
