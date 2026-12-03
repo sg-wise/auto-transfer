@@ -6,7 +6,6 @@ import com.transferwise.autotransfer.model.holdlimitexceeded.StartHoldLimitRemed
 import com.transferwise.autotransfer.tasks.TaskType;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.autotransfer.util.ExcessMoneyUtil;
-import com.transferwise.common.baseutils.clock.ClockHolder;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.tasks.ITasksService;
 import com.transferwise.tasks.domain.ITask;
@@ -16,8 +15,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,7 +47,8 @@ public class StartHoldLimitRemediationDelayedTaskProcessor implements ISyncTaskP
                 return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
             }
 
-            var taskId = generateTaskIdForStartRemediationTask(command.profileId());
+            final var runAfterTime = ExcessMoneyUtil.getNextEndOfDayRunTime(SINGAPORE_ZONE);
+            final var taskId = generateTaskIdForStartRemediationTask(command.profileId(), runAfterTime.toLocalDate());
             var commandToEnqueue = new StartHoldLimitRemediationCommand(
                 command.profileId(),
                 excessMoney.get().getExcessAmount().getValue(),
@@ -64,7 +64,7 @@ public class StartHoldLimitRemediationDelayedTaskProcessor implements ISyncTaskP
                 .setTaskId(taskId)
                 .setData(jsonConverter.fromObjectToBytes(commandToEnqueue))
                 .setType(TaskType.START_HOLD_LIMIT_REMEDIATION.name())
-                .setRunAfterTime(ExcessMoneyUtil.getExcessMoneyTaskRunTime(excessMoney.get().getTriggeredRule().getRefundTime())));
+                .setRunAfterTime(runAfterTime));
             return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
         } catch (Exception ex) {
             log.error("Error occurred while processing. Will commit and retry. Exception: {}", ex.getMessage(), ex);
@@ -72,10 +72,10 @@ public class StartHoldLimitRemediationDelayedTaskProcessor implements ISyncTaskP
         }
     }
 
-    // Ensures that there is one remediation task in a day for a profile
-    public UUID generateTaskIdForStartRemediationTask(Long profileId) {
-        String currentDate = ZonedDateTime.now(ClockHolder.getClock().withZone(SINGAPORE_ZONE)).format(DATE_FORMATTER);
-        return UUID.nameUUIDFromBytes(("sg-remediation-" + profileId + "-" + currentDate).getBytes(StandardCharsets.UTF_8));
+    // Ensures that there is one remediation task per scheduled day for a profile
+    private UUID generateTaskIdForStartRemediationTask(Long profileId, LocalDate reservationDate) {
+        final String date = reservationDate.format(DATE_FORMATTER);
+        return UUID.nameUUIDFromBytes(("sg-remediation-" + profileId + "-" + date).getBytes(StandardCharsets.UTF_8));
     }
 
 }

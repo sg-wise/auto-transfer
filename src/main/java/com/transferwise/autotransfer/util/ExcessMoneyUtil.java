@@ -8,6 +8,7 @@ import com.transferwise.profile.interfaces.Profile;
 import lombok.experimental.UtilityClass;
 
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Set;
 
@@ -37,6 +38,12 @@ public class ExcessMoneyUtil {
             .withMinute(EOD_REFUND_WINDOW_START.getMinute())
             .withSecond(EOD_REFUND_WINDOW_START.getSecond())
             .withNano(0);
+    }
+
+    public ZonedDateTime getNextEndOfDayRunTime(ZoneId zoneId) {
+        final ZonedDateTime now = ZonedDateTime.now(ClockHolder.getClock().withZone(zoneId));
+        final ZonedDateTime endOfDay = now.with(EOD_REFUND_WINDOW_START);
+        return now.isAfter(endOfDay) ? endOfDay.plusDays(1) : endOfDay;
     }
 
     public boolean isProfileEnabledForSgHoldLimitRemediation(Profile profile) {
