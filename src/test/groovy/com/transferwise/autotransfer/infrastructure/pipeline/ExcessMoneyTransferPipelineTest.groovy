@@ -14,6 +14,8 @@ import com.transferwise.autotransfer.model.ExcessMoney
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.autotransfer.util.SystemOptions
+import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.autotransfer.utils.BalanceHelper
 import com.transferwise.autotransfer.utils.SimpleRateImpl
 import com.transferwise.fx.payment.SiteCurrency
@@ -34,6 +36,7 @@ import spock.lang.Specification
 import spock.lang.Unroll
 import static com.transferwise.autotransfer.factory.QuoteResponseFactory.aQuoteResponse
 import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForSingapore
+import static com.transferwise.autotransfer.infrastructure.service.ExcessMoneyMockRules.getDefaultTestRuleForMalaysia
 
 class ExcessMoneyTransferPipelineTest extends Specification {
 
@@ -55,6 +58,43 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         excessMoneyTransferPipeline.payinServiceClient = Mock(RestPayinServiceClient)
         excessMoneyTransferPipeline.tasksService = Mock(TasksService)
         excessMoneyTransferPipeline.taskDataSerializer = Mock(TaskDataSerializer)
+        excessMoneyTransferPipeline.systemOptionService = Mock(ISystemOptionService)
+        excessMoneyTransferPipeline.systemOptionService.getBooleanValue(SystemOptions.ENABLE_SG_HOLD_LIMIT_REMEDIATION, true) >> true
+    }
+
+    def "does not transfer Singapore excess money when the option is disabled"() {
+        given:
+            def profileId = 20L
+            def excessMoney = new ExcessMoney(getDefaultTestRuleForSingapore(),
+                new MoneyValue(100G, SiteCurrency.SGD), new MoneyValue(100G, SiteCurrency.SGD),
+                ProfileFactory.aProfileWithProperties(id: profileId))
+            def transfer = new ExcessMoneyTransfer(excessMoney, null, 10L)
+
+        when:
+            excessMoneyTransferPipeline.process(profileId, profileId, SiteCurrency.SGD, UUID.randomUUID(), 1L)
+
+        then:
+            1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, SiteCurrency.SGD) >> Optional.of(transfer)
+            1 * excessMoneyTransferPipeline.systemOptionService.getBooleanValue(SystemOptions.ENABLE_SG_HOLD_LIMIT_REMEDIATION, true) >> false
+            0 * excessMoneyTransferPipeline.accountDetailsClient._
+            0 * excessMoneyTransferPipeline.tasksService._
+    }
+
+    def "the Singapore option does not stop Malaysian excess-money processing"() {
+        given:
+            def profileId = 20L
+            def excessMoney = new ExcessMoney(getDefaultTestRuleForMalaysia(),
+                new MoneyValue(100G, SiteCurrency.MYR), new MoneyValue(100G, SiteCurrency.MYR),
+                ProfileFactory.aProfileWithProperties(id: profileId))
+            def transfer = new ExcessMoneyTransfer(excessMoney, null, null)
+
+        when:
+            excessMoneyTransferPipeline.process(profileId, profileId, SiteCurrency.MYR, UUID.randomUUID(), 1L)
+
+        then:
+            1 * excessMoneyTransferPipeline.excessMoneyTransferService.getExcessMoneyTransfer(profileId, SiteCurrency.MYR) >> Optional.of(transfer)
+            0 * excessMoneyTransferPipeline.systemOptionService._
+            1 * excessMoneyTransferPipeline.notificationService.notify(_ as String)
     }
 
     def "excess money transfer pipeline skips profiles without excess money"() {

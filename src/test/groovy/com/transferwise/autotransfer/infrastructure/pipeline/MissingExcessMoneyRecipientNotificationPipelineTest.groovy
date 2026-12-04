@@ -13,7 +13,9 @@ import com.transferwise.autotransfer.service.messaging.notification.Notification
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService
 import com.transferwise.autotransfer.tasks.handler.MissingExcessMoneyRecipientNotificationTaskHandler
 import com.transferwise.autotransfer.tasks.processor.MissingExcessMoneyRecipientNotificationTaskProcessor
+import com.transferwise.autotransfer.util.SystemOptions
 import com.transferwise.common.domain.Country
+import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.profile.interfaces.Address
 import com.transferwise.profile.interfaces.PersonalProfile
@@ -40,8 +42,27 @@ class MissingExcessMoneyRecipientNotificationPipelineTest extends Specification 
         missingExcessMoneyRecipientNotificationPipeline.notificationClient = Mock(INotificationServiceClient)
         missingExcessMoneyRecipientNotificationPipeline.balanceLimitService = Mock(BalanceLimitService)
         missingExcessMoneyRecipientNotificationPipeline.notificationHandlerService = new NotificationHandlerService()
+        missingExcessMoneyRecipientNotificationPipeline.systemOptionService = Mock(ISystemOptionService)
+        missingExcessMoneyRecipientNotificationPipeline.systemOptionService.getBooleanValue(SystemOptions.ENABLE_SG_HOLD_LIMIT_REMEDIATION, true) >> true
 
         missingExcessMoneyRecipientNotificationTaskHandler = new MissingExcessMoneyRecipientNotificationTaskHandler(missingExcessMoneyRecipientNotificationTaskProcessor)
+    }
+
+    def "disabled Singapore remediation skips the missing-account notification and deactivation"() {
+        given:
+            def profile = ProfileFactory.aProfileWithProperties(id: 20L, country: Country.SG)
+            def excess = new ExcessMoney(getDefaultTestRuleForSingapore(), new MoneyValue(100G, SiteCurrency.SGD),
+                new MoneyValue(100G, SiteCurrency.SGD), profile)
+
+        when:
+            missingExcessMoneyRecipientNotificationPipeline.process(10L, 20L, SiteCurrency.SGD, 1L, true)
+
+        then:
+            1 * missingExcessMoneyRecipientNotificationPipeline.excessMoneyTransferService.getExcessMoneyTransfer(10L, SiteCurrency.SGD) >>
+                Optional.of(new ExcessMoneyTransfer(excess, null, null))
+            1 * missingExcessMoneyRecipientNotificationPipeline.systemOptionService.getBooleanValue(SystemOptions.ENABLE_SG_HOLD_LIMIT_REMEDIATION, true) >> false
+            0 * missingExcessMoneyRecipientNotificationPipeline.notificationClient._
+            0 * missingExcessMoneyRecipientNotificationPipeline.balanceLimitService._
     }
 
     def "missing excess money recipient notification pipeline skips notifications for events without excess money"() {

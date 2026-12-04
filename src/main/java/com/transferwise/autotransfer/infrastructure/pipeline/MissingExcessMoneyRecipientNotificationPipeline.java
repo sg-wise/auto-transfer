@@ -9,9 +9,11 @@ import com.transferwise.autotransfer.infrastructure.service.NotificationHandlerS
 import com.transferwise.autotransfer.model.ExcessMoney;
 import com.transferwise.autotransfer.model.ExcessMoneyTransfer;
 import com.transferwise.autotransfer.model.notification.CreateMessageCommand;
+import com.transferwise.autotransfer.util.SystemOptions;
 import com.transferwise.autotransfer.service.messaging.notification.Notification;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.common.domain.Country;
+import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 
@@ -35,6 +37,8 @@ public class MissingExcessMoneyRecipientNotificationPipeline {
     private BalanceLimitService balanceLimitService;
     @Autowired
     private NotificationHandlerService notificationHandlerService;
+    @Autowired
+    private ISystemOptionService systemOptionService;
 
     public void process(Long profileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, long processingTriesCount, boolean shouldDeactivateImmediately) {
         log.info("[MISSING EXCESS MONEY RECIPIENT] Processing notification for profile {} try count {}", excessMoneyProfileId, processingTriesCount);
@@ -44,6 +48,11 @@ public class MissingExcessMoneyRecipientNotificationPipeline {
             return;
         }
         ExcessMoneyTransfer excessMoneyTransfer = maybeExcessMoneyTransfer.get();
+        if (excessMoneyTransfer.getExcessMoney().getTriggeredRule().getProfileCountry() == Country.SG
+            && !systemOptionService.getBooleanValue(SystemOptions.ENABLE_SG_HOLD_LIMIT_REMEDIATION, true)) {
+            log.info("Singapore hold-limit remediation is disabled; skipping missing-account notification for profile {}", excessMoneyProfileId);
+            return;
+        }
         if (excessMoneyTransfer.getRecipientId() == null) {
             log.info("[MISSING EXCESS MONEY RECIPIENT] start handle missingExcessMoneyRecipientException for profile {} " +
                 "and excess money {}", excessMoneyProfileId, excessMoneyTransfer.getExcessMoney().getExcessAmount().getValue());

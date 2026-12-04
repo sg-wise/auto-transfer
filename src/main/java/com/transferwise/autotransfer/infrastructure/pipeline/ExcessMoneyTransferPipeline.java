@@ -15,7 +15,10 @@ import com.transferwise.autotransfer.model.ExcessMoneyTransferCheckEvent;
 import com.transferwise.autotransfer.model.ExcessMoneyTransferFailedEvent;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
 import com.transferwise.autotransfer.tasks.TaskType;
+import com.transferwise.autotransfer.util.SystemOptions;
 import com.transferwise.common.baseutils.clock.ClockHolder;
+import com.transferwise.common.domain.Country;
+import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.AssociatedUser;
 import com.transferwise.profile.interfaces.BusinessProfile;
@@ -102,6 +105,9 @@ public class ExcessMoneyTransferPipeline {
     @Autowired
     private TaskDataSerializer taskDataSerializer;
 
+    @Autowired
+    private ISystemOptionService systemOptionService;
+
     public void process(Long depositProfileId, Long excessMoneyProfileId, SiteCurrency depositCurrency, UUID uniqueTransferId, Long processingTriesCount) {
         Optional<ExcessMoneyTransfer> maybeExcessMoneyTransfer = excessMoneyTransferService.getExcessMoneyTransfer(depositProfileId, depositCurrency);
         if (maybeExcessMoneyTransfer.isEmpty() || !maybeExcessMoneyTransfer.get().getExcessMoney().getProfile().getId()
@@ -110,6 +116,11 @@ public class ExcessMoneyTransferPipeline {
             return;
         }
         ExcessMoneyTransfer excessMoneyTransfer = maybeExcessMoneyTransfer.get();
+        if (excessMoneyTransfer.getExcessMoney().getTriggeredRule().getProfileCountry() == Country.SG
+            && !systemOptionService.getBooleanValue(SystemOptions.ENABLE_SG_HOLD_LIMIT_REMEDIATION, true)) {
+            log.info("Singapore hold-limit remediation is disabled; skipping excess-money transfer for profile {}", excessMoneyProfileId);
+            return;
+        }
 
         MoneyValue excessAmount = excessMoneyTransfer.getExcessMoney().getExcessAmount();
         ExcessMoneyAccountModel excessMoneyAccount = excessMoneyTransfer.getExcessMoneyAccount();
