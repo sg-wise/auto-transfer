@@ -90,7 +90,7 @@ com.transferwise.common:tw-spyql-core:1.9.0=productionRuntimeClasspath,runtimeCl
 com.transferwise.common:tw-spyql-starter:1.9.0=productionRuntimeClasspath,runtimeClasspath,testRuntimeClasspath
 com.transferwise.common:tw-system-option-sb4:5.6.0=compileClasspath,productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.transferwise.common:wise-environment-starter:0.4.1=productionRuntimeClasspath,runtimeClasspath,testRuntimeClasspath
-com.transferwise.japan-verification-service:japan-verification-client:5.0.1=compileClasspath,productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+com.transferwise.japan-verification-service:japan-verification-client:5.0.2=compileClasspath,productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.transferwise.japan-verification-service:japan-verification-interface:5.1.0=compileClasspath,productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.transferwise.kafka:tw-kafka-client-sb4:1.6.1=productionRuntimeClasspath,runtimeClasspath,testRuntimeClasspath
 com.transferwise.kafka:tw-kafka-client-starter-sb4:1.6.1=productionRuntimeClasspath,runtimeClasspath,testRuntimeClasspath
@@ -180,7 +180,6 @@ com.transferwise:tw-api-authorization-spring-wise-security-test-starter-sb4:10.0
 com.transferwise:tw-currency:5.4.0=compileClasspath,productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.transferwise:tw-legal-entity:2.18.0=productionRuntimeClasspath,runtimeClasspath,testRuntimeClasspath
 com.transferwise:tw-name-match:3.3.0=productionRuntimeClasspath,runtimeClasspath,testRuntimeClasspath
-com.transferwise:tw-rest-client:4.1.0=compileClasspath,productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.transferwise:twcard-address-formatter:3.4.0=productionRuntimeClasspath,runtimeClasspath,testRuntimeClasspath
 com.transferwise:verification-client:2.57.0=compileClasspath,productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.transferwise:verification-evidence-interfaces:1.37.1=compileClasspath,productionRuntimeClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath

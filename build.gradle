@@ -265,7 +265,6 @@ dependencies {
     runtimeOnly 'com.transferwise.kafka:tw-kafka-client-starter'
     runtimeOnly "com.transferwise.common:tw-entrypoints-starter"
 
-    implementation "com.transferwise:tw-rest-client"
 
     // commenting out as no incident generators implemented as of now
     // compile "com.transferwise.common:tw-incidents:${twIncidentsVersion}"
