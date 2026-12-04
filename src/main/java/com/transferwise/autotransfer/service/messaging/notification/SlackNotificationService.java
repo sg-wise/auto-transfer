@@ -4,7 +4,6 @@ import com.transferwise.common.servicecomms.ServiceCallManager;
 import java.time.Duration;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -14,7 +13,6 @@ import org.springframework.web.reactive.function.client.WebClient;
 @Slf4j
 @Component
 @Profile({"production-kubernetes"})
-@EnableConfigurationProperties(SlackProperties.class)
 public class SlackNotificationService implements NotificationService {
     private final WebClient webClient;
     private final ServiceCallManager serviceCallManager;

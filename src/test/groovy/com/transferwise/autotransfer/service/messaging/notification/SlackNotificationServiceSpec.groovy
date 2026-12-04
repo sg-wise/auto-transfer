@@ -7,11 +7,16 @@ import com.transferwise.common.baseutils.meters.cache.MeterCache
 import com.transferwise.common.servicecomms.ServiceCallManager
 import com.transferwise.common.servicecomms.webclient.DefaultHttpClientBuilderFactory
 import com.transferwise.common.servicecomms.webclient.DefaultWebClientBuilderFactory
+import com.transferwise.common.servicecomms.webclient.HttpClientBuilderFactory
+import com.transferwise.common.servicecomms.webclient.WebClientBuilderFactory
 import com.transferwise.common.servicecomms.webclient.WebClientDefaults
 import com.transferwise.common.servicecomms.webclient.WebClientProperties
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import org.springframework.boot.autoconfigure.AutoConfigurations
+import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAutoConfiguration
+import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import spock.lang.Specification
 import tools.jackson.databind.json.JsonMapper
 
@@ -25,6 +30,8 @@ class SlackNotificationServiceSpec extends Specification {
     ServiceCallManager.Builder builder = Mock()
     SlackProperties properties = new SlackProperties(enabled: true, userName: "auto-transfer", channel: "test")
     SlackNotificationService service
+    HttpClientBuilderFactory httpClientBuilderFactory
+    WebClientBuilderFactory webClientBuilderFactory
 
     def setup() {
         server.start()
@@ -44,14 +51,40 @@ class SlackNotificationServiceSpec extends Specification {
             .setServiceCallManager(manager)
             .setTimeoutCustomizer(timeoutCustomizer)
             .setWebClientProperties(new WebClientProperties())
-        def webClient = new SlackNotificationConfiguration().slackNotificationWebClient(
-            new DefaultHttpClientBuilderFactory(timeoutCustomizer), new DefaultWebClientBuilderFactory(defaults), properties
-        )
+        httpClientBuilderFactory = new DefaultHttpClientBuilderFactory(timeoutCustomizer)
+        webClientBuilderFactory = new DefaultWebClientBuilderFactory(defaults)
+        def webClient = new SlackNotificationConfiguration().slackNotificationWebClient(httpClientBuilderFactory, webClientBuilderFactory, properties)
         service = new SlackNotificationService(webClient, manager, properties)
     }
 
     def cleanup() {
         server.shutdown()
+    }
+
+    def "production Slack configuration starts with a single bound properties bean"() {
+        when:
+        new ApplicationContextRunner()
+            .withInitializer { context -> context.environment.setActiveProfiles("production-kubernetes") }
+            .withConfiguration(AutoConfigurations.of(ConfigurationPropertiesAutoConfiguration))
+            .withUserConfiguration(SlackProperties, SlackNotificationConfiguration, SlackNotificationService)
+            .withBean(ServiceCallManager, { manager })
+            .withBean(HttpClientBuilderFactory, { httpClientBuilderFactory })
+            .withBean(WebClientBuilderFactory, { webClientBuilderFactory })
+            .withPropertyValues("slack.enabled=true", "slack.url=${properties.url}", "slack.channel=test", "slack.user-name=auto-transfer")
+            .run { context ->
+                assert context.startupFailure == null
+                assert context.getBeansOfType(SlackProperties).size() == 1
+                def boundProperties = context.getBean(SlackProperties)
+                assert boundProperties.enabled
+                assert boundProperties.url == properties.url
+                assert boundProperties.channel == "test"
+                assert boundProperties.userName == "auto-transfer"
+                assert context.getBean("slackNotificationWebClient") != null
+                assert context.getBean(SlackNotificationService) != null
+            }
+
+        then:
+        noExceptionThrown()
     }
 
     def "sends the notification as a JSON POST"() {
