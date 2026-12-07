@@ -59,8 +59,8 @@ class GetGroupLimitSpec extends Specification {
             country    | currency         | limitCurrency    | exchangeRate | expectedLimitAmount | expectedMoneyHeld
             Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 1.0          | 999                 | 500
             Country.NZ | SiteCurrency.NZD | SiteCurrency.NZD | 1.0          | 999                 | 500
-            Country.SG | SiteCurrency.SGD | SiteCurrency.SGD | 1.0          | 1000                | 500
-            Country.SG | SiteCurrency.USD | SiteCurrency.SGD | 1.4          | 1000                | 700
+            Country.SG | SiteCurrency.SGD | SiteCurrency.SGD | 1.0          | 950                 | 500
+            Country.SG | SiteCurrency.USD | SiteCurrency.SGD | 1.4          | 950                 | 700
     }
 
     @Unroll
@@ -97,8 +97,8 @@ class GetGroupLimitSpec extends Specification {
             country    | currency         | limitCurrency    | exchangeRate | expectedLimitAmount | expectedMoneyHeld
             Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 1.0          | 999                 | 500
             Country.NZ | SiteCurrency.NZD | SiteCurrency.NZD | 1.0          | 999                 | 500
-            Country.SG | SiteCurrency.SGD | SiteCurrency.SGD | 1.0          | 1000                | 500
-            Country.SG | SiteCurrency.USD | SiteCurrency.SGD | 1.4          | 1000                | 700
+            Country.SG | SiteCurrency.SGD | SiteCurrency.SGD | 1.0          | 950                 | 500
+            Country.SG | SiteCurrency.USD | SiteCurrency.SGD | 1.4          | 950                 | 700
     }
 
     @Unroll
@@ -146,8 +146,8 @@ class GetGroupLimitSpec extends Specification {
             country    | currency         | limitCurrency    | exchangeRate | expectedLimitAmount | expectedMoneyHeld1 | expectedMoneyHeld2
             Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 1.0          | 999                 | 500                | 1200
             Country.NZ | SiteCurrency.NZD | SiteCurrency.NZD | 1.0          | 999                 | 500                | 1200
-            Country.SG | SiteCurrency.SGD | SiteCurrency.SGD | 1.0          | 1000                | 500                | 1200
-            Country.SG | SiteCurrency.USD | SiteCurrency.SGD | 1.4          | 1000                | 700                | 1680
+            Country.SG | SiteCurrency.SGD | SiteCurrency.SGD | 1.0          | 950                 | 500                | 1200
+            Country.SG | SiteCurrency.USD | SiteCurrency.SGD | 1.4          | 950                 | 700                | 1680
     }
 
     @Unroll

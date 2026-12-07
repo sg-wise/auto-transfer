@@ -34,7 +34,7 @@ class ProfileGroupExcessFundsSpec extends Specification {
             def groupId2 = 790L
             def balanceId1 = 101L
             def balanceId2 = 102L
-            def groupLimit1 = new GroupLimit(BigDecimal.valueOf(1000), SiteCurrency.SGD, "KID")
+            def groupLimit1 = new GroupLimit(BigDecimal.valueOf(950), SiteCurrency.SGD, "KID")
             def groupLimit2 = new GroupLimit(BigDecimal.valueOf(999), SiteCurrency.AUD, "KID")
             def moneyHeldGroupLimit1 = new MoneyHeldGroupLimit(groupLimit1, BigDecimal.valueOf(1500), groupId1)
             def moneyHeldGroupLimit2 = new MoneyHeldGroupLimit(groupLimit2, BigDecimal.valueOf(1200), groupId2)
@@ -98,7 +98,7 @@ class ProfileGroupExcessFundsSpec extends Specification {
             def balanceId1 = 101L
             def balanceId2 = 102L
             def balanceId3 = 103L
-            def groupLimit = new GroupLimit(BigDecimal.valueOf(1000), SiteCurrency.SGD, "KID")
+            def groupLimit = new GroupLimit(BigDecimal.valueOf(950), SiteCurrency.SGD, "KID")
             def moneyHeldGroupLimit = new MoneyHeldGroupLimit(groupLimit, BigDecimal.valueOf(1500), groupId)
 
             def balance1 = BalanceHelper.makeBalance(balanceId1, SiteCurrency.SGD, BigDecimal.valueOf(500))  // Has available amount
@@ -138,7 +138,7 @@ class ProfileGroupExcessFundsSpec extends Specification {
             def groupId = 789L
             def balanceId1 = 101L
             def balanceId2 = 102L
-            def groupLimit = new GroupLimit(BigDecimal.valueOf(1000), SiteCurrency.SGD, "KID")
+            def groupLimit = new GroupLimit(BigDecimal.valueOf(950), SiteCurrency.SGD, "KID")
             def moneyHeldGroupLimit = new MoneyHeldGroupLimit(groupLimit, BigDecimal.valueOf(1500), groupId)
 
             def balance1 = BalanceHelper.makeBalance(balanceId1, SiteCurrency.SGD, BigDecimal.ZERO)

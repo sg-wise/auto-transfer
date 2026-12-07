@@ -41,7 +41,7 @@ public class GetGroupLimit {
             new GroupLimit(BigDecimal.valueOf(999), SiteCurrency.NZD, "KID")
         ),
         Country.SG, List.of(
-            new GroupLimit(BigDecimal.valueOf(1000), SiteCurrency.SGD, "KID")
+            new GroupLimit(BigDecimal.valueOf(950), SiteCurrency.SGD, "KID")
         )
     );
 
