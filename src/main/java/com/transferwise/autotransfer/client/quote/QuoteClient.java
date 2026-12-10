@@ -11,6 +11,7 @@ import java.util.List;
 
 public interface QuoteClient {
 	String CONVERSION_PAYMENT_METHOD = "BALANCE";
+	String BALANCE_PAYIN_METHOD = "BALANCE";
 
 	QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal sourceAmount, Profile profile);
 	QuoteResponse newQuote(SiteCurrency sourceCurrency, SiteCurrency targetCurrency, BigDecimal sourceAmount, Profile profile, ConfigurationOverrides quoteConfigurationOverrides);
@@ -83,6 +84,8 @@ public interface QuoteClient {
 		private long targetAccount;
 		private QuoteType type;
 		private boolean amountLimits;
+		private String payInMethod;
+		private String preferredPayIn;
 	}
 
 	@Data
@@ -109,6 +112,8 @@ public interface QuoteClient {
 	@Builder
 	class ConfigurationOverrides {
 		private boolean hasAmountLimits;
+		// Sets the quote payin method. Public-transfer passes it to ADS recipient validation.
+		private String payInMethod;
 
 		public static ConfigurationOverrides withOverrides() {
 			return builder().hasAmountLimits(false).build();

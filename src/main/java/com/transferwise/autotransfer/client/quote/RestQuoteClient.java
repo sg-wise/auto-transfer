@@ -48,7 +48,9 @@ class RestQuoteClient implements QuoteClient {
         .sourceCurrency(sourceCurrency.getCode())
         .targetCurrency(targetCurrency.getCode())
         .sourceAmount(amount)
-        .amountLimits(quoteConfigurationOverrides.isHasAmountLimits());
+        .amountLimits(quoteConfigurationOverrides.isHasAmountLimits())
+        .payInMethod(quoteConfigurationOverrides.getPayInMethod())
+        .preferredPayIn(quoteConfigurationOverrides.getPayInMethod());
     if (recipientId != null) {
       requestBuilder.targetAccount(recipientId);
     }
@@ -72,7 +74,9 @@ class RestQuoteClient implements QuoteClient {
         .sourceCurrency(sourceCurrency.getAlpha3Code())
         .targetCurrency(targetCurrency.getAlpha3Code())
         .targetAmount(targetAmount)
-        .amountLimits(quoteConfigurationOverrides.isHasAmountLimits());
+        .amountLimits(quoteConfigurationOverrides.isHasAmountLimits())
+        .payInMethod(quoteConfigurationOverrides.getPayInMethod())
+        .preferredPayIn(quoteConfigurationOverrides.getPayInMethod());
     if (recipientId != null) {
       requestBuilder.targetAccount(recipientId);
     }

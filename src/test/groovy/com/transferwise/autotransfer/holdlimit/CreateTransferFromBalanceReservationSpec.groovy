@@ -89,7 +89,7 @@ class CreateTransferFromBalanceReservationSpec extends Specification {
             1 * accountDetailsClient.getAccount(recipientId) >> recipientAccount
             1 * profileService.getProfileById(profileId) >> profile
             1 * quoteClient.newQuote(currency, currency, amount, profile, { QuoteClient.ConfigurationOverrides overrides ->
-                !overrides.hasAmountLimits
+                !overrides.hasAmountLimits && overrides.payInMethod == "BALANCE"
             }) >> quote
             1 * publicTransferClient.createTransfer(
                 quote,

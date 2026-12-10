@@ -31,12 +31,12 @@ class RestQuoteClientIntSpec extends BaseIntegrationSpec {
         wireMockServer.resetAll()
     }
 
-    def "newQuoteWithRecipient calls correct endpoint and returns correct response"() {
+    def "newQuoteWithRecipient calls correct endpoint and returns correct response when payInMethod=#payInMethod"() {
         given:
             def profile = new PersonalProfile(userId: 123L, id: 999L)
             def recipientId = 420L
             def quoteType = QuoteClient.QuoteType.REGULAR
-            def configOverrides = QuoteClient.ConfigurationOverrides.noOverrides()
+            def configOverrides = QuoteClient.ConfigurationOverrides.builder().hasAmountLimits(true).payInMethod(payInMethod).build()
             def source = new MoneyValue(BigDecimal.valueOf(100.12), SiteCurrency.USD)
             def target = new MoneyValue(BigDecimal.valueOf(7000.34), SiteCurrency.INR)
         and:
@@ -51,7 +51,7 @@ class RestQuoteClientIntSpec extends BaseIntegrationSpec {
                                     "sourceAmount": ${source.value.toPlainString()},
                                     "targetAccount": ${recipientId},
                                     "type": "${quoteType.name()}",
-                                    "amountLimits": ${configOverrides.hasAmountLimits}
+                                    "amountLimits": ${configOverrides.hasAmountLimits}${payInJson}
                                 }
                             """.toString().trim()))
                             .willReturn(created().withHeader(CONTENT_TYPE, APPLICATION_JSON_VALUE)
@@ -70,6 +70,53 @@ class RestQuoteClientIntSpec extends BaseIntegrationSpec {
         then:
             response.getId() == "quote-uuid"
             noExceptionThrown()
+        where:
+            payInMethod | payInJson
+            null        | ''
+            "BALANCE"   | ',\n"payInMethod": "BALANCE",\n"preferredPayIn": "BALANCE"'
+    }
+
+    def "newQuoteWithTargetAmount sends target amount and payInMethod=#payInMethod"() {
+        given:
+            def profile = new PersonalProfile(userId: 321L, id: 888L)
+            def recipientId = 640L
+            def quoteType = QuoteClient.QuoteType.REGULAR
+            def configOverrides = QuoteClient.ConfigurationOverrides.builder().hasAmountLimits(false).payInMethod(payInMethod).build()
+            def source = new MoneyValue(BigDecimal.valueOf(308.64), SiteCurrency.USD)
+            def target = new MoneyValue(BigDecimal.valueOf(278.43), SiteCurrency.EUR)
+        and:
+            wireMockServer
+                    .stubFor(post(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/internal/v2/quotes/"))
+                            .withRequestBody(equalToJson("""
+                                {
+                                    "user": ${profile.userId},
+                                    "profile": ${profile.id},
+                                    "sourceCurrency": "${source.currency.name()}",
+                                    "targetCurrency": "${target.currency.name()}",
+                                    "targetAmount": ${target.value.toPlainString()},
+                                    "targetAccount": ${recipientId},
+                                    "type": "${quoteType.name()}",
+                                    "amountLimits": ${configOverrides.hasAmountLimits}${payInJson}
+                                }
+                            """.toString().trim()))
+                            .willReturn(created().withHeader(CONTENT_TYPE, APPLICATION_JSON_VALUE)
+                                    .withBody(jsonConverter.fromObject(
+                                            QuoteResponseFactory.aQuoteResponse(
+                                                    "target-quote-uuid",
+                                                    profile.id,
+                                                    source,
+                                                    target,
+                                                    BigDecimal.valueOf(456)
+                                            )
+                                    ))))
+        when:
+            def response = client.newQuoteWithTargetAmount(source.getCurrency(), target.getCurrency(), target.getValue(), profile, recipientId, quoteType, configOverrides)
+        then:
+            response.getId() == "target-quote-uuid"
+        where:
+            payInMethod | payInJson
+            null        | ''
+            "BALANCE"   | ',\n"payInMethod": "BALANCE",\n"preferredPayIn": "BALANCE"'
     }
 
     def "newQuoteWithRecipient throws wrapped exception upon error"() {

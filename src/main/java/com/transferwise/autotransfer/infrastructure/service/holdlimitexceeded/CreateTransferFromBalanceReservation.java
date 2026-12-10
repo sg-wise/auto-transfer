@@ -71,7 +71,7 @@ public class CreateTransferFromBalanceReservation {
         Profile profile = profileService.getProfileById(profileId);
         SiteCurrency recipientCurrency = SiteCurrency.findByCode(recipientAccount.getCurrency());
         QuoteResponse quote = getQuote(sourceAmount, sourceCurrency, recipientCurrency, profile,
-            ConfigurationOverrides.builder().hasAmountLimits(false).build());
+            ConfigurationOverrides.builder().hasAmountLimits(false).payInMethod(QuoteClient.BALANCE_PAYIN_METHOD).build());
 
         String paymentReference = recipientCurrency.equals(SiteCurrency.USD) ? USD_PAYMENT_REFERENCE : PAYMENT_REFERENCE;
         List<TransferAttribute> attributes = Arrays.asList(

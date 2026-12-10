@@ -69,7 +69,7 @@ class CreateTransferFromBalanceReservationTest extends Specification {
             1 * balanceClient.getBalanceReservation(balanceReservationId) >> BalanceTestFactory.aWithdrawalResponse(amount, currency, balanceReservationId)
             1 * accountDetailsClient.getAccount(recipientId) >> recipientAccount
             1 * profileService.getProfileById(profileId) >> profile
-            1 * quoteClient.newQuote(currency, SiteCurrency.valueOf(recipientAccount.getCurrency()), amount, _, _) >> { args ->
+            1 * quoteClient.newQuote(currency, SiteCurrency.valueOf(recipientAccount.getCurrency()), amount, _, { QuoteClient.ConfigurationOverrides overrides -> overrides.payInMethod == "BALANCE" }) >> { args ->
                 PersonalProfile commandProfile = args[3] as PersonalProfile
                 assert commandProfile.getId() == profileId
                 return quote
@@ -129,7 +129,7 @@ class CreateTransferFromBalanceReservationTest extends Specification {
             1 * balanceClient.getBalanceReservation(balanceReservationId) >> BalanceTestFactory.aWithdrawalResponse(amount, currency, balanceReservationId)
             1 * accountDetailsClient.getAccount(recipientId) >> recipientAccount
             1 * profileService.getProfileById(profileId) >> profile
-            1 * quoteClient.newQuote(currency, SiteCurrency.valueOf(recipientAccount.getCurrency()), amount, _, _) >> { args ->
+            1 * quoteClient.newQuote(currency, SiteCurrency.valueOf(recipientAccount.getCurrency()), amount, _, { QuoteClient.ConfigurationOverrides overrides -> overrides.payInMethod == "BALANCE" }) >> { args ->
                 PersonalProfile commandProfile = args[3] as PersonalProfile
                 assert commandProfile.getId() == profileId
                 return quote
@@ -171,7 +171,7 @@ class CreateTransferFromBalanceReservationTest extends Specification {
             1 * balanceClient.getBalanceReservation(balanceReservationId) >> BalanceTestFactory.aWithdrawalResponse(amount, currency, balanceReservationId)
             1 * accountDetailsClient.getAccount(recipientId) >> recipientAccount
             1 * profileService.getProfileById(profileId) >> profile
-            1 * quoteClient.newQuote(currency, SiteCurrency.valueOf(recipientAccount.getCurrency()), amount, _, _) >> { args ->
+            1 * quoteClient.newQuote(currency, SiteCurrency.valueOf(recipientAccount.getCurrency()), amount, _, { QuoteClient.ConfigurationOverrides overrides -> overrides.payInMethod == "BALANCE" }) >> { args ->
                 PersonalProfile commandProfile = args[3] as PersonalProfile
                 assert commandProfile.getId() == profileId
                 return quote
@@ -214,7 +214,7 @@ class CreateTransferFromBalanceReservationTest extends Specification {
             1 * balanceClient.getBalanceReservation(balanceReservationId) >> BalanceTestFactory.aWithdrawalResponse(amount, currency, balanceReservationId)
             1 * accountDetailsClient.getAccount(recipientId) >> recipientAccount
             1 * profileService.getProfileById(profileId) >> profile
-            1 * quoteClient.newQuote(currency, SiteCurrency.valueOf(recipientAccount.getCurrency()), amount, _, _) >> { args ->
+            1 * quoteClient.newQuote(currency, SiteCurrency.valueOf(recipientAccount.getCurrency()), amount, _, { QuoteClient.ConfigurationOverrides overrides -> overrides.payInMethod == "BALANCE" }) >> { args ->
                 PersonalProfile commandProfile = args[3] as PersonalProfile
                 assert commandProfile.getId() == profileId
                 return quote
