@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.infrastructure.service;
 import static com.transferwise.autotransfer.tasks.TaskType.RESUME_TRANSFER;
 
 import com.google.common.base.Preconditions;
+import com.transferwise.autotransfer.client.payin.BalanceFundingRequest;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger;
@@ -42,13 +43,17 @@ public class AutoTransferService {
     }
 
     public void resumeTransfer(UUID taskId, Long transferId) {
-        var transfer = transferClient.findById(transferId)
+        var transfer = transferClient.findForFunding(transferId)
             .orElseThrow(() -> new IllegalArgumentException("Unable to get transfer for transferId=" + transferId));
 
         // transfer should still be in NEW state when SS closes
         if (RequestStateName.NEW.name().equals(transfer.getState())) {
             try {
-                payForTransferUsingBalance(transferId);
+                payForTransferUsingBalance(BalanceFundingRequest.builder()
+                    .transferId(transferId)
+                    .profileId(transfer.getProfileId())
+                    .payinSessionId(transfer.getPayinSessionId())
+                    .build());
             } finally {
                 receiveOnlyComplianceCheckService.addReceiveOnlyComplianceCheckTask(transfer.getProfileId(),
                     ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), taskId, ReceiveOnlyComplianceCheckService.SCHEDULED_TASK_RUN_AFTER);
@@ -59,12 +64,12 @@ public class AutoTransferService {
         }
     }
 
-    private void payForTransferUsingBalance(Long transferId) {
-        var result = payinServiceClient.makePayment(transferId);
+    private void payForTransferUsingBalance(BalanceFundingRequest request) {
+        var result = payinServiceClient.makePayment(request);
 
-        log.info("Payment attempt result for transferId={} is {} {}", transferId, result.map(PaymentAttemptResponse::getStatus).orElse(null),
+        log.info("Payment attempt result for transferId={} is {} {}", request.getTransferId(), result.map(PaymentAttemptResponse::getStatus).orElse(null),
             result.map(PaymentAttemptResponse::getErrorCode).orElse(""));
         Preconditions.checkArgument(result.filter(r -> r.getStatus() != ResponseStatus.REJECTED).isPresent(),
-            "Pay-in rejected for transferId=" + transferId);
+            "Pay-in rejected for transferId=" + request.getTransferId());
     }
 }

@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.pipeline
 
 import com.transferwise.account.interfaces.v2.Account
+import com.transferwise.autotransfer.model.Transfer
 import com.transferwise.autotransfer.client.accountdetails.RestAccountDetailsClient
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.balance.BalanceClient
@@ -116,6 +117,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         given:
             def profileId = 10L
             def excessMoneyProfileId = 20L
+            def sessionId = UUID.randomUUID().toString()
             def depositCurrency = SiteCurrency.USD
             def processingTriesCount = 1L
             UUID uniqueTransferId = UUID.randomUUID()
@@ -170,9 +172,11 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.INITIATION_FLOW.name() && it.value == TransferAttributeValue.EXCESS_BALANCE_REFUND.name() })
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
                 assert arguments[6] == uniqueTransferId
-                100L
+                Transfer.builder().id(100L).payinSessionId(sessionId).build()
             }
-            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
+            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment({
+                it.transferId == 100L && it.profileId == excessMoneyProfileId && it.payinSessionId == sessionId
+            })
             1 * excessMoneyTransferPipeline.notificationService.notify(_)
             1 * excessMoneyTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
             0 * excessMoneyTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
@@ -284,9 +288,9 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.INITIATION_FLOW.name() && it.value == TransferAttributeValue.EXCESS_BALANCE_REFUND.name() })
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
                 assert arguments[6] == uniqueTransferId
-                100L
+                Transfer.builder().id(100L).build()
             }
-            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
+            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment({ it.transferId == 100L })
             1 * excessMoneyTransferPipeline.notificationService.notify(_)
             1 * excessMoneyTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
             0 * excessMoneyTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
@@ -369,9 +373,9 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.INITIATION_FLOW.name() && it.value == TransferAttributeValue.EXCESS_BALANCE_REFUND.name() })
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
                 assert arguments[6] == uniqueTransferId
-                100L
+                Transfer.builder().id(100L).build()
             }
-            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
+            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment({ it.transferId == 100L })
             1 * excessMoneyTransferPipeline.notificationService.notify(_)
             1 * excessMoneyTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
             0 * excessMoneyTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
@@ -455,9 +459,9 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.INITIATION_FLOW.name() && it.value == TransferAttributeValue.EXCESS_BALANCE_REFUND.name() })
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
                 assert arguments[6] == uniqueTransferId
-                100L
+                Transfer.builder().id(100L).build()
             }
-            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
+            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment({ it.transferId == 100L })
             1 * excessMoneyTransferPipeline.notificationService.notify(_)
             1 * excessMoneyTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
             0 * excessMoneyTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
@@ -553,9 +557,9 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.INITIATION_FLOW.name() && it.value == TransferAttributeValue.EXCESS_BALANCE_REFUND.name() })
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
                 assert arguments[6] == uniqueTransferId
-                100L
+                Transfer.builder().id(100L).build()
             }
-            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
+            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment({ it.transferId == 100L })
             1 * excessMoneyTransferPipeline.notificationService.notify(_)
             1 * excessMoneyTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
             0 * excessMoneyTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
@@ -634,9 +638,9 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.INITIATION_FLOW.name() && it.value == TransferAttributeValue.EXCESS_BALANCE_REFUND.name() })
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
                 assert arguments[6] == uniqueTransferId
-                100L
+                Transfer.builder().id(100L).build()
             }
-            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment(100L)
+            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment({ it.transferId == 100L })
             1 * excessMoneyTransferPipeline.notificationService.notify(_)
             1 * excessMoneyTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
             0 * excessMoneyTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
@@ -755,6 +759,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             0 * excessMoneyTransferPipeline.rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR)
             1 * excessMoneyTransferPipeline.quoteClient.newQuote(*_) >> quote
             1 * excessMoneyTransferPipeline.balanceClient.getProfileBalances(*_) >> balanceValues
+            excessMoneyTransferPipeline.publicTransferClient.createTransfer(*_) >> Transfer.builder().id(100L).build()
 
         when:
             excessMoneyTransferPipeline.process(profileId, profileId, depositCurrency, uniqueTransferId, processingTriesCount)
@@ -877,6 +882,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             1 * excessMoneyTransferPipeline.balanceClient.getProfileBalances(*_) >> balanceValues
             0 * excessMoneyTransferPipeline.rateClient.getRate(SiteCurrency.SGD, SiteCurrency.EUR)
             checkForAssociatedUsers * excessMoneyTransferPipeline.profileClient.getAssociatedUsers(_) >> List.of(associatedUser1, associatedUser2)
+            excessMoneyTransferPipeline.publicTransferClient.createTransfer(*_) >> Transfer.builder().id(100L).build()
         when:
             excessMoneyTransferPipeline.process(profileId, profileId, depositCurrency, uniqueTransferId, processingTriesCount)
         then:

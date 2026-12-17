@@ -7,6 +7,7 @@ import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient.ConfigurationOverrides;
 import com.transferwise.autotransfer.client.quote.QuoteClient.QuoteResponse;
+import com.transferwise.autotransfer.model.Transfer;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService;
@@ -14,8 +15,6 @@ import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.payin.interfaces.balance.ReservedBalancePayinRequest;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.TransferAttribute;
-import com.transferwise.transfer.api.entity.ExternalReferenceDto;
-import com.transferwise.transfer.api.entity.TransferDto;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.response.WithdrawalResponse;
@@ -39,7 +38,6 @@ public class CreateTransferFromBalanceReservation {
 
     private static final String PAYMENT_REFERENCE = "Excess money";
     private static final String USD_PAYMENT_REFERENCE = "TW";
-    private static final String PAYIN_SESSION_ID_KEY = "PAYIN_SESSION_ID";
 
     private final AccountDetailsClient accountDetailsClient;
     private final QuoteClient quoteClient;
@@ -52,9 +50,9 @@ public class CreateTransferFromBalanceReservation {
 
     public void execute(Long profileId, Long recipientId, Long balanceReservationId) {
         WithdrawalResponse response = balanceClient.getBalanceReservation(balanceReservationId);
-        TransferDto transfer = setupTransfer(profileId, recipientId, response.getAmount().getValue(), response.getAmount().getCurrency());
+        Transfer transfer = setupTransfer(profileId, recipientId, response.getAmount().getValue(), response.getAmount().getCurrency());
         log.info("[CreateTransferFromBalanceReservation] Created transfer: {} for profileId: {}", transfer.getId(), profileId);
-        String transferPayinSessionId = getPayinSessionId(transfer);
+        String transferPayinSessionId = transfer.getPayinSessionId();
         if (transferPayinSessionId == null) {
             throw new TransferSetupFailedException("Payin session ID not found for transferId: " + transfer.getId());
         }
@@ -63,7 +61,7 @@ public class CreateTransferFromBalanceReservation {
         payingWithBalanceReservation(profileId, transferPayinSessionId, balanceReservationId);
     }
 
-    private TransferDto setupTransfer(Long profileId, Long recipientId, BigDecimal sourceAmount, SiteCurrency sourceCurrency) {
+    private Transfer setupTransfer(Long profileId, Long recipientId, BigDecimal sourceAmount, SiteCurrency sourceCurrency) {
         Account recipientAccount = accountDetailsClient.getAccount(recipientId);
         if (recipientAccount == null) {
             throw new TransferSetupFailedException("Recipient account not found for recipientId: " + recipientId);
@@ -86,12 +84,9 @@ public class CreateTransferFromBalanceReservation {
             paymentReference,
             paymentReference,
             attributes,
-            UUID.randomUUID());
+            UUID.randomUUID()).getId();
 
-        // TransferDto is currently the only way to get payinSessionId from a transfer
-        // So this extra API query is a temporary fix until and alternative is implemented
-        // https://transferwise.atlassian.net/wiki/spaces/PPP/pages/3689253844/2025-03-26+PTS+transfer+creation+internal+response
-        return transferClient.findById(transferId).orElseThrow(
+        return transferClient.findForFunding(transferId).orElseThrow(
             () -> new TransferSetupFailedException("Transfer with transferId: " + transferId + " not found during lookup"));
     }
 
@@ -109,17 +104,4 @@ public class CreateTransferFromBalanceReservation {
         ReservedBalancePayinRequest request = new ReservedBalancePayinRequest(payinSessionId, balanceReservationId);
         payinServiceClient.processReservedBalancePayin(profileId, request);
     }
-
-    private String getPayinSessionId(TransferDto transfer) {
-        if (transfer == null || transfer.getExternalReferences() == null) {
-            return null;
-        }
-
-        return transfer.getExternalReferences().stream()
-            .filter(er -> er.getType().equals(PAYIN_SESSION_ID_KEY))
-            .findFirst()
-            .map(ExternalReferenceDto::getValue)
-            .orElse(null);
-    }
 }
-

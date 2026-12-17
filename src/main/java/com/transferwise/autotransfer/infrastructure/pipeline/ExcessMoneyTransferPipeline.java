@@ -4,6 +4,7 @@ import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.payin.BalanceFundingRequest;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
@@ -230,7 +231,7 @@ public class ExcessMoneyTransferPipeline {
             new TransferAttribute(TransferAttributeType.INITIATION_FLOW.name(), TransferAttributeValue.EXCESS_BALANCE_REFUND.name()),
             new TransferAttribute(TransferAttributeType.USER_CANCELLATION.name(), TransferAttributeValue.FORBIDDEN.name())
         );
-        Long transferId = publicTransferClient.createTransfer(
+        var transfer = publicTransferClient.createTransfer(
             bestQuote,
             excessMoneyAccount.getRecipientId(),
             profile.getUserId(),
@@ -240,7 +241,12 @@ public class ExcessMoneyTransferPipeline {
             uniqueTransferId);
 
         // Make the payment
-        payinServiceClient.makePayment(transferId);
+        Long transferId = transfer.getId();
+        payinServiceClient.makePayment(BalanceFundingRequest.builder()
+            .transferId(transferId)
+            .profileId(profileId)
+            .payinSessionId(transfer.getPayinSessionId())
+            .build());
 
         // Return the transfer id
         MoneyValue source = getQuoteSource(bestQuote);

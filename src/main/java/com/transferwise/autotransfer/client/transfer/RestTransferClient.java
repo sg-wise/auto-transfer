@@ -1,5 +1,6 @@
 package com.transferwise.autotransfer.client.transfer;
 
+import com.transferwise.autotransfer.model.Transfer;
 import com.transferwise.common.servicecomms.ServiceCallManager;
 import com.transferwise.transfer.api.CancelInitiatedMessage;
 import com.transferwise.transfer.api.TransferStateChangeEvent;
@@ -53,6 +54,20 @@ public class RestTransferClient implements TransferClient {
 								.blockOptional()
 								.orElse(null)
 				);
+	}
+
+	@Override
+	public Optional<Transfer> findForFunding(Long transferId) {
+		return findById(transferId).map(RestTransferClient::toTransfer);
+	}
+
+	private static Transfer toTransfer(TransferDto transfer) {
+		return Transfer.builder()
+				.id(transfer.getId())
+				.profileId(transfer.getProfileId())
+				.state(transfer.getState())
+				.payinSessionId(transfer.getPayinSessionId())
+				.build();
 	}
 
 	@Override

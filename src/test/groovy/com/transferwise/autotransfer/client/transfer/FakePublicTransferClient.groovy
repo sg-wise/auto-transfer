@@ -1,5 +1,7 @@
 package com.transferwise.autotransfer.client.transfer
 
+import com.transferwise.autotransfer.model.Transfer
+
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.ninjas.interfaces.Recipient
 import com.transferwise.publictransfer.api.PublicTransferDto
@@ -20,7 +22,7 @@ class FakePublicTransferClient implements PublicTransferClient {
 	}
 
 	@Override
-	Long createTransfer(
+	Transfer createTransfer(
 			QuoteClient.QuoteResponse quoteResponse,
 			Long recipientId,
 			Long userId,
@@ -28,7 +30,7 @@ class FakePublicTransferClient implements PublicTransferClient {
 			String paymentReferenceExplanation,
 			List<TransferAttribute> attributes,
 			UUID transferId) {
-		return TEST_TRANSFER_ID_2
+		return Transfer.builder().id(TEST_TRANSFER_ID_2).build()
 	}
 
 	@Override

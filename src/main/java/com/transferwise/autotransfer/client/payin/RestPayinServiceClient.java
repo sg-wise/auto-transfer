@@ -55,7 +55,8 @@ public class RestPayinServiceClient implements PayinServiceClient {
 
     @Override
   @Retryable(value = {Exception.class})
-  public Optional<PaymentAttemptResponse> makePayment(Long transferId) {
+  public Optional<PaymentAttemptResponse> makePayment(BalanceFundingRequest request) {
+    var transferId = request.getTransferId();
     var req = new PaymentAttemptRequest();
     req.setType(AttemptType.BALANCE);
 

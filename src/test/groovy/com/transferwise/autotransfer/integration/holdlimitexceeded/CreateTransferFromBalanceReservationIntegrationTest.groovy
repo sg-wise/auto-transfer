@@ -9,9 +9,8 @@ import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuild
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand
 import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.fx.payment.SiteCurrency
-import com.transferwise.transfer.api.entity.ExternalReferenceDto
+import com.transferwise.autotransfer.model.Transfer
 import com.wise.balance.interfaces.vo.MoneyValue
-import static com.transferwise.autotransfer.factory.TransferFactory.aTransfer
 import static org.mockito.ArgumentMatchers.any
 import static org.mockito.ArgumentMatchers.eq
 import static org.mockito.Mockito.doNothing
@@ -42,15 +41,15 @@ class CreateTransferFromBalanceReservationIntegrationTest extends BaseIntegratio
                 BigDecimal.ZERO)
             def transferId = 1L
             def payinSessionId = "payinSessionId"
-            def transfer = aTransfer(quoteId, SiteCurrency.MYR, SiteCurrency.MYR, 1L, null, 12L, Set.of(new ExternalReferenceDto("PAYIN_SESSION_ID", payinSessionId)))
+            def transfer = Transfer.builder().id(transferId).payinSessionId(payinSessionId).build()
             def withdrawalResponse = BalanceTestFactory.aWithdrawalResponse(amount, currency, reservationId)
         and:
             doReturn(withdrawalResponse).when(balanceClient).getBalanceReservation(eq(reservationId))
             doReturn(account).when(accountDetailsClient).getAccount(eq(recipientId))
             doReturn(profile).when(profileClient).getProfileById(eq(profileId))
             doReturn(quote).when(quoteClient).newQuote(any(), any(), any(), any(), any())
-            doReturn(transferId).when(publicTransferClient).createTransfer(any(), any(), any(), any(), any(), any(), any())
-            doReturn(Optional.of(transfer)).when(transferClient).findById(transferId)
+            doReturn(Transfer.builder().id(transferId).build()).when(publicTransferClient).createTransfer(any(), any(), any(), any(), any(), any(), any())
+            doReturn(Optional.of(transfer)).when(transferClient).findForFunding(transferId)
             doNothing().when(payinServiceClient).processReservedBalancePayin(eq(profileId), any())
         when:
             testTaskHelper.submitTask(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name(),
@@ -65,7 +64,7 @@ class CreateTransferFromBalanceReservationIntegrationTest extends BaseIntegratio
              verify(profileClient).getProfileById(eq(profileId)) || true
              verify(quoteClient).newQuote(any(), any(), any(), any(), any()) || true
              verify(publicTransferClient).createTransfer(any(), any(), eq(profile.getUserId()), any(), any(), any(), any()) || true
-             verify(transferClient).findById(transferId) || true
+             verify(transferClient).findForFunding(transferId) || true
              verify(payinServiceClient).processReservedBalancePayin(eq(profileId), any()) || true
     }
 
@@ -94,8 +93,8 @@ class CreateTransferFromBalanceReservationIntegrationTest extends BaseIntegratio
             doReturn(account).when(accountDetailsClient).getAccount(eq(recipientId))
             doReturn(profile).when(profileClient).getProfileById(eq(profileId))
             doReturn(quote).when(quoteClient).newQuote(any(), any(), any(), any(), any())
-            doReturn(transferId).when(publicTransferClient).createTransfer(any(), any(), any(), any(), any(), any(), any())
-            doThrow(new TransferClientException(new RuntimeException("test exception"))).when(transferClient).findById(transferId)
+            doReturn(Transfer.builder().id(transferId).build()).when(publicTransferClient).createTransfer(any(), any(), any(), any(), any(), any(), any())
+            doThrow(new TransferClientException(new RuntimeException("test exception"))).when(transferClient).findForFunding(transferId)
         when:
             testTaskHelper.submitTask(TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name(),
                     null,
@@ -108,7 +107,7 @@ class CreateTransferFromBalanceReservationIntegrationTest extends BaseIntegratio
             verify(profileClient).getProfileById(eq(profileId)) || true
             verify(quoteClient).newQuote(any(), any(), any(), any(), any()) || true
             verify(publicTransferClient).createTransfer(any(), any(), eq(profile.getUserId()), any(), any(), any(), any()) || true
-            verify(transferClient).findById(transferId) || true
+            verify(transferClient).findForFunding(transferId) || true
             verify(payinServiceClient, never()).processReservedBalancePayin(eq(profileId), any()) || true
     }
 }

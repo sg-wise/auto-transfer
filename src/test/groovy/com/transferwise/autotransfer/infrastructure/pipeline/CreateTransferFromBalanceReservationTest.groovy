@@ -19,14 +19,13 @@ import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.payin.interfaces.balance.ReservedBalancePayinRequest
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
+import com.transferwise.autotransfer.model.Transfer
 import com.transferwise.publictransfer.api.TransferAttribute
-import com.transferwise.transfer.api.entity.ExternalReferenceDto
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
 import com.wise.balance.interfaces.vo.MoneyValue
 import spock.lang.Specification
 
-import static com.transferwise.autotransfer.factory.TransferFactory.aTransfer
 
 class CreateTransferFromBalanceReservationTest extends Specification {
 
@@ -61,7 +60,7 @@ class CreateTransferFromBalanceReservationTest extends Specification {
                 BigDecimal.ZERO)
             Long transferId = 123L
             String payinSessionId = "payin-session-100"
-            def transfer = aTransfer(quoteId, SiteCurrency.MYR, SiteCurrency.MYR, 1L, null, 12L, Set.of(new ExternalReferenceDto("PAYIN_SESSION_ID", payinSessionId)))
+            def transfer = Transfer.builder().id(transferId).payinSessionId(payinSessionId).build()
             Account recipientAccount = AccountFactory.anAccount(profileId, SiteCurrency.MYR)
         when:
             createTransferFromBalanceReservation.execute(profileId, recipientId, balanceReservationId)
@@ -82,9 +81,9 @@ class CreateTransferFromBalanceReservationTest extends Specification {
                 assert attributes.size() == 2
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.INITIATION_FLOW.name() && it.value == TransferAttributeValue.EXCESS_BALANCE_REFUND.name() })
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
-                return transferId
+                return Transfer.builder().id(transferId).build()
             }
-            1 * transferClient.findById(transferId) >> Optional.of(transfer)
+            1 * transferClient.findForFunding(transferId) >> Optional.of(transfer)
             1 * payinServiceClient.processReservedBalancePayin(profileId, _ as ReservedBalancePayinRequest) >> { args ->
                 ReservedBalancePayinRequest request = args[1] as ReservedBalancePayinRequest
                 assert request.payinSessionId == payinSessionId
@@ -142,9 +141,9 @@ class CreateTransferFromBalanceReservationTest extends Specification {
                 assert attributes.size() == 2
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.INITIATION_FLOW.name() && it.value == TransferAttributeValue.EXCESS_BALANCE_REFUND.name() })
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
-                return transferId
+                return Transfer.builder().id(transferId).build()
             }
-            1 * transferClient.findById(transferId) >> Optional.empty()
+            1 * transferClient.findForFunding(transferId) >> Optional.empty()
             0 * payinServiceClient.processReservedBalancePayin(profileId, _ as ReservedBalancePayinRequest)
             thrown(TransferSetupFailedException)
     }
@@ -184,9 +183,9 @@ class CreateTransferFromBalanceReservationTest extends Specification {
                 assert attributes.size() == 2
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.INITIATION_FLOW.name() && it.value == TransferAttributeValue.EXCESS_BALANCE_REFUND.name() })
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
-                return transferId
+                return Transfer.builder().id(transferId).build()
             }
-            1 * transferClient.findById(transferId) >> { throw new TransferClientException(new RuntimeException("test exception")) }
+            1 * transferClient.findForFunding(transferId) >> { throw new TransferClientException(new RuntimeException("test exception")) }
             0 * payinServiceClient.processReservedBalancePayin(profileId, _ as ReservedBalancePayinRequest)
             thrown(TransferClientException)
     }
@@ -207,7 +206,7 @@ class CreateTransferFromBalanceReservationTest extends Specification {
                 new MoneyValue(BigDecimal.TEN, SiteCurrency.MYR),
                 BigDecimal.ZERO)
             Long transferId = 123L
-            def transfer = aTransfer(quoteId, SiteCurrency.MYR, SiteCurrency.MYR, 1L, null, 12L, Set.of())
+            def transfer = Transfer.builder().id(transferId).build()
         when:
             createTransferFromBalanceReservation.execute(profileId, recipientId, balanceReservationId)
         then:
@@ -227,9 +226,9 @@ class CreateTransferFromBalanceReservationTest extends Specification {
                 assert attributes.size() == 2
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.INITIATION_FLOW.name() && it.value == TransferAttributeValue.EXCESS_BALANCE_REFUND.name() })
                 assert attributes.stream().anyMatch({ it -> it.type == TransferAttributeType.USER_CANCELLATION.name() && it.value == TransferAttributeValue.FORBIDDEN.name() })
-                return transferId
+                return Transfer.builder().id(transferId).build()
             }
-            1 * transferClient.findById(transferId) >> Optional.of(transfer)
+            1 * transferClient.findForFunding(transferId) >> Optional.of(transfer)
             thrown(TransferSetupFailedException)
     }
 

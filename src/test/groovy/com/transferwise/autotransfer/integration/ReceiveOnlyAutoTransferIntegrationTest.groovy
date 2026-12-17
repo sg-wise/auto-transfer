@@ -83,7 +83,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(quote).when(quoteClient).newQuoteWithRecipient(depositEvent.target.amount.currency, SiteCurrency.USD, depositEvent.target.amount.value, profile, payoutAccount.getId(), null, QuoteClient.ConfigurationOverrides.noOverrides())
             doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
             doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
-            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(any())
             doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
             doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
             doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
@@ -136,7 +136,9 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                     it.transferAttributes*.value.contains("FORBIDDEN")
             }), any(UUID.class))
 
-            verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+            verify(payinServiceClient, times(1)).makePayment(argThat {
+                it?.transferId == transfer.id && it.profileId == profileId && it.payinSessionId == transfer.payinSessionId
+            })
 
         and: "RECEIVE_ONLY_COMPLIANCE_CHECK task completes successfully"
             testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_COMPLIANCE_CHECK.name(), ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), 10)
@@ -221,7 +223,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
         and: "Transfer is setup to empty recipient"
             doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
             doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
-            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(transfer.id)
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(any())
 
         when: "On Deposit event"
             wkpTestService.sendJsonMessage(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent.stepId, depositEvent)
@@ -250,7 +252,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                 it.recipientId == emptyRecipient.id
             }), any(UUID.class))
 
-            verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+            verify(payinServiceClient, times(1)).makePayment(org.mockito.ArgumentMatchers.argThat { it?.transferId == transfer.id })
 
         and: "RECEIVE_ONLY_COMPLIANCE_CHECK task completes successfully"
             testTaskHelper.waitForTaskToFinish(TaskType.RECEIVE_ONLY_COMPLIANCE_CHECK.name(), ReceiveOnlyComplianceCheckTrigger.BALANCE_DEPOSIT.name(), 10)
@@ -638,6 +640,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
     def static aTransfer(quoteId, sourceCcy, targetCcy, targetAccount) {
         new PublicTransferDto(
             id: TestIdSequenceProvider.nextId,
+            payinSessionId: UUID.randomUUID().toString(),
             quoteUuid: quoteId,
             sourceCurrency: sourceCcy,
             targetCurrency: targetCcy,

@@ -8,7 +8,7 @@ import com.transferwise.payin.interfaces.balance.ReservedBalancePayinRequest
 class FakePayinClient implements PayinServiceClient {
 
 	@Override
-	Optional<PaymentAttemptResponse> makePayment(Long transferId) {
+	Optional<PaymentAttemptResponse> makePayment(BalanceFundingRequest request) {
 		return Optional.of(PaymentAttemptResponse.builder()
 				.type(AttemptType.BALANCE)
 				.status(ResponseStatus.COMPLETED)

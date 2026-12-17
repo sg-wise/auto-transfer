@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.infrastructure.service;
 import static com.transferwise.autotransfer.client.quote.QuoteClient.QuoteResponse;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
+import com.transferwise.autotransfer.client.payin.BalanceFundingRequest;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
@@ -88,7 +89,11 @@ public class BankingPartnerBalanceAutoDefundingService {
             PublicTransferDto transfer = createTransfer(quoteResponse, recipientId, profile.getUserId(),
                                                         partnerConfig.partnerId(), indempotencyId);
 
-            initiatePayment(transfer.getId());
+            payinServiceClient.makePayment(BalanceFundingRequest.builder()
+                .transferId(transfer.getId())
+                .profileId(profileId)
+                .payinSessionId(transfer.getPayinSessionId())
+                .build());
 
             notifySuccessSlack(transfer.getSourceValue(), currency, profileId, recipientId, transfer.getId());
 
@@ -117,10 +122,6 @@ public class BankingPartnerBalanceAutoDefundingService {
                                            Long userId, String partnerId, UUID indempotencyId) {
         TransferCreationCommand command = buildTransferCreationCommand(quoteResponse, recipientId, userId, partnerId);
         return publicTransferClient.createTransfer(command, indempotencyId);
-    }
-
-    private void initiatePayment(Long transferId) {
-        payinServiceClient.makePayment(transferId);
     }
 
     private TransferCreationCommand buildTransferCreationCommand(QuoteResponse quoteResponse, Long recipientId, Long userId, String partnerId) {

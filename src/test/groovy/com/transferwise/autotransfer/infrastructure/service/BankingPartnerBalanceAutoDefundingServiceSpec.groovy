@@ -90,6 +90,7 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
 
         transferDto = PublicTransferDto.builder()
                 .id(TRANSFER_ID)
+                .payinSessionId(UUID.randomUUID().toString())
                 .sourceCurrency(CURRENCY.name())
                 .targetCurrency(CURRENCY.name())
                 .sourceValue(AMOUNT_TO_DEFUND)
@@ -114,7 +115,9 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
             }, INDEMPOTENCY_ID) >> transferDto
 
         and: "Payment should be initiated"
-            1 * payinServiceClient.makePayment(TRANSFER_ID)
+            1 * payinServiceClient.makePayment({
+                it.transferId == TRANSFER_ID && it.profileId == PROFILE_ID && it.payinSessionId == transferDto.payinSessionId
+            })
     }
 
     def "execute should not process defunding when balance is below or equal to threshold"() {
@@ -219,7 +222,7 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
             1 * publicTransferClient.createTransfer(_, INDEMPOTENCY_ID) >> transferDto
 
         and: "Payment initiation throws an exception"
-            1 * payinServiceClient.makePayment(TRANSFER_ID) >> { throw new RuntimeException("Payment initiation failed") }
+            1 * payinServiceClient.makePayment({ it.transferId == TRANSFER_ID }) >> { throw new RuntimeException("Payment initiation failed") }
 
         and: "Should wrap and rethrow the exception"
             IllegalStateException e = thrown()
@@ -243,7 +246,7 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
             1 * publicTransferClient.createTransfer(_, INDEMPOTENCY_ID) >> transferDto
 
         and: "Payment should be initiated"
-            1 * payinServiceClient.makePayment(TRANSFER_ID)
+            1 * payinServiceClient.makePayment({ it.transferId == TRANSFER_ID })
 
         and: "Success metric should be incremented"
             1 * partnerAutoDefundMetrics.incrementSuccessfulDefundingCompleted(PARTNER_ID, BALANCE_ID)
@@ -272,7 +275,7 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
             }, INDEMPOTENCY_ID) >> transferDto
 
         and: "Payment should be initiated"
-            1 * payinServiceClient.makePayment(TRANSFER_ID)
+            1 * payinServiceClient.makePayment({ it.transferId == TRANSFER_ID })
     }
 
     def "execute should use default payment reference when system option is empty"() {
@@ -295,6 +298,6 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
             }, INDEMPOTENCY_ID) >> transferDto
 
         and: "Payment should be initiated"
-            1 * payinServiceClient.makePayment(TRANSFER_ID)
+            1 * payinServiceClient.makePayment({ it.transferId == TRANSFER_ID })
     }
 }

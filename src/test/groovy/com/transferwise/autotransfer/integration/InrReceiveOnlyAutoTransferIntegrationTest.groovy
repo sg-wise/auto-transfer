@@ -96,7 +96,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
         and: "payout info response is successful"
             doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
         and: "make payment for transfer"
-            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(any())
         and: "sends notification"
             doNothing().when(kafkaNotificationClient).sendNotification(any())
         and: "populates the transfer purpose successfully"
@@ -139,7 +139,9 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                     it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
             }), any(UUID.class))
 
-            verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+            verify(payinServiceClient, times(1)).makePayment(argThat {
+                it?.transferId == transfer.id && it.profileId == profileId && it.payinSessionId == transfer.payinSessionId
+            })
 
         and: "Transfer purpose is persisted"
             verify(verificationClient, times(1)).updateTransferPurpose(argThat({
@@ -197,7 +199,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
         and: "payout info response is successful"
             doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
         and: "make payment for transfer"
-            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(any())
         and: "sends notification"
             doNothing().when(kafkaNotificationClient).sendNotification(any())
         and: "links transfer to payment reference"
@@ -246,7 +248,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                     it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
             }), any(UUID.class))
 
-            verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+            verify(payinServiceClient, times(1)).makePayment(org.mockito.ArgumentMatchers.argThat { it?.transferId == transfer.id })
 
         and: "Transfer purpose is persisted"
             verify(verificationClient, times(1)).updateTransferPurpose(argThat({
@@ -305,7 +307,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
         and: "payout info response is successful"
             doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
         and: "make payment for transfer"
-            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(any())
         and: "sends notification"
             doNothing().when(kafkaNotificationClient).sendNotification(any())
         when: "On Deposit event"
@@ -346,7 +348,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                     it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
             }), any(UUID.class))
 
-            verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+            verify(payinServiceClient, times(1)).makePayment(org.mockito.ArgumentMatchers.argThat { it?.transferId == transfer.id })
 
         and: "Deposit notification is sent"
             verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
@@ -398,7 +400,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
         and: "payout info response is successful"
             doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
         and: "make payment for transfer"
-            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(transfer.id)
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(any())
         and: "sends notification"
             doNothing().when(kafkaNotificationClient).sendNotification(any())
 
@@ -429,7 +431,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                 it.recipientId == emptyRecipient.id
             }), any(UUID.class))
 
-            verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+            verify(payinServiceClient, times(1)).makePayment(org.mockito.ArgumentMatchers.argThat { it?.transferId == transfer.id })
 
         and: "Deposit notification is sent"
             verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
@@ -484,7 +486,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
 
         and: "make payment for transfer"
-            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(any())
 
         and: "fetches notification metadata"
             doReturn(Optional.of("Rich guy")).when(payinServiceClient).getSenderName(depositEventTransferId)
@@ -521,7 +523,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             )
 
         and: "3. Finally the transfer is funded"
-            inOrder.verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+            inOrder.verify(payinServiceClient, times(1)).makePayment(org.mockito.ArgumentMatchers.argThat { it?.transferId == transfer.id })
 
         and: "Deposit notification is sent"
             verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
@@ -575,7 +577,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
 
         and: "make payment for transfer"
-            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(any())
 
         and: "fetches notification metadata"
             doReturn(Optional.of("Rich guy")).when(payinServiceClient).getSenderName(depositEventTransferId)
@@ -615,7 +617,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             )
 
         and: "3. Finally the transfer is not funded"
-            inOrder.verify(payinServiceClient, times(0)).makePayment(eq(transfer.id))
+            inOrder.verify(payinServiceClient, times(0)).makePayment(any())
 
         and: "Transfer purpose is persisted"
             verify(verificationClient, times(1)).updateTransferPurpose(argThat({
@@ -669,7 +671,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
         and: "payout info response is successful"
             doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
         and: "make payment for transfer"
-            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(transfer.id)
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(any())
         and: "sends notification"
             doNothing().when(kafkaNotificationClient).sendNotification(any())
 
@@ -701,7 +703,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                 it.paymentReference == "Sender someone"
             }), any(UUID.class))
 
-            verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+            verify(payinServiceClient, times(1)).makePayment(org.mockito.ArgumentMatchers.argThat { it?.transferId == transfer.id })
 
         and: "Deposit notification is sent"
             verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
@@ -743,7 +745,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
         and: "fetching payout info throws an exception"
             doThrow(HttpClientErrorException.class).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
         and: "make payment for transfer"
-            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(any())
         when: "On Deposit event"
             testKafkaEventSender.sendEvent(KafkaTopics.BALANCE_DEPOSIT_EVENT_TOPIC, depositEvent)
 
@@ -790,7 +792,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
         and: "payout info response is successful"
             doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
         and: "make payment for transfer"
-            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(any())
         and: "sends notification"
             doNothing().when(kafkaNotificationClient).sendNotification(any())
         when: "On Deposit event"
@@ -831,7 +833,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                     it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
             }), any(UUID.class))
 
-            verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+            verify(payinServiceClient, times(1)).makePayment(org.mockito.ArgumentMatchers.argThat { it?.transferId == transfer.id })
 
         and: "Deposit notification is sent"
             verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
@@ -887,7 +889,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
         and: "payout info response is successful"
             doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
         and: "make payment for transfer"
-            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(eq(transfer.id))
+            doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(any())
         and: "sends notification"
             doNothing().when(kafkaNotificationClient).sendNotification(any())
         and: "feature is enabled"
@@ -932,7 +934,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                     it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
             }), any(UUID.class))
 
-            verify(payinServiceClient, times(1)).makePayment(eq(transfer.id))
+            verify(payinServiceClient, times(1)).makePayment(org.mockito.ArgumentMatchers.argThat { it?.transferId == transfer.id })
 
         and: "Deposit notification is sent"
             verify(kafkaNotificationClient, times(1)).sendNotification(argThat({
@@ -973,6 +975,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
     def static aTransfer(quoteId, sourceCcy, targetCcy, targetAccount) {
         new PublicTransferDto(
             id: TestIdSequenceProvider.nextId,
+            payinSessionId: UUID.randomUUID().toString(),
             quoteUuid: quoteId,
             sourceCurrency: sourceCcy,
             targetCurrency: targetCcy,

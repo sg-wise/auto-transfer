@@ -7,6 +7,7 @@ import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient.ConfigurationOverrides;
 import com.transferwise.autotransfer.client.quote.QuoteClient.QuoteResponse;
+import com.transferwise.autotransfer.model.Transfer;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.holdlimit.model.HoldLimitTransferFromBalanceReservationResult;
@@ -15,8 +16,6 @@ import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.payin.interfaces.balance.ReservedBalancePayinRequest;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.TransferAttribute;
-import com.transferwise.transfer.api.entity.ExternalReferenceDto;
-import com.transferwise.transfer.api.entity.TransferDto;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.response.WithdrawalResponse;
@@ -36,7 +35,6 @@ public class CreateTransferFromBalanceReservation {
 
     private static final String PAYMENT_REFERENCE = "Excess money";
     private static final String USD_PAYMENT_REFERENCE = "TW";
-    private static final String PAYIN_SESSION_ID_KEY = "PAYIN_SESSION_ID";
 
     private final AccountDetailsClient accountDetailsClient;
     private final QuoteClient quoteClient;
@@ -52,7 +50,7 @@ public class CreateTransferFromBalanceReservation {
         if (response == null || response.getAmount() == null) {
             throw new IllegalStateException("Balance reservation amount not found for balanceReservationId: " + balanceReservationId);
         }
-        TransferDto transfer = setupTransfer(
+        Transfer transfer = setupTransfer(
             profileId,
             recipientId,
             response.getAmount().getValue(),
@@ -60,7 +58,7 @@ public class CreateTransferFromBalanceReservation {
             idempotenceId
         );
         log.info("[HoldLimitCreateTransferFromBalanceReservation] Created transfer: {} for profileId: {}", transfer.getId(), profileId);
-        String transferPayinSessionId = getPayinSessionId(transfer);
+        String transferPayinSessionId = transfer.getPayinSessionId();
         if (transferPayinSessionId == null) {
             throw new IllegalStateException("Payin session ID not found for transferId: " + transfer.getId());
         }
@@ -75,7 +73,7 @@ public class CreateTransferFromBalanceReservation {
         return new HoldLimitTransferFromBalanceReservationResult(transfer.getId());
     }
 
-    private TransferDto setupTransfer(Long profileId, Long recipientId, BigDecimal sourceAmount, SiteCurrency sourceCurrency, UUID idempotenceId) {
+    private Transfer setupTransfer(Long profileId, Long recipientId, BigDecimal sourceAmount, SiteCurrency sourceCurrency, UUID idempotenceId) {
         Account recipientAccount = accountDetailsClient.getAccount(recipientId);
         if (recipientAccount == null) {
             throw new IllegalStateException("Recipient account not found for recipientId: " + recipientId);
@@ -98,9 +96,9 @@ public class CreateTransferFromBalanceReservation {
             paymentReference,
             paymentReference,
             attributes,
-            idempotenceId);
+            idempotenceId).getId();
 
-        return transferClient.findById(transferId).orElseThrow(
+        return transferClient.findForFunding(transferId).orElseThrow(
             () -> new IllegalStateException("Transfer with transferId: " + transferId + " not found during lookup"));
     }
 
@@ -112,17 +110,5 @@ public class CreateTransferFromBalanceReservation {
     private void payingWithBalanceReservation(Long profileId, String payinSessionId, Long balanceReservationId) {
         ReservedBalancePayinRequest request = new ReservedBalancePayinRequest(payinSessionId, balanceReservationId);
         payinServiceClient.processReservedBalancePayin(profileId, request);
-    }
-
-    private String getPayinSessionId(TransferDto transfer) {
-        if (transfer == null || transfer.getExternalReferences() == null) {
-            return null;
-        }
-
-        return transfer.getExternalReferences().stream()
-            .filter(er -> PAYIN_SESSION_ID_KEY.equals(er.getType()))
-            .findFirst()
-            .map(ExternalReferenceDto::getValue)
-            .orElse(null);
     }
 }

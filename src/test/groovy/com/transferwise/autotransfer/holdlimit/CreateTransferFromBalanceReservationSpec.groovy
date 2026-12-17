@@ -15,14 +15,13 @@ import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuild
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.payin.interfaces.balance.ReservedBalancePayinRequest
 import com.transferwise.profile.interfaces.Profile
+import com.transferwise.autotransfer.model.Transfer
 import com.transferwise.publictransfer.api.TransferAttribute
-import com.transferwise.transfer.api.entity.ExternalReferenceDto
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue
 import com.wise.balance.interfaces.vo.MoneyValue
 import spock.lang.Specification
 
-import static com.transferwise.autotransfer.factory.TransferFactory.aTransfer
 
 class CreateTransferFromBalanceReservationSpec extends Specification {
 
@@ -70,16 +69,7 @@ class CreateTransferFromBalanceReservationSpec extends Specification {
                 new MoneyValue(amount, currency),
                 BigDecimal.ZERO
             )
-            def transfer = aTransfer(
-                quoteId,
-                currency,
-                currency,
-                profileId,
-                null,
-                recipientId,
-                Set.of(new ExternalReferenceDto("PAYIN_SESSION_ID", payinSessionId))
-            )
-            transfer.id = transferId
+            def transfer = Transfer.builder().id(transferId).payinSessionId(payinSessionId).build()
 
         when:
             def result = createTransferFromBalanceReservation.execute(profileId, recipientId, balanceReservationId, idempotenceId)
@@ -103,9 +93,9 @@ class CreateTransferFromBalanceReservationSpec extends Specification {
                 List<TransferAttribute> attributes = args[5] as List<TransferAttribute>
                 assert attributes*.type == [TransferAttributeType.INITIATION_FLOW.name(), TransferAttributeType.USER_CANCELLATION.name()]
                 assert attributes*.value == [TransferAttributeValue.EXCESS_BALANCE_REFUND.name(), TransferAttributeValue.FORBIDDEN.name()]
-                transferId
+                Transfer.builder().id(transferId).build()
             }
-            1 * transferClient.findById(transferId) >> Optional.of(transfer)
+            1 * transferClient.findForFunding(transferId) >> Optional.of(transfer)
             1 * payinServiceClient.processReservedBalancePayin(profileId, { ReservedBalancePayinRequest request ->
                 request.payinSessionId == payinSessionId && request.balanceTransactionId == balanceReservationId
             })

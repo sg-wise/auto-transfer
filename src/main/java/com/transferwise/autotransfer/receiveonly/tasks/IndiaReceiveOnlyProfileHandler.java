@@ -6,6 +6,7 @@ import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.inrorchestrator.InrOrchestratorClientInt;
+import com.transferwise.autotransfer.client.payin.BalanceFundingRequest;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient;
@@ -195,7 +196,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
                             getVerifiedBankAccountForProfile(depositEvent.getProfileId()).orElse(null), senderName);
 
                         if (TransferStatus.INCOMING_PAYMENT_WAITING.equals(createdTransfer.getStatus())) {
-                            payForTransferUsingBalance(createdTransfer.getId());
+                            payForTransferUsingBalance(createdTransfer, depositEvent.getProfileId());
                             log.info("[payment-ref-collection] payment made for profileId={}, payoutTransferId={}", depositEvent.getProfileId(), createdTransferId);
                         }
                     } finally {
@@ -381,8 +382,13 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
         }
     }
 
-    private void payForTransferUsingBalance(Long transferId) {
-        var result = payinServiceClient.makePayment(transferId);
+    private void payForTransferUsingBalance(PublicTransferDto transfer, Long profileId) {
+        var transferId = transfer.getId();
+        var result = payinServiceClient.makePayment(BalanceFundingRequest.builder()
+            .transferId(transferId)
+            .profileId(profileId)
+            .payinSessionId(transfer.getPayinSessionId())
+            .build());
         log.info("Payment attempt result for transfer:{} is {} {}",
             transferId,
             result.map(PaymentAttemptResponse::getStatus).orElse(null),

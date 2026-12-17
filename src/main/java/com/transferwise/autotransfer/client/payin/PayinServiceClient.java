@@ -6,7 +6,7 @@ import com.transferwise.payin.interfaces.balance.ReservedBalancePayinRequest;
 import java.util.Optional;
 
 public interface PayinServiceClient {
-	Optional<PaymentAttemptResponse> makePayment(Long transfer);
+	Optional<PaymentAttemptResponse> makePayment(BalanceFundingRequest request);
     Void processReservedBalancePayin(Long profileId, ReservedBalancePayinRequest request);
 
     /**

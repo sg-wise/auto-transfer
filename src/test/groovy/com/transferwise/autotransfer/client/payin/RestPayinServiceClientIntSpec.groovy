@@ -37,7 +37,11 @@ class RestPayinServiceClientIntSpec extends BaseIntegrationSpec {
                                 .withBody('{ "type": "BALANCE", "status": "CREATED" }')
                         ))
         when:
-            def response = client.makePayment(transferId)
+            def response = client.makePayment(BalanceFundingRequest.builder()
+                .transferId(transferId)
+                .profileId(123L)
+                .payinSessionId(UUID.randomUUID().toString())
+                .build())
         then:
             response.isPresent()
             response.get().status == ResponseStatus.CREATED

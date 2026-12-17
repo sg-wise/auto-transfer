@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.receiveonly.tasks;
 
 import com.google.common.base.Preconditions;
+import com.transferwise.autotransfer.client.payin.BalanceFundingRequest;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
@@ -106,7 +107,7 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
         profileHandler.postProcessTransfer(depositEvent, transfer);
 
         if (profileHandler.shouldFundTransfer(depositEvent, transfer)) {
-            payForTransferUsingBalance(transfer.getId());
+            payForTransferUsingBalance(transfer, profileId);
         }
 
         persistAutoTransferRecord(depositEvent, transfer.getId());
@@ -213,8 +214,13 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
         return depositEvent.getTarget().getAmount();
     }
 
-    private void payForTransferUsingBalance(Long transferId) {
-        var result = restPayinServiceClient.makePayment(transferId);
+    private void payForTransferUsingBalance(PublicTransferDto transfer, Long profileId) {
+        var transferId = transfer.getId();
+        var result = restPayinServiceClient.makePayment(BalanceFundingRequest.builder()
+            .transferId(transferId)
+            .profileId(profileId)
+            .payinSessionId(transfer.getPayinSessionId())
+            .build());
         log.info("Payment attempt result for transfer:{} is {} {}",
             transferId,
             result.map(PaymentAttemptResponse::getStatus).orElse(null),

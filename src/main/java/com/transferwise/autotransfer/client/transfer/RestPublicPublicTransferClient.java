@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.client.transfer;
 
 import com.transferwise.autotransfer.client.quote.QuoteClient;
+import com.transferwise.autotransfer.model.Transfer;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.common.servicecomms.ServiceCallManager;
@@ -53,7 +54,7 @@ public class RestPublicPublicTransferClient implements PublicTransferClient {
     }
 
     @Override
-    public Long createTransfer(
+    public Transfer createTransfer(
             QuoteClient.QuoteResponse quoteResponse,
             Long recipientId,
             Long userId,
@@ -61,8 +62,7 @@ public class RestPublicPublicTransferClient implements PublicTransferClient {
             String paymentReferenceExplanation,
             List<TransferAttribute> attributes,
             UUID idempotenceId) {
-
-        return createTransfer(
+        var transfer = createTransfer(
                 createTransferCommand(
                         quoteResponse,
                         recipientId,
@@ -71,7 +71,11 @@ public class RestPublicPublicTransferClient implements PublicTransferClient {
                         paymentReferenceExplanation,
                         attributes),
                 idempotenceId
-        ).getId();
+        );
+        return transfer == null ? null : Transfer.builder()
+            .id(transfer.getId())
+            .payinSessionId(transfer.getPayinSessionId())
+            .build();
     }
 
     @Override
