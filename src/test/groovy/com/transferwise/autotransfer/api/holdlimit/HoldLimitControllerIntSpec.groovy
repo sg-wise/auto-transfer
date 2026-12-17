@@ -1,5 +1,9 @@
 package com.transferwise.autotransfer.api.holdlimit
 
+import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand
+import com.transferwise.autotransfer.model.holdlimitexceeded.CloseHoldLimitBreachTaskCommand
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason
 import com.transferwise.autotransfer.config.security.Services
 import com.transferwise.autotransfer.holdlimit.model.HoldLimitAutoConversionCommand
 import com.transferwise.autotransfer.holdlimit.model.HoldLimitRefundCommand
@@ -318,6 +322,122 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
                 ])
                 .exchange()
                 .expectStatus().isBadRequest()
+    }
+
+    def "close all breaches requires a recipient ID and CLS access"() {
+        expect:
+        webTestClient.post().uri('/v1/hold-limit/profiles/101/breaches')
+            .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
+            .contentType(MediaType.APPLICATION_JSON)
+            .exchange().expectStatus().isBadRequest()
+        webTestClient.post().uri('/v1/hold-limit/profiles/101/breaches')
+            .headers(spiffeAuthMocking.headersFor(Services.FORBIDDEN_SERVICE).rest())
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(456L)
+            .exchange().expectStatus().isForbidden()
+    }
+
+    def "CLS can read legacy breaches for a profile"() {
+        given:
+        def breach = holdLimitBreachRepository.save(HoldLimitBreach.builder()
+            .profileId(101L).balanceReservationId(1L).amount(50G).currency('SGD').build())
+        holdLimitBreachRepository.save(HoldLimitBreach.builder()
+            .profileId(202L).balanceReservationId(2L).amount(25G).currency('SGD').build())
+
+        expect:
+        webTestClient.get().uri('/v1/hold-limit/profiles/101/breaches')
+            .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
+            .exchange().expectStatus().isOk().expectBody()
+            .jsonPath('$[0].id').isEqualTo(breach.id.intValue())
+            .jsonPath('$[0].profileId').isEqualTo(101)
+            .jsonPath('$.length()').isEqualTo(1)
+    }
+
+    def "other services cannot access the legacy endpoint"() {
+        expect:
+        webTestClient.get().uri('/v1/hold-limit/profiles/101/breaches')
+            .headers(spiffeAuthMocking.headersFor(Services.FORBIDDEN_SERVICE).rest())
+            .exchange().expectStatus().isForbidden()
+    }
+
+    def "CLS can close a legacy breach and schedule transfer and closure tasks"() {
+        given:
+        def breach = holdLimitBreachRepository.save(HoldLimitBreach.builder()
+            .profileId(101L).balanceReservationId(789L).amount(50G).currency('SGD').build())
+        interceptRemediationTasks()
+
+        when:
+        webTestClient.post().uri("/v1/hold-limit/profiles/101/breaches/${breach.id}")
+            .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
+            .body([state: 'CLOSED', targetRecipientId: 456L])
+            .exchange().expectStatus().isNoContent()
+
+        then:
+        def tasks = testTasksService.interceptedNewTasks
+        tasks.size() == 2
+        def transferTask = tasks.find { it.type == TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name() }
+        def closeTask = tasks.find { it.type == TaskType.CLOSE_LAUNCHPAD_TASK.name() }
+        def transfer = jsonConverter.toObject(transferTask.data, TransferFromBalanceReservationCommand)
+        transfer.profileId() == 101L
+        transfer.recipientId() == 456L
+        transfer.balanceReservationId() == 789L
+        def close = jsonConverter.toObject(closeTask.data, CloseHoldLimitBreachTaskCommand)
+        close.launchpadTaskId() == breach.id
+        close.closingReason() == HoldLimitBreachClosingReason.ONE_TIME_REFUND_TO_SPECIFIED_RECIPIENT
+    }
+
+    def "other services cannot close a legacy breach"() {
+        given:
+        def breach = holdLimitBreachRepository.save(HoldLimitBreach.builder()
+            .profileId(101L).balanceReservationId(789L).build())
+        interceptRemediationTasks()
+
+        when:
+        webTestClient.post().uri("/v1/hold-limit/profiles/101/breaches/${breach.id}")
+            .headers(spiffeAuthMocking.headersFor(Services.FORBIDDEN_SERVICE).rest())
+            .body([state: 'CLOSED', targetRecipientId: 456L])
+            .exchange().expectStatus().isForbidden()
+
+        then:
+        testTasksService.interceptedNewTasks.empty
+    }
+
+    def "CLS cannot close a legacy breach for a different profile"() {
+        given:
+        def breach = holdLimitBreachRepository.save(HoldLimitBreach.builder()
+            .profileId(202L).balanceReservationId(789L).build())
+        interceptRemediationTasks()
+
+        when:
+        webTestClient.post().uri("/v1/hold-limit/profiles/101/breaches/${breach.id}")
+            .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
+            .body([state: 'CLOSED', targetRecipientId: 456L])
+            .exchange().expectStatus().isForbidden().expectBody()
+            .jsonPath('$.type').isEqualTo('/errors/types/access')
+
+        then:
+        testTasksService.interceptedNewTasks.empty
+        holdLimitBreachRepository.findHoldLimitBreachById(breach.id).closedAt == null
+    }
+
+    def "closing a legacy breach returns validation problem details for #scenario"() {
+        expect:
+        webTestClient.post().uri('/v1/hold-limit/profiles/101/breaches/999999999')
+            .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
+            .body([state: state, targetRecipientId: 456L])
+            .exchange().expectStatus().isEqualTo(status).expectBody()
+            .jsonPath('$.type').isEqualTo('/errors/types/validation')
+
+        where:
+        scenario           | state    | status
+        'an invalid state' | 'OPEN'   | 400
+        'a missing breach' | 'CLOSED' | 404
+    }
+
+    private void interceptRemediationTasks() {
+        testTasksService.interceptNewTasks { task ->
+            { task.type == TaskType.TRANSFER_FROM_BALANCE_RESERVATION.name() || task.type == TaskType.CLOSE_LAUNCHPAD_TASK.name() }
+        }
     }
 
     def cleanup() {
