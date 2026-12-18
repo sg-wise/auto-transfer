@@ -5,6 +5,7 @@ import static com.transferwise.autotransfer.client.quote.QuoteClient.QuoteRespon
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.payin.BalanceFundingRequest;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
+import com.transferwise.autotransfer.client.payin.SessionBalanceFundingToggle;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
@@ -41,6 +42,7 @@ public class BankingPartnerBalanceAutoDefundingService {
     private final QuoteClient quoteClient;
     private final PublicTransferClient publicTransferClient;
     private final PayinServiceClient payinServiceClient;
+    private final SessionBalanceFundingToggle sessionBalanceFundingToggle;
     private final NotificationService notificationService;
     private final PartnerAutoDefundMetrics partnerAutoDefundMetrics;
     private final ISystemOptionService systemOptionService;
@@ -89,11 +91,16 @@ public class BankingPartnerBalanceAutoDefundingService {
             PublicTransferDto transfer = createTransfer(quoteResponse, recipientId, profile.getUserId(),
                                                         partnerConfig.partnerId(), indempotencyId);
 
-            payinServiceClient.makePayment(BalanceFundingRequest.builder()
+            var fundingRequest = BalanceFundingRequest.builder()
                 .transferId(transfer.getId())
                 .profileId(profileId)
                 .payinSessionId(transfer.getPayinSessionId())
-                .build());
+                .build();
+            if (sessionBalanceFundingToggle.isEnabled(profileId)) {
+                payinServiceClient.processBalancePayin(fundingRequest);
+            } else {
+                payinServiceClient.makePayment(fundingRequest);
+            }
 
             notifySuccessSlack(transfer.getSourceValue(), currency, profileId, recipientId, transfer.getId());
 

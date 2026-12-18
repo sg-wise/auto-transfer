@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.infrastructure.service
 
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.payin.PayinServiceClient
+import com.transferwise.autotransfer.client.payin.SessionBalanceFundingToggle
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.quote.QuoteClient.QuoteResponse
@@ -31,6 +32,7 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
     private NotificationService notificationService = Mock()
     private PublicTransferClient publicTransferClient = Mock()
     private PayinServiceClient payinServiceClient = Mock()
+    private SessionBalanceFundingToggle sessionBalanceFundingToggle = Mock()
     private PartnerAutoDefundMetrics partnerAutoDefundMetrics = Mock()
     private ISystemOptionService systemOptionService = Mock()
 
@@ -63,6 +65,7 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
                 quoteClient,
                 publicTransferClient,
                 payinServiceClient,
+                sessionBalanceFundingToggle,
                 notificationService,
                 partnerAutoDefundMetrics,
                 systemOptionService
@@ -118,6 +121,26 @@ class BankingPartnerBalanceAutoDefundingServiceSpec extends Specification {
             1 * payinServiceClient.makePayment({
                 it.transferId == TRANSFER_ID && it.profileId == PROFILE_ID && it.payinSessionId == transferDto.payinSessionId
             })
+    }
+
+    def "execute funds the defunding transfer through the payin session when session funding is enabled"() {
+        given:
+            def sessionId = transferDto.payinSessionId
+
+        when:
+            defundingService.execute(partnerConfig, INDEMPOTENCY_ID, BALANCE_ID)
+
+        then:
+            1 * balanceClient.getBalance(PROFILE_ID, BALANCE_ID) >> Optional.of(balance)
+            1 * profileClient.getProfileById(PROFILE_ID) >> profile
+            1 * quoteClient.newQuote(CURRENCY, CURRENCY, AMOUNT_TO_DEFUND, profile) >> quoteResponse
+            1 * publicTransferClient.createTransfer(_, INDEMPOTENCY_ID) >> transferDto
+            1 * sessionBalanceFundingToggle.isEnabled(PROFILE_ID) >> true
+            1 * payinServiceClient.processBalancePayin({
+                it.transferId == TRANSFER_ID && it.profileId == PROFILE_ID && it.payinSessionId == sessionId
+            })
+            0 * payinServiceClient.makePayment(_)
+            1 * partnerAutoDefundMetrics.incrementSuccessfulDefundingCompleted(PARTNER_ID, BALANCE_ID)
     }
 
     def "execute should not process defunding when balance is below or equal to threshold"() {

@@ -3,6 +3,7 @@ package com.transferwise.autotransfer.receiveonly.tasks;
 import com.google.common.base.Preconditions;
 import com.transferwise.autotransfer.client.payin.BalanceFundingRequest;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
+import com.transferwise.autotransfer.client.payin.SessionBalanceFundingToggle;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
@@ -53,6 +54,7 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
     private final PublicTransferClient publicTransferClient;
     private final QuoteClient quoteClient;
     private final PayinServiceClient restPayinServiceClient;
+    private final SessionBalanceFundingToggle sessionBalanceFundingToggle;
     private final IKafkaHelper kafkaHelper;
     private final MeterRegistry meterRegistry;
     private final AutoTransferRepository autoTransferRepository;
@@ -216,11 +218,16 @@ public class ReceiveOnlyDepositAutoTransferProcessor implements ReceiveOnlyDepos
 
     private void payForTransferUsingBalance(PublicTransferDto transfer, Long profileId) {
         var transferId = transfer.getId();
-        var result = restPayinServiceClient.makePayment(BalanceFundingRequest.builder()
+        var request = BalanceFundingRequest.builder()
             .transferId(transferId)
             .profileId(profileId)
             .payinSessionId(transfer.getPayinSessionId())
-            .build());
+            .build();
+        if (sessionBalanceFundingToggle.isEnabled(profileId)) {
+            restPayinServiceClient.processBalancePayin(request);
+            return;
+        }
+        var result = restPayinServiceClient.makePayment(request);
         log.info("Payment attempt result for transfer:{} is {} {}",
             transferId,
             result.map(PaymentAttemptResponse::getStatus).orElse(null),

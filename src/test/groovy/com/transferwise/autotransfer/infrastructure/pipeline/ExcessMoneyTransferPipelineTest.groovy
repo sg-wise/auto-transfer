@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.client.accountdetails.RestAccountDetailsCli
 import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel
 import com.transferwise.autotransfer.client.balance.BalanceClient
 import com.transferwise.autotransfer.client.payin.RestPayinServiceClient
+import com.transferwise.autotransfer.client.payin.SessionBalanceFundingToggle
 import com.transferwise.autotransfer.client.profile.ProfileClient
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.transfer.RestPublicPublicTransferClient
@@ -57,6 +58,7 @@ class ExcessMoneyTransferPipelineTest extends Specification {
         excessMoneyTransferPipeline.profileClient = Mock(ProfileClient)
         excessMoneyTransferPipeline.publicTransferClient = Mock(RestPublicPublicTransferClient)
         excessMoneyTransferPipeline.payinServiceClient = Mock(RestPayinServiceClient)
+        excessMoneyTransferPipeline.sessionBalanceFundingToggle = Mock(SessionBalanceFundingToggle)
         excessMoneyTransferPipeline.tasksService = Mock(TasksService)
         excessMoneyTransferPipeline.taskDataSerializer = Mock(TaskDataSerializer)
         excessMoneyTransferPipeline.systemOptionService = Mock(ISystemOptionService)
@@ -113,13 +115,13 @@ class ExcessMoneyTransferPipelineTest extends Specification {
             0 * excessMoneyTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
     }
 
-    def "excess money transfer pipeline creates the transfer when needed"() {
+    def "excess money transfer pipeline creates the transfer when needed with session funding #sessionFunding"() {
         given:
             def profileId = 10L
             def excessMoneyProfileId = 20L
-            def sessionId = UUID.randomUUID().toString()
             def depositCurrency = SiteCurrency.USD
             def processingTriesCount = 1L
+            def sessionId = UUID.randomUUID().toString()
             UUID uniqueTransferId = UUID.randomUUID()
             Profile profile = new PersonalProfile(
                 id: excessMoneyProfileId,
@@ -174,12 +176,19 @@ class ExcessMoneyTransferPipelineTest extends Specification {
                 assert arguments[6] == uniqueTransferId
                 Transfer.builder().id(100L).payinSessionId(sessionId).build()
             }
-            1 * excessMoneyTransferPipeline.payinServiceClient.makePayment({
+            1 * excessMoneyTransferPipeline.sessionBalanceFundingToggle.isEnabled(excessMoneyProfileId) >> sessionFunding
+            (sessionFunding ? 0 : 1) * excessMoneyTransferPipeline.payinServiceClient.makePayment({
+                it.transferId == 100L && it.profileId == excessMoneyProfileId && it.payinSessionId == sessionId
+            })
+            (sessionFunding ? 1 : 0) * excessMoneyTransferPipeline.payinServiceClient.processBalancePayin({
                 it.transferId == 100L && it.profileId == excessMoneyProfileId && it.payinSessionId == sessionId
             })
             1 * excessMoneyTransferPipeline.notificationService.notify(_)
             1 * excessMoneyTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_CHECK.name()) })
             0 * excessMoneyTransferPipeline.tasksService.addTask({ task -> task.getType().equals(TaskType.EXCESS_MONEY_TRANSFER_FAILED.name()) })
+
+        where:
+            sessionFunding << [false, true]
     }
 
     @Unroll

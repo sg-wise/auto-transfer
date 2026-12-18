@@ -1,7 +1,9 @@
 package com.transferwise.autotransfer.client.payin;
 
 import com.transferwise.common.servicecomms.ServiceCallManager;
+import com.transferwise.payin.client.PayinClientResponseException;
 import com.transferwise.payin.client.PaymentDetailsQueryParams;
+import com.transferwise.payin.interfaces.api.PayinApiError;
 import com.transferwise.payin.interfaces.api.payment.PaymentState;
 import com.transferwise.payin.interfaces.api.payment.TwEntityType;
 import com.transferwise.payin.interfaces.api.payment.dto.PaymentDto;
@@ -9,6 +11,8 @@ import com.transferwise.payin.interfaces.api.payment.dto.SenderDto;
 import com.transferwise.payin.interfaces.attempt.AttemptType;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptRequest;
 import com.transferwise.payin.interfaces.attempt.PaymentAttemptResponse;
+import com.transferwise.payin.interfaces.attempt.ResponseStatus;
+import com.transferwise.payin.interfaces.balance.BalancePayinRequest;
 import com.transferwise.payin.interfaces.balance.ReservedBalancePayinRequest;
 import java.time.Duration;
 import java.time.Instant;
@@ -44,8 +48,10 @@ public class RestPayinServiceClient implements PayinServiceClient {
           PaymentState.CHARGED_BACK, PaymentState.CHARGEBACK_REVERSED)
       .map(Enum::name)
       .collect(Collectors.toUnmodifiableSet());
+  private static final String BALANCE_ACCOUNT_NOT_FOUND = "balance.account-not-found";
+  private static final String BALANCE_INSUFFICIENT_FUNDS = "balance.account.insufficient-funds";
+  private static final String BALANCE_PAYMENT_OPTION_UNAVAILABLE = "balance.payment.option-unavailable";
   private static final Duration TIMEOUT = Duration.ofSeconds(6);
-  private static final Duration PER_TRY_TIMEOUT = Duration.ofSeconds(2);
 
   @Qualifier("customPayinServiceWebClient")
   private final WebClient webClient;
@@ -53,7 +59,7 @@ public class RestPayinServiceClient implements PayinServiceClient {
   private final com.transferwise.payin.client.PayinServiceClient payinServiceClient;
 
 
-    @Override
+  @Override
   @Retryable(value = {Exception.class})
   public Optional<PaymentAttemptResponse> makePayment(BalanceFundingRequest request) {
     var transferId = request.getTransferId();
@@ -78,6 +84,45 @@ public class RestPayinServiceClient implements PayinServiceClient {
                 .blockOptional()
         );
   }
+
+    @Override
+    @Retryable(value = {Exception.class})
+    public void processBalancePayin(BalanceFundingRequest request) {
+        if (StringUtils.isBlank(request.getPayinSessionId())) {
+            throw new IllegalStateException("Missing payinSessionId for balance funding of transferId=" + request.getTransferId());
+        }
+        var payinRequest = BalancePayinRequest.builder()
+            .payinSessionId(request.getPayinSessionId())
+            .build();
+        try {
+            payinServiceClient.processInternalBalancePayin(request.getProfileId(), payinRequest).block();
+        } catch (PayinClientResponseException e) {
+            log.info("Balance payin failed for transferId={} payinSessionId={} status={}",
+                request.getTransferId(), request.getPayinSessionId(), e.getStatusCode());
+            throw toBalancePayinException(e);
+        }
+        log.info("Balance payin completed for transferId={} payinSessionId={}", request.getTransferId(), request.getPayinSessionId());
+    }
+
+    private RuntimeException toBalancePayinException(PayinClientResponseException e) {
+        var errorCode = Optional.ofNullable(e.getError()).map(PayinApiError::getCode).orElse(null);
+        if (e.getStatusCode() == HttpStatus.UNPROCESSABLE_CONTENT.value()
+            || (e.getStatusCode() == HttpStatus.NOT_FOUND.value() && BALANCE_ACCOUNT_NOT_FOUND.equals(errorCode))) {
+            return new PayinClientException(ResponseStatus.REJECTED.name(), legacyRejectionCode(errorCode));
+        }
+        // Keep conflicts (including an already funded session) as failures, like the transfer attempt API.
+        return e.getCause() instanceof WebClientResponseException responseError ? responseError : e;
+    }
+
+    private String legacyRejectionCode(String errorCode) {
+        if (BALANCE_INSUFFICIENT_FUNDS.equals(errorCode)) {
+            return "balance.insufficient-funds";
+        }
+        if (BALANCE_PAYMENT_OPTION_UNAVAILABLE.equals(errorCode)) {
+            return "balance.payment-option-unavailable";
+        }
+        return errorCode;
+    }
 
     @Override
     @Retryable(value = {Exception.class})

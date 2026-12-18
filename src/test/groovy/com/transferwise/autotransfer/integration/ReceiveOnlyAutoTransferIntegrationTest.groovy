@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.integration
 
 import com.transferwise.account.interfaces.v2.AccountDetailsType
 import com.transferwise.autotransfer.client.ninjas.NinjasClient
+import com.transferwise.autotransfer.client.payin.SessionBalanceFundingToggle
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.factory.EventFactory
 import com.transferwise.autotransfer.factory.QuoteResponseFactory
@@ -66,7 +67,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
         testTaskHelper.makeDelayedTasksInstant()
     }
 
-    def "Automatically create transfer to pay out on deposit events to receive-only accounts"() {
+    def "Automatically create transfer to pay out on deposit events to receive-only accounts with session funding #sessionFunding"() {
         given:
             def depositEvent = EventFactory.aDepositEvent()
             def profileId = depositEvent.profileId
@@ -84,6 +85,7 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(transfer).when(publicTransferClient).createTransfer(any(), any())
             doReturn(true).when(balanceClient).isProfileReceiveOnlyEligible(eq(profileId))
             doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(any())
+            doReturn(sessionFunding).when(features).assignForProfile(eq(SessionBalanceFundingToggle.SESSION_BASED_BALANCE_FUNDING), eq(profileId))
             doReturn(Optional.of(aTransferDto(transfer.id, RequestStateName.TRANSFERRED))).when(transferClient).findById(any())
             doReturn(Mono.just(amountLimitResponse)).when(inrOrchestratorClient).getAmountLimits(any())
             doReturn(true).when(systemOptionServiceSpy).getBooleanValue(eq(SystemOptions.ENABLE_RECEIVE_ONLY_COMPLIANCE_CHECK), anyBoolean())
@@ -136,7 +138,10 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                     it.transferAttributes*.value.contains("FORBIDDEN")
             }), any(UUID.class))
 
-            verify(payinServiceClient, times(1)).makePayment(argThat {
+            verify(payinServiceClient, times(sessionFunding ? 0 : 1)).makePayment(org.mockito.ArgumentMatchers.argThat {
+                it?.transferId == transfer.id && it.profileId == profileId && it.payinSessionId == transfer.payinSessionId
+            })
+            verify(payinServiceClient, times(sessionFunding ? 1 : 0)).processBalancePayin(org.mockito.ArgumentMatchers.argThat {
                 it?.transferId == transfer.id && it.profileId == profileId && it.payinSessionId == transfer.payinSessionId
             })
 
@@ -145,6 +150,9 @@ class ReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
         then:
             noExceptionThrown()
+
+        where:
+            sessionFunding << [false, true]
     }
 
     def "Do not create transfer if deposit-event corresponds to a refund due to transfer cancellation"() {

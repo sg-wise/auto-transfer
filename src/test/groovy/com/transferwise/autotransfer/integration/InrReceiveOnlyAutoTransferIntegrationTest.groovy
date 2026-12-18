@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.integration
 
 import com.transferwise.account.interfaces.v2.AccountDetailsType
+import com.transferwise.autotransfer.client.payin.SessionBalanceFundingToggle
 import com.transferwise.autotransfer.client.quote.QuoteClient
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient
 import com.transferwise.autotransfer.factory.EventFactory
@@ -165,7 +166,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             noExceptionThrown()
     }
 
-    def "Happy scenario - Automatically create transfer to pay out on deposit events to receive-only accounts when payment reference is present & feature is enabled"() {
+    def "Happy scenario - Automatically create transfer to pay out on deposit events to receive-only accounts when payment reference is present & feature is enabled with session funding #sessionFunding"() {
         given:
             def depositEvent = EventFactory.aDepositEvent()
             def profileId = depositEvent.profileId
@@ -200,6 +201,7 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
             doReturn(Mono.just(payoutInfoResponse)).when(inrOrchestratorClient).getOpgspPayoutReportingInfoForTransfer(eq(depositEvent.getProfileId()), any(), eq(Long.parseLong(depositEvent.getChannel().getReferenceId())))
         and: "make payment for transfer"
             doReturn(Optional.of(Mock(PaymentAttemptResponse))).when(payinServiceClient).makePayment(any())
+            doReturn(sessionFunding).when(features).assignForProfile(eq(SessionBalanceFundingToggle.SESSION_BASED_BALANCE_FUNDING), eq(profileId))
         and: "sends notification"
             doNothing().when(kafkaNotificationClient).sendNotification(any())
         and: "links transfer to payment reference"
@@ -248,7 +250,10 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
                     it.transferAttributes*.value.contains("RECEIVE_INR_TRANSFER")
             }), any(UUID.class))
 
-            verify(payinServiceClient, times(1)).makePayment(org.mockito.ArgumentMatchers.argThat { it?.transferId == transfer.id })
+            verify(payinServiceClient, times(sessionFunding ? 0 : 1)).makePayment(org.mockito.ArgumentMatchers.argThat { it?.transferId == transfer.id })
+            verify(payinServiceClient, times(sessionFunding ? 1 : 0)).processBalancePayin(org.mockito.ArgumentMatchers.argThat {
+                it?.transferId == transfer.id && it.profileId == profileId && it.payinSessionId == transfer.payinSessionId
+            })
 
         and: "Transfer purpose is persisted"
             verify(verificationClient, times(1)).updateTransferPurpose(argThat({
@@ -273,6 +278,9 @@ class InrReceiveOnlyAutoTransferIntegrationTest extends BaseIntegrationSpec {
 
         then:
             noExceptionThrown()
+
+        where:
+            sessionFunding << [false, true]
     }
 
     def "Happy scenario - Automatically create transfer to pay out on deposit events to receive-only accounts for balance transfer payin"() {

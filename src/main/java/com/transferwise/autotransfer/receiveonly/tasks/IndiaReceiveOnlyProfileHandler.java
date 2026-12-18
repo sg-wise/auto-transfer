@@ -8,6 +8,7 @@ import com.transferwise.autotransfer.client.feature.Features;
 import com.transferwise.autotransfer.client.inrorchestrator.InrOrchestratorClientInt;
 import com.transferwise.autotransfer.client.payin.BalanceFundingRequest;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
+import com.transferwise.autotransfer.client.payin.SessionBalanceFundingToggle;
 import com.transferwise.autotransfer.client.selfservice.SelfServiceClient;
 import com.transferwise.autotransfer.client.verification.InternalVerificationClient;
 import com.transferwise.autotransfer.model.notification.AmountInformationPayload;
@@ -71,6 +72,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
     private final ReceiveOnlyNotificationHandler notificationHandler;
     private final InternalVerificationClient verificationClient;
     private final PayinServiceClient payinServiceClient;
+    private final SessionBalanceFundingToggle sessionBalanceFundingToggle;
     private final Features features;
     private final ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService;
     private final AutoTransferRepository autoTransferRepository;
@@ -102,7 +104,8 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
                                    InternalVerificationClient verificationClient, PayinServiceClient restPayinServiceClient,
                                    Features features, @Lazy ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService,
                                    AutoTransferRepository autoTransferRepository, ReceiveOnlyDefaultDepositLimitService depositLimitService,
-                                   ReceiveOnlyNotificationHandler receiveOnlyNotificationHandler) {
+                                   ReceiveOnlyNotificationHandler receiveOnlyNotificationHandler,
+                                   SessionBalanceFundingToggle sessionBalanceFundingToggle) {
 
         super(accountDetailsClient, depositLimitService);
         this.inrOrchestratorClient = inrOrchestratorClient;
@@ -116,6 +119,7 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
         this.receiveOnlyComplianceCheckService = receiveOnlyComplianceCheckService;
         this.autoTransferRepository = autoTransferRepository;
         this.receiveOnlyNotificationHandler = receiveOnlyNotificationHandler;
+        this.sessionBalanceFundingToggle = sessionBalanceFundingToggle;
     }
 
     @Override
@@ -384,11 +388,16 @@ public class IndiaReceiveOnlyProfileHandler extends DefaultReceiveOnlyProfileHan
 
     private void payForTransferUsingBalance(PublicTransferDto transfer, Long profileId) {
         var transferId = transfer.getId();
-        var result = payinServiceClient.makePayment(BalanceFundingRequest.builder()
+        var request = BalanceFundingRequest.builder()
             .transferId(transferId)
             .profileId(profileId)
             .payinSessionId(transfer.getPayinSessionId())
-            .build());
+            .build();
+        if (sessionBalanceFundingToggle.isEnabled(profileId)) {
+            payinServiceClient.processBalancePayin(request);
+            return;
+        }
+        var result = payinServiceClient.makePayment(request);
         log.info("Payment attempt result for transfer:{} is {} {}",
             transferId,
             result.map(PaymentAttemptResponse::getStatus).orElse(null),

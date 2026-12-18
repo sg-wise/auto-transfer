@@ -17,6 +17,11 @@ class FakePayinClient implements PayinServiceClient {
 	}
 
     @Override
+    void processBalancePayin(BalanceFundingRequest request) {
+        // The fake accepts Balance payins without calling Payin Service.
+    }
+
+    @Override
     Void processReservedBalancePayin(Long profileId, ReservedBalancePayinRequest request) {
         return null
     }

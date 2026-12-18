@@ -8,6 +8,8 @@ import com.transferwise.payin.interfaces.attempt.ResponseStatus
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.web.reactive.function.client.WebClientResponseException
 
+import java.util.concurrent.ThreadLocalRandom
+
 import static com.github.tomakehurst.wiremock.client.WireMock.*
 import static com.google.common.net.HttpHeaders.CONTENT_TYPE
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE
@@ -45,6 +47,64 @@ class RestPayinServiceClientIntSpec extends BaseIntegrationSpec {
         then:
             response.isPresent()
             response.get().status == ResponseStatus.CREATED
+    }
+
+    def "processBalancePayin funds the transfer payin session from the profile balance"() {
+        given:
+            def request = aBalanceFundingRequest()
+            wireMockServer.stubFor(balancePayin(request.profileId).willReturn(ok()))
+        when:
+            client.processBalancePayin(request)
+        then:
+            wireMockServer.verify(1, postRequestedFor(urlEqualTo(balancePayinPath(request.profileId)))
+                .withRequestBody(equalToJson("""{"payinSessionId": "${request.payinSessionId}"}""", true, true)))
+    }
+
+    def "processBalancePayin rejects the pay-in with the error code when payin-service returns #status #code"() {
+        given:
+            def request = aBalanceFundingRequest()
+            wireMockServer.stubFor(balancePayin(request.profileId).willReturn(payinApiError(status, code)))
+        when:
+            client.processBalancePayin(request)
+        then:
+            def e = thrown(PayinClientException)
+            e.message == "Pay-in failed due to ${legacyCode}"
+        where:
+            status | code                                 || legacyCode
+            422    | "balance.account.insufficient-funds" || "balance.insufficient-funds"
+            422    | "balance.no-balance-for-currency"    || "balance.no-balance-for-currency"
+            422    | "balance.payment.option-unavailable" || "balance.payment-option-unavailable"
+            404    | "balance.account-not-found"          || "balance.account-not-found"
+    }
+
+    def "processBalancePayin fails with the response error when payin-service returns #status #code"() {
+        given:
+            def request = aBalanceFundingRequest()
+            wireMockServer.stubFor(balancePayin(request.profileId).willReturn(payinApiError(status, code)))
+        when:
+            client.processBalancePayin(request)
+        then:
+            thrown(responseError)
+            wireMockServer.verify(0, postRequestedFor(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/transfers/${request.transferId}/attempts")))
+        where:
+            status | code                               || responseError
+            409    | "balance.payment-already-exists"   || WebClientResponseException.Conflict
+            404    | "balance.payin-session.not-found"  || WebClientResponseException.NotFound
+            403    | "balance.account.inactive"         || WebClientResponseException.Forbidden
+            500    | "balance.unexpected.error"         || WebClientResponseException.InternalServerError
+    }
+
+    def "processBalancePayin fails without calling payin-service when the payin session is missing"() {
+        given:
+            def request = BalanceFundingRequest.builder()
+                .transferId(randomId())
+                .profileId(randomId())
+                .build()
+        when:
+            client.processBalancePayin(request)
+        then:
+            thrown(IllegalStateException)
+            wireMockServer.verify(0, postRequestedFor(urlEqualTo(balancePayinPath(request.profileId))))
     }
 
     def "getSenderName returns the first non-empty sender name on the transfer's newest completed payment"() {
@@ -95,6 +155,33 @@ class RestPayinServiceClientIntSpec extends BaseIntegrationSpec {
             response             || responseError                                     | rejected
             forbidden()          || WebClientResponseException.Forbidden              | true
             serviceUnavailable() || WebClientResponseException.ServiceUnavailable     | false
+    }
+
+    private static BalanceFundingRequest aBalanceFundingRequest() {
+        return BalanceFundingRequest.builder()
+            .transferId(randomId())
+            .profileId(randomId())
+            .payinSessionId(UUID.randomUUID().toString())
+            .build()
+    }
+
+    private static long randomId() {
+        return ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE)
+    }
+
+    private static String balancePayinPath(Long profileId) {
+        return WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/profiles/${profileId}/balances/payins"
+    }
+
+    private static MappingBuilder balancePayin(Long profileId) {
+        return post(urlEqualTo(balancePayinPath(profileId)))
+    }
+
+    private static ResponseDefinitionBuilder payinApiError(int status, String code) {
+        return aResponse()
+            .withStatus(status)
+            .withHeader(CONTENT_TYPE, APPLICATION_JSON_VALUE)
+            .withBody("""{"code": "${code}", "explanation": "${code}"}""")
     }
 
     private static MappingBuilder transferPayments() {

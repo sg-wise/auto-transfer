@@ -6,6 +6,7 @@ import com.transferwise.autotransfer.client.asiagateway.ExcessMoneyAccountModel;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.payin.BalanceFundingRequest;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
+import com.transferwise.autotransfer.client.payin.SessionBalanceFundingToggle;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
@@ -99,6 +100,9 @@ public class ExcessMoneyTransferPipeline {
 
     @Autowired
     private PayinServiceClient payinServiceClient;
+
+    @Autowired
+    private SessionBalanceFundingToggle sessionBalanceFundingToggle;
 
     @Autowired
     private ITasksService tasksService;
@@ -242,11 +246,16 @@ public class ExcessMoneyTransferPipeline {
 
         // Make the payment
         Long transferId = transfer.getId();
-        payinServiceClient.makePayment(BalanceFundingRequest.builder()
+        var fundingRequest = BalanceFundingRequest.builder()
             .transferId(transferId)
             .profileId(profileId)
             .payinSessionId(transfer.getPayinSessionId())
-            .build());
+            .build();
+        if (sessionBalanceFundingToggle.isEnabled(profileId)) {
+            payinServiceClient.processBalancePayin(fundingRequest);
+        } else {
+            payinServiceClient.makePayment(fundingRequest);
+        }
 
         // Return the transfer id
         MoneyValue source = getQuoteSource(bestQuote);

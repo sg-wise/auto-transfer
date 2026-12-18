@@ -5,6 +5,7 @@ import static com.transferwise.autotransfer.tasks.TaskType.RESUME_TRANSFER;
 import com.google.common.base.Preconditions;
 import com.transferwise.autotransfer.client.payin.BalanceFundingRequest;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
+import com.transferwise.autotransfer.client.payin.SessionBalanceFundingToggle;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.receiveonly.ReceiveOnlyComplianceCheckTrigger;
 import com.transferwise.autotransfer.receiveonly.service.ReceiveOnlyComplianceCheckService;
@@ -28,6 +29,7 @@ public class AutoTransferService {
     private static final JsonConverter jsonConverter = DefaultJsonConverter.instance();
     private final TransferClient transferClient;
     private final PayinServiceClient payinServiceClient;
+    private final SessionBalanceFundingToggle sessionBalanceFundingToggle;
     private final ReceiveOnlyComplianceCheckService receiveOnlyComplianceCheckService;
 
     private static final String AUTO_TRANSFER_NAMESPACE_UUID = "d2bd06c9-8c9a-4ce4-95ac-6f8c826ccfeb";
@@ -65,6 +67,10 @@ public class AutoTransferService {
     }
 
     private void payForTransferUsingBalance(BalanceFundingRequest request) {
+        if (sessionBalanceFundingToggle.isEnabled(request.getProfileId())) {
+            payinServiceClient.processBalancePayin(request);
+            return;
+        }
         var result = payinServiceClient.makePayment(request);
 
         log.info("Payment attempt result for transferId={} is {} {}", request.getTransferId(), result.map(PaymentAttemptResponse::getStatus).orElse(null),

@@ -7,6 +7,7 @@ import java.util.Optional;
 
 public interface PayinServiceClient {
 	Optional<PaymentAttemptResponse> makePayment(BalanceFundingRequest request);
+    void processBalancePayin(BalanceFundingRequest request);
     Void processReservedBalancePayin(Long profileId, ReservedBalancePayinRequest request);
 
     /**
