@@ -26,7 +26,7 @@ public class HoldLimitRefundTaskProcessor implements ISyncTaskProcessor {
     public ProcessResult process(ITask task) {
         try {
             HoldLimitRefundCommand command = jsonConverter.toObject(task.getData(), HoldLimitRefundCommand.class);
-            var result = holdLimitRefundService.refund(command, task.getId());
+            var result = holdLimitRefundService.refund(command);
             eventPublisher.publish(new HoldLimitActionCompletedEvent(
                 task.getId(),
                 command.profileId(),

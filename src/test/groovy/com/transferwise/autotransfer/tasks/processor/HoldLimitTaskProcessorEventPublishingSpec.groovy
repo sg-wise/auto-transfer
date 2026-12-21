@@ -111,7 +111,7 @@ class HoldLimitTaskProcessorEventPublishingSpec extends Specification {
             def result = processor.process(task)
 
         then:
-            1 * refundService.refund(command, taskId) >> new HoldLimitRefundResult(withdrawalTransactionId)
+            1 * refundService.refund(command) >> new HoldLimitRefundResult(withdrawalTransactionId)
             1 * eventPublisher.publish({ HoldLimitActionCompletedEvent event ->
                 event.eventId() == taskId &&
                     event.profileId() == PROFILE_ID &&
@@ -138,7 +138,7 @@ class HoldLimitTaskProcessorEventPublishingSpec extends Specification {
             def result = processor.process(task)
 
         then:
-            1 * refundService.refund(command, taskId) >> { throw new RuntimeException("failed") }
+            1 * refundService.refund(command) >> { throw new RuntimeException("failed") }
             0 * eventPublisher.publish(_)
             result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.COMMIT_AND_RETRY
     }

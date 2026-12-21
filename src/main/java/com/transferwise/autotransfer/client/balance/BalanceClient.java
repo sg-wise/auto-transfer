@@ -2,6 +2,7 @@ package com.transferwise.autotransfer.client.balance;
 
 import com.transferwise.balance.presentation.api.models.*;
 import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
+import com.wise.balance.interfaces.command.UpdateWithdrawalCommand;
 import com.wise.balance.interfaces.command.MovementCommand;
 import com.wise.balance.interfaces.command.OpenBalanceV4Command;
 import com.wise.balance.interfaces.command.UpdateAccountCommand;
@@ -29,6 +30,8 @@ public interface BalanceClient {
     AvailableFundsResponse getAvailableFunds(Long profileId, GetAvailableFundsQuery query);
 
     WithdrawalResponse createWithdrawal(Long profileId, UUID idempotenceUUID, CreateWithdrawalCommand withdrawalCommand);
+
+    WithdrawalResponse updateWithdrawal(Long profileId, Long withdrawalId, UpdateWithdrawalCommand withdrawalCommand);
 
     WithdrawalResponse getBalanceReservation(Long balanceReservationId);
 

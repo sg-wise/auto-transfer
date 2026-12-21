@@ -6,6 +6,7 @@ import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
 import com.wise.balance.interfaces.command.MovementCommand;
 import com.wise.balance.interfaces.command.OpenBalanceV4Command;
 import com.wise.balance.interfaces.command.UpdateAccountCommand;
+import com.wise.balance.interfaces.command.UpdateWithdrawalCommand;
 import com.wise.balance.interfaces.query.BalancesQuery;
 import com.wise.balance.interfaces.query.GetAvailableFundsQuery;
 import com.wise.balance.interfaces.response.*;
@@ -62,6 +63,11 @@ public class CachedRestBalanceClient implements BalanceClient {
     @Override
     public WithdrawalResponse createWithdrawal(Long profileId, UUID idempotenceUUID, CreateWithdrawalCommand withdrawalCommand) {
         return balanceClient.createWithdrawal(profileId, idempotenceUUID, withdrawalCommand);
+    }
+
+    @Override
+    public WithdrawalResponse updateWithdrawal(Long profileId, Long withdrawalId, UpdateWithdrawalCommand withdrawalCommand) {
+        return balanceClient.updateWithdrawal(profileId, withdrawalId, withdrawalCommand);
     }
 
     @Override

@@ -7,11 +7,9 @@ import com.transferwise.autotransfer.holdlimit.model.HoldLimitRefundResult;
 import com.transferwise.autotransfer.persistence.model.BalanceDepositWithdrawal;
 import com.transferwise.autotransfer.persistence.repository.BalanceDepositWithdrawalRepository;
 import com.transferwise.transfer.api.entity.TransferDto;
-import com.wise.balance.interfaces.command.CreateWithdrawalCommand;
+import com.wise.balance.interfaces.command.UpdateWithdrawalCommand;
 import com.wise.balance.interfaces.response.WithdrawalResponse;
 import com.wise.balance.interfaces.vo.TransactionStateValue;
-import java.util.List;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -29,7 +27,7 @@ public class HoldLimitRefundService {
     private final TransferClient transferClient;
     private final BalanceDepositWithdrawalRepository balanceDepositWithdrawalRepository;
 
-    public HoldLimitRefundResult refund(HoldLimitRefundCommand command, UUID idempotenceId) {
+    public HoldLimitRefundResult refund(HoldLimitRefundCommand command) {
         var transfer = transferClient.findById(command.transferIdToRefund())
             .orElseThrow(() -> new IllegalArgumentException("Transfer not found for transferId=" + command.transferIdToRefund()));
 
@@ -38,28 +36,33 @@ public class HoldLimitRefundService {
             throw new IllegalArgumentException("Balance reservation not found for balanceReservationId=" + command.balanceReservationId());
         }
 
-        CreateWithdrawalCommand withdrawalCommand = CreateWithdrawalCommand.builder()
+        UpdateWithdrawalCommand withdrawalCommand = UpdateWithdrawalCommand.builder()
             .amount(reservation.getAmount())
-            .allowedSources(List.of(reservation.getAmount().getCurrency()))
             .channelName(CHANNEL_NAME)
             .channelReferenceId(transfer.getId().toString())
             .state(TransactionStateValue.COMPLETED)
             .skipLimitCheck(true)
             .build();
 
-        WithdrawalResponse withdrawal = balanceClient.createWithdrawal(command.profileId(), idempotenceId, withdrawalCommand);
+        recordWithdrawal(reservation, transfer);
+        WithdrawalResponse withdrawal = balanceClient.updateWithdrawal(command.profileId(), command.balanceReservationId(), withdrawalCommand);
         if (withdrawal == null) {
-            throw new IllegalStateException("Balance withdrawal was not created for transferId=" + command.transferIdToRefund());
+            throw new IllegalStateException("Balance withdrawal was not completed for transferId=" + command.transferIdToRefund());
         }
 
-        recordWithdrawal(withdrawal, transfer);
-
-        log.info("[HoldLimitRefundService] Created withdrawal {} for transferId={} profileId={} balanceReservationId={}",
+        log.info("[HoldLimitRefundService] Completed withdrawal {} for transferId={} profileId={} balanceReservationId={}",
             withdrawal.getId(), command.transferIdToRefund(), command.profileId(), command.balanceReservationId());
         return new HoldLimitRefundResult(withdrawal.getId());
     }
 
     private void recordWithdrawal(WithdrawalResponse withdrawalResponse, TransferDto depositTransfer) {
+        var existing = balanceDepositWithdrawalRepository.findFirstByWithdrawalTransactionIdOrderByIdDesc(withdrawalResponse.getId());
+        if (existing.isPresent()) {
+            if (existing.get().getDepositTransferId() != depositTransfer.getId()) {
+                throw new IllegalStateException("Withdrawal is already linked to another transfer: " + withdrawalResponse.getId());
+            }
+            return;
+        }
         balanceDepositWithdrawalRepository.save(
             BalanceDepositWithdrawal.builder()
                 .depositTransferId(depositTransfer.getId())
