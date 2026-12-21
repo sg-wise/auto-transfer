@@ -43,7 +43,7 @@ class GroupLimitControllerIntSpec extends BaseControllerSpec {
 
         where:
             country    | currency         | currencyCode | expectedLimit
-            Country.AU | SiteCurrency.AUD | "AUD"        | 999
+            Country.AU | SiteCurrency.AUD | "AUD"        | 2000
             Country.NZ | SiteCurrency.NZD | "NZD"        | 999
             Country.SG | SiteCurrency.SGD | "SGD"        | 950
     }

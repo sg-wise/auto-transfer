@@ -35,9 +35,9 @@ class ProfileGroupExcessFundsSpec extends Specification {
             def balanceId1 = 101L
             def balanceId2 = 102L
             def groupLimit1 = new GroupLimit(BigDecimal.valueOf(950), SiteCurrency.SGD, "KID")
-            def groupLimit2 = new GroupLimit(BigDecimal.valueOf(999), SiteCurrency.AUD, "KID")
+            def groupLimit2 = new GroupLimit(BigDecimal.valueOf(2000), SiteCurrency.AUD, "KID")
             def moneyHeldGroupLimit1 = new MoneyHeldGroupLimit(groupLimit1, BigDecimal.valueOf(1500), groupId1)
-            def moneyHeldGroupLimit2 = new MoneyHeldGroupLimit(groupLimit2, BigDecimal.valueOf(1200), groupId2)
+            def moneyHeldGroupLimit2 = new MoneyHeldGroupLimit(groupLimit2, BigDecimal.valueOf(2200), groupId2)
 
             def balance1 = BalanceHelper.makeBalance(balanceId1, SiteCurrency.SGD, BigDecimal.valueOf(500))
             def balance2 = BalanceHelper.makeBalance(balanceId2, SiteCurrency.AUD, BigDecimal.valueOf(600))
@@ -52,7 +52,7 @@ class ProfileGroupExcessFundsSpec extends Specification {
             def mca2 = BalanceHelper.makeMultiCurrencyAccountWithBalances(
                 groupId2,
                 "KID",
-                BigDecimal.valueOf(1200),
+                BigDecimal.valueOf(2200),
                 SiteCurrency.AUD,
                 [balance2]
             )

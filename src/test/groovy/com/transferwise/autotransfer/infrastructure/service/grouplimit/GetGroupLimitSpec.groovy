@@ -57,7 +57,7 @@ class GetGroupLimitSpec extends Specification {
 
         where:
             country    | currency         | limitCurrency    | exchangeRate | expectedLimitAmount | expectedMoneyHeld
-            Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 1.0          | 999                 | 500
+            Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 1.0          | 2000                | 500
             Country.NZ | SiteCurrency.NZD | SiteCurrency.NZD | 1.0          | 999                 | 500
             Country.SG | SiteCurrency.SGD | SiteCurrency.SGD | 1.0          | 950                 | 500
             Country.SG | SiteCurrency.USD | SiteCurrency.SGD | 1.4          | 950                 | 700
@@ -95,7 +95,7 @@ class GetGroupLimitSpec extends Specification {
 
         where:
             country    | currency         | limitCurrency    | exchangeRate | expectedLimitAmount | expectedMoneyHeld
-            Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 1.0          | 999                 | 500
+            Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 1.0          | 2000                | 500
             Country.NZ | SiteCurrency.NZD | SiteCurrency.NZD | 1.0          | 999                 | 500
             Country.SG | SiteCurrency.SGD | SiteCurrency.SGD | 1.0          | 950                 | 500
             Country.SG | SiteCurrency.USD | SiteCurrency.SGD | 1.4          | 950                 | 700
@@ -144,7 +144,7 @@ class GetGroupLimitSpec extends Specification {
 
         where:
             country    | currency         | limitCurrency    | exchangeRate | expectedLimitAmount | expectedMoneyHeld1 | expectedMoneyHeld2
-            Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 1.0          | 999                 | 500                | 1200
+            Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 1.0          | 2000                | 500                | 1200
             Country.NZ | SiteCurrency.NZD | SiteCurrency.NZD | 1.0          | 999                 | 500                | 1200
             Country.SG | SiteCurrency.SGD | SiteCurrency.SGD | 1.0          | 950                 | 500                | 1200
             Country.SG | SiteCurrency.USD | SiteCurrency.SGD | 1.4          | 950                 | 700                | 1680
@@ -301,9 +301,9 @@ class GetGroupLimitSpec extends Specification {
 
         where:
             moneyHeld                | limitAmount | expected
-            BigDecimal.valueOf(1000) | 999         | true
-            BigDecimal.valueOf(999)  | 999         | false
-            BigDecimal.valueOf(500)  | 999         | false
+            BigDecimal.valueOf(2001) | 2000        | true
+            BigDecimal.valueOf(2000) | 2000        | false
+            BigDecimal.valueOf(500)  | 2000        | false
     }
 
     @Unroll
@@ -335,9 +335,9 @@ class GetGroupLimitSpec extends Specification {
 
         where:
             moneyHeld                | limitAmount | expected
-            BigDecimal.valueOf(1000) | 999         | true
-            BigDecimal.valueOf(999)  | 999         | false
-            BigDecimal.valueOf(500)  | 999         | false
+            BigDecimal.valueOf(2001) | 2000        | true
+            BigDecimal.valueOf(2000) | 2000        | false
+            BigDecimal.valueOf(500)  | 2000        | false
     }
 
     @Unroll

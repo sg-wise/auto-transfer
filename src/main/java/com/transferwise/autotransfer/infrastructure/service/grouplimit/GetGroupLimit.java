@@ -35,7 +35,7 @@ public class GetGroupLimit {
 
     public static Map<Country, List<GroupLimit>> GROUP_LIMIT_CONFIG = Map.of(
         Country.AU, List.of(
-            new GroupLimit(BigDecimal.valueOf(999), SiteCurrency.AUD, "KID")
+            new GroupLimit(BigDecimal.valueOf(2000), SiteCurrency.AUD, "KID")
         ),
         Country.NZ, List.of(
             new GroupLimit(BigDecimal.valueOf(999), SiteCurrency.NZD, "KID")

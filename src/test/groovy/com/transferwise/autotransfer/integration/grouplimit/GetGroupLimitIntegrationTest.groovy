@@ -46,7 +46,7 @@ class GetGroupLimitIntegrationTest extends BaseIntegrationSpec {
 
         where:
             country    | currency         | limitCurrency    | expectedLimitAmount
-            Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 999
+            Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 2000
             Country.NZ | SiteCurrency.NZD | SiteCurrency.NZD | 999
             Country.SG | SiteCurrency.SGD | SiteCurrency.SGD | 950
     }
@@ -83,7 +83,7 @@ class GetGroupLimitIntegrationTest extends BaseIntegrationSpec {
 
         where:
             country    | currency         | limitCurrency    | expectedLimitAmount
-            Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 999
+            Country.AU | SiteCurrency.AUD | SiteCurrency.AUD | 2000
             Country.NZ | SiteCurrency.NZD | SiteCurrency.NZD | 999
             Country.SG | SiteCurrency.SGD | SiteCurrency.SGD | 950
     }
@@ -137,7 +137,7 @@ class GetGroupLimitIntegrationTest extends BaseIntegrationSpec {
 
         where:
             country    | limitCurrency    | expectedLimitAmount
-            Country.AU | SiteCurrency.AUD | 999
+            Country.AU | SiteCurrency.AUD | 2000
             Country.NZ | SiteCurrency.NZD | 999
             Country.SG | SiteCurrency.SGD | 950
     }

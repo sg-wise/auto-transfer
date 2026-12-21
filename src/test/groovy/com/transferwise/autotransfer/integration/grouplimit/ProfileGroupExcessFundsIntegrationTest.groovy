@@ -29,14 +29,14 @@ class ProfileGroupExcessFundsIntegrationTest extends BaseIntegrationSpec {
             def mca1 = BalanceHelper.makeMultiCurrencyAccountWithBalances(
                 groupId1,
                 "KID",
-                BigDecimal.valueOf(1500),
+                BigDecimal.valueOf(2500),
                 SiteCurrency.AUD,
                 [balance1]
             )
             def mca2 = BalanceHelper.makeMultiCurrencyAccountWithBalances(
                 groupId2,
                 "KID",
-                BigDecimal.valueOf(1200),
+                BigDecimal.valueOf(2200),
                 SiteCurrency.AUD,
                 [balance2]
             )
@@ -94,7 +94,7 @@ class ProfileGroupExcessFundsIntegrationTest extends BaseIntegrationSpec {
             scenario                                      | country    | mcaResponse                                                                                                                                         | mca
             "no applicable limits exist"                  | Country.US | null                                                                                                                                                | null
             "profile has no MCA"                          | Country.SG | BalanceHelper.makeMultiCurrencyAccountsResponse([])                                                                                                 | null
-            "profile has no MCA of correct type"          | Country.AU | BalanceHelper.makeMultiCurrencyAccountsResponse([BalanceHelper.makeMultiCurrencyAccountWithBalances(789L, "TEAM", BigDecimal.valueOf(1500), SiteCurrency.AUD, [])]) | BalanceHelper.makeMultiCurrencyAccountWithBalances(789L, "TEAM", BigDecimal.valueOf(1500), SiteCurrency.AUD, [])
-            "MCA has no balances with available amounts"  | Country.AU | BalanceHelper.makeMultiCurrencyAccountsResponse([BalanceHelper.makeMultiCurrencyAccountWithBalances(789L, "KID", BigDecimal.valueOf(1500), SiteCurrency.AUD, [BalanceHelper.makeBalance(101L, SiteCurrency.AUD, BigDecimal.ZERO)])]) | BalanceHelper.makeMultiCurrencyAccountWithBalances(789L, "KID", BigDecimal.valueOf(1500), SiteCurrency.AUD, [BalanceHelper.makeBalance(101L, SiteCurrency.AUD, BigDecimal.ZERO)])
+            "profile has no MCA of correct type"          | Country.AU | BalanceHelper.makeMultiCurrencyAccountsResponse([BalanceHelper.makeMultiCurrencyAccountWithBalances(789L, "TEAM", BigDecimal.valueOf(2500), SiteCurrency.AUD, [])]) | BalanceHelper.makeMultiCurrencyAccountWithBalances(789L, "TEAM", BigDecimal.valueOf(2500), SiteCurrency.AUD, [])
+            "MCA has no balances with available amounts"  | Country.AU | BalanceHelper.makeMultiCurrencyAccountsResponse([BalanceHelper.makeMultiCurrencyAccountWithBalances(789L, "KID", BigDecimal.valueOf(2500), SiteCurrency.AUD, [BalanceHelper.makeBalance(101L, SiteCurrency.AUD, BigDecimal.ZERO)])]) | BalanceHelper.makeMultiCurrencyAccountWithBalances(789L, "KID", BigDecimal.valueOf(2500), SiteCurrency.AUD, [BalanceHelper.makeBalance(101L, SiteCurrency.AUD, BigDecimal.ZERO)])
     }
 }

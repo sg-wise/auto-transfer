@@ -42,7 +42,7 @@ class ProfileGroupExcessFundsTaskIntegrationTest extends BaseIntegrationSpec {
                 BalanceHelper.makeMultiCurrencyAccount(
                     groupId,
                     "KID",
-                    BigDecimal.valueOf(1500), // Exceeds limit
+                    BigDecimal.valueOf(2500), // Exceeds limit
                     currency
                 )
             }
@@ -101,8 +101,8 @@ class ProfileGroupExcessFundsTaskIntegrationTest extends BaseIntegrationSpec {
             "profile country has no group limit"  | Country.SG | Country.US | ["address.country"] | BalanceHelper.makeMultiCurrencyAccountsResponse([BalanceHelper.makeMultiCurrencyAccount(789L, "KID", BigDecimal.valueOf(1500), SiteCurrency.USD)])
             "profile has no MCA"                  | Country.US | Country.AU | ["address.country"] | BalanceHelper.makeMultiCurrencyAccountsResponse([])
             "funds below limit"                   | Country.US | Country.AU | ["address.country"] | BalanceHelper.makeMultiCurrencyAccountsResponse([BalanceHelper.makeMultiCurrencyAccount(789L, "KID", BigDecimal.valueOf(500), SiteCurrency.AUD)])
-            "funds equal limit"                   | Country.US | Country.AU | ["address.country"] | BalanceHelper.makeMultiCurrencyAccountsResponse([BalanceHelper.makeMultiCurrencyAccount(789L, "KID", BigDecimal.valueOf(999), SiteCurrency.AUD)])
-            "account type not in limit config"    | Country.US | Country.AU | ["address.country"] | BalanceHelper.makeMultiCurrencyAccountsResponse([BalanceHelper.makeMultiCurrencyAccount(789L, "PERSONAL", BigDecimal.valueOf(1500), SiteCurrency.AUD)])
-            "non-address property updated"        | Country.AU | Country.AU | ["phone"]           | BalanceHelper.makeMultiCurrencyAccountsResponse([BalanceHelper.makeMultiCurrencyAccount(789L, "KID", BigDecimal.valueOf(1500), SiteCurrency.AUD)])
+            "funds equal limit"                   | Country.US | Country.AU | ["address.country"] | BalanceHelper.makeMultiCurrencyAccountsResponse([BalanceHelper.makeMultiCurrencyAccount(789L, "KID", BigDecimal.valueOf(2000), SiteCurrency.AUD)])
+            "account type not in limit config"    | Country.US | Country.AU | ["address.country"] | BalanceHelper.makeMultiCurrencyAccountsResponse([BalanceHelper.makeMultiCurrencyAccount(789L, "PERSONAL", BigDecimal.valueOf(2500), SiteCurrency.AUD)])
+            "non-address property updated"        | Country.AU | Country.AU | ["phone"]           | BalanceHelper.makeMultiCurrencyAccountsResponse([BalanceHelper.makeMultiCurrencyAccount(789L, "KID", BigDecimal.valueOf(2500), SiteCurrency.AUD)])
     }
 }

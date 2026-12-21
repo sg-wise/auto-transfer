@@ -42,7 +42,7 @@ class MoveGroupExcessFundsTaskIntegrationTest extends BaseIntegrationSpec {
             def mca = BalanceHelper.makeMultiCurrencyAccount(
                 groupId,
                 "KID",
-                BigDecimal.valueOf(1500), // Exceeds limit
+                BigDecimal.valueOf(2500), // Exceeds limit
                 currency
             )
             when(balanceClient.getMultiCurrencyAccountById(profileId, groupId)).thenReturn(Optional.of(mca))
@@ -102,10 +102,10 @@ class MoveGroupExcessFundsTaskIntegrationTest extends BaseIntegrationSpec {
             thrown(ConditionTimeoutException)
         where:
             scenario                              | profileCountry | balanceCurrency  | accountType | totalWorth
-            "profile country has no group limit"  | Country.US     | SiteCurrency.AUD | "KID"       | 1500
+            "profile country has no group limit"  | Country.US     | SiteCurrency.AUD | "KID"       | 2500
             "funds below limit"                   | Country.AU     | SiteCurrency.AUD | "KID"       | 500
-            "funds equal limit"                   | Country.AU     | SiteCurrency.AUD | "KID"       | 999
-            "account type not in limit config"    | Country.AU     | SiteCurrency.AUD | "PERSONAL"  | 1500
+            "funds equal limit"                   | Country.AU     | SiteCurrency.AUD | "KID"       | 2000
+            "account type not in limit config"    | Country.AU     | SiteCurrency.AUD | "PERSONAL"  | 2500
     }
 
     @Unroll
@@ -128,7 +128,7 @@ class MoveGroupExcessFundsTaskIntegrationTest extends BaseIntegrationSpec {
             def mca = BalanceHelper.makeMultiCurrencyAccount(
                 groupId,
                 "KID",
-                BigDecimal.valueOf(1500), // Exceeds limit
+                BigDecimal.valueOf(2500), // Exceeds limit
                 currency
             )
             when(balanceClient.getMultiCurrencyAccountById(profileId, groupId)).thenReturn(Optional.of(mca))
@@ -188,10 +188,10 @@ class MoveGroupExcessFundsTaskIntegrationTest extends BaseIntegrationSpec {
             thrown(ConditionTimeoutException)
         where:
             scenario                              | profileCountry | balanceCurrency  | accountType | totalWorth
-            "profile country has no group limit"  | Country.US     | SiteCurrency.AUD | "KID"       | 1500
+            "profile country has no group limit"  | Country.US     | SiteCurrency.AUD | "KID"       | 2500
             "funds below limit"                   | Country.AU     | SiteCurrency.AUD | "KID"       | 500
-            "funds equal limit"                   | Country.AU     | SiteCurrency.AUD | "KID"       | 999
-            "account type not in limit config"    | Country.AU     | SiteCurrency.AUD | "PERSONAL"  | 1500
+            "funds equal limit"                   | Country.AU     | SiteCurrency.AUD | "KID"       | 2000
+            "account type not in limit config"    | Country.AU     | SiteCurrency.AUD | "PERSONAL"  | 2500
     }
 
     @Unroll
@@ -214,7 +214,7 @@ class MoveGroupExcessFundsTaskIntegrationTest extends BaseIntegrationSpec {
             def mca = BalanceHelper.makeMultiCurrencyAccount(
                 groupId,
                 "KID",
-                BigDecimal.valueOf(1500), // Exceeds limit
+                BigDecimal.valueOf(2500), // Exceeds limit
                 currency
             )
             when(balanceClient.getMultiCurrencyAccountById(profileId, groupId)).thenReturn(Optional.of(mca))
@@ -274,9 +274,9 @@ class MoveGroupExcessFundsTaskIntegrationTest extends BaseIntegrationSpec {
             thrown(ConditionTimeoutException)
         where:
             scenario                              | profileCountry | balanceCurrency  | accountType | totalWorth
-            "profile country has no group limit"  | Country.US     | SiteCurrency.AUD | "KID"       | 1500
+            "profile country has no group limit"  | Country.US     | SiteCurrency.AUD | "KID"       | 2500
             "funds below limit"                   | Country.AU     | SiteCurrency.AUD | "KID"       | 500
-            "funds equal limit"                   | Country.AU     | SiteCurrency.AUD | "KID"       | 999
-            "account type not in limit config"    | Country.AU     | SiteCurrency.AUD | "PERSONAL"  | 1500
+            "funds equal limit"                   | Country.AU     | SiteCurrency.AUD | "KID"       | 2000
+            "account type not in limit config"    | Country.AU     | SiteCurrency.AUD | "PERSONAL"  | 2500
     }
 }

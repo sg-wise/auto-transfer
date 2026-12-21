@@ -75,7 +75,7 @@ class MoveGroupExcessFundsIntegrationTest extends BaseIntegrationSpec {
             def mca = BalanceHelper.makeMultiCurrencyAccount(
                 balanceValue.getGroupId(),
                 "KID",
-                BigDecimal.valueOf(1500),
+                BigDecimal.valueOf(2500),
                 limitCurrency
             )
             rateClient.addRate(SiteCurrency.AUD, SiteCurrency.AUD, 1.0)
@@ -111,7 +111,7 @@ class MoveGroupExcessFundsIntegrationTest extends BaseIntegrationSpec {
             def mca = BalanceHelper.makeMultiCurrencyAccount(
                 balanceValue.getGroupId(),
                 "KID",
-                BigDecimal.valueOf(1500),
+                BigDecimal.valueOf(2500),
                 limitCurrency
             )
             rateClient.addRate(SiteCurrency.AUD, SiteCurrency.AUD, 1.0)
