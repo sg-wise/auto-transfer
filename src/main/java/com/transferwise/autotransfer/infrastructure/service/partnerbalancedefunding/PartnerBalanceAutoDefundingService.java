@@ -1,4 +1,4 @@
-package com.transferwise.autotransfer.infrastructure.service;
+package com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding;
 
 import static com.transferwise.autotransfer.client.quote.QuoteClient.QuoteResponse;
 
@@ -9,11 +9,8 @@ import com.transferwise.autotransfer.client.payin.SessionBalanceFundingToggle;
 import com.transferwise.autotransfer.client.profile.ProfileClient;
 import com.transferwise.autotransfer.client.quote.QuoteClient;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
-import com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding.PartnerAutoDefundMetrics;
 import com.transferwise.autotransfer.model.AutoDefundPartnerConfig;
 import com.transferwise.autotransfer.service.messaging.notification.NotificationService;
-import com.transferwise.autotransfer.util.SystemOptions;
-import com.transferwise.common.systemoption.domain.ISystemOptionService;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.profile.interfaces.Profile;
 import com.transferwise.publictransfer.api.PublicTransferDto;
@@ -31,9 +28,9 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class BankingPartnerBalanceAutoDefundingService {
+public class PartnerBalanceAutoDefundingService {
 
-    private static final String DEFAULT_AUTO_DEFUND_PAYMENT_REFERENCE = "DEFUNDING";
+    private static final String DEFUNDING_PAYMENT_REFERENCE = "DEFUNDING";
 
     @Qualifier("non-cached")
     private final BalanceClient balanceClient;
@@ -45,7 +42,6 @@ public class BankingPartnerBalanceAutoDefundingService {
     private final SessionBalanceFundingToggle sessionBalanceFundingToggle;
     private final NotificationService notificationService;
     private final PartnerAutoDefundMetrics partnerAutoDefundMetrics;
-    private final ISystemOptionService systemOptionService;
 
     public void execute(AutoDefundPartnerConfig partnerConfig, UUID indempotencyId, Long balanceId) {
         log.info("Attempting balance auto-defunding process for partner {}", partnerConfig.partnerId());
@@ -136,24 +132,13 @@ public class BankingPartnerBalanceAutoDefundingService {
         transferCreationCommand.setQuoteUuid(quoteResponse.getId());
         transferCreationCommand.setRecipientId(recipientId);
         transferCreationCommand.setUserId(userId);
-        transferCreationCommand.setPaymentReference(getPaymentReference());
+        transferCreationCommand.setPaymentReference(DEFUNDING_PAYMENT_REFERENCE);
 
         transferCreationCommand.setTransferMetadata(TransferMetadata.builder()
             .clientId(partnerId)
             .build());
 
         return transferCreationCommand;
-    }
-
-    private String getPaymentReference() {
-        String reference = systemOptionService.getStringValue(
-            SystemOptions.AUTO_DEFUND_PAYMENT_REFERENCE,
-            DEFAULT_AUTO_DEFUND_PAYMENT_REFERENCE
-        );
-        if (reference == null || reference.isBlank()) {
-            return DEFAULT_AUTO_DEFUND_PAYMENT_REFERENCE;
-        }
-        return reference;
     }
 
     private void notifySuccessSlack(BigDecimal amount, SiteCurrency currency, Long profileId, Long recipientId, Long transferId) {

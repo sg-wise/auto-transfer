@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding;
 
 
-import com.transferwise.autotransfer.infrastructure.service.BankingPartnerBalanceAutoDefundingService;
 import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.common.baseutils.jackson.JsonConverter;
 import com.transferwise.tasks.domain.ITask;
@@ -18,7 +17,7 @@ public class PartnerBalanceDefundFlowTaskProcessor implements ISyncTaskProcessor
 
     private final JsonConverter jsonConverter = DefaultJsonConverter.instance();
 
-    private final BankingPartnerBalanceAutoDefundingService defundingService;
+    private final PartnerBalanceAutoDefundingService defundingService;
 
     @Override
     public ProcessResult process(ITask iTask) {

@@ -1,7 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.service.partnerbalancedefunding
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.transferwise.autotransfer.infrastructure.service.BankingPartnerBalanceAutoDefundingService
 import com.transferwise.autotransfer.utils.TestObjectMapper
 import com.transferwise.tasks.domain.Task
 import com.transferwise.tasks.handler.interfaces.ISyncTaskProcessor
@@ -16,11 +15,11 @@ class PartnerBalanceDefundFlowTaskProcessorTest extends Specification {
 
     private ObjectMapper mapper = TestObjectMapper.instance
     private PartnerBalanceDefundFlowTaskProcessor processor
-    private BankingPartnerBalanceAutoDefundingService defundingService;
+    private PartnerBalanceAutoDefundingService defundingService;
 
     def setup() {
         processor = new PartnerBalanceDefundFlowTaskProcessor(
-                defundingService = Mock(BankingPartnerBalanceAutoDefundingService)
+                defundingService = Mock(PartnerBalanceAutoDefundingService)
         )
     }
 
