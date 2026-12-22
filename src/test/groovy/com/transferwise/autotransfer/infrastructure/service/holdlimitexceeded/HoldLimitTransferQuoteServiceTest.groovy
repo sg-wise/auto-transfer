@@ -20,7 +20,7 @@ class HoldLimitTransferQuoteServiceTest extends Specification {
             def profile = PersonalProfileTestBuilder.aPersonalProfile(1L).build()
             profile.address.countryIso3Code = 'MYS'
             def fullQuote = quote(20000, 80000)
-            def cappedQuote = quote(2500, 9999)
+            def cappedQuote = quote(2500, 10000)
 
         when:
             def result = service.getQuote(20000, SiteCurrency.USD, SiteCurrency.MYR, profile)
@@ -28,7 +28,7 @@ class HoldLimitTransferQuoteServiceTest extends Specification {
         then:
             1 * quoteClient.newQuote(SiteCurrency.USD, SiteCurrency.MYR, 20000, profile, _) >> fullQuote
             1 * systemOptionService.getBooleanValue(SystemOptions.ENABLE_MY_HOLD_LIMIT_TRANSFER_CAP, false) >> true
-            1 * quoteClient.newQuoteWithTargetAmount(SiteCurrency.USD, SiteCurrency.MYR, 9999, profile, null, null, _) >> cappedQuote
+            1 * quoteClient.newQuoteWithTargetAmount(SiteCurrency.USD, SiteCurrency.MYR, 10000, profile, null, null, _) >> cappedQuote
             result == cappedQuote
     }
 
@@ -54,7 +54,7 @@ class HoldLimitTransferQuoteServiceTest extends Specification {
         where:
             enabled | country | missingAddress | targetCurrency   | targetAmount
             false   | 'MYS'   | false          | SiteCurrency.MYR | 20000
-            true    | 'MYS'   | false          | SiteCurrency.MYR | 9999
+            true    | 'MYS'   | false          | SiteCurrency.MYR | 10000
             true    | 'SGP'   | false          | SiteCurrency.MYR | 20000
             true    | null    | false          | SiteCurrency.MYR | 20000
             true    | null    | true           | SiteCurrency.MYR | 20000
@@ -72,7 +72,7 @@ class HoldLimitTransferQuoteServiceTest extends Specification {
         then:
             1 * quoteClient.newQuote(_, _, _, _, _) >> quote(2000, 12000)
             1 * systemOptionService.getBooleanValue(SystemOptions.ENABLE_MY_HOLD_LIMIT_TRANSFER_CAP, false) >> true
-            1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, _, _, _) >> quote(2001, 9999)
+            1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, _, _, _) >> quote(2001, 10000)
             def error = thrown(IllegalStateException)
             error.message == 'Capped quote source amount exceeds the balance reservation'
     }
@@ -88,7 +88,7 @@ class HoldLimitTransferQuoteServiceTest extends Specification {
         then:
             1 * quoteClient.newQuote(_, _, _, _, _) >> quote(2000, 12000)
             1 * systemOptionService.getBooleanValue(SystemOptions.ENABLE_MY_HOLD_LIMIT_TRANSFER_CAP, false) >> true
-            1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, _, _, _) >> quote(1900, 10000)
+            1 * quoteClient.newQuoteWithTargetAmount(_, _, _, _, _, _, _) >> quote(1900, 10001)
             def error = thrown(IllegalStateException)
             error.message == 'Capped quote target amount exceeds the MY hold limit transfer cap'
     }

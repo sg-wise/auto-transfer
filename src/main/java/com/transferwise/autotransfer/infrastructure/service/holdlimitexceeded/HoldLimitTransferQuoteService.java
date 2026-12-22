@@ -19,7 +19,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class HoldLimitTransferQuoteService {
 
-    private static final BigDecimal MY_TARGET_AMOUNT_CAP = new BigDecimal("9999");
+    private static final BigDecimal MY_TARGET_AMOUNT_CAP = new BigDecimal("10000");
 
     private final QuoteClient quoteClient;
     private final ISystemOptionService systemOptionService;
