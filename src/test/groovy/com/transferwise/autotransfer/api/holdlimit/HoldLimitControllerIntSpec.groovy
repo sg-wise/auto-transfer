@@ -10,8 +10,11 @@ import com.transferwise.autotransfer.holdlimit.model.HoldLimitRefundCommand
 import com.transferwise.autotransfer.holdlimit.model.HoldLimitTransferFromBalanceReservationCommand
 import com.transferwise.autotransfer.integration.common.BaseControllerSpec
 import com.transferwise.autotransfer.tasks.TaskType
+import com.transferwise.deposit.api.vo.DepositAccount
 import com.transferwise.fx.payment.SiteCurrency
+import com.wise.balance.interfaces.command.UpdateAccountCommand
 import com.wise.balance.interfaces.vo.MoneyValue
+import org.mockito.ArgumentCaptor
 import org.springframework.http.MediaType
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse
@@ -24,8 +27,11 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
 import static org.mockito.ArgumentMatchers.eq
+import static org.mockito.Mockito.doReturn
+import static org.mockito.Mockito.reset
 import static org.mockito.Mockito.times
 import static org.mockito.Mockito.verify
+import static com.transferwise.autotransfer.persistence.model.MCADeactivationLog.activationStatus.ACTIVATE
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE
 
 class HoldLimitControllerIntSpec extends BaseControllerSpec {
@@ -290,6 +296,40 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
                 .exchange()
                 .expectStatus().isOk()
             verify(balanceLimitService, times(1)).performDeactivation(eq(PROFILE_ID))
+    }
+
+    def "mca activate endpoint activates the MCA for cumulative limit service"() {
+        given:
+            def accountId = 42L
+            def account = DepositAccount.builder().id(accountId).active(false).deprecated(false).build()
+            def command = ArgumentCaptor.forClass(UpdateAccountCommand)
+            doReturn(true).when(mcaDeactivationLogService).latestLogIsDeactivate(PROFILE_ID)
+            doReturn([account]).when(depositAccountClient).getAccounts(PROFILE_ID)
+
+        when:
+            webTestClient.post()
+                .uri("/v1/hold-limit/profiles/${PROFILE_ID}/mca/activate")
+                .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
+                .exchange()
+                .expectStatus().isOk()
+            verify(balanceClient).updateAccount(eq(PROFILE_ID), command.capture())
+            verify(depositAccountClient).activateAccount(PROFILE_ID, accountId)
+            verify(mcaDeactivationLogService).log(PROFILE_ID, ACTIVATE)
+
+        then:
+            command.value.active
+
+        cleanup:
+            reset(mcaDeactivationLogService)
+    }
+
+    def "mca activate endpoint rejects unauthorized services"() {
+        expect:
+            webTestClient.post()
+                .uri("/v1/hold-limit/profiles/${PROFILE_ID}/mca/activate")
+                .headers(spiffeAuthMocking.headersFor(Services.FORBIDDEN_SERVICE).rest())
+                .exchange()
+                .expectStatus().isForbidden()
     }
 
     def "hold limit endpoints reject unauthorized services"() {

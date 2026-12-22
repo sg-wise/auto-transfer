@@ -8,6 +8,7 @@ import com.transferwise.autotransfer.api.holdlimitexceeded.PublicHoldLimitBreach
 import com.transferwise.autotransfer.api.holdlimitexceeded.PublicHoldLimitBreachState;
 import com.transferwise.autotransfer.api.holdlimitexceeded.PublicHoldLimitBreachTransformer;
 import com.transferwise.autotransfer.config.security.policy.service.CumulativeLimitServicePolicy;
+import com.transferwise.autotransfer.holdlimit.ActivateMca;
 import com.transferwise.autotransfer.holdlimit.CreateBalanceReservation;
 import com.transferwise.autotransfer.holdlimit.DeactivateMca;
 import com.transferwise.autotransfer.holdlimit.model.HoldLimitAutoConversionCommand;
@@ -63,6 +64,7 @@ public class HoldLimitController {
     private final CreateBalanceReservation createBalanceReservation;
     private final BalanceBackofficeClient balanceBackofficeClient;
     private final DeactivateMca deactivateMca;
+    private final ActivateMca activateMca;
     private final ITasksService tasksService;
     private final ITaskDataSerializer taskDataSerializer;
     private final HoldLimitBreachRepository repository;
@@ -149,6 +151,12 @@ public class HoldLimitController {
     @PostMapping(path = "/mca/deactivate")
     public ResponseEntity<Void> deactivateMca(@PathVariable Long profileId) {
         deactivateMca.execute(profileId);
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping(path = "/mca/activate")
+    public ResponseEntity<Void> activateMca(@PathVariable Long profileId) {
+        activateMca.execute(profileId);
         return ResponseEntity.ok().build();
     }
 
