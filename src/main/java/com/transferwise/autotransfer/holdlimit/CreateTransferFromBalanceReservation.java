@@ -4,14 +4,13 @@ import com.transferwise.account.interfaces.v2.Account;
 import com.transferwise.autotransfer.client.accountdetails.AccountDetailsClient;
 import com.transferwise.autotransfer.client.balance.BalanceClient;
 import com.transferwise.autotransfer.client.payin.PayinServiceClient;
-import com.transferwise.autotransfer.client.quote.QuoteClient;
-import com.transferwise.autotransfer.client.quote.QuoteClient.ConfigurationOverrides;
 import com.transferwise.autotransfer.client.quote.QuoteClient.QuoteResponse;
 import com.transferwise.autotransfer.model.Transfer;
 import com.transferwise.autotransfer.client.transfer.PublicTransferClient;
 import com.transferwise.autotransfer.client.transfer.TransferClient;
 import com.transferwise.autotransfer.holdlimit.model.HoldLimitTransferFromBalanceReservationResult;
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService;
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.HoldLimitTransferQuoteService;
 import com.transferwise.fx.payment.SiteCurrency;
 import com.transferwise.payin.interfaces.balance.ReservedBalancePayinRequest;
 import com.transferwise.profile.interfaces.Profile;
@@ -37,7 +36,7 @@ public class CreateTransferFromBalanceReservation {
     private static final String USD_PAYMENT_REFERENCE = "TW";
 
     private final AccountDetailsClient accountDetailsClient;
-    private final QuoteClient quoteClient;
+    private final HoldLimitTransferQuoteService holdLimitTransferQuoteService;
     private final ProfileService profileService;
     private final PublicTransferClient publicTransferClient;
     private final PayinServiceClient payinServiceClient;
@@ -80,8 +79,7 @@ public class CreateTransferFromBalanceReservation {
         }
         Profile profile = profileService.getProfileById(profileId);
         SiteCurrency recipientCurrency = SiteCurrency.findByCode(recipientAccount.getCurrency());
-        QuoteResponse quote = getQuote(sourceAmount, sourceCurrency, recipientCurrency, profile,
-            ConfigurationOverrides.builder().hasAmountLimits(false).payInMethod(QuoteClient.BALANCE_PAYIN_METHOD).build());
+        QuoteResponse quote = holdLimitTransferQuoteService.getQuote(sourceAmount, sourceCurrency, recipientCurrency, profile);
 
         String paymentReference = recipientCurrency.equals(SiteCurrency.USD) ? USD_PAYMENT_REFERENCE : PAYMENT_REFERENCE;
         List<TransferAttribute> attributes = Arrays.asList(
@@ -100,11 +98,6 @@ public class CreateTransferFromBalanceReservation {
 
         return transferClient.findForFunding(transferId).orElseThrow(
             () -> new IllegalStateException("Transfer with transferId: " + transferId + " not found during lookup"));
-    }
-
-    private QuoteResponse getQuote(BigDecimal sourceAmount, SiteCurrency sourceCurrency, SiteCurrency recipientCurrency, Profile profile,
-                                   ConfigurationOverrides configurationOverrides) {
-        return quoteClient.newQuote(sourceCurrency, recipientCurrency, sourceAmount, profile, configurationOverrides);
     }
 
     private void payingWithBalanceReservation(Long profileId, String payinSessionId, Long balanceReservationId) {

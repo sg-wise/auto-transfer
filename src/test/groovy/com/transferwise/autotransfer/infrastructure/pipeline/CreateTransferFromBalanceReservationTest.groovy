@@ -12,10 +12,12 @@ import com.transferwise.autotransfer.factory.AccountFactory
 import com.transferwise.autotransfer.factory.BalanceTestFactory
 import com.transferwise.autotransfer.factory.QuoteResponseFactory
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.CreateTransferFromBalanceReservation
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.HoldLimitTransferQuoteService
 import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.TransferSetupFailedException
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService
 import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
 import com.transferwise.fx.payment.SiteCurrency
+import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.payin.interfaces.balance.ReservedBalancePayinRequest
 import com.transferwise.profile.interfaces.PersonalProfile
 import com.transferwise.profile.interfaces.Profile
@@ -41,7 +43,7 @@ class CreateTransferFromBalanceReservationTest extends Specification {
     BalanceClient balanceClient = Mock()
 
     def setup() {
-        createTransferFromBalanceReservation = new CreateTransferFromBalanceReservation(accountDetailsClient, quoteClient, profileService, publicTransferClient, payinServiceClient, transferClient, balanceClient)
+        createTransferFromBalanceReservation = new CreateTransferFromBalanceReservation(accountDetailsClient, new HoldLimitTransferQuoteService(quoteClient, Mock(ISystemOptionService)), profileService, publicTransferClient, payinServiceClient, transferClient, balanceClient)
     }
 
     def "[HAPPY FLOW] createTransferFromBalanceReservation pipeline works correctly"() {

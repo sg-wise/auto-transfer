@@ -11,6 +11,8 @@ import com.transferwise.autotransfer.factory.AccountFactory
 import com.transferwise.autotransfer.factory.BalanceTestFactory
 import com.transferwise.autotransfer.factory.QuoteResponseFactory
 import com.transferwise.autotransfer.infrastructure.service.common.ProfileService
+import com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded.HoldLimitTransferQuoteService
+import com.transferwise.common.systemoption.domain.ISystemOptionService
 import com.transferwise.autotransfer.integration.common.PersonalProfileTestBuilder
 import com.transferwise.fx.payment.SiteCurrency
 import com.transferwise.payin.interfaces.balance.ReservedBalancePayinRequest
@@ -39,7 +41,7 @@ class CreateTransferFromBalanceReservationSpec extends Specification {
     def setup() {
         createTransferFromBalanceReservation = new CreateTransferFromBalanceReservation(
             accountDetailsClient,
-            quoteClient,
+            new HoldLimitTransferQuoteService(quoteClient, Mock(ISystemOptionService)),
             profileService,
             publicTransferClient,
             payinServiceClient,
