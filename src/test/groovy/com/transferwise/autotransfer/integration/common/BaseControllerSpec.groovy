@@ -25,12 +25,16 @@ class BaseControllerSpec extends BaseIntegrationSpec {
     RestTestClient webTestClient
 
     protected Consumer<HttpHeaders> getBackofficeHeaders(String permission) {
+        getBackofficeHeaders([permission])
+    }
+
+    protected Consumer<HttpHeaders> getBackofficeHeaders(List<String> permissions) {
         backofficeAuthMocking.headersFor(token -> {
             token.oktaId("foo")
             token.fxId(1234)
             token.primaryEmail("foo@example.com")
             token.boId("foo")
-            token.roles([permission])
+            token.roles(permissions)
         }).rest()
     }
 

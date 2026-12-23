@@ -119,12 +119,12 @@ tw-tasks:
         - ROLE_SOUTH_ASIA_DEV
         - ROLE_EAST_ASIA_DEV
         - ROLE_SOUTHEAST_ASIA_DEV
-        - ROLE_AUTO_TRANSFER_EXECUTE
+        - ROLE_AUTO_TRANSFER_TW_TASK_EXECUTE
       view-task-data-roles:
         - ROLE_SOUTH_ASIA_DEV
         - ROLE_EAST_ASIA_DEV
         - ROLE_SOUTHEAST_ASIA_DEV
-        - ROLE_AUTO_TRANSFER_READ
+        - ROLE_AUTO_TRANSFER_TW_TASK_READ
 
 tw-tkms:
   group-id: auto-transfer
