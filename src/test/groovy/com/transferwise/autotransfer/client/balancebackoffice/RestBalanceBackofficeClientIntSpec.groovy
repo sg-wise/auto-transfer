@@ -4,6 +4,10 @@ import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.fx.payment.SiteCurrency
 import com.wise.balance.interfaces.vo.MoneyValue
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.web.reactive.function.client.WebClientResponseException
+import spock.lang.Unroll
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse
+import static com.github.tomakehurst.wiremock.client.WireMock.delete
 import static com.github.tomakehurst.wiremock.client.WireMock.okForContentType
 import static com.github.tomakehurst.wiremock.client.WireMock.post
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo
@@ -54,5 +58,45 @@ class RestBalanceBackofficeClientIntSpec extends BaseIntegrationSpec {
             balanceBackofficeClient.createReservation(profileId, null, uuid)
         then:
             thrown(IllegalArgumentException)
+    }
+
+    def "releaseReservation succeeds when withdrawal is already completed"() {
+        given:
+            wireMockServer.stubFor(delete(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/profiles/123/reservations/456"))
+                .willReturn(aResponse().withStatus(422).withHeader("Content-Type", APPLICATION_JSON_VALUE)
+                    .withBody('{"code":"wrong.transaction.state","message":"Cannot cancel withdrawal 456 in COMPLETED state"}')))
+        when:
+            def result = balanceBackofficeClient.releaseReservation(123L, 456L)
+        then:
+            result == ReservationReleaseStatus.COMPLETED
+    }
+
+    def "releaseReservation returns RELEASED on a successful release"() {
+        given:
+            wireMockServer.stubFor(delete(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/profiles/123/reservations/456"))
+                .willReturn(aResponse().withStatus(204)))
+        expect:
+            balanceBackofficeClient.releaseReservation(123L, 456L) == ReservationReleaseStatus.RELEASED
+    }
+
+    @Unroll
+    def "releaseReservation propagates unrelated response: #description"() {
+        given:
+            wireMockServer.stubFor(delete(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/profiles/123/reservations/456"))
+                .willReturn(aResponse().withStatus(status).withHeader("Content-Type", APPLICATION_JSON_VALUE).withBody(body)))
+        when:
+            balanceBackofficeClient.releaseReservation(123L, 456L)
+        then:
+            def exception = thrown(WebClientResponseException)
+            exception.statusCode.value() == status
+        where:
+            description        | status | body
+            "different status" | 500    | '{"code":"wrong.transaction.state","message":"COMPLETED"}'
+            "different code"   | 422    | '{"code":"other.error","message":"COMPLETED"}'
+            "different state"  | 422    | '{"code":"wrong.transaction.state","message":"PENDING"}'
+            "different id"     | 422    | '{"code":"wrong.transaction.state","message":"Cannot cancel withdrawal 789 in COMPLETED state"}'
+            "extra text"       | 422    | '{"code":"wrong.transaction.state","message":"Cannot cancel withdrawal 456 in COMPLETED state extra"}'
+            "missing message"  | 422    | '{"code":"wrong.transaction.state"}'
+            "invalid JSON"     | 422    | 'not json'
     }
 }

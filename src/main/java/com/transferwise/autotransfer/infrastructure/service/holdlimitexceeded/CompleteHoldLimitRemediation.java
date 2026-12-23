@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded;
 
 import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeClient;
+import com.transferwise.autotransfer.client.balancebackoffice.ReservationReleaseStatus;
 import com.transferwise.autotransfer.client.bankdetailspayment.BankDetailsPaymentClient;
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand;
 import com.transferwise.autotransfer.model.holdlimitexceeded.CloseHoldLimitBreachTaskCommand;
@@ -47,9 +48,15 @@ public class CompleteHoldLimitRemediation {
                 // 3. Create the payment return with the unreserved funds
                 closeHoldLimitBreach(command.launchpadTaskId(), HoldLimitBreachClosingReason.REFUND_TO_SENDER);
                 HoldLimitBreach holdLimitBreach = holdLimitBreachRecordService.getHoldLimitBreachById(command.launchpadTaskId());
-                balanceBackofficeClient.releaseReservation(command.profileId(), holdLimitBreach.getBalanceReservationId());
-
-                bankDetailsPaymentClient.createPaymentReturn(command.depositPaymentId(), command.profileId());
+                ReservationReleaseStatus releaseStatus = balanceBackofficeClient.releaseReservation(
+                    command.profileId(),
+                    holdLimitBreach.getBalanceReservationId()
+                );
+                switch (releaseStatus) {
+                    case RELEASED -> bankDetailsPaymentClient.createPaymentReturn(command.depositPaymentId(), command.profileId());
+                    case COMPLETED -> log.warn("Skipping payment return for completed reservation. profileId={}, reservationId={}",
+                        command.profileId(), holdLimitBreach.getBalanceReservationId());
+                }
                 break;
         }
     }

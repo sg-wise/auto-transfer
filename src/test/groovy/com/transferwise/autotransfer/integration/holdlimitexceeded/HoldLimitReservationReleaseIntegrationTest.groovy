@@ -5,6 +5,7 @@ import com.transferwise.autotransfer.factory.ProfileFactory
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitReservationReleaseCommand
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach
+import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason
 import com.transferwise.autotransfer.utils.BalanceHelper
 import com.transferwise.common.domain.Country
 import com.transferwise.fx.payment.SiteCurrency
@@ -71,6 +72,23 @@ class HoldLimitReservationReleaseIntegrationTest extends BaseIntegrationSpec {
             holdLimitReservationRelease.execute(command)
         then:
             wireMockServer.verify(deleteRequestedFor(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/111")))
+            verify(taskServiceClient, times(1)).saveTask(any())
+    }
+
+    def "closes hold limit breach when reservation was already completed"() {
+        given:
+            def profileId = 126L
+            def profile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.GB])
+            def breach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(456L).build())
+            doReturn(profile).when(profileClient).getProfileById(profileId)
+            wireMockServer.stubFor(delete(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/456"))
+                .willReturn(aResponse().withStatus(422).withHeader("Content-Type", "application/json")
+                    .withBody('{"code":"wrong.transaction.state","message":"Cannot cancel withdrawal 456 in COMPLETED state"}')))
+        when:
+            holdLimitReservationRelease.execute(new HoldLimitReservationReleaseCommand(profileId, ADDRESS_CHANGE))
+        then:
+            holdLimitBreachRepository.findById(breach.id).orElseThrow().closedAt != null
+            holdLimitBreachRepository.findById(breach.id).orElseThrow().closingReason == HoldLimitBreachClosingReason.RESERVATION_RELEASED
             verify(taskServiceClient, times(1)).saveTask(any())
     }
 

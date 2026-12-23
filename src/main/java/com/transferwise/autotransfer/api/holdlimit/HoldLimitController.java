@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.api.holdlimit;
 
 import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeClient;
+import com.transferwise.autotransfer.client.balancebackoffice.ReservationReleaseStatus;
 import com.transferwise.autotransfer.api.holdlimitexceeded.CloseHoldLimitBreachRequest;
 import com.transferwise.autotransfer.api.holdlimitexceeded.HoldLimitBreachTransformCommand;
 import com.transferwise.autotransfer.api.holdlimitexceeded.PublicHoldLimitBreach;
@@ -94,9 +95,14 @@ public class HoldLimitController {
     }
 
     @DeleteMapping(path = "/balance-reservations/{balanceTransactionId}")
-    public ResponseEntity<Void> releaseBalanceReservation(@PathVariable Long profileId, @PathVariable Long balanceTransactionId) {
-        balanceBackofficeClient.releaseReservation(profileId, balanceTransactionId);
-        return ResponseEntity.ok().build();
+    public ResponseEntity<BalanceReservationReleaseResponse> releaseBalanceReservation(
+        @PathVariable Long profileId,
+        @PathVariable Long balanceTransactionId
+    ) {
+        return ResponseEntity.ok(new BalanceReservationReleaseResponse(balanceBackofficeClient.releaseReservation(profileId, balanceTransactionId)));
+    }
+
+    public record BalanceReservationReleaseResponse(ReservationReleaseStatus status) {
     }
 
     @PostMapping(path = "/transfers/from-balance-reservation", consumes = "application/json")

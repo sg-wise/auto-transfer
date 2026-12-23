@@ -140,4 +140,26 @@ class CompleteHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             closeHoldLimitBreachTaskCommand.launchpadTaskId() == holdLimitBreach.getId()
             closeHoldLimitBreachTaskCommand.closingReason() == HoldLimitBreachClosingReason.REFUND_TO_SENDER
     }
+
+    def "refund to sender skips payment return when reservation was already completed"() {
+        given:
+            def profileId = 11L
+            def reservationId = 2L
+            def paymentId = "completed-reservation-payment"
+            def breach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(reservationId).build())
+            wireMockServer.stubFor(delete(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/${reservationId}"))
+                .willReturn(aResponse().withStatus(422).withHeader(CONTENT_TYPE, APPLICATION_JSON_VALUE)
+                    .withBody('{"code":"wrong.transaction.state","message":"Cannot cancel withdrawal 2 in COMPLETED state"}')))
+            def command = CompleteHoldLimitRemediationCommand.builder()
+                .method(HoldLimitRemediationMethod.REFUND_TO_SENDER)
+                .launchpadTaskId(breach.id)
+                .depositPaymentId(paymentId)
+                .profileId(profileId)
+                .build()
+        when:
+            completeHoldLimitRemediation.execute(command)
+        then:
+            wireMockServer.verify(1, deleteRequestedFor(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/${reservationId}")))
+            wireMockServer.verify(0, postRequestedFor(urlEqualTo("/bank-details-payment/v1/payments/${paymentId}/returns")))
+    }
 }

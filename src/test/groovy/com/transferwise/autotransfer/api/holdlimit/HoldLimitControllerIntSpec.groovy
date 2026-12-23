@@ -56,10 +56,22 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
                 .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
                 .exchange()
                 .expectStatus().isOk()
-                .expectBody().isEmpty()
+                .expectBody().jsonPath('$.status').isEqualTo('RELEASED')
 
         then:
             wireMockServer.verify(1, deleteRequestedFor(urlEqualTo(upstreamPath)))
+    }
+
+    def "release balance reservation endpoint returns COMPLETED when withdrawal is completed"() {
+        given:
+            wireMockServer.stubFor(delete(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/profiles/${PROFILE_ID}/reservations/999"))
+                .willReturn(aResponse().withStatus(422).withHeader("Content-Type", APPLICATION_JSON_VALUE)
+                    .withBody('{"code":"wrong.transaction.state","message":"Cannot cancel withdrawal 999 in COMPLETED state"}')))
+        expect:
+            webTestClient.delete()
+                .uri("/v1/hold-limit/profiles/${PROFILE_ID}/balance-reservations/999")
+                .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
+                .exchange().expectStatus().isOk().expectBody().jsonPath('$.status').isEqualTo('COMPLETED')
     }
 
     def "release balance reservation endpoint rejects calls from other services"() {
