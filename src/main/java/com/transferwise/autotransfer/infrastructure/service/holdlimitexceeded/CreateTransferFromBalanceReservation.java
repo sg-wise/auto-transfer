@@ -16,6 +16,7 @@ import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.response.WithdrawalResponse;
+import com.wise.balance.interfaces.vo.TransactionStateValue;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
@@ -48,6 +49,11 @@ public class CreateTransferFromBalanceReservation {
 
     public void execute(Long profileId, Long recipientId, Long balanceReservationId) {
         WithdrawalResponse response = balanceClient.getBalanceReservation(balanceReservationId);
+        if (!TransactionStateValue.PENDING.name().equals(response.getState())) {
+            log.info("[CreateTransferFromBalanceReservation] Skipping reservation {} in state {} for profileId {}",
+                balanceReservationId, response.getState(), profileId);
+            return;
+        }
         Transfer transfer = setupTransfer(profileId, recipientId, response.getAmount().getValue(), response.getAmount().getCurrency());
         log.info("[CreateTransferFromBalanceReservation] Created transfer: {} for profileId: {}", transfer.getId(), profileId);
         String transferPayinSessionId = transfer.getPayinSessionId();

@@ -35,7 +35,7 @@ public class HoldLimitTransferFromBalanceReservationTaskProcessor implements ISy
                 command.balanceReservationId(),
                 task.getId()
             );
-            eventPublisher.publish(new HoldLimitActionCompletedEvent(
+            result.ifPresent(transfer -> eventPublisher.publish(new HoldLimitActionCompletedEvent(
                 task.getId(),
                 command.profileId(),
                 task.getId(),
@@ -44,9 +44,9 @@ public class HoldLimitTransferFromBalanceReservationTaskProcessor implements ISy
                 new HoldLimitActionCompletedEvent.TransferFromBalanceReservationCompletedDetails(
                     command.recipientId(),
                     command.balanceReservationId(),
-                    result.transferId()
+                    transfer.transferId()
                 )
-            ));
+            )));
             return new ProcessResult().setResultCode(ProcessResult.ResultCode.DONE);
         } catch (Exception e) {
             log.error("[HoldLimitTransferFromBalanceReservationTaskProcessor] Error processing taskId={}", task.getId(), e);

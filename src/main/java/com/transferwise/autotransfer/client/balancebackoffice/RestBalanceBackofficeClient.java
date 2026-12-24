@@ -1,17 +1,12 @@
 package com.transferwise.autotransfer.client.balancebackoffice;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.transferwise.autotransfer.util.DefaultJsonConverter;
 import com.transferwise.common.servicecomms.ServiceCallManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.web.reactive.function.client.WebClientResponseException;
-import reactor.core.publisher.Mono;
 
 import java.time.Duration;
 import java.util.UUID;
@@ -73,28 +68,7 @@ public class RestBalanceBackofficeClient implements BalanceBackofficeClient {
                     .retrieve()
                     .bodyToMono(Void.class)
                     .thenReturn(ReservationReleaseStatus.RELEASED)
-                    .onErrorResume(WebClientResponseException.class, error -> {
-                        if (isCompletedWithdrawal(error, balanceReservationId)) {
-                            log.info("Reservation {} for profile {} is already completed", balanceReservationId, profileId);
-                            return Mono.just(ReservationReleaseStatus.COMPLETED);
-                        }
-                        return Mono.error(error);
-                    })
                     .block()
             );
-    }
-
-    private boolean isCompletedWithdrawal(WebClientResponseException error, Long balanceReservationId) {
-        if (error.getStatusCode().value() != HttpStatus.UNPROCESSABLE_CONTENT.value()) {
-            return false;
-        }
-        try {
-            // Balance returns: {"code":"wrong.transaction.state","message":"Cannot cancel withdrawal 123 in COMPLETED state"}
-            JsonNode body = DefaultJsonConverter.instance().toObject(error.getResponseBodyAsString(), JsonNode.class);
-            return body != null && "wrong.transaction.state".equals(body.path("code").asText())
-                && ("Cannot cancel withdrawal " + balanceReservationId + " in COMPLETED state").equals(body.path("message").asText());
-        } catch (Exception e) {
-            return false;
-        }
     }
 }

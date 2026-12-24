@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded;
 
-import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeClient;
+import com.transferwise.autotransfer.holdlimit.ReleaseBalanceReservation;
 import com.transferwise.autotransfer.client.balancebackoffice.ReservationReleaseStatus;
 import com.transferwise.autotransfer.client.bankdetailspayment.BankDetailsPaymentClient;
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand;
@@ -30,7 +30,7 @@ public class CompleteHoldLimitRemediation {
     private final ITaskDataSerializer taskDataSerializer;
     private final ITasksService tasksService;
     private final HoldLimitBreachRecordService holdLimitBreachRecordService;
-    private final BalanceBackofficeClient balanceBackofficeClient;
+    private final ReleaseBalanceReservation releaseBalanceReservation;
     private final BankDetailsPaymentClient bankDetailsPaymentClient;
 
     public void execute(CompleteHoldLimitRemediationCommand command) {
@@ -48,7 +48,7 @@ public class CompleteHoldLimitRemediation {
                 // 3. Create the payment return with the unreserved funds
                 closeHoldLimitBreach(command.launchpadTaskId(), HoldLimitBreachClosingReason.REFUND_TO_SENDER);
                 HoldLimitBreach holdLimitBreach = holdLimitBreachRecordService.getHoldLimitBreachById(command.launchpadTaskId());
-                ReservationReleaseStatus releaseStatus = balanceBackofficeClient.releaseReservation(
+                ReservationReleaseStatus releaseStatus = releaseBalanceReservation.release(
                     command.profileId(),
                     holdLimitBreach.getBalanceReservationId()
                 );

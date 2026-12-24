@@ -41,7 +41,7 @@ class HoldLimitTaskProcessorEventPublishingSpec extends Specification {
 
         then:
             1 * createTransferFromBalanceReservation.execute(PROFILE_ID, recipientId, balanceReservationId, taskId) >>
-                new HoldLimitTransferFromBalanceReservationResult(transferId)
+                Optional.of(new HoldLimitTransferFromBalanceReservationResult(transferId))
             1 * eventPublisher.publish({ HoldLimitActionCompletedEvent event ->
                 event.eventId() == taskId &&
                     event.profileId() == PROFILE_ID &&
@@ -53,6 +53,20 @@ class HoldLimitTaskProcessorEventPublishingSpec extends Specification {
                     event.details().balanceReservationId() == balanceReservationId &&
                     event.details().transferId() == transferId
             })
+            result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.DONE
+    }
+
+    def "transfer from balance reservation processor skips completion event when no transfer is available"() {
+        given:
+            def taskId = UUID.randomUUID()
+            def command = new HoldLimitTransferFromBalanceReservationCommand(PROFILE_ID, 456L, 789L)
+            def createTransferFromBalanceReservation = Mock(CreateTransferFromBalanceReservation)
+            def processor = new HoldLimitTransferFromBalanceReservationTaskProcessor(createTransferFromBalanceReservation, eventPublisher)
+        when:
+            def result = processor.process(task(taskId, command))
+        then:
+            1 * createTransferFromBalanceReservation.execute(PROFILE_ID, 456L, 789L, taskId) >> Optional.empty()
+            0 * eventPublisher.publish(_)
             result.resultCode == ISyncTaskProcessor.ProcessResult.ResultCode.DONE
     }
 

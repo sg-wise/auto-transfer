@@ -108,6 +108,23 @@ class CreateTransferFromBalanceReservationTest extends Specification {
             thrown(TransferSetupFailedException)
     }
 
+    def "does not create a transfer for a reservation in state #state"() {
+        given:
+            def reservation = BalanceTestFactory.aWithdrawalResponse(BigDecimal.TEN, SiteCurrency.MYR, 3L)
+            reservation.state = state
+        when:
+            createTransferFromBalanceReservation.execute(1L, 2L, 3L)
+        then:
+            1 * balanceClient.getBalanceReservation(3L) >> reservation
+            0 * accountDetailsClient._
+            0 * quoteClient._
+            0 * publicTransferClient._
+            0 * transferClient._
+            0 * payinServiceClient._
+        where:
+            state << ['COMPLETED', 'CANCELLED', 'REVERSED', 'UNKNOWN']
+    }
+
     def "pipeline throws exception when transfer not found on lookup"() {
         given:
             Long profileId = 1L

@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded
 
 import com.transferwise.autotransfer.client.balance.BalanceClient
-import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeClient
+import com.transferwise.autotransfer.holdlimit.ReleaseBalanceReservation
 import com.transferwise.autotransfer.factory.BalanceTestFactory
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitReservationReleaseCommand
@@ -20,7 +20,7 @@ class HoldLimitReservationReleaseSpec extends Specification {
     private HoldLimitReservationRelease holdLimitReservationRelease
     private HoldLimitBreachService holdLimitBreachService = Mock()
     private HoldLimitBreachRecordService holdLimitBreachRecordService = Mock()
-    private BalanceBackofficeClient balanceBackofficeClient = Mock()
+    private ReleaseBalanceReservation releaseBalanceReservation = Mock()
     private BalanceClient balanceClient = Mock()
     private GetExcessMoney getExcessMoney = Mock()
 
@@ -28,7 +28,7 @@ class HoldLimitReservationReleaseSpec extends Specification {
         holdLimitReservationRelease = new HoldLimitReservationRelease(
             holdLimitBreachService,
             holdLimitBreachRecordService,
-            balanceBackofficeClient,
+            releaseBalanceReservation,
             balanceClient,
             getExcessMoney
         )
@@ -44,7 +44,7 @@ class HoldLimitReservationReleaseSpec extends Specification {
             holdLimitReservationRelease.execute(command)
         then:
             1 * holdLimitBreachRecordService.getAllOpenHoldLimitBreachForProfileId(profileId) >> tasks
-            numberOfTasks * balanceBackofficeClient.releaseReservation(profileId, _)
+            numberOfTasks * releaseBalanceReservation.release(profileId, _)
             numberOfTasks * holdLimitBreachService.closeHoldLimitBreachTask(_, HoldLimitBreachClosingReason.RESERVATION_RELEASED)
         where:
             scenario      | tasks                                                                                                                                                                                                                                                     | numberOfTasks
@@ -63,7 +63,7 @@ class HoldLimitReservationReleaseSpec extends Specification {
             1 * holdLimitBreachRecordService.getAllOpenHoldLimitBreachForProfileId(profileId) >> []
             0 * balanceClient.getBalanceReservation(_ as Long)
             0 * getExcessMoney.willAmountBreachLimit(profileId, _)
-            0 * balanceBackofficeClient.releaseReservation(profileId, _)
+            0 * releaseBalanceReservation.release(profileId, _)
             0 * holdLimitBreachService.closeHoldLimitBreachTask(_, HoldLimitBreachClosingReason.RESERVATION_RELEASED)
     }
 
@@ -80,10 +80,10 @@ class HoldLimitReservationReleaseSpec extends Specification {
             1 * balanceClient.getBalanceReservation(holdLimitBreach.getBalanceReservationId()) >> BalanceTestFactory.aWithdrawalResponse(BigDecimal.valueOf(100), SiteCurrency.USD, holdLimitBreach.getBalanceReservationId())
             1 * getExcessMoney.willAmountBreachLimit(profileId, List.of(new MoneyValue(BigDecimal.valueOf(100), SiteCurrency.USD))) >> willBreach
             if (willBreach) {
-                0 * balanceBackofficeClient.releaseReservation(profileId, _)
+                0 * releaseBalanceReservation.release(profileId, _)
                 0 * holdLimitBreachService.closeHoldLimitBreachTask(_, HoldLimitBreachClosingReason.RESERVATION_RELEASED)
             } else {
-                1 * balanceBackofficeClient.releaseReservation(profileId, _)
+                1 * releaseBalanceReservation.release(profileId, _)
                 1 * holdLimitBreachService.closeHoldLimitBreachTask(_, HoldLimitBreachClosingReason.RESERVATION_RELEASED)
             }
         where:
@@ -124,7 +124,7 @@ class HoldLimitReservationReleaseSpec extends Specification {
                 0 * getExcessMoney.willAmountBreachLimit(profileId, _)
             }
 
-            numberOfReleases * balanceBackofficeClient.releaseReservation(profileId, _)
+            numberOfReleases * releaseBalanceReservation.release(profileId, _)
             numberOfReleases * holdLimitBreachService.closeHoldLimitBreachTask(_, HoldLimitBreachClosingReason.RESERVATION_RELEASED)
         where:
             scenario                      | willBreachWithTask1 | willBreachWithTask2 | willBreachWithTask3 | numberOfReleases

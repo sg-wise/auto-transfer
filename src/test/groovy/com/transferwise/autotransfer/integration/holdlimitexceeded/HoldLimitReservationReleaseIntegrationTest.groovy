@@ -39,6 +39,10 @@ class HoldLimitReservationReleaseIntegrationTest extends BaseIntegrationSpec {
             holdLimitBreachRepository.save(task2)
         and: "mock setup"
             doReturn(profile).when(profileClient).getProfileById(profileId)
+            doReturn(BalanceTestFactory.aWithdrawalResponse(BigDecimal.TEN, SiteCurrency.GBP, 456L))
+                .when(balanceClient).getBalanceReservation(456L)
+            doReturn(BalanceTestFactory.aWithdrawalResponse(BigDecimal.TEN, SiteCurrency.GBP, 789L))
+                .when(balanceClient).getBalanceReservation(789L)
             wireMockServer.stubFor(delete(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/456")).willReturn(ok()))
             wireMockServer.stubFor(delete(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/789")).willReturn(ok()))
         when: "processing a command with ADDRESS_CHANGE reason"
@@ -81,13 +85,14 @@ class HoldLimitReservationReleaseIntegrationTest extends BaseIntegrationSpec {
             def profile = ProfileFactory.aProfileWithProperties([id: profileId, country: Country.GB])
             def breach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(456L).build())
             doReturn(profile).when(profileClient).getProfileById(profileId)
-            wireMockServer.stubFor(delete(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/456"))
-                .willReturn(aResponse().withStatus(422).withHeader("Content-Type", "application/json")
-                    .withBody('{"code":"wrong.transaction.state","message":"Cannot cancel withdrawal 456 in COMPLETED state"}')))
+            def reservation = BalanceTestFactory.aWithdrawalResponse(BigDecimal.TEN, SiteCurrency.GBP, 456L)
+            reservation.state = 'COMPLETED'
+            doReturn(reservation).when(balanceClient).getBalanceReservation(456L)
         when:
             holdLimitReservationRelease.execute(new HoldLimitReservationReleaseCommand(profileId, ADDRESS_CHANGE))
         then:
             holdLimitBreachRepository.findById(breach.id).orElseThrow().closedAt != null
+            wireMockServer.verify(0, deleteRequestedFor(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/456")))
             holdLimitBreachRepository.findById(breach.id).orElseThrow().closingReason == HoldLimitBreachClosingReason.RESERVATION_RELEASED
             verify(taskServiceClient, times(1)).saveTask(any())
     }

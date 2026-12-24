@@ -1,6 +1,6 @@
 package com.transferwise.autotransfer.api.holdlimit;
 
-import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeClient;
+import com.transferwise.autotransfer.holdlimit.ReleaseBalanceReservation;
 import com.transferwise.autotransfer.client.balancebackoffice.ReservationReleaseStatus;
 import com.transferwise.autotransfer.api.holdlimitexceeded.CloseHoldLimitBreachRequest;
 import com.transferwise.autotransfer.api.holdlimitexceeded.HoldLimitBreachTransformCommand;
@@ -63,7 +63,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class HoldLimitController {
 
     private final CreateBalanceReservation createBalanceReservation;
-    private final BalanceBackofficeClient balanceBackofficeClient;
+    private final ReleaseBalanceReservation releaseBalanceReservation;
     private final DeactivateMca deactivateMca;
     private final ActivateMca activateMca;
     private final ITasksService tasksService;
@@ -99,7 +99,7 @@ public class HoldLimitController {
         @PathVariable Long profileId,
         @PathVariable Long balanceTransactionId
     ) {
-        return ResponseEntity.ok(new BalanceReservationReleaseResponse(balanceBackofficeClient.releaseReservation(profileId, balanceTransactionId)));
+        return ResponseEntity.ok(new BalanceReservationReleaseResponse(releaseBalanceReservation.release(profileId, balanceTransactionId)));
     }
 
     public record BalanceReservationReleaseResponse(ReservationReleaseStatus status) {

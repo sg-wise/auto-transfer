@@ -60,15 +60,16 @@ class RestBalanceBackofficeClientIntSpec extends BaseIntegrationSpec {
             thrown(IllegalArgumentException)
     }
 
-    def "releaseReservation succeeds when withdrawal is already completed"() {
+    def "releaseReservation propagates completed withdrawal error"() {
         given:
             wireMockServer.stubFor(delete(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/profiles/123/reservations/456"))
                 .willReturn(aResponse().withStatus(422).withHeader("Content-Type", APPLICATION_JSON_VALUE)
                     .withBody('{"code":"wrong.transaction.state","message":"Cannot cancel withdrawal 456 in COMPLETED state"}')))
         when:
-            def result = balanceBackofficeClient.releaseReservation(123L, 456L)
+            balanceBackofficeClient.releaseReservation(123L, 456L)
         then:
-            result == ReservationReleaseStatus.COMPLETED
+            def exception = thrown(WebClientResponseException)
+            exception.statusCode.value() == 422
     }
 
     def "releaseReservation returns RELEASED on a successful release"() {

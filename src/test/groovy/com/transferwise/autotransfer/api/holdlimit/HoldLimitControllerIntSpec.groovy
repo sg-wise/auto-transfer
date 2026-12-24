@@ -5,6 +5,7 @@ import com.transferwise.autotransfer.model.holdlimitexceeded.CloseHoldLimitBreac
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreachClosingReason
 import com.transferwise.autotransfer.config.security.Services
+import com.transferwise.autotransfer.factory.BalanceTestFactory
 import com.transferwise.autotransfer.holdlimit.model.HoldLimitAutoConversionCommand
 import com.transferwise.autotransfer.holdlimit.model.HoldLimitRefundCommand
 import com.transferwise.autotransfer.holdlimit.model.HoldLimitTransferFromBalanceReservationCommand
@@ -47,6 +48,8 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
     def "release balance reservation endpoint releases the specified reservation for cumulative limit service"() {
         given:
             def balanceTransactionId = 999L
+            doReturn(BalanceTestFactory.aWithdrawalResponse(BigDecimal.TEN, SiteCurrency.SGD, balanceTransactionId))
+                .when(balanceClient).getBalanceReservation(balanceTransactionId)
             def upstreamPath = WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/profiles/${PROFILE_ID}/reservations/${balanceTransactionId}"
             wireMockServer.stubFor(delete(urlEqualTo(upstreamPath)).willReturn(aResponse().withStatus(204)))
 
@@ -64,14 +67,16 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
 
     def "release balance reservation endpoint returns COMPLETED when withdrawal is completed"() {
         given:
-            wireMockServer.stubFor(delete(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/profiles/${PROFILE_ID}/reservations/999"))
-                .willReturn(aResponse().withStatus(422).withHeader("Content-Type", APPLICATION_JSON_VALUE)
-                    .withBody('{"code":"wrong.transaction.state","message":"Cannot cancel withdrawal 999 in COMPLETED state"}')))
-        expect:
+            def reservation = BalanceTestFactory.aWithdrawalResponse(BigDecimal.TEN, SiteCurrency.SGD, 999L)
+            reservation.state = 'COMPLETED'
+            doReturn(reservation).when(balanceClient).getBalanceReservation(999L)
+        when:
             webTestClient.delete()
                 .uri("/v1/hold-limit/profiles/${PROFILE_ID}/balance-reservations/999")
                 .headers(spiffeAuthMocking.headersFor(Services.CUMULATIVE_LIMIT_SERVICE).rest())
                 .exchange().expectStatus().isOk().expectBody().jsonPath('$.status').isEqualTo('COMPLETED')
+        then:
+            wireMockServer.verify(0, deleteRequestedFor(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/profiles/${PROFILE_ID}/reservations/999")))
     }
 
     def "release balance reservation endpoint rejects calls from other services"() {
@@ -88,6 +93,8 @@ class HoldLimitControllerIntSpec extends BaseControllerSpec {
 
     def "release balance reservation endpoint does not report success when balance backoffice fails"() {
         given:
+            doReturn(BalanceTestFactory.aWithdrawalResponse(BigDecimal.TEN, SiteCurrency.SGD, 999L))
+                .when(balanceClient).getBalanceReservation(999L)
             wireMockServer.stubFor(delete(urlEqualTo(WIREMOCK_ENDPOINT_TEST_PREFIX + "/v1/profiles/${PROFILE_ID}/reservations/999"))
                 .willReturn(aResponse().withStatus(500)))
 

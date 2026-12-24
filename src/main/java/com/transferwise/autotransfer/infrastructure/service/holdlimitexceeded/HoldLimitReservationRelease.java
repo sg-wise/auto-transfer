@@ -1,7 +1,7 @@
 package com.transferwise.autotransfer.infrastructure.service.holdlimitexceeded;
 
 import com.transferwise.autotransfer.client.balance.BalanceClient;
-import com.transferwise.autotransfer.client.balancebackoffice.BalanceBackofficeClient;
+import com.transferwise.autotransfer.holdlimit.ReleaseBalanceReservation;
 import com.transferwise.autotransfer.infrastructure.service.excessmoney.GetExcessMoney;
 import com.transferwise.autotransfer.model.holdlimitexceeded.HoldLimitReservationReleaseCommand;
 import com.transferwise.autotransfer.persistence.model.holdlimitexceeded.HoldLimitBreach;
@@ -23,7 +23,7 @@ public class HoldLimitReservationRelease {
 
     private final HoldLimitBreachService holdLimitBreachService;
     private final HoldLimitBreachRecordService holdLimitBreachRecordService;
-    private final BalanceBackofficeClient balanceBackofficeClient;
+    private final ReleaseBalanceReservation releaseBalanceReservation;
     @Qualifier("non-cached")
     private final BalanceClient balanceClient;
     private final GetExcessMoney getExcessMoney;
@@ -81,7 +81,7 @@ public class HoldLimitReservationRelease {
     }
 
     private void releaseReservationAndCloseHoldLimitBreach(Long profileId, Long balanceReservationId, Long holdLimitBreachId) {
-        balanceBackofficeClient.releaseReservation(profileId, balanceReservationId);
+        releaseBalanceReservation.release(profileId, balanceReservationId);
         holdLimitBreachService.closeHoldLimitBreachTask(holdLimitBreachId, HoldLimitBreachClosingReason.RESERVATION_RELEASED);
     }
 

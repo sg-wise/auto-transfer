@@ -18,9 +18,12 @@ import com.transferwise.publictransfer.api.TransferAttribute;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeType;
 import com.transferwise.transfer.api.entity.enums.TransferAttributeValue;
 import com.wise.balance.interfaces.response.WithdrawalResponse;
+import com.wise.balance.interfaces.vo.TransactionStateValue;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +37,10 @@ public class CreateTransferFromBalanceReservation {
 
     private static final String PAYMENT_REFERENCE = "Excess money";
     private static final String USD_PAYMENT_REFERENCE = "TW";
+    private static final Set<String> COMPLETED_RESERVATION_TRANSFER_FLOWS = Set.of(
+        TransferAttributeValue.EXCESS_BALANCE_REFUND.name(),
+        TransferAttributeValue.OPS_TRANSFER.name()
+    );
 
     private final AccountDetailsClient accountDetailsClient;
     private final HoldLimitTransferQuoteService holdLimitTransferQuoteService;
@@ -44,9 +51,22 @@ public class CreateTransferFromBalanceReservation {
     @Qualifier("non-cached")
     private final BalanceClient balanceClient;
 
-    public HoldLimitTransferFromBalanceReservationResult execute(Long profileId, Long recipientId, Long balanceReservationId, UUID idempotenceId) {
+    public Optional<HoldLimitTransferFromBalanceReservationResult> execute(
+        Long profileId,
+        Long recipientId,
+        Long balanceReservationId,
+        UUID idempotenceId
+    ) {
         WithdrawalResponse response = balanceClient.getBalanceReservation(balanceReservationId);
-        if (response == null || response.getAmount() == null) {
+        if (response == null) {
+            throw new IllegalStateException("Balance reservation not found for balanceReservationId: " + balanceReservationId);
+        }
+        if (!TransactionStateValue.PENDING.name().equals(response.getState())) {
+            log.info("[HoldLimitCreateTransferFromBalanceReservation] Skipping reservation {} in state {} for profileId {}",
+                balanceReservationId, response.getState(), profileId);
+            return completedTransfer(response, profileId);
+        }
+        if (response.getAmount() == null) {
             throw new IllegalStateException("Balance reservation amount not found for balanceReservationId: " + balanceReservationId);
         }
         Transfer transfer = setupTransfer(
@@ -69,7 +89,38 @@ public class CreateTransferFromBalanceReservation {
             balanceReservationId
         );
         payingWithBalanceReservation(profileId, transferPayinSessionId, balanceReservationId);
-        return new HoldLimitTransferFromBalanceReservationResult(transfer.getId());
+        return Optional.of(new HoldLimitTransferFromBalanceReservationResult(transfer.getId()));
+    }
+
+    private Optional<HoldLimitTransferFromBalanceReservationResult> completedTransfer(WithdrawalResponse response, Long profileId) {
+        if (!TransactionStateValue.COMPLETED.name().equals(response.getState()) || !"TRANSFER".equals(response.getChannelName())) {
+            return Optional.empty();
+        }
+        long transferId;
+        try {
+            transferId = Long.parseLong(response.getChannelReferenceId());
+        } catch (NumberFormatException e) {
+            log.warn("[HoldLimitCreateTransferFromBalanceReservation] Invalid transfer reference for reservation {}", response.getId());
+            return Optional.empty();
+        }
+        if (transferId <= 0) {
+            return Optional.empty();
+        }
+        var transfer = transferClient.findById(transferId);
+        if (transfer.isEmpty() || profileId == null || !profileId.equals(transfer.get().getProfileId())) {
+            log.warn("[HoldLimitCreateTransferFromBalanceReservation] Transfer {} not found or does not belong to profile {} for reservation {}",
+                transferId, profileId, response.getId());
+            return Optional.empty();
+        }
+        if (transfer.get().getAttributes() == null || transfer.get().getAttributes().stream()
+            .noneMatch(attribute -> TransferAttributeType.INITIATION_FLOW.name().equals(attribute.getType())
+                && attribute.getValue() != null
+                && COMPLETED_RESERVATION_TRANSFER_FLOWS.contains(attribute.getValue()))) {
+            log.warn("[HoldLimitCreateTransferFromBalanceReservation] Transfer {} has no supported initiation flow for reservation {}",
+                transferId, response.getId());
+            return Optional.empty();
+        }
+        return Optional.of(new HoldLimitTransferFromBalanceReservationResult(transferId));
     }
 
     private Transfer setupTransfer(Long profileId, Long recipientId, BigDecimal sourceAmount, SiteCurrency sourceCurrency, UUID idempotenceId) {

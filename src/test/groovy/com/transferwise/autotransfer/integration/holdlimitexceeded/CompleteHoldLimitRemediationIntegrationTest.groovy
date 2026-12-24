@@ -1,6 +1,7 @@
 package com.transferwise.autotransfer.integration.holdlimitexceeded
 
 import com.transferwise.autotransfer.integration.common.BaseIntegrationSpec
+import com.transferwise.autotransfer.factory.BalanceTestFactory
 import com.transferwise.autotransfer.model.TransferFromBalanceReservationCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.CloseHoldLimitBreachTaskCommand
 import com.transferwise.autotransfer.model.holdlimitexceeded.CompleteHoldLimitRemediationCommand
@@ -11,10 +12,12 @@ import com.transferwise.autotransfer.tasks.TaskType
 import com.transferwise.bankdetails.payment.api.command.CreatePaymentReturnCommand
 import com.transferwise.bankdetails.payment.api.dto.PaymentReturn
 import com.transferwise.bankdetails.payment.api.dto.ReturnReason
+import com.transferwise.fx.payment.SiteCurrency
 
 import static com.google.common.net.HttpHeaders.CONTENT_TYPE
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE
 import static com.github.tomakehurst.wiremock.client.WireMock.*
+import static org.mockito.Mockito.doReturn
 
 class CompleteHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
 
@@ -99,6 +102,8 @@ class CompleteHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             def reservationId = 1L
             def paymentId = "some-payment-uuid-123"
             def paymentReturnId = "some-payment-return-uuid-123"
+            doReturn(BalanceTestFactory.aWithdrawalResponse(BigDecimal.TEN, SiteCurrency.MYR, reservationId))
+                .when(balanceClient).getBalanceReservation(reservationId)
             HoldLimitBreach holdLimitBreach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(reservationId).build())
 
             def createPaymentReturnCommand = new CreatePaymentReturnCommand(profileId, ReturnReason.REGULATORY, null)
@@ -147,9 +152,9 @@ class CompleteHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
             def reservationId = 2L
             def paymentId = "completed-reservation-payment"
             def breach = holdLimitBreachRepository.save(HoldLimitBreach.builder().profileId(profileId).balanceReservationId(reservationId).build())
-            wireMockServer.stubFor(delete(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/${reservationId}"))
-                .willReturn(aResponse().withStatus(422).withHeader(CONTENT_TYPE, APPLICATION_JSON_VALUE)
-                    .withBody('{"code":"wrong.transaction.state","message":"Cannot cancel withdrawal 2 in COMPLETED state"}')))
+            def reservation = BalanceTestFactory.aWithdrawalResponse(BigDecimal.TEN, SiteCurrency.MYR, reservationId)
+            reservation.state = 'COMPLETED'
+            doReturn(reservation).when(balanceClient).getBalanceReservation(reservationId)
             def command = CompleteHoldLimitRemediationCommand.builder()
                 .method(HoldLimitRemediationMethod.REFUND_TO_SENDER)
                 .launchpadTaskId(breach.id)
@@ -159,7 +164,7 @@ class CompleteHoldLimitRemediationIntegrationTest extends BaseIntegrationSpec {
         when:
             completeHoldLimitRemediation.execute(command)
         then:
-            wireMockServer.verify(1, deleteRequestedFor(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/${reservationId}")))
+            wireMockServer.verify(0, deleteRequestedFor(urlEqualTo("/balance-backoffice/v1/profiles/${profileId}/reservations/${reservationId}")))
             wireMockServer.verify(0, postRequestedFor(urlEqualTo("/bank-details-payment/v1/payments/${paymentId}/returns")))
     }
 }
